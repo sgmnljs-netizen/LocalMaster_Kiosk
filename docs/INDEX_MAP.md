@@ -46,3 +46,4 @@
 - **`services/hardware/kioskPowerCheckin.ts`**: 부팅 1회 무소음 `:18080/health` 유선 MAC·LAN IP 자동 수집(`wol-checkin`) 및 안전 종료용 `X-Power-Key` 루프백 등록 (워밍업 미완료 시 3초 뒤 1회 재시도)
 - **`services/api.ts`**: API 클라이언트 및 `isDemoEnvironment()` 0ms 가상 Edge DB(50타석 미배정 클린 시드·숫자 `id: 1001` 이용권·LNA 차단)
 - **`electron/main.cjs` & `preload.cjs` & `parking_*_preload.cjs`**: 24/7 무인 키오스크 셸 (`applyMonitorZoomFit`, `persist:parking` 주차 모달·터치 유휴리셋, LAN PNA 해제, 크래시 복구)
+- **`scripts/windows/update_kiosk.ps1`**: 키오스크 원격 업데이트·브릿지 재기동 및 작업 스케줄러 3종 `ExecutionTimeLimit=PT0S`(72h 강제종료 차단) 자동 보정

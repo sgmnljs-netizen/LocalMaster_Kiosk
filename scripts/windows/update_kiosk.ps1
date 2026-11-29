@@ -132,6 +132,10 @@ try {
         if ($kcpIniChanged -or (-not $kcpRunning)) {
             $kcpTask = Get-ScheduledTask -TaskName "GolfOS_KCP_VCAT" -ErrorAction SilentlyContinue
             if ($kcpTask) {
+                if ($kcpTask.Settings.ExecutionTimeLimit -ne "PT0S") {
+                    $ks = $kcpTask.Settings; $ks.ExecutionTimeLimit = "PT0S"; $ks.RestartCount = 3; $ks.RestartInterval = "PT1M"
+                    Set-ScheduledTask -TaskName "GolfOS_KCP_VCAT" -Settings $ks -ErrorAction SilentlyContinue | Out-Null
+                }
                 Start-ScheduledTask -TaskName "GolfOS_KCP_VCAT" -ErrorAction SilentlyContinue
             } else {
                 schtasks /run /tn "GolfOS_KCP_VCAT" 2>$null | Out-Null
@@ -169,6 +173,10 @@ if (Test-Path $bridgeScript) {
 
     $bridgeTask = Get-ScheduledTask -TaskName "GolfOS_VCAT_Bridge" -ErrorAction SilentlyContinue
     if ($bridgeTask) {
+        if ($bridgeTask.Settings.ExecutionTimeLimit -ne "PT0S") {
+            $bs = $bridgeTask.Settings; $bs.ExecutionTimeLimit = "PT0S"; $bs.RestartCount = 3; $bs.RestartInterval = "PT1M"
+            Set-ScheduledTask -TaskName "GolfOS_VCAT_Bridge" -Settings $bs -ErrorAction SilentlyContinue | Out-Null
+        }
         Start-ScheduledTask -TaskName "GolfOS_VCAT_Bridge" -ErrorAction SilentlyContinue
     } else {
         schtasks /run /tn "GolfOS_VCAT_Bridge" 2>$null | Out-Null
@@ -258,10 +266,15 @@ if ($launchExe) {
     try {
         $action = New-ScheduledTaskAction -Execute $launchExe -Argument $launchArgs -WorkingDirectory $launchWorkDir
         $principal = New-ScheduledTaskPrincipal -UserId $interactiveUser -LogonType Interactive -RunLevel Limited
-        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
         Register-ScheduledTask -TaskName "LaunchGolfosKiosk" -Action $action -Principal $principal -Settings $settings -Force -ErrorAction Stop | Out-Null
     } catch {
         schtasks /create /tn "LaunchGolfosKiosk" /tr "`"$launchExe`" $launchArgs" /sc ONCE /st 00:00 /it /f 2>$null | Out-Null
+        $fallbackTask = Get-ScheduledTask -TaskName "LaunchGolfosKiosk" -ErrorAction SilentlyContinue
+        if ($fallbackTask) {
+            $fs = $fallbackTask.Settings; $fs.ExecutionTimeLimit = "PT0S"
+            Set-ScheduledTask -TaskName "LaunchGolfosKiosk" -Settings $fs -ErrorAction SilentlyContinue | Out-Null
+        }
     }
 }
 
