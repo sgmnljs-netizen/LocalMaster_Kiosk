@@ -3381,10 +3381,24 @@ class HybridAPIClient {
   }
 
   // 로컬 하드웨어 브릿지(:18080) BLE 근접 감지 캐시 즉시 초기화 + 앞사람 잔류 신호 재발화 억제
-  clearLocalBleCache(): void {
+  clearLocalBleCache(options?: { token?: string; cooldownSec?: number }): void {
     if (isDemoEnvironment()) return;
+    const payload: Record<string, unknown> = {};
+    if (options?.token && options.token.trim()) {
+      payload.token = options.token.trim();
+    }
+    if (typeof options?.cooldownSec === 'number' && Number.isFinite(options.cooldownSec)) {
+      payload.cooldown_sec = options.cooldownSec;
+    }
+    const hasBody = Object.keys(payload).length > 0;
     fetch(`${this.getLocalBleBridgeUrl()}/api/v1/ble/clear`, {
       method: 'POST',
+      ...(hasBody
+        ? {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          }
+        : {}),
       signal: AbortSignal.timeout(500),
     }).catch(() => undefined);
   }

@@ -11,10 +11,15 @@ const storageMap = new Map<string, string>();
 describe('Kiosk Member Authentication Audit Fixes (BUG-M01 ~ BUG-M08)', () => {
   const originalFetch = global.fetch;
   let api: typeof import('../api').api;
+  let resolveBleClearOptionsForDismiss: typeof import('../../components/MemberAuth').resolveBleClearOptionsForDismiss;
+  let shouldAcceptBlePollDetection: typeof import('../../components/MemberAuth').shouldAcceptBlePollDetection;
 
   beforeAll(async () => {
     const mod = await import('../api');
     api = mod.api;
+    const memberAuthMod = await import('../../components/MemberAuth');
+    resolveBleClearOptionsForDismiss = memberAuthMod.resolveBleClearOptionsForDismiss;
+    shouldAcceptBlePollDetection = memberAuthMod.shouldAcceptBlePollDetection;
   });
 
   beforeEach(() => {
@@ -398,5 +403,124 @@ describe('Kiosk Member Authentication Audit Fixes (BUG-M01 ~ BUG-M08)', () => {
     const qrBody = JSON.parse(qrInit.body);
     expect(qrBody.auth_type).toBe('QR');
     expect(qrBody.rssi).toBeUndefined();
+  });
+
+  it('BLE Cache Clear Symmetry: clearLocalBleCache sends JSON payload only when token/cooldownSec options are provided', () => {
+    const mockFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    api.clearLocalBleCache();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url1, init1] = mockFetch.mock.calls[0];
+    expect(String(url1)).toContain('/api/v1/ble/clear');
+    expect(init1.method).toBe('POST');
+    expect(init1.body).toBeUndefined();
+
+    api.clearLocalBleCache({ token: 'GOLFOS_MEMBER_10101', cooldownSec: 10 });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const [, init2] = mockFetch.mock.calls[1];
+    expect(init2.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(JSON.parse(init2.body)).toEqual({ token: 'GOLFOS_MEMBER_10101', cooldown_sec: 10 });
+
+    api.clearLocalBleCache({ token: 'GOLFOS_MEMBER_10101', cooldownSec: Number.NaN });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    const [, init3] = mockFetch.mock.calls[2];
+    expect(JSON.parse(init3.body)).toEqual({ token: 'GOLFOS_MEMBER_10101' });
+  });
+
+  it('MemberAuth BLE vs Face/QR Modal Dismiss & Unmount Symmetry: suppresses only active BLE token and never interferes with Face/QR flows', () => {
+    const mockFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    // 1) BLE-triggered modal confirm/reject/timeout/unmount -> emits explicit { token, cooldownSec: 10 } once and clears ref
+    const bleRef: { current: string | null } = { current: 'GOLFOS_MEMBER_10101' };
+    const firstOpts = resolveBleClearOptionsForDismiss(bleRef, 10);
+    expect(firstOpts).toEqual({ token: 'GOLFOS_MEMBER_10101', cooldownSec: 10 });
+    expect(bleRef.current).toBeNull();
+    if (firstOpts) api.clearLocalBleCache(firstOpts);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      token: 'GOLFOS_MEMBER_10101',
+      cooldown_sec: 10,
+    });
+
+    // Subsequent unmount cleanup after button click is a pure no-op (no unparameterized /ble/clear)
+    const afterConfirmUnmount = resolveBleClearOptionsForDismiss(bleRef, 10);
+    expect(afterConfirmUnmount).toBeNull();
+    if (afterConfirmUnmount) api.clearLocalBleCache(afterConfirmUnmount);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    // 2) Face/QR/Manual-triggered modal reject/timeout/unmount -> ref is null -> zero /ble/clear calls
+    const faceRef: { current: string | null } = { current: null };
+    const faceDismissOpts = resolveBleClearOptionsForDismiss(faceRef, 10);
+    expect(faceDismissOpts).toBeNull();
+    if (faceDismissOpts) api.clearLocalBleCache(faceDismissOpts);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    // 3) BLE modal abandoned via Back/Home/40s unmount -> still emits 10s suppression (H-4 preserved)
+    const abandonedBleRef: { current: string | null } = { current: 'GOLFOS_MEMBER_20202' };
+    const unmountOpts = resolveBleClearOptionsForDismiss(abandonedBleRef, 10);
+    expect(unmountOpts).toEqual({ token: 'GOLFOS_MEMBER_20202', cooldownSec: 10 });
+    expect(abandonedBleRef.current).toBeNull();
+  });
+
+  it('MemberAuth BLE Poll In-Flight TOCTOU Guard: rejects stale/concurrent poll when Face scan or search already holds modal lock', () => {
+    // Normal idle poll -> accepted
+    expect(
+      shouldAcceptBlePollDetection({
+        cancelled: false,
+        detected: true,
+        token: 'GOLFOS_MEMBER_10101',
+        seq: 5,
+        lastHandledSeq: 4,
+        isSearching: false,
+        hasDetectedMember: false,
+        hasDuplicateCandidates: false,
+        isAuthConfirmed: false,
+      })
+    ).toBe(true);
+
+    // Face scan resolved while poll was in-flight -> must NOT consume or pollute lastDetectedBleTokenRef
+    expect(
+      shouldAcceptBlePollDetection({
+        cancelled: false,
+        detected: true,
+        token: 'GOLFOS_MEMBER_10101',
+        seq: 5,
+        lastHandledSeq: 4,
+        isSearching: false,
+        hasDetectedMember: true,
+        hasDuplicateCandidates: false,
+        isAuthConfirmed: false,
+      })
+    ).toBe(false);
+
+    // Searching / duplicate modal / already confirmed / cancelled / stale seq -> all rejected
+    expect(
+      shouldAcceptBlePollDetection({
+        cancelled: false,
+        detected: true,
+        token: 'GOLFOS_MEMBER_10101',
+        seq: 5,
+        lastHandledSeq: 4,
+        isSearching: true,
+        hasDetectedMember: false,
+        hasDuplicateCandidates: false,
+        isAuthConfirmed: false,
+      })
+    ).toBe(false);
+    expect(
+      shouldAcceptBlePollDetection({
+        cancelled: false,
+        detected: true,
+        token: 'GOLFOS_MEMBER_10101',
+        seq: 4,
+        lastHandledSeq: 4,
+        isSearching: false,
+        hasDetectedMember: false,
+        hasDuplicateCandidates: false,
+        isAuthConfirmed: false,
+      })
+    ).toBe(false);
   });
 });

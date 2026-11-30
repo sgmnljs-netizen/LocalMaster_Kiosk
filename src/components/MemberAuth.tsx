@@ -94,6 +94,35 @@ export function shouldAcceptSmartTagTrigger(input: SmartTagTriggerGuardInput): b
   );
 }
 
+export interface BlePollDetectionGuardInput extends SmartTagTriggerGuardInput {
+  cancelled: boolean;
+  detected?: boolean;
+  token?: unknown;
+  seq?: unknown;
+  lastHandledSeq: number;
+}
+
+export function shouldAcceptBlePollDetection(input: BlePollDetectionGuardInput): boolean {
+  return (
+    !input.cancelled &&
+    Boolean(input.detected) &&
+    Boolean(input.token) &&
+    typeof input.seq === 'number' &&
+    input.seq > input.lastHandledSeq &&
+    shouldAcceptSmartTagTrigger(input)
+  );
+}
+
+export function resolveBleClearOptionsForDismiss(
+  bleTokenRef: { current: string | null },
+  cooldownSec: number = 10
+): { token: string; cooldownSec: number } | null {
+  const bleToken = bleTokenRef.current;
+  bleTokenRef.current = null;
+  if (!bleToken) return null;
+  return { token: bleToken, cooldownSec };
+}
+
 export function confirmDetectedMemberOnce<T>(
   lockRef: { current: boolean },
   target: T | null,
@@ -210,16 +239,20 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   // 키오스크 ↔ 로컬 하드웨어 브릿지 NFC/BLE 시퀀스 및 WebSocket 연결 ref
   const nfcBleWsRef = useRef<WebSocket | null>(null);
   const lastHandledBleSeqRef = useRef<number>(_lastGlobalHandledBleSeq);
+  const lastDetectedBleTokenRef = useRef<string | null>(null);
   const onAuthErrorRef = useRef(onAuthError);
   onAuthErrorRef.current = onAuthError;
 
-  // [H-4] 인증 화면 언마운트(뒤로가기/홈/인증완료) 시 로컬 BLE 잔류 캐시 즉시 클리어
+  // [H-4] 인증 화면 언마운트(뒤로가기/홈/인증완료) 시 BLE 유래 활성 토큰이 남아 있으면 10초 재발화 억제
   useEffect(() => {
     isMountedRef.current = true;
     authConfirmedRef.current = false;
     return () => {
       isMountedRef.current = false;
-      api.clearLocalBleCache();
+      const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
+      if (clearOpts) {
+        api.clearLocalBleCache(clearOpts);
+      }
     };
   }, []);
 
@@ -233,13 +266,16 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     return () => clearInterval(keepAlive);
   }, [faceScanning, isSearching]);
 
-  // 🛡️ 본인 확인 팝업(detectedMember) 무응답 방치 시 20초 후 자동 파기 + 로컬 BLE 캐시 즉시 초기화 (C-2 계정 탈취 방어)
+  // 🛡️ 본인 확인 팝업(detectedMember) 무응답 방치 시 20초 후 자동 파기 + BLE 유래 토큰 한정 10초 재발화 억제 (C-2 계정 탈취 방어)
   useEffect(() => {
     if (!detectedMember) return;
     const dismissTimer = setTimeout(() => {
+      const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
       setDetectedMember(null);
       setPhoneDigits('');
-      api.clearLocalBleCache();
+      if (clearOpts) {
+        api.clearLocalBleCache(clearOpts);
+      }
     }, 20000);
     return () => clearTimeout(dismissTimer);
   }, [detectedMember]);
@@ -286,10 +322,13 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           : await api.getMember(normalizedQuery);
       const lookupObj = (!Array.isArray(rawMember) ? rawMember : null) as MemberLookupEnvelope | null;
       if (Array.isArray(rawMember) && rawMember.length > 1) {
+        lastDetectedBleTokenRef.current = null;
         setDuplicateCandidates(rawMember);
       } else if (lookupObj?.candidates && Array.isArray(lookupObj.candidates) && lookupObj.candidates.length > 0) {
+        lastDetectedBleTokenRef.current = null;
         setDuplicateCandidates(lookupObj.candidates);
       } else if (lookupObj?.duplicate || lookupObj?.error === 'DUPLICATE_PHONE') {
+        lastDetectedBleTokenRef.current = null;
         setPhoneDigits('');
         setErrorMsg('동일한 번호를 사용하는 회원이 여러 명 있습니다. 프런트 데스크에 문의해 주세요.');
       } else if (rawMember) {
@@ -300,13 +339,21 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         if (authType === 'QR' && !resolved.auth_channel) {
           resolved.auth_channel = 'QR';
         }
+        if (authType !== 'BLE') {
+          lastDetectedBleTokenRef.current = null;
+        }
         setDetectedMember(resolved);
       } else if (fallbackMember) {
+        if (authType !== 'BLE') {
+          lastDetectedBleTokenRef.current = null;
+        }
         setDetectedMember(fallbackMember);
       } else {
+        lastDetectedBleTokenRef.current = null;
         setErrorMsg('등록되지 않은 모바일 회원이거나 스마트 체크인 신호를 찾을 수 없습니다.');
       }
     } catch (err: unknown) {
+      lastDetectedBleTokenRef.current = null;
       const lookupErr = err as {
         status?: number;
         inactive?: boolean;
@@ -416,17 +463,25 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           _lastGlobalHandledBleSeq = 0;
         }
         if (
-          !cancelled &&
-          data?.detected &&
-          data?.token &&
-          typeof data?.seq === 'number' &&
-          data.seq > lastHandledBleSeqRef.current
+          shouldAcceptBlePollDetection({
+            cancelled,
+            detected: data?.detected,
+            token: data?.token,
+            seq: data?.seq,
+            lastHandledSeq: lastHandledBleSeqRef.current,
+            isSearching: isSearchingRef.current,
+            hasDetectedMember: detectedMemberRef.current !== null,
+            hasDuplicateCandidates: duplicateCandidatesCountRef.current > 0,
+            isAuthConfirmed: authConfirmedRef.current,
+          })
         ) {
+          const detectedToken = String(data.token);
           lastHandledBleSeqRef.current = data.seq;
           _lastGlobalHandledBleSeq = data.seq;
-          api.clearLocalBleCache();
+          lastDetectedBleTokenRef.current = detectedToken;
+          api.clearLocalBleCache({ token: detectedToken, cooldownSec: 3 });
           const rssiVal = typeof data.rssi === 'number' ? data.rssi : undefined;
-          handleSmartTagDetected(String(data.token), undefined, rssiVal, 'BLE');
+          handleSmartTagDetected(detectedToken, undefined, rssiVal, 'BLE');
         }
       } catch {
         // 로컬 브릿지 미구동/타임아웃 시 조용히 무시
@@ -558,6 +613,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           member.masked_name = buildMaskedName(member.member_name);
         }
         // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 안면 인식 완료 시 700ms 중간 대기 배너를 생략하고 2차 본인 확인 모달(detectedMember)을 즉각 팝업
+        lastDetectedBleTokenRef.current = null;
         setFaceMatchResult(null);
         setFaceScanning(false);
         detectedMemberRef.current = member;
@@ -1742,7 +1798,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      api.clearLocalBleCache();
+                      const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
+                      if (clearOpts) {
+                        api.clearLocalBleCache(clearOpts);
+                      }
                       setDetectedMember(null);
                     }}
                     style={{
@@ -1765,7 +1824,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                     type="button"
                     onClick={() => {
                       const target = detectedMember;
-                      api.clearLocalBleCache();
+                      const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
+                      if (clearOpts) {
+                        api.clearLocalBleCache(clearOpts);
+                      }
                       detectedMemberRef.current = null;
                       setDetectedMember(null);
                       confirmDetectedMemberOnce(authConfirmedRef, target, onAuthSuccess);
