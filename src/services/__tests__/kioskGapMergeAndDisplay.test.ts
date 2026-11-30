@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { getKioskSettings, saveKioskSettings, DEFAULT_KIOSK_SETTINGS } from '../../stores/kioskSettings';
 import type { Bay } from '../api';
 import { TimeMaster } from '../../utils/timeMaster';
+import { resolveKioskSimulatorBadgeLabel } from '../../utils/bayStatusGuard';
 
 const storageMap = new Map<string, string>();
 const mockLocalStorage = {
@@ -424,5 +425,38 @@ describe('Kiosk Smart Gap Merge, 2-Line Tile Display & Truncate Guard QA', () =>
       })
     );
     expect(selectedHtml).toContain('이동 선택 완료');
+  });
+
+  it('G07: resolveKioskSimulatorBadgeLabel 및 TeeboxTileCard는 LS산전 PLC 등 내부 제어기명을 숨기고 고객용 시뮬레이터 배지만 노출해야 한다', () => {
+    expect(resolveKioskSimulatorBadgeLabel('LS산전 PLC')).toBeNull();
+    expect(resolveKioskSimulatorBadgeLabel('줌테크 2005')).toBeNull();
+    expect(resolveKioskSimulatorBadgeLabel('올테크 오토티업기')).toBeNull();
+    expect(resolveKioskSimulatorBadgeLabel('NONE')).toBeNull();
+    expect(resolveKioskSimulatorBadgeLabel('STANDARD')).toBeNull();
+    expect(resolveKioskSimulatorBadgeLabel(null)).toBeNull();
+
+    expect(resolveKioskSimulatorBadgeLabel('GDR_PLUS')).toBe('GDR+');
+    expect(resolveKioskSimulatorBadgeLabel('KAKAO_VX')).toBe('VX');
+    expect(resolveKioskSimulatorBadgeLabel('QED')).toBe('QED');
+    expect(resolveKioskSimulatorBadgeLabel('VIP')).toBe('VIP');
+
+    const plcBay: Bay = {
+      bay_id: 1,
+      bay_no: 1,
+      floor_no: 1,
+      type: 'RIGHT',
+      status: 'AVAILABLE',
+      simulator_type: 'LS산전 PLC',
+    };
+    const plcHtml = renderToStaticMarkup(
+      React.createElement(TeeboxTileCard, {
+        bay: plcBay,
+        isSelected: false,
+        onSelect: () => {},
+        lang: 'KO',
+      })
+    );
+    expect(plcHtml).not.toContain('LS산전');
+    expect(plcHtml).not.toContain('PLC');
   });
 });

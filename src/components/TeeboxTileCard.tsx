@@ -6,6 +6,7 @@ import {
   evaluateBayHardwareState,
   isBayTrulyAvailableForKiosk,
   resolveCanonicalBayStatus,
+  resolveKioskSimulatorBadgeLabel,
 } from '../utils/bayStatusGuard';
 
 interface TeeboxTileCardProps {
@@ -51,10 +52,10 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
     ? 100
     : Math.max(0, Math.min(100, (totalRemainingMin / 60) * 100));
 
-  // 스펙 텍스트 라벨 (좌타/장비 - 우타는 기본값이므로 시각적 소음 제거를 위해 미노출)
+  // 스펙 텍스트 라벨 (좌타/장비 - 우타 및 내부 제어기명은 시각적 소음 제거를 위해 미노출)
   const handed = bay.handedness || (bay.type === 'LEFT' ? 'LEFT' : 'RIGHT');
   const isSpecialHanded = handed === 'LEFT' || handed === 'BOTH';
-  const validSimulatorType = bay.simulator_type && !['STANDARD', 'NONE', ''].includes(String(bay.simulator_type).toUpperCase()) ? bay.simulator_type : null;
+  const simulatorBadgeLabel = resolveKioskSimulatorBadgeLabel(bay.simulator_type);
 
   return (
     <div
@@ -210,8 +211,8 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
             </span>
           )}
 
-          {/* 유효한 장비종만 동적 표출 ('NONE' 제외) */}
-          {validSimulatorType && (
+          {/* 유효한 고객용 장비/등급만 동적 표출 (NONE 및 내부 제어기명 제외) */}
+          {simulatorBadgeLabel && (
             <span
               style={{
                 fontSize: '11px',
@@ -225,23 +226,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 flexShrink: 0,
               }}
             >
-              {validSimulatorType === 'GDR_PLUS'
-                ? 'GDR+'
-                : validSimulatorType === 'KAKAO_VX'
-                ? 'VX'
-                : validSimulatorType === 'QED'
-                ? 'QED'
-                : validSimulatorType === 'SDR'
-                ? 'SDR'
-                : validSimulatorType === 'SG_GOLF'
-                ? 'SG'
-                : validSimulatorType === 'LM'
-                ? 'LM'
-                : validSimulatorType === 'STR'
-                ? 'STR'
-                : validSimulatorType === 'VIP'
-                ? 'VIP'
-                : validSimulatorType}
+              {simulatorBadgeLabel}
             </span>
           )}
 

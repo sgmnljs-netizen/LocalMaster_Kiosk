@@ -9,6 +9,7 @@ import {
   isBayOwnedWithActiveSession,
   isBayTrulyAvailableForKiosk,
   resolveCanonicalBayStatus,
+  resolveKioskSimulatorBadgeLabel,
 } from '../utils/bayStatusGuard';
 import {
   sortBaysByNumber,
@@ -996,8 +997,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                   floorBays
                     .map((b) => {
                       const st = b.simulator_type || (b.config_json ? (() => { try { return JSON.parse(b.config_json).simulator_type; } catch { return null; } })() : null);
-                      if (!st || st === 'NONE') return null;
-                      return st === 'GDR_PLUS' ? 'GDR+' : st === 'KAKAO_VX' ? 'Kakao VX' : st;
+                      const label = resolveKioskSimulatorBadgeLabel(st);
+                      return label === 'VX' ? 'Kakao VX' : label;
                     })
                     .filter(Boolean)
                 )

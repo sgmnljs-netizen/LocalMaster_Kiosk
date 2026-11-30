@@ -229,8 +229,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
     });
   }, [practiceBays]);
 
-  const hasSpecialSimulators = React.useMemo(() => {
-    return practiceBays.some(b => b.simulator_type && !['STANDARD', 'NONE', ''].includes(String(b.simulator_type).toUpperCase()));
+  const hasGdrPlusBays = React.useMemo(() => {
+    return practiceBays.some(b => String(b.simulator_type || '').trim().toUpperCase() === 'GDR_PLUS');
   }, [practiceBays]);
 
   const hasLessonBays = React.useMemo(() => {
@@ -246,14 +246,14 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
       list.push({ id: 'RIGHT', label: '⛳ 우타석' });
       list.push({ id: 'LEFT', label: '⛳ 좌타석' });
     }
-    if (hasSpecialSimulators) {
+    if (hasGdrPlusBays) {
       list.push({ id: 'GDR', label: '⚡ GDR+' });
     }
     if (hasLessonBays) {
       list.push({ id: 'LESSON', label: '🎓 레슨전용' });
     }
     return list;
-  }, [hasLeftBays, hasSpecialSimulators, hasLessonBays]);
+  }, [hasLeftBays, hasGdrPlusBays, hasLessonBays]);
 
   // 현재 선택된 filterChip이 유효 칩 목록에 없으면 자동으로 'ALL'로 리셋
   useEffect(() => {

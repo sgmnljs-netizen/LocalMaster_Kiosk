@@ -215,3 +215,49 @@ export async function runWithAllocationMutex<T>(
   }
 }
 
+const KNOWN_KIOSK_SIMULATOR_LABELS: Record<string, string> = {
+  GDR_PLUS: 'GDR+',
+  GDR: 'GDR+',
+  'GDR+': 'GDR+',
+  KAKAO_VX: 'VX',
+  KAKAO: 'VX',
+  VX: 'VX',
+  QED: 'QED',
+  SDR: 'SDR',
+  SG_GOLF: 'SG',
+  SG: 'SG',
+  LM: 'LM',
+  STR: 'STR',
+  VIP: 'VIP',
+  GTS: 'GTS',
+  TRACKMAN: 'TRACKMAN',
+  GCQUAD: 'GCQUAD',
+  TOPTRACER: 'TOPTRACER',
+};
+
+const NON_CUSTOMER_CONTROLLER_PATTERNS: readonly RegExp[] = [
+  /^(NONE|STANDARD|NORMAL|DEFAULT|BASIC|GENERAL|일반|없음)$/i,
+  /\b(PLC|RS-?485|RS-?232|RELAY|CNET|MODBUS|TEEBOX|AUTO[_ -]?TEEUP)\b/i,
+  /(LS산전|LS\s*ELECTRIC|오토티업|배전함|릴레이|타석기|제어기|줌테크|올테크|성진|ZOOMTECH|ALLTECH|SUNGJIN)/i,
+];
+
+/**
+ * 키오스크 고객 화면용 타석 장비/등급 배지 라벨 정규화 (SSOT)
+ * - 일반 타석(NONE/STANDARD) 및 내부 하드웨어 제어기명(LS산전 PLC, 오토티업기, 줌테크 등)은
+ *   고객에게 의미 없는 기술 소음이므로 null을 반환해 타일·헤더 노출을 차단한다.
+ */
+export function resolveKioskSimulatorBadgeLabel(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (NON_CUSTOMER_CONTROLLER_PATTERNS.some((pattern) => pattern.test(trimmed))) {
+    return null;
+  }
+  const upperKey = trimmed.toUpperCase().replace(/\s+/g, '_');
+  if (KNOWN_KIOSK_SIMULATOR_LABELS[upperKey]) {
+    return KNOWN_KIOSK_SIMULATOR_LABELS[upperKey];
+  }
+  return trimmed;
+}
+
+
