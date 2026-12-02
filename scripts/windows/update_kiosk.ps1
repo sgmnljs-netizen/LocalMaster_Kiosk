@@ -11,6 +11,11 @@ param(
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
+if ($ServerIp -notmatch '^[A-Za-z0-9._:-]+$') {
+    Write-Error "Invalid ServerIp format"
+    exit 2
+}
+
 $startTime = Get-Date
 $kioskUrl = "http://${ServerIp}:8000/kiosk"
 
@@ -59,10 +64,20 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 $startup = [Environment]::GetFolderPath('Startup')
 $electronExe = "C:\GolfOS\runtime\electron\electron.exe"
 $mainCjs = "C:\GolfOS\electron\main.cjs"
+$syncScript = "C:\GolfOS\bin\sync_win_runtime.ps1"
+$syncVbs = "C:\GolfOS\bin\launch_kiosk_sync.vbs"
 $runnerBat = "C:\GolfOS\bin\run_kiosk_app.bat"
 $kioskIco = "C:\GolfOS\bin\golfos-kiosk-icon.ico"
 $binIco = "C:\GolfOS\bin\golfos-icon.ico"
 $iconToUse = if (Test-Path $kioskIco) { "$kioskIco,0" } elseif (Test-Path $binIco) { "$binIco,0" } else { "" }
+
+# 3-0. Generate silent boot-sync VBS launcher when sync_win_runtime.ps1 is present
+$useBootSyncLauncher = $false
+if (Test-Path $syncScript) {
+    $vbsLine = "Set WshShell = CreateObject(""WScript.Shell"")`r`nWshShell.Run ""powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\GolfOS\bin\sync_win_runtime.ps1 -Role KIOSK -Mode Boot -Launch -ServerUrl $kioskUrl"", 0, False`r`n"
+    [System.IO.File]::WriteAllText($syncVbs, $vbsLine, [System.Text.Encoding]::ASCII)
+    $useBootSyncLauncher = $true
+}
 
 try {
     $wsh = New-Object -ComObject WScript.Shell
@@ -75,7 +90,11 @@ try {
             }
 
             $kioskLnk = $wsh.CreateShortcut((Join-Path $folder "GOLFOS KIOSK.lnk"))
-            if ((Test-Path $electronExe) -and (Test-Path $mainCjs)) {
+            if ($useBootSyncLauncher) {
+                $kioskLnk.TargetPath = "wscript.exe"
+                $kioskLnk.Arguments = "//B //Nologo `"$syncVbs`""
+                $kioskLnk.WorkingDirectory = "C:\GolfOS\bin"
+            } elseif ((Test-Path $electronExe) -and (Test-Path $mainCjs)) {
                 $kioskLnk.TargetPath = $electronExe
                 $kioskLnk.Arguments = "`"$mainCjs`" $kioskUrl --kiosk"
                 $kioskLnk.WorkingDirectory = "C:\GolfOS"
@@ -222,6 +241,33 @@ if (Test-Path $bridgeScript) {
     }
 }
 
+# 4.5. Idempotently inject/upgrade StageOnly runtime pull hook into remote_watchdog.ps1 and register SYSTEM BootSync
+$wdScriptPath = "C:\GolfOS\bin\remote_watchdog.ps1"
+if (Test-Path $wdScriptPath) {
+    try {
+        $wdRaw = [System.IO.File]::ReadAllText($wdScriptPath, [System.Text.Encoding]::UTF8)
+        if ($wdRaw -notmatch 'sync_win_runtime\.ps1') {
+            $hookSnippet = "`r`nif (Test-Path 'C:\GolfOS\bin\sync_win_runtime.ps1') {`r`n    try { & 'C:\GolfOS\bin\sync_win_runtime.ps1' -Role KIOSK -Mode StageOnly | Out-Null } catch {}`r`n}`r`n"
+            [System.IO.File]::WriteAllText($wdScriptPath, ($wdRaw.TrimEnd() + $hookSnippet), (New-Object System.Text.UTF8Encoding($true)))
+        } elseif ($wdRaw -notmatch 'sync_win_runtime\.ps1[^\r\n]*-Role\s+KIOSK') {
+            $wdUpgraded = [regex]::Replace($wdRaw, "sync_win_runtime\.ps1'\s+-Mode\s+StageOnly", "sync_win_runtime.ps1' -Role KIOSK -Mode StageOnly")
+            if ($wdUpgraded -ne $wdRaw) {
+                [System.IO.File]::WriteAllText($wdScriptPath, $wdUpgraded, (New-Object System.Text.UTF8Encoding($true)))
+            }
+        }
+    } catch {}
+}
+
+if (Test-Path "C:\GolfOS\bin\sync_win_runtime.ps1") {
+    try {
+        $bsAct = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"C:\GolfOS\bin\sync_win_runtime.ps1`" -Role KIOSK -Mode Boot -TimeoutSec 5" -WorkingDirectory "C:\GolfOS\bin"
+        $bsPrn = New-ScheduledTaskPrincipal -UserId "NT AUTHORITY\SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+        $bsTrg = @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -AtLogOn))
+        $bsSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -MultipleInstances IgnoreNew
+        Register-ScheduledTask -TaskName "GOLFOS_WinRuntime_BootSync" -Action $bsAct -Trigger $bsTrg -Principal $bsPrn -Settings $bsSet -Force -ErrorAction Stop | Out-Null
+    } catch {}
+}
+
 # 5. Ensure LaunchGolfosKiosk Scheduled Task exists (interactive desktop session) and trigger it
 $interactiveUser = $null
 try {
@@ -240,14 +286,17 @@ if (-not $interactiveUser) {
 $launchExe = $null
 $launchArgs = ""
 $launchWorkDir = "C:\GolfOS"
+$directLaunchExe = $null
+$directLaunchArgs = ""
+$directLaunchWorkDir = "C:\GolfOS"
 if ((Test-Path $electronExe) -and (Test-Path $mainCjs)) {
-    $launchExe = $electronExe
-    $launchArgs = "`"$mainCjs`" $kioskUrl --kiosk"
-    $launchWorkDir = "C:\GolfOS"
+    $directLaunchExe = $electronExe
+    $directLaunchArgs = "`"$mainCjs`" $kioskUrl --kiosk"
+    $directLaunchWorkDir = "C:\GolfOS"
 } elseif (Test-Path $runnerBat) {
-    $launchExe = "cmd.exe"
-    $launchArgs = "/c `"`"$runnerBat`" $kioskUrl`""
-    $launchWorkDir = "C:\GolfOS\bin"
+    $directLaunchExe = "cmd.exe"
+    $directLaunchArgs = "/c `"`"$runnerBat`" $kioskUrl`""
+    $directLaunchWorkDir = "C:\GolfOS\bin"
 } else {
     $edgeCandidates = @(
         "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -255,11 +304,21 @@ if ((Test-Path $electronExe) -and (Test-Path $mainCjs)) {
     )
     foreach ($ec in $edgeCandidates) {
         if (Test-Path $ec) {
-            $launchExe = $ec
-            $launchArgs = "--app=$kioskUrl --user-data-dir=`"$edgeKioskProfile`" --kiosk --no-first-run --no-default-browser-check --kiosk-printing --high-dpi-support=1 --force-device-scale-factor=1"
+            $directLaunchExe = $ec
+            $directLaunchArgs = "--app=$kioskUrl --user-data-dir=`"$edgeKioskProfile`" --kiosk --no-first-run --no-default-browser-check --kiosk-printing --high-dpi-support=1 --force-device-scale-factor=1"
             break
         }
     }
+}
+
+if ($useBootSyncLauncher) {
+    $launchExe = "wscript.exe"
+    $launchArgs = "//B //Nologo `"$syncVbs`""
+    $launchWorkDir = "C:\GolfOS\bin"
+} else {
+    $launchExe = $directLaunchExe
+    $launchArgs = $directLaunchArgs
+    $launchWorkDir = $directLaunchWorkDir
 }
 
 if ($launchExe) {
@@ -278,6 +337,9 @@ if ($launchExe) {
     }
 }
 
+# Skip redundant immediate boot sync right after SCP push
+Set-Content -Path (Join-Path $binDir ".skip_next_boot_sync") -Value (Get-Date).ToString("o") -Encoding ASCII -Force -ErrorAction SilentlyContinue
+
 $taskObj = Get-ScheduledTask -TaskName "LaunchGolfosKiosk" -ErrorAction SilentlyContinue
 if ($taskObj) {
     Start-ScheduledTask -TaskName "LaunchGolfosKiosk" -ErrorAction SilentlyContinue
@@ -285,9 +347,9 @@ if ($taskObj) {
     schtasks /run /tn "LaunchGolfosKiosk" 2>$null | Out-Null
 }
 
-# 6. Poll 8s for Scheduled Task launch; fallback to direct Start-Process ONLY in interactive desktop session (SessionId != 0)
+# 6. Poll 12s for Scheduled Task launch; fallback to direct Start-Process ONLY in interactive desktop session (SessionId != 0)
 $kioskProc = $null
-for ($i = 0; $i -lt 8; $i++) {
+for ($i = 0; $i -lt 12; $i++) {
     Start-Sleep -Seconds 1
     $kioskProc = Get-Process -Name electron, msedge -ErrorAction SilentlyContinue | Where-Object { $_.Responding }
     if ($kioskProc) { break }
@@ -300,8 +362,8 @@ try {
     $currentSessionId = 0
 }
 
-if ((-not $kioskProc) -and $launchExe -and ($currentSessionId -ne 0)) {
-    Start-Process -FilePath $launchExe -ArgumentList $launchArgs -WorkingDirectory $launchWorkDir -ErrorAction SilentlyContinue
+if ((-not $kioskProc) -and $directLaunchExe -and ($currentSessionId -ne 0)) {
+    Start-Process -FilePath $directLaunchExe -ArgumentList $directLaunchArgs -WorkingDirectory $directLaunchWorkDir -ErrorAction SilentlyContinue
     for ($i = 0; $i -lt 5; $i++) {
         Start-Sleep -Seconds 1
         $kioskProc = Get-Process -Name electron, msedge -ErrorAction SilentlyContinue | Where-Object { $_.Responding }
@@ -330,7 +392,7 @@ if ($kioskProc) {
         elapsed_sec = $elapsed
         device_type = "KIOSK"
         bridge_online = $bridgeOnline
-        message = "Kiosk process (electron/msedge) did not start within 9s."
+        message = "Kiosk process (electron/msedge) did not start within 12s."
         server_ip = $ServerIp
     } | ConvertTo-Json -Compress
     Write-Output $json

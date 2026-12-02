@@ -10,11 +10,19 @@ REM  - Launches Electron Native Shell if present, otherwise Edge/Chrome --kiosk 
 REM ============================================================================
 
 set "KIOSK_URL=http://127.0.0.1:8000/kiosk"
+set "EXPLICIT_SYNC_URL="
+set "SKIP_SYNC=0"
 if exist "C:\GolfOS\bin\kiosk_server_url.txt" (
     set /p SAVED_KIOSK_URL=<"C:\GolfOS\bin\kiosk_server_url.txt"
-    if not "!SAVED_KIOSK_URL!"=="" set "KIOSK_URL=!SAVED_KIOSK_URL!"
+    if not "!SAVED_KIOSK_URL!"=="" (
+        set "KIOSK_URL=!SAVED_KIOSK_URL!"
+        set "EXPLICIT_SYNC_URL=!SAVED_KIOSK_URL!"
+    )
 )
-if not "%KIOSK_APP_URL%"=="" set "KIOSK_URL=%KIOSK_APP_URL%"
+if not "%KIOSK_APP_URL%"=="" (
+    set "KIOSK_URL=%KIOSK_APP_URL%"
+    set "EXPLICIT_SYNC_URL=%KIOSK_APP_URL%"
+)
 set "DEV_URL=http://localhost:5179"
 set "PROFILE_DIR=C:\GolfOS\kiosk_profile"
 set "WINDOW_FLAG=--kiosk"
@@ -22,7 +30,11 @@ set "WINDOW_FLAG=--kiosk"
 for %%A in (%*) do (
     if /I "%%~A"=="--window" set "WINDOW_FLAG=--start-maximized"
     if /I "%%~A"=="--dev" set "KIOSK_URL=%DEV_URL%"
-    echo %%~A | findstr /I /B "http:// https://" >nul 2>&1 && set "KIOSK_URL=%%~A"
+    if /I "%%~A"=="--skip-sync" set "SKIP_SYNC=1"
+    echo %%~A | findstr /I /B "http:// https://" >nul 2>&1 && (
+        set "KIOSK_URL=%%~A"
+        set "EXPLICIT_SYNC_URL=%%~A"
+    )
 )
 
 REM 0. 이미 실행 중인 GOLFOS KIOSK 창이 있으면 새 창을 띄우지 않고 기존 창만 포커스
@@ -30,6 +42,17 @@ powershell -NoProfile -Command ^
   "$ws = New-Object -ComObject WScript.Shell; if ($ws.AppActivate('GOLFOS KIOSK')) { exit 0 } else { exit 1 }" >nul 2>&1
 if "!errorlevel!"=="0" (
     exit /b 0
+)
+
+REM 0-1. 리눅스 서버와 동기화 엔진이 존재하면 실행 직전 자동 Pull (오프라인/지연 시 2초 내 안전 스킵 · 실행 중 .bat 자기덮어쓰기 차단)
+if "!SKIP_SYNC!"=="0" (
+    if exist "C:\GolfOS\bin\sync_win_runtime.ps1" (
+        if not "!EXPLICIT_SYNC_URL!"=="" (
+            powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\GolfOS\bin\sync_win_runtime.ps1" -Role KIOSK -Mode Boot -SkipSelfBat -ServerUrl "!EXPLICIT_SYNC_URL!" -TimeoutSec 2 >nul 2>&1
+        ) else (
+            powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\GolfOS\bin\sync_win_runtime.ps1" -Role KIOSK -Mode Boot -SkipSelfBat -TimeoutSec 2 >nul 2>&1
+        )
+    )
 )
 
 if not exist "%PROFILE_DIR%" mkdir "%PROFILE_DIR%" >nul 2>&1
