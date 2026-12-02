@@ -351,6 +351,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
       }
       if (selectedBayNo !== null && !chainedInfo) {
         await api.releaseBay(selectedBayNo).catch(console.error);
+        setSelectedBayNo(null);
+        setSelectedBayNos([]);
       }
       setChainedInfo(null);
 
@@ -510,7 +512,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
     if (filterChip === 'LEFT') {
       return h === 'LEFT' || h === 'BOTH';
     }
-    if (filterChip === 'GDR') return String(b.simulator_type || '').toUpperCase() === 'GDR_PLUS';
+    if (filterChip === 'GDR') return String(b.simulator_type || '').trim().toUpperCase() === 'GDR_PLUS';
     if (filterChip === 'LESSON') return !!b.is_lesson_only;
     if (filterChip === 'AVAILABLE') {
       return isBayTrulyAvailableForKiosk(b) || selectedBayNo === b.bay_no || selectedBayNos.includes(b.bay_no);

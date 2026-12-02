@@ -369,6 +369,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       // 기존에 선택했던 타석이 있었다면 안전 해제 (만료/일시 장애 시에도 신규 타석 선점 진행 보장)
       if (selectedBayNo !== null) {
         await safeReleaseSelectedBay(selectedBayNo, (no) => api.releaseBay(no));
+        setSelectedBayNo(null);
       }
 
       isConfirmedRef.current = false;
