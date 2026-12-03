@@ -34,7 +34,7 @@
 - **`components/CheckinSelect.tsx`**: 당일 예약 조회 및 2-Track 체크인(Double-Check 대형 시간 티켓·Zero-Emoji 3D 체크인/재출력 분리)
 - **`components/PracticeSelect.tsx` & `TeeboxMap.tsx` & `TeeboxTileCard.tsx` & `utils/bayStatusGuard.ts`**: 층별 5열 타일(종료 `~HH:mm` KPI)·분기 `+1분` 입장 정렬, 동반/이동 바, 가용가드·선점거절 원문 표출
 - **`components/AssetSelectModal.tsx`**: 보유 이용권 선택 모달 (1.6:1 카드, 1장 미선택 시작·2단 시선 릴레이 CTA 비콘, `LESSON`·기소진권 차단, `evaluateAssetFloorMismatchReason`)
-- **`components/CompanionSetupModal.tsx` & `ChainedBookingModal.tsx`**: 동반자 다중 타석(최대 4석, `배정 타석 확인` Footer·3D 확정 CTA) 설정 및 연쇄 대기 예약
+- **`components/CompanionSetupModal.tsx` & `ChainedBookingModal.tsx`**: 동반자 다중 타석(최대 4석)·연쇄 대기 예약(알림 설정 매장 알림톡·문자 안내)
 - **`components/Par3Allocation.tsx`**: 파3 코스/티타임·코스·인원 Double-Check, 3D `[선점 및 결제]` CTA, 서브 TID·WAL/망취소/DLQ 연동
 - **`components/ProductShop.tsx`**: 일일·회원권 2열 통일 3D 카드(실시간 예상 이용시간 푸터·`restrictionChips`·일일권 사전 가드·모달 스크롤 보호)
 - **`components/LockerExtend.tsx`**: 보유 라카 기간 연장(`holdLockerExtension`·`연장 결제` 3D 필·만료예정일 계산) 및 Empty View

@@ -154,7 +154,7 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontWeight: 600, color: '#64748b' }}>자동 알림</span>
             <span style={{ fontWeight: 800, color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <CheckCircle size={15} /> 카카오 알림톡 발송
+              <CheckCircle size={15} /> 알림 설정 매장은 알림톡·문자 안내 발송
             </span>
           </div>
         </div>
