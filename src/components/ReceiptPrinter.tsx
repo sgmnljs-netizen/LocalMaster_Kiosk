@@ -2,9 +2,43 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Printer, CheckCircle, XCircle } from 'lucide-react';
 import { kioskHardwareBridge } from '../services/hardware/services/HardwareBridgeClient';
 import { printKioskBayAllocationSlip } from '../utils/kioskSlipPrinter';
-import { useKioskSettings, normalizeReceiptPrintMode } from '../stores/kioskSettings';
+import { useKioskSettings, normalizeReceiptPrintMode, type KioskReceiptPrintMode } from '../stores/kioskSettings';
 import { api } from '../services/api';
 import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
+
+export function resolvePar3RetryLabel(params: {
+  totalAmount: number;
+  receiptPrintMode: KioskReceiptPrintMode;
+  includeCardReceipt: boolean;
+  cardReceiptDone: boolean;
+}): string {
+  if (params.totalAmount > 0 && params.receiptPrintMode === 'AUTO') {
+    return '[영수증 재출력]';
+  }
+  if (
+    params.totalAmount > 0 &&
+    params.receiptPrintMode === 'ASK' &&
+    params.includeCardReceipt &&
+    !params.cardReceiptDone
+  ) {
+    return '[영수증 출력]';
+  }
+  return '[배정표 재출력]';
+}
+
+export function shouldShowPar3SlipRetryButton(params: {
+  autoPrintReceipt: boolean;
+  hasPrintError: boolean;
+  totalAmount: number;
+  receiptPrintMode: KioskReceiptPrintMode;
+  slipDone: boolean;
+}): boolean {
+  if (!params.autoPrintReceipt || !params.hasPrintError) return false;
+  return (
+    !(params.totalAmount > 0 && params.receiptPrintMode !== 'OFF') ||
+    (params.receiptPrintMode === 'ASK' && !params.slipDone)
+  );
+}
 
 export interface ReceiptData {
   branchNm: string;
@@ -166,10 +200,12 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
       finalOk = false;
     } finally {
       setHasPrintError(!finalOk);
-      const retryLabel =
-        receiptData.totalAmount > 0 && receiptPrintMode !== 'OFF'
-          ? '[영수증 재출력]'
-          : '[배정표 재출력]';
+      const retryLabel = resolvePar3RetryLabel({
+        totalAmount: receiptData.totalAmount,
+        receiptPrintMode,
+        includeCardReceipt,
+        cardReceiptDone: cardReceiptDoneRef.current,
+      });
       const targetDocLabel =
         includeCardReceipt && receiptData.totalAmount > 0 ? '영수증' : '라운딩 배정표';
       setPrintStatusMsg(
@@ -486,10 +522,13 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
             </button>
           )}
 
-          {autoPrintReceipt &&
-            hasPrintError &&
-            (!(receiptData.totalAmount > 0 && receiptPrintMode !== 'OFF') ||
-              (receiptPrintMode === 'ASK' && cardReceiptPrinted && !slipDoneRef.current)) && (
+          {shouldShowPar3SlipRetryButton({
+            autoPrintReceipt,
+            hasPrintError,
+            totalAmount: receiptData.totalAmount,
+            receiptPrintMode,
+            slipDone: slipDoneRef.current,
+          }) && (
             <button
               type="button"
               data-testid="par3-retry-slip-btn"

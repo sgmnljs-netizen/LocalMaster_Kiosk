@@ -1073,5 +1073,68 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       expect(freeText).toContain('무료 / 쿠폰 결제');
       expect(freeText).not.toContain('[ 신용카드 매출전표');
     });
+
+    it('TR-26: [W3][A-1/A-2] PurchaseCompleteModal onAllocateNow 단회·카운트다운 경합 가드 및 Par3 ASK 배정표 재출력 분기를 보장한다', async () => {
+      const { resolvePar3RetryLabel, shouldShowPar3SlipRetryButton } = await import(
+        '../../components/ReceiptPrinter'
+      );
+
+      // 1) Par3 ASK 유료 모드에서 초기 배정표 실패(cardReceiptPrinted=false, slipDone=false) 시 배정표 재출력 버튼 노출 및 안내 문구 일치
+      expect(
+        shouldShowPar3SlipRetryButton({
+          autoPrintReceipt: true,
+          hasPrintError: true,
+          totalAmount: 35000,
+          receiptPrintMode: 'ASK',
+          slipDone: false,
+        })
+      ).toBe(true);
+      expect(
+        resolvePar3RetryLabel({
+          totalAmount: 35000,
+          receiptPrintMode: 'ASK',
+          includeCardReceipt: false,
+          cardReceiptDone: false,
+        })
+      ).toBe('[배정표 재출력]');
+
+      // 2) Par3 ASK 모드에서 사용자가 [영수증 출력] 클릭 후 카드 영수증 출력 실패 시 안내 문구는 실제 버튼 문구 '[영수증 출력]'과 일치
+      expect(
+        resolvePar3RetryLabel({
+          totalAmount: 35000,
+          receiptPrintMode: 'ASK',
+          includeCardReceipt: true,
+          cardReceiptDone: false,
+        })
+      ).toBe('[영수증 출력]');
+
+      // 3) Par3 AUTO 유료 모드에서는 기존대로 '[영수증 재출력]' 유지 및 별도 배정표 재출력 중복 버튼 미노출
+      expect(
+        resolvePar3RetryLabel({
+          totalAmount: 35000,
+          receiptPrintMode: 'AUTO',
+          includeCardReceipt: true,
+          cardReceiptDone: false,
+        })
+      ).toBe('[영수증 재출력]');
+      expect(
+        shouldShowPar3SlipRetryButton({
+          autoPrintReceipt: true,
+          hasPrintError: true,
+          totalAmount: 35000,
+          receiptPrintMode: 'AUTO',
+          slipDone: false,
+        })
+      ).toBe(false);
+
+      // 4) PurchaseCompleteModal onAllocateNow가 hasClosedRef 공유 triggerAllocateOnce로 보호되어 카운트다운 종료·연타 경합 차단
+      const purchaseSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/PurchaseCompleteModal.tsx'),
+        'utf-8'
+      );
+      expect(purchaseSrc).toContain('const triggerAllocateOnce = useCallback(');
+      expect(purchaseSrc).toContain('onClick={triggerAllocateOnce}');
+      expect(purchaseSrc).not.toContain('onClick={onAllocateNow}');
+    });
   });
 });

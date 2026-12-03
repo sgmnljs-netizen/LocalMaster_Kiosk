@@ -84,6 +84,12 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
     onClose();
   }, [onClose]);
 
+  const triggerAllocateOnce = useCallback(() => {
+    if (hasClosedRef.current || !onAllocateNow) return;
+    hasClosedRef.current = true;
+    onAllocateNow();
+  }, [onAllocateNow]);
+
   // 오늘 날짜 및 유효기간 계산 (TimeMaster SSOT 적용 — 무기한 횟수권은 30일 강제 합성 금지)
   const ONE_DAY_MS = 86400000;
   const todayStr = TimeMaster.getKstYmd(new Date());
@@ -480,7 +486,8 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         {onAllocateNow && purchaseInfo.purchaseType === 'MEMBERSHIP' && (
           <button
             type="button"
-            onClick={onAllocateNow}
+            data-testid="purchase-allocate-now-btn"
+            onClick={triggerAllocateOnce}
             style={{
               width: '100%',
               height: '62px',
