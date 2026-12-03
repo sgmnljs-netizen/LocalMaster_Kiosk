@@ -19,7 +19,9 @@ describe('7순위: Kiosk Session Reset 3-Way Symmetry (handleLogout / handleLogo
       kioskAppSrc.indexOf('const handleLogoutRef =')
     );
     expect(logoutBlock).toContain('if (isCriticalPaymentLocked())');
-    expect(logoutBlock).toContain("resetKioskSessionState('INTRO');");
+    expect(logoutBlock).toContain(
+      "resetKioskSessionState(tapPolicy.introScreenMode === 'SKIP' ? 'MAIN_DASHBOARD' : 'INTRO');"
+    );
     expect(kioskAppSrc).toContain("const handleLogoutToHome = () => {\n    resetKioskSessionState('MAIN_DASHBOARD');\n  };");
     const goHomeBlock = kioskAppSrc.slice(
       kioskAppSrc.indexOf('const handleGoHome = () => {'),
@@ -36,6 +38,7 @@ describe('7순위: Kiosk Session Reset 3-Way Symmetry (handleLogout / handleLogo
     const resetBody = kioskAppSrc.slice(startIdx, endIdx);
 
     const requiredCleanups = [
+      'authSessionGenRef.current += 1;',
       'selectedBayNoRef.current = null;',
       'selectedBayNosRef.current = [];',
       'authReturnStepRef.current = null;',
@@ -57,6 +60,7 @@ describe('7순위: Kiosk Session Reset 3-Way Symmetry (handleLogout / handleLogo
       'setSelectedZoneIds([]);',
       'setIsAdminPinOpen(false);',
       'setIsSettingsOpen(false);',
+      'setShowDispenserFlow(false);',
       'setCustomMenuNotice(null);',
       'setErrorModal(prev => ({ ...prev, isVisible: false }));',
       'setHwFailAlert(null);',
@@ -64,6 +68,7 @@ describe('7순위: Kiosk Session Reset 3-Way Symmetry (handleLogout / handleLogo
       'setErrorMasterCard(null);',
       'setClosingPromptModal(null);',
       "setInitialAuthMode('SMART_TAG');",
+      'setForceInitialAuthMode(false);',
       'setStep(targetStep);',
     ];
 

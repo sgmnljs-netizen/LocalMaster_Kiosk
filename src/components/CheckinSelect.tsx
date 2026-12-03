@@ -34,6 +34,7 @@ interface CheckinSelectProps {
     hardwareSuccess?: boolean
   ) => void;
   onCancel: () => void;
+  onReauthenticate?: () => void;
 }
 
 export const CheckinSelect: React.FC<CheckinSelectProps> = ({
@@ -43,6 +44,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   lang = 'KO',
   onCheckinSuccess,
   onCancel,
+  onReauthenticate,
 }) => {
   const [reservations, setReservations] = useState<CheckinReservationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -209,28 +211,51 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={loadReservations}
-            style={{
-              height: '48px',
-              padding: '0 22px',
-              borderRadius: '999px',
-              background: '#f5f5f7',
-              border: '1px solid #d2d2d7',
-              color: '#1d1d1f',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '15px',
-              fontWeight: 800,
-              flexShrink: 0
-            }}
-          >
-            <RefreshCw size={16} className={loading ? 'spin' : ''} />
-            {lang === 'KO' ? '새로고침' : 'Refresh'}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+            {onReauthenticate && (
+              <button
+                type="button"
+                data-testid="checkin-reauthenticate-btn"
+                onClick={onReauthenticate}
+                style={{
+                  height: '48px',
+                  padding: '0 20px',
+                  borderRadius: '999px',
+                  background: '#ffffff',
+                  border: '1.5px solid #cbd5e1',
+                  color: '#334155',
+                  cursor: 'pointer',
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {lang === 'KO' ? '다른 회원으로 변경' : 'Switch Member'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={loadReservations}
+              style={{
+                height: '48px',
+                padding: '0 22px',
+                borderRadius: '999px',
+                background: '#f5f5f7',
+                border: '1px solid #d2d2d7',
+                color: '#1d1d1f',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '15px',
+                fontWeight: 800,
+                flexShrink: 0
+              }}
+            >
+              <RefreshCw size={16} className={loading ? 'spin' : ''} />
+              {lang === 'KO' ? '새로고침' : 'Refresh'}
+            </button>
+          </div>
         </div>
 
         {/* Main Content */}

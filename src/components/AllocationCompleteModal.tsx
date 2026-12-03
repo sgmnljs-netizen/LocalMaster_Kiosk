@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Check, Printer, ArrowRight, Clock } from 'lucide-react';
 import { kioskHardwareBridge } from '../services/hardware/services/HardwareBridgeClient';
 import { printKioskBayAllocationSlip, formatKioskHhMm } from '../utils/kioskSlipPrinter';
-import { useKioskSettings } from '../stores/kioskSettings';
+import { useKioskSettings, normalizeReceiptPrintMode } from '../stores/kioskSettings';
 import { TimeMaster, formatBayFloorLabel } from '../utils/timeMaster';
 import { api, type KioskStoreInfo } from '../services/api';
 import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
@@ -82,8 +82,13 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
   const { settings } = useKioskSettings();
   const storeName = settings.deviceName || '골포스 스마트 키오스크';
   const autoPrintReceipt = settings.autoPrintReceipt ?? true;
-  const [countdown, setCountdown] = useState(6);
+  const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
+  const isPaidAllocation = payAmount > 0;
+  const showAskReceiptButton = autoPrintReceipt && isPaidAllocation && receiptPrintMode === 'ASK';
+  const [countdown, setCountdown] = useState(() => (showAskReceiptButton ? 8 : 6));
   const [isPrinting, setIsPrinting] = useState<boolean>(autoPrintReceipt);
+  const [isPrintingCardReceipt, setIsPrintingCardReceipt] = useState<boolean>(false);
+  const [cardReceiptPrinted, setCardReceiptPrinted] = useState<boolean>(false);
   const [printStatus, setPrintStatus] = useState<string | null>(null);
   const [hasPrintError, setHasPrintError] = useState<boolean>(false);
   const [storeInfo, setStoreInfo] = useState<KioskStoreInfo | null>(null);
@@ -109,12 +114,21 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
     };
   }, []);
 
-  const handlePrint = useCallback(async () => {
+  const handlePrint = useCallback(async (printOpts?: { includeCardReceipt?: boolean; includeSlip?: boolean }) => {
     if (isPrintingRef.current) return;
     isPrintingRef.current = true;
     setIsPrinting(true);
     setHasPrintError(false);
-    setPrintStatus(lang === 'KO' ? '출력 중...' : 'Printing...');
+    const includeCardReceipt =
+      printOpts?.includeCardReceipt ?? (payAmount > 0 && receiptPrintMode === 'AUTO');
+    const includeSlip = printOpts?.includeSlip ?? true;
+    setPrintStatus(
+      lang === 'KO'
+        ? includeCardReceipt && !includeSlip
+          ? '영수증 출력 중...'
+          : '출력 중...'
+        : 'Printing...'
+    );
     try {
       const nowStr = TimeMaster.formatKstDateTime(new Date());
       const startStr = formatKioskHhMm(startTime) || nowStr.slice(11, 16);
@@ -137,14 +151,18 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         address: info?.address || '',
       };
 
-      // 이전 시도에서 두 항목 모두 성공했었다면 수동 전체 재출력으로 간주하고, 부분 실패 상태였다면 미완료 항목만 선별 재출력
-      const bothPreviouslySucceeded = (payAmount <= 0 || cardReceiptDoneRef.current) && slipDoneRef.current;
-      const shouldPrintCardReceipt = payAmount > 0 && (bothPreviouslySucceeded || !cardReceiptDoneRef.current);
-      const shouldPrintSlip = bothPreviouslySucceeded || !slipDoneRef.current;
+      // 이전 시도에서 요청 항목이 모두 성공했었다면 재출력으로 간주하고, 부분 실패 시 미완료 항목만 선별 출력
+      const targetCard = includeCardReceipt && payAmount > 0;
+      const targetSlip = includeSlip;
+      const allTargetsPreviouslyDone =
+        (!targetCard || cardReceiptDoneRef.current) && (!targetSlip || slipDoneRef.current);
+      const shouldPrintCardReceipt = targetCard && (allTargetsPreviouslyDone || !cardReceiptDoneRef.current);
+      const shouldPrintSlip = targetSlip && (allTargetsPreviouslyDone || !slipDoneRef.current);
 
-      let cardReceiptOk = payAmount <= 0 || cardReceiptDoneRef.current;
+      let cardReceiptOk = !targetCard || cardReceiptDoneRef.current;
       let failureDetail = '';
       if (shouldPrintCardReceipt) {
+        setIsPrintingCardReceipt(true);
         const cardRes = await kioskHardwareBridge.printReceipt({
           sale_id: resId || `ALLOC-${Date.now()}`,
           receipt_no: resId ? `RC-${resId.slice(-6)}` : `RC-${Date.now().toString().slice(-6)}`,
@@ -191,12 +209,15 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         });
         cardReceiptOk = Boolean(cardRes?.success);
         cardReceiptDoneRef.current = cardReceiptOk;
+        if (cardReceiptOk) {
+          setCardReceiptPrinted(true);
+        }
         if (!cardReceiptOk && cardRes?.message) {
           failureDetail = cardRes.message;
         }
       }
 
-      let slipOk = slipDoneRef.current;
+      let slipOk = !targetSlip || slipDoneRef.current;
       if (shouldPrintSlip) {
         const slipRes = await printKioskBayAllocationSlip({
           bayNo,
@@ -226,8 +247,14 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
       const finalOk = cardReceiptOk && slipOk;
       setHasPrintError(!finalOk);
       if (finalOk) {
-        setPrintStatus(lang === 'KO' ? '출력 완료' : 'Printed');
-        setCountdown((prev) => Math.max(prev, 6));
+        setPrintStatus(
+          lang === 'KO'
+            ? targetCard && !targetSlip
+              ? '영수증 출력 완료'
+              : '출력 완료'
+            : 'Printed'
+        );
+        setCountdown((prev) => Math.max(prev, showAskReceiptButton && !cardReceiptDoneRef.current ? 8 : 6));
       } else {
         setPrintStatus(
           failureDetail && failureDetail.includes('용지')
@@ -245,19 +272,23 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
       setCountdown(20);
     } finally {
       isPrintingRef.current = false;
+      setIsPrintingCardReceipt(false);
       setIsPrinting(false);
     }
-  }, [bayNo, oldBayNo, floor, durationMin, startTime, endTime, resId, memberName, memberNo, productName, actionLabel, remainInfo, payAmount, originalAmount, discountAmount, usedPoints, vatYn, cardIssuer, cardNoMasked, terminalId, authNo, installmentMonths, checkinMode, noticeMessage, lang, storeName, storeInfo, settings.terminalId]);
+  }, [bayNo, oldBayNo, floor, durationMin, startTime, endTime, resId, memberName, memberNo, productName, actionLabel, remainInfo, payAmount, originalAmount, discountAmount, usedPoints, vatYn, cardIssuer, cardNoMasked, terminalId, authNo, installmentMonths, checkinMode, noticeMessage, lang, storeName, storeInfo, settings.terminalId, receiptPrintMode, showAskReceiptButton]);
 
-  // 마운트 시 자동 인쇄 (단 1회 보장)
+  // 마운트 시 자동 인쇄 (배정표는 기본 자동 출력, 카드 영수증은 AUTO일 때만 자동 출력)
   useEffect(() => {
     if (autoPrintReceipt && !hasAutoPrintedRef.current) {
       hasAutoPrintedRef.current = true;
-      handlePrint();
+      void handlePrint({
+        includeCardReceipt: payAmount > 0 && receiptPrintMode === 'AUTO',
+        includeSlip: true,
+      });
     } else if (!autoPrintReceipt) {
       setIsPrinting(false);
     }
-  }, [autoPrintReceipt, handlePrint]);
+  }, [autoPrintReceipt, handlePrint, payAmount, receiptPrintMode]);
 
   // 6초 자동 카운트다운 (인쇄 진행 중이거나 상위 하드웨어 재가동 안내 배너 표출 중에는 대기)
   useEffect(() => {
@@ -417,11 +448,15 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
           >
             <Printer size={22} style={{ color: isPrinting ? '#0071e3' : isPrinterOffline ? '#dc2626' : '#059669' }} />
             <span>
-              {printStatus 
-                ? `${lang === 'KO' ? (payAmount > 0 ? '영수증·배정표 인쇄 상태' : '배정표 인쇄 상태') : 'Print Status'}: ${printStatus}` 
-                : (lang === 'KO'
-                    ? (payAmount > 0 ? '영수증 및 배정표가 자동 출력 중입니다.' : '타석 배정표가 자동 출력 중입니다.')
-                    : 'Printing confirmation ticket...')}
+              {showAskReceiptButton && !isPrinting && !isPrinterOffline && !cardReceiptPrinted
+                ? (lang === 'KO'
+                    ? '타석 배정표가 출력되었습니다 · 영수증 필요 시 아래 [영수증 출력] 터치'
+                    : 'Ticket printed · Tap [Print Receipt] below if needed')
+                : printStatus 
+                  ? `${lang === 'KO' ? (payAmount > 0 && (receiptPrintMode === 'AUTO' || cardReceiptPrinted) ? '영수증·배정표 인쇄 상태' : '배정표 인쇄 상태') : 'Print Status'}: ${printStatus}` 
+                  : (lang === 'KO'
+                      ? (payAmount > 0 && receiptPrintMode === 'AUTO' ? '영수증 및 배정표가 자동 출력 중입니다.' : '타석 배정표가 자동 출력 중입니다.')
+                      : 'Printing confirmation ticket...')}
             </span>
           </div>
         )}
@@ -582,8 +617,56 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
           </div>
         </div>
 
-        {/* 하단 대형 단일 확인 CTA 버튼 (96px 풀와이드 · 자동 출력되므로 중복 재출력 버튼 배제) */}
-        <div style={{ display: 'flex', width: '100%' }}>
+        {/* 하단 대형 CTA 영역 (유료 결제 + 영수증 선택 출력 ASK 시 [영수증 출력] + [확인] 2열 통합, 그 외 단일 풀와이드 확인 버튼) */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: showAskReceiptButton ? '1fr 1.35fr' : '1fr',
+            gap: '16px',
+            width: '100%',
+          }}
+        >
+          {showAskReceiptButton && (
+            <button
+              type="button"
+              data-testid="allocation-print-receipt-btn"
+              disabled={isPrinting || cardReceiptPrinted}
+              onClick={() => void handlePrint({ includeCardReceipt: true, includeSlip: !slipDoneRef.current })}
+              style={{
+                width: '100%',
+                height: '96px',
+                borderRadius: '999px',
+                background: cardReceiptPrinted ? '#ecfdf5' : '#ffffff',
+                color: cardReceiptPrinted ? '#047857' : '#0f172a',
+                border: cardReceiptPrinted ? '2px solid #6ee7b7' : '2px solid #cbd5e1',
+                fontSize: '27px',
+                fontWeight: 900,
+                letterSpacing: '-0.5px',
+                cursor: isPrinting || cardReceiptPrinted ? 'default' : 'pointer',
+                opacity: isPrinting ? 0.65 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px',
+                boxShadow: cardReceiptPrinted ? 'none' : '0 8px 20px rgba(15, 23, 42, 0.08)',
+                whiteSpace: 'nowrap',
+                transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+              }}
+            >
+              {cardReceiptPrinted ? (
+                <Check size={28} strokeWidth={3} style={{ color: '#059669' }} />
+              ) : (
+                <Printer size={28} strokeWidth={2.5} style={{ color: '#0f172a' }} />
+              )}
+              <span>
+                {isPrintingCardReceipt
+                  ? (lang === 'KO' ? '영수증 출력 중...' : 'Printing...')
+                  : cardReceiptPrinted
+                    ? (lang === 'KO' ? '영수증 출력 완료' : 'Receipt Printed')
+                    : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={triggerCloseOnce}

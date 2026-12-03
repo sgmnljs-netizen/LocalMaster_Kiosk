@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, User, X, Check, ArrowRight, Smartphone, QrCode, Delete, Hash } from 'lucide-react';
+import { Camera, User, X, Check, ArrowRight, Smartphone, QrCode, Delete, Hash, CreditCard } from 'lucide-react';
 import { api, isDemoEnvironment, Member, Bay } from '../services/api';
 import { useHardwareScanner } from '../services/hardware/hooks/useHardwareScanner';
 import {
@@ -10,6 +10,7 @@ import {
   isKioskMenuEnabled,
 } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
+import { schedulePhone8AutoSubmit } from '../utils/kioskFlowPolicy';
 
 export type AuthMode = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE';
 
@@ -138,11 +139,17 @@ export function confirmDetectedMemberOnce<T>(
 
 interface MemberAuthProps {
   initialAuthMode?: AuthMode;
+  forceInitialAuthMode?: boolean;
   faceTerminalEnabled?: boolean;
   enabledAuthModes?: AuthMode[];
   defaultAuthMode?: AuthMode;
   disallowQrScan?: boolean;
   isSubModal?: boolean;
+  /** true(기본 Fail-Closed): "OOO 회원님, 본인이 맞으신가요?" 2차 팝업 유지 / false: 다음 화면 직행 */
+  requireConfirmModal?: boolean;
+  /** true: 전화번호 뒷 8자리 입력 완료 시 디바운스 후 자동 조회 */
+  autoSubmitPhone8?: boolean;
+  autoSubmitPhoneDelayMs?: number;
   selectedBayNo?: number | null;
   selectedBayNos?: number[];
   selectedBay?: Bay | null;
@@ -155,16 +162,21 @@ interface MemberAuthProps {
   onAuthSuccess: (member: Member) => void;
   onCancel: () => void;
   onSignUpClick?: () => void;
+  onSwitchToDaily?: () => void;
   onAuthError?: (code: string, detail: string) => void;
 }
 
 export const MemberAuth: React.FC<MemberAuthProps> = ({ 
   initialAuthMode = 'SMART_TAG', 
+  forceInitialAuthMode = false,
   faceTerminalEnabled = true,
   enabledAuthModes,
   defaultAuthMode,
   disallowQrScan = false,
   isSubModal = false,
+  requireConfirmModal = true,
+  autoSubmitPhone8 = false,
+  autoSubmitPhoneDelayMs = 400,
   selectedBayNo,
   selectedBayNos,
   selectedBay,
@@ -177,6 +189,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   onAuthSuccess, 
   onCancel, 
   onSignUpClick,
+  onSwitchToDaily,
   onAuthError
 }) => {
   const { settings } = useKioskSettings();
@@ -201,7 +214,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     : resolveEffectiveAuthMode(
         initialAuthMode,
         defaultAuthMode ?? settings.defaultAuthMode,
-        activeAuthModes
+        activeAuthModes,
+        forceInitialAuthMode
       );
 
   const [rawAuthMode, setAuthMode] = useState<AuthMode>(effectiveInitialMode);
@@ -210,6 +224,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
 
   const [errorMsg, setErrorMsg] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [isAuthConfirmed, setIsAuthConfirmed] = useState(false);
   const [phoneDigits, setPhoneDigits] = useState('');
   
   // 1초 본인 확인 팝업용 회원 감지 상태 (3번 방어책)
@@ -226,6 +241,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const faceScanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const faceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const authTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoSubmittedPhoneRef = useRef<string | null>(null);
   const faceAbortControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef<boolean>(true);
   const authConfirmedRef = useRef<boolean>(false);
@@ -242,13 +259,63 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const lastDetectedBleTokenRef = useRef<string | null>(null);
   const onAuthErrorRef = useRef(onAuthError);
   onAuthErrorRef.current = onAuthError;
+  const onAuthSuccessRef = useRef(onAuthSuccess);
+  onAuthSuccessRef.current = onAuthSuccess;
+
+  // 단일 인증 완료 헬퍼 (4개 채널 경로 통합 · requireConfirmModal=false 시 2차 팝업 없이 즉시 직행 + BLE 10초 대칭 쿨다운)
+  const completeAuth = useCallback(
+    (resolved: Member, authType?: 'BLE' | 'NFC' | 'QR' | 'FACE') => {
+      if (!resolved.masked_name && resolved.member_name) {
+        resolved.masked_name = buildMaskedName(resolved.member_name);
+      }
+      if (authType === 'QR' && !resolved.auth_channel) {
+        resolved.auth_channel = 'QR';
+      }
+      if (authType !== 'BLE') {
+        lastDetectedBleTokenRef.current = null;
+      }
+
+      if (!requireConfirmModal) {
+        if (autoSubmitTimerRef.current) {
+          clearTimeout(autoSubmitTimerRef.current);
+          autoSubmitTimerRef.current = null;
+        }
+        if (faceAbortControllerRef.current) {
+          faceAbortControllerRef.current.abort();
+          faceAbortControllerRef.current = null;
+        }
+        const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
+        if (clearOpts) {
+          api.clearLocalBleCache(clearOpts);
+        }
+        detectedMemberRef.current = null;
+        setDetectedMember(null);
+        setFaceScanning(false);
+        const accepted = confirmDetectedMemberOnce(authConfirmedRef, resolved, (m) => {
+          setIsAuthConfirmed(true);
+          onAuthSuccessRef.current(m);
+        });
+        if (!accepted) return;
+        return;
+      }
+
+      detectedMemberRef.current = resolved;
+      setDetectedMember(resolved);
+    },
+    [requireConfirmModal]
+  );
 
   // [H-4] 인증 화면 언마운트(뒤로가기/홈/인증완료) 시 BLE 유래 활성 토큰이 남아 있으면 10초 재발화 억제
   useEffect(() => {
     isMountedRef.current = true;
     authConfirmedRef.current = false;
+    setIsAuthConfirmed(false);
     return () => {
       isMountedRef.current = false;
+      if (autoSubmitTimerRef.current) {
+        clearTimeout(autoSubmitTimerRef.current);
+        autoSubmitTimerRef.current = null;
+      }
       const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
       if (clearOpts) {
         api.clearLocalBleCache(clearOpts);
@@ -333,21 +400,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         setErrorMsg('동일한 번호를 사용하는 회원이 여러 명 있습니다. 프런트 데스크에 문의해 주세요.');
       } else if (rawMember) {
         const resolved = (Array.isArray(rawMember) ? rawMember[0] : rawMember) as Member;
-        if (!resolved.masked_name && resolved.member_name) {
-          resolved.masked_name = buildMaskedName(resolved.member_name);
-        }
-        if (authType === 'QR' && !resolved.auth_channel) {
-          resolved.auth_channel = 'QR';
-        }
-        if (authType !== 'BLE') {
-          lastDetectedBleTokenRef.current = null;
-        }
-        setDetectedMember(resolved);
+        completeAuth(resolved, authType);
       } else if (fallbackMember) {
-        if (authType !== 'BLE') {
-          lastDetectedBleTokenRef.current = null;
-        }
-        setDetectedMember(fallbackMember);
+        completeAuth(fallbackMember, authType);
       } else {
         lastDetectedBleTokenRef.current = null;
         setErrorMsg('등록되지 않은 모바일 회원이거나 스마트 체크인 신호를 찾을 수 없습니다.');
@@ -372,11 +427,12 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         setErrorMsg('');
       } else if (status === 409 || lookupErr?.duplicate || detail.includes('DUPLICATE') || detail.includes('중복') || detail.includes('여러 명')) {
         setPhoneDigits('');
+        lastAutoSubmittedPhoneRef.current = null;
         setErrorMsg(detail || '동일한 번호를 사용하는 회원이 여러 명 있습니다. 본인 계정을 선택해 주세요.');
       } else if (status === 400) {
         setErrorMsg(detail || '유효하지 않은 인증 정보입니다.');
       } else if (fallbackMember) {
-        setDetectedMember(fallbackMember);
+        completeAuth(fallbackMember, authType);
       } else {
         setErrorMsg('스마트 인증 처리 중 서버 통신 에러가 발생했습니다.');
       }
@@ -384,7 +440,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       isSearchingRef.current = false;
       setIsSearching(false);
     }
-  }, []);
+  }, [completeAuth]);
 
   const isSmartTagEnabled = activeAuthModes.includes('SMART_TAG');
   const isQrScanEnabled = !disallowQrScan && activeAuthModes.includes('QR_SCAN');
@@ -431,7 +487,13 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       console.log('[MemberAuth] Hardware QR/Barcode scanned:', scanned);
       handleSmartTagDetected(scanned, undefined, undefined, 'QR');
     },
-    enabled: isQrScanEnabled && !isSearching && !detectedMember && !faceMatchResult && duplicateCandidates.length === 0,
+    enabled:
+      isQrScanEnabled &&
+      !isSearching &&
+      !isAuthConfirmed &&
+      !detectedMember &&
+      !faceMatchResult &&
+      duplicateCandidates.length === 0,
   });
 
   // 📡 로컬 하드웨어 브릿지(:18080/api/v1/ble/poll) WinRT BLE 근접 태그 실시간 감지 폴링
@@ -440,6 +502,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       !isDemoEnvironment() &&
       isSmartTagEnabled &&
       !isSearching &&
+      !isAuthConfirmed &&
       !detectedMember &&
       !faceMatchResult &&
       duplicateCandidates.length === 0;
@@ -497,6 +560,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   }, [
     isSmartTagEnabled,
     isSearching,
+    isAuthConfirmed,
     detectedMember,
     faceMatchResult,
     duplicateCandidates.length,
@@ -515,8 +579,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const effectiveSuffix8 = extractPhoneSuffix8(phoneDigits);
   const isPhoneReadyToSubmit = effectiveSuffix8.length === 8;
 
-  // 전화번호 키패드 입력 제어 핸들러
+  // 전화번호 키패드 입력 제어 핸들러 (번호 수정 시에만 자동조회 시도 이력 초기화 -> 중복후보 [닫기]/거절 [아니오] 무한 루프 원천 차단)
   const handleKeypadDigit = (digit: string) => {
+    if (isAuthConfirmed) return;
+    lastAutoSubmittedPhoneRef.current = null;
     setPhoneDigits((prev) => {
       const currSuffix = extractPhoneSuffix8(prev);
       if (currSuffix.length >= 8) return currSuffix;
@@ -531,22 +597,82 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   };
 
   const handleKeypadClear = () => {
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+    lastAutoSubmittedPhoneRef.current = null;
     setPhoneDigits('');
     setErrorMsg('');
   };
 
   const handleKeypadBackspace = () => {
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+    lastAutoSubmittedPhoneRef.current = null;
     setPhoneDigits((prev) => extractPhoneSuffix8(prev).slice(0, -1));
     setErrorMsg('');
   };
 
   const handleKeypadSubmit = async () => {
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
     if (effectiveSuffix8.length < 8) {
       setErrorMsg('휴대폰 번호 뒷 8자리(010 제외)를 모두 입력해 주세요.');
       return;
     }
+    lastAutoSubmittedPhoneRef.current = effectiveSuffix8;
     await handleSmartTagDetected(`010${effectiveSuffix8}`);
   };
+
+  // ⚡ 전화번호 뒷 8자리 입력 완료 시 디바운스(기본 400ms) 후 자동 조회 (중복후보 닫기·거절·수동 클릭 경합 원천 차단)
+  useEffect(() => {
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+    const scheduled = schedulePhone8AutoSubmit({
+      enabled: autoSubmitPhone8,
+      delayMs: autoSubmitPhoneDelayMs,
+      authMode,
+      suffix8: effectiveSuffix8,
+      isSearching,
+      isAuthConfirmed: isAuthConfirmed || authConfirmedRef.current,
+      hasDetectedMember: detectedMember !== null,
+      duplicateCandidatesCount: duplicateCandidates.length,
+      lastSubmittedRef: lastAutoSubmittedPhoneRef,
+      canStillSubmit: () =>
+        isMountedRef.current &&
+        !authConfirmedRef.current &&
+        !isSearchingRef.current &&
+        detectedMemberRef.current === null &&
+        duplicateCandidatesCountRef.current === 0,
+      onSubmit: (fullPhone) => {
+        autoSubmitTimerRef.current = null;
+        void handleSmartTagDetected(fullPhone);
+      },
+    });
+    autoSubmitTimerRef.current = scheduled.timerId;
+
+    return () => {
+      scheduled.cancel();
+      autoSubmitTimerRef.current = null;
+    };
+  }, [
+    autoSubmitPhone8,
+    autoSubmitPhoneDelayMs,
+    authMode,
+    effectiveSuffix8,
+    isSearching,
+    isAuthConfirmed,
+    detectedMember,
+    duplicateCandidates.length,
+    handleSmartTagDetected,
+  ]);
 
   const formatHpDisplay = (raw: string) => {
     const suffix = extractPhoneSuffix8(raw);
@@ -609,15 +735,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       }
 
       if (member) {
-        if (!member.masked_name && member.member_name) {
-          member.masked_name = buildMaskedName(member.member_name);
-        }
-        // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 안면 인식 완료 시 700ms 중간 대기 배너를 생략하고 2차 본인 확인 모달(detectedMember)을 즉각 팝업
-        lastDetectedBleTokenRef.current = null;
+        // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 안면 인식 완료 시 700ms 중간 대기 배너를 생략하고 단일 completeAuth로 즉시 처리
         setFaceMatchResult(null);
         setFaceScanning(false);
-        detectedMemberRef.current = member;
-        setDetectedMember(member);
+        completeAuth(member, 'FACE');
       } else {
         setErrorMsg('등록된 안면 정보가 없습니다. 다른 인증 수단(전화번호·스마트태그 등)을 이용해 주세요.');
         setFaceScanning(false);
@@ -640,7 +761,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         }
       }
     }
-  }, []);
+  }, [completeAuth]);
 
   // 🛡️ 컴포넌트 언마운트 시 또는 authMode 전환 시 타이머 전면 클린업
   useEffect(() => {
@@ -704,6 +825,25 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     now,
   });
 
+  const handleSwitchToDailyClick = () => {
+    if (!onSwitchToDaily || authConfirmedRef.current || isAuthConfirmed) return;
+    authConfirmedRef.current = true;
+    setIsAuthConfirmed(true);
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+    if (faceAbortControllerRef.current) {
+      faceAbortControllerRef.current.abort();
+      faceAbortControllerRef.current = null;
+    }
+    const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
+    if (clearOpts) {
+      api.clearLocalBleCache(clearOpts);
+    }
+    onSwitchToDaily();
+  };
+
   return (
     <div
       style={{
@@ -713,7 +853,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: isSubModal ? 'flex-start' : 'flex-start',
-        paddingTop: isSubModal ? '20px' : (authAllocationPreview.hasTargetBay ? '96px' : '160px'),
+        paddingTop: isSubModal
+          ? '20px'
+          : (authAllocationPreview.hasTargetBay ? (onSwitchToDaily ? '64px' : '96px') : '160px'),
         paddingBottom: 0,
         boxSizing: 'border-box',
       }}
@@ -784,6 +926,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         </div>
         <button 
           onClick={onCancel}
+          disabled={isAuthConfirmed}
           className="keypad-num-btn"
           style={{
             height: '52px',
@@ -892,6 +1035,42 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {/* 💳 [비회원 일일권 즉시 전환 배너] 분기 모달 생략 모드에서 선점 락을 유지한 채 일일권 결제로 1-Tap 직행 */}
+      {authAllocationPreview.hasTargetBay && onSwitchToDaily && (
+        <button
+          type="button"
+          data-testid="member-auth-switch-daily-btn"
+          disabled={isAuthConfirmed}
+          onClick={handleSwitchToDailyClick}
+          className="decision-tactile-btn decision-btn-blue kiosk-action-tactile-btn"
+          style={{
+            width: '100%',
+            height: '76px',
+            borderRadius: '22px',
+            padding: '0 28px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            cursor: isAuthConfirmed ? 'not-allowed' : 'pointer',
+            boxSizing: 'border-box',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px', position: 'relative', zIndex: 2 }}>
+            <CreditCard size={26} strokeWidth={2.6} />
+            <span style={{ fontSize: '23px', fontWeight: 900, letterSpacing: '-0.5px' }}>
+              {authAllocationPreview.isWaitlist
+                ? '비회원 · 일일권 대기 결제'
+                : '비회원 · 일일권 바로 결제'}
+            </span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', position: 'relative', zIndex: 2, fontSize: '18px', fontWeight: 800, opacity: 0.94 }}>
+            <span>회원 인증 없이 카드 결제</span>
+            <ArrowRight size={22} strokeWidth={3} className="decision-btn-arrow" />
+          </span>
+        </button>
       )}
 
       {/* 인증 모드 전환 탭 (스페이스 블랙 솔리드 활성 탭 + 에메랄드 아이콘 포인트) */}

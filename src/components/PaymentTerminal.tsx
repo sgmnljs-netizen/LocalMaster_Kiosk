@@ -13,6 +13,7 @@ import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
 
 
 import { TimeMaster } from '../utils/timeMaster';
+import { runGuardedPaymentPreflightAndRoute } from '../utils/kioskFlowPolicy';
 import {
   PaymentOutboxManager,
   subscribePaymentRetryStatus,
@@ -92,6 +93,7 @@ interface PaymentTerminalProps {
   proId?: string | null;
   onVanBusyChange?: (busy: boolean) => void;
   onRequestMemberAuth?: () => void;
+  onReauthenticate?: () => void;
   onPaymentSuccess: (payResult?: { 
     apprNo: string; 
     tradeDate: string; 
@@ -137,6 +139,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   proId = null,
   onVanBusyChange,
   onRequestMemberAuth,
+  onReauthenticate,
   onPaymentSuccess,
   onCancel
 }) => {
@@ -161,7 +164,17 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const isPayRequested = useRef(false);
   const isSilentCancelRef = useRef(false);
   const hasCompletedRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const execGenRef = useRef(0);
   const lastPayResultRef = useRef<PaymentSuccessPayload>(undefined);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      execGenRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     return subscribePaymentRetryStatus((st) => setWebhookRetryStatus(st));
@@ -474,6 +487,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const handleExecutePayment = useCallback(async (actualPayAmt: number, ptsUsed: number, instMonths: number = 0) => {
     if (isPayRequested.current) return;
     isPayRequested.current = true;
+    const currentExecGen = ++execGenRef.current;
 
     const totalDiscount = gradeDiscountAmt + couponDiscountAmt;
     const effectiveInst = actualPayAmt >= MIN_INSTALLMENT_AMOUNT ? instMonths : 0;
@@ -504,70 +518,54 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     setPayStep('INSERT_CARD');
     setErrorMsg('');
 
-    // 🛡️ [Layer 1: Pre-Flight Gate]
-    // 유료 카드 결제 시 VAN 단말기를 깨우기 직전 백엔드 생존 여부를 사전 검증합니다.
-    // 서버가 완전히 죽어있는 상태에서 카드를 먼저 긁게 하여 사후 망취소/DLQ가 발생하는 사고를 사전 차단합니다.
-    if (typeof api.verifyBackendReadyForPayment === 'function') {
-      try {
-        const preflight = await api.verifyBackendReadyForPayment();
-        if (preflight && preflight.ready === false) {
-          setErrorMsg(
-            preflight.message ||
-              '현재 매장 서버와 통신이 원활하지 않아 결제를 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.'
-          );
-          setPayStep('INSERT_CARD');
-          isPayRequested.current = false;
-          return;
-        }
-      } catch {
-        // Pre-flight check exception ignored if non-fatal
-      }
-    }
-
-    // 🏛️ 서브 가맹점 / 소속 프로 TID 라우팅 검증 (Fail-Fast)
+    // 🛡️ [Layer 1: Pre-Flight Gate & Sub-Merchant TID Routing — 세대 토큰 좀비 방어]
     const unitUpper = String(businessUnitType || 'MAIN').toUpperCase();
     const isSubMerchant =
       ['PRO', 'SUB', 'LESSON', 'FNB'].includes(unitUpper) ||
       (Boolean(businessMerchantId) && businessMerchantId !== 'MAIN') ||
       Boolean(proId);
     let effectiveTerminalId = activeTerminalId || settings.terminalId;
-    if (typeof api.resolveTerminalRoute === 'function') {
-      try {
-        const route = await api.resolveTerminalRoute(
-          settings.deviceId,
-          businessMerchantId || 'MAIN',
-          businessUnitType || 'MAIN',
-          proId || null
-        );
-        if (!route || route.error || route.status === 422 || (isSubMerchant && !route.terminal_id)) {
-          setErrorMsg(route?.message || '소속 프로/서브 가맹점 전용 단말기(TID) 라우팅 정보가 설정되지 않았습니다.');
-          setPayStep('INSERT_CARD');
-          isPayRequested.current = false;
-          return;
-        }
-        if (route.terminal_id) {
-          effectiveTerminalId = route.terminal_id;
-          setActiveTerminalId(route.terminal_id);
-          const routeProviderRaw = String(route.van_provider || settings.providerType || 'KCP');
-          kioskVanClient.setConfig({
-            provider: normalizeVanProvider(routeProviderRaw),
-            providerType: String(route.van_provider || settings.providerType || ''),
-            vcatPort: Number(route.vcat_port || settings.vcatPort) || 9099,
-            terminalId: route.terminal_id,
-          });
-        }
-      } catch (routeErr: unknown) {
-        const errObj = routeErr as { message?: string; response?: { data?: { detail?: string } } } | null;
-        setErrorMsg(errObj?.response?.data?.detail || errObj?.message || '가맹점 단말기(TID) 라우팅 검증에 실패하여 결제가 차단되었습니다.');
-        setPayStep('INSERT_CARD');
-        isPayRequested.current = false;
-        return;
-      }
-    } else if (isSubMerchant) {
-      setErrorMsg('소속 프로/서브 가맹점 전용 단말기(TID) 라우팅을 확인할 수 없어 결제가 차단되었습니다.');
+
+    const preflightOutcome = await runGuardedPaymentPreflightAndRoute({
+      isCurrent: () => isMountedRef.current && execGenRef.current === currentExecGen,
+      isSubMerchant,
+      verifyBackendReady:
+        typeof api.verifyBackendReadyForPayment === 'function'
+          ? () => api.verifyBackendReadyForPayment()
+          : undefined,
+      resolveTerminalRoute:
+        typeof api.resolveTerminalRoute === 'function'
+          ? () =>
+              api.resolveTerminalRoute(
+                settings.deviceId,
+                businessMerchantId || 'MAIN',
+                businessUnitType || 'MAIN',
+                proId || null
+              )
+          : undefined,
+    });
+
+    if (preflightOutcome.status === 'STALE') {
+      // Why: 취소/재시도 핸들러가 이미 직전 세대의 isPayRequested 락을 해제했으므로,
+      // 구세대 코루틴이 isPayRequested.current = false를 덮어쓰면 신세대 VAN 결제의 중복 방지 뮤텍스가 파괴된다.
+      return;
+    }
+    if (preflightOutcome.status === 'BLOCKED') {
+      setErrorMsg(preflightOutcome.errorMessage);
       setPayStep('INSERT_CARD');
       isPayRequested.current = false;
       return;
+    }
+    if (preflightOutcome.route?.terminal_id) {
+      effectiveTerminalId = preflightOutcome.route.terminal_id;
+      setActiveTerminalId(preflightOutcome.route.terminal_id);
+      const routeProviderRaw = String(preflightOutcome.route.van_provider || settings.providerType || 'KCP');
+      kioskVanClient.setConfig({
+        provider: normalizeVanProvider(routeProviderRaw),
+        providerType: String(preflightOutcome.route.van_provider || settings.providerType || ''),
+        vcatPort: Number(preflightOutcome.route.vcat_port || settings.vcatPort) || 9099,
+        terminalId: preflightOutcome.route.terminal_id,
+      });
     }
 
     const isTaxFree = String(vatYn || 'Y').toUpperCase() === 'N';
@@ -737,6 +735,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   };
 
   const handleBackToOptions = () => {
+    execGenRef.current += 1;
     if (isPayRequested.current) {
       isSilentCancelRef.current = true;
       cancelPayment();
@@ -747,10 +746,13 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   };
 
   const handleUserCancel = () => {
+    execGenRef.current += 1;
     isSilentCancelRef.current = true;
     cancelPayment();
     onCancel();
   };
+
+  const isCompactGuestSmallPayment = !memberNo && !canSelectInstallment && finalCardAmt > 0;
 
   const hasBayTarget =
     (assignedBayNos && assignedBayNos.length > 0) ||
@@ -1171,7 +1173,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   <button
                     type="button"
                     data-testid="payment-member-auth-btn"
+                    disabled={isProcessing}
                     onClick={() => {
+                      execGenRef.current += 1;
                       if (isPayRequested.current) {
                         isSilentCancelRef.current = true;
                         cancelPayment();
@@ -1188,7 +1192,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       color: '#ffffff',
                       fontSize: '18px',
                       fontWeight: 800,
-                      cursor: 'pointer',
+                      cursor: isProcessing ? 'not-allowed' : 'pointer',
+                      opacity: isProcessing ? 0.5 : 1,
                       display: 'flex',
                       alignItems: 'center',
                       gap: '10px',
@@ -1225,6 +1230,37 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     >
                       인증 완료
                     </span>
+                    {onReauthenticate && (
+                      <button
+                        type="button"
+                        data-testid="payment-reauthenticate-btn"
+                        disabled={isProcessing}
+                        onClick={() => {
+                          execGenRef.current += 1;
+                          if (isPayRequested.current) {
+                            isSilentCancelRef.current = true;
+                            cancelPayment();
+                            isPayRequested.current = false;
+                          }
+                          onReauthenticate();
+                        }}
+                        style={{
+                          height: '36px',
+                          padding: '0 14px',
+                          borderRadius: '999px',
+                          background: '#ffffff',
+                          border: '1.5px solid #cbd5e1',
+                          color: '#334155',
+                          fontSize: '14px',
+                          fontWeight: 800,
+                          cursor: isProcessing ? 'not-allowed' : 'pointer',
+                          opacity: isProcessing ? 0.5 : 1,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        회원 변경
+                      </button>
+                    )}
                   </div>
                   {discountRate > 0 && (
                     <span style={{ fontSize: '16px', fontWeight: 800, color: '#047857' }}>
@@ -1324,23 +1360,30 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             )}
           </div>
 
-          {/* 쿠폰 & 할부 2열 그리드 */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+          {/* 쿠폰 & 할부 그리드 (비회원 5만원 미만 Express: 비활성 할부 패널 생략하고 쿠폰 1열 + 일시불 캡슐로 시선 집중) */}
+          <div
+            data-testid={isCompactGuestSmallPayment ? 'payment-express-compact-grid' : 'payment-full-options-grid'}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: isCompactGuestSmallPayment ? '1fr' : '1fr 1fr',
+              gap: '20px',
+            }}
+          >
             {/* 할인 쿠폰 */}
             <div
               style={{
                 background: '#f5f5f7',
                 borderRadius: '24px',
                 border: '1px solid #e5e5ea',
-                padding: '22px 24px',
+                padding: isCompactGuestSmallPayment ? '18px 22px' : '22px 24px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                gap: '14px',
+                gap: '12px',
                 boxSizing: 'border-box'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
                 <div style={{ fontSize: '20px', fontWeight: 800, color: '#1d1d1f', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Ticket size={22} color="#1d1d1f" />
                   <span>할인 쿠폰</span>
@@ -1361,9 +1404,26 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     {isLoadingMemberCoupons ? '쿠폰 조회 중...' : `보유 쿠폰 ${memberCoupons.length}장`}
                   </span>
                 ) : (
-                  <span style={{ fontSize: '14px', color: '#86868b', fontWeight: 600 }}>
-                    바코드 스캔 / 입력
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {isCompactGuestSmallPayment && (
+                      <span
+                        style={{
+                          fontSize: '13.5px',
+                          fontWeight: 800,
+                          color: '#334155',
+                          background: '#ffffff',
+                          border: '1px solid #cbd5e1',
+                          padding: '4px 12px',
+                          borderRadius: '999px',
+                        }}
+                      >
+                        일시불 결제
+                      </span>
+                    )}
+                    <span style={{ fontSize: '14px', color: '#86868b', fontWeight: 600 }}>
+                      바코드 스캔 / 입력
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -1589,7 +1649,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               )}
             </div>
 
-            {/* 신용카드 할부 */}
+            {/* 신용카드 할부 (비회원 5만원 미만 Express 뷰에서는 1줄 캡슐로 축약 완료) */}
+            {!isCompactGuestSmallPayment && (
             <div
               data-testid={canSelectInstallment ? 'installment-selector-panel' : undefined}
               style={{
@@ -1664,6 +1725,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 </div>
               )}
             </div>
+            )}
           </div>
 
           {/* 정산 내역 및 최종 결제 독 */}

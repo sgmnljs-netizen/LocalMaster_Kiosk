@@ -34,6 +34,7 @@ interface TeeboxMapProps {
   onBaySelected: (bayNo: number, sourceBayNo?: number) => void;
   onCancel: () => void;
   onGoPractice?: () => void;
+  onReauthenticate?: () => void;
   bays: Bay[];
   onRefreshBays: () => void;
   selectedZoneIds?: (string | number)[];
@@ -82,6 +83,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
   onBaySelected,
   onCancel,
   onGoPractice,
+  onReauthenticate,
   bays,
   onRefreshBays,
   selectedZoneIds = []
@@ -515,9 +517,32 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               {isMoveMode ? (lang === 'KO' ? '타석 이동' : 'Move Teebox') : (lang === 'KO' ? '이용하실 타석 선택' : 'Select Practice Teebox')}
             </h2>
             {memberName && (
-              <p style={{ fontSize: '21px', color: '#4b5563', margin: '4px 0 0 0', fontWeight: 600 }}>
-                <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName}</strong> {isMoveMode ? (lang === 'KO' ? '님의 이용 중인 타석' : '— Active Teebox') : '님'}
-              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
+                <p style={{ fontSize: '21px', color: '#4b5563', margin: 0, fontWeight: 600 }}>
+                  <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName}</strong> {isMoveMode ? (lang === 'KO' ? '님의 이용 중인 타석' : '— Active Teebox') : '님'}
+                </p>
+                {onReauthenticate && (
+                  <button
+                    type="button"
+                    data-testid="teebox-map-reauthenticate-btn"
+                    onClick={onReauthenticate}
+                    style={{
+                      height: '38px',
+                      padding: '0 14px',
+                      borderRadius: '999px',
+                      background: '#f8fafc',
+                      border: '1.5px solid #cbd5e1',
+                      color: '#334155',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {lang === 'KO' ? '다른 회원으로 변경' : 'Switch Member'}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>

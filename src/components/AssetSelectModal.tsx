@@ -75,6 +75,7 @@ export interface AssetSelectModalProps {
   onCancel: () => void;
   onSwitchToDaily: () => void;
   onChangeBay: () => void;
+  onReauthenticate?: () => void;
 }
 
 export function evaluateAssetFloorMismatchReason(
@@ -123,7 +124,7 @@ export function isZoneCompatibleWithAllowedCategories(
  */
 export function filterValidAssignableAssets(
   authMember: Pick<Member, 'assets' | 'auth_channel'> | null | undefined,
-  currentBayObj?: Pick<Bay, 'zone_code' | 'floor_no' | 'floor'> | null,
+  currentBayObj?: Partial<Pick<Bay, 'zone_code' | 'floor_no' | 'floor'>> | null,
   options?: { qrCouponOnlyMode?: boolean; todayDigits?: string }
 ): MemberAsset[] {
   if (!authMember || !Array.isArray(authMember.assets)) return [];
@@ -153,17 +154,56 @@ export function filterValidAssignableAssets(
 }
 
 /**
- * [SSOT] 보유 이용권 진입 초기 선택값 규칙 (2-Step 시선 릴레이 통일)
- * - 유효 이용권이 1건이어도 자동 선택하지 않고 항상 null(미선택)로 시작하여,
- *   1단계(유리 광택 1.6:1 카드 터치 유도) -> 2단계(하단 108px 배정 확정 버튼 헤일로·광택 점등) 2단 시선 릴레이가 일관되게 동작하도록 한다.
- *   (※ 단, 회원권 신규 구매 직후 [바로 타석 배정] 진입 시에는 KioskApp이 명시적 purchasedItemNum을 선지정함)
+ * [SSOT] 보유 이용권 진입 초기 선택값 규칙 (안 A 단일 이용권 1-Tap 확정 + 단축/0분 안전 차단)
+ * - 유효 이용권이 정확히 1건이고, 타석 가용시간이 0분 이하이거나 다음 예약/영업 마감으로 단축되지 않을 때만 자동 선선택한다.
+ * - 다수 보유(2건 이상)·0건·단축 배정·배리어프리 모드(autoSelectSingleAsset=false)는 null(미선택)로 시작해 의도적 확인을 유도한다.
  */
 export function resolveDefaultSelectedAssetId(
-  _authMember: Pick<Member, 'assets' | 'auth_channel'> | null | undefined,
-  _currentBayObj?: Pick<Bay, 'zone_code' | 'floor_no' | 'floor'> | null,
-  _options?: { qrCouponOnlyMode?: boolean; todayDigits?: string }
+  authMember: Pick<Member, 'assets' | 'auth_channel'> | null | undefined,
+  currentBayObj?: Partial<Bay> | null,
+  options?: {
+    qrCouponOnlyMode?: boolean;
+    todayDigits?: string;
+    autoSelectSingleAsset?: boolean;
+    prepareMin?: number;
+    storeCloseTime?: string | null;
+    storeOpenTime?: string | null;
+    isStore24h?: boolean;
+    now?: Date;
+  }
 ): number | null {
-  return null;
+  if (options?.autoSelectSingleAsset === false) return null;
+  const validAssets = filterValidAssignableAssets(authMember, currentBayObj, options);
+  if (validAssets.length !== 1) return null;
+
+  const onlyAsset = validAssets[0];
+  const rawIdStr = String(onlyAsset.member_item_id ?? '').trim();
+  if (!/^\d+$/.test(rawIdStr)) return null;
+  const parsedId = Number(rawIdStr);
+  if (!Number.isSafeInteger(parsedId) || parsedId <= 0) return null;
+
+  const bayMaxMin = currentBayObj?.max_assignable_min;
+  if (typeof bayMaxMin === 'number' && Number.isFinite(bayMaxMin)) {
+    if (bayMaxMin <= 0) return null;
+    const assetDurationMin = onlyAsset.duration_min ?? DEFAULT_SESSION_MIN;
+    if (assetDurationMin > bayMaxMin) return null;
+  }
+
+  if (currentBayObj && (options?.storeCloseTime || options?.isStore24h !== undefined)) {
+    const assetDurationMin = onlyAsset.duration_min ?? DEFAULT_SESSION_MIN;
+    const preview = TimeMaster.buildBayAllocationPreview({
+      bay: currentBayObj as Bay,
+      durationMin: assetDurationMin,
+      prepareMin: options?.prepareMin,
+      storeCloseTime: options?.storeCloseTime,
+      storeOpenTime: options?.storeOpenTime,
+      isStore24h: options?.isStore24h,
+      now: options?.now,
+    });
+    if (preview.isTruncated) return null;
+  }
+
+  return parsedId;
 }
 
 export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
@@ -181,7 +221,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
   onConfirm,
   onCancel,
   onSwitchToDaily,
-  onChangeBay
+  onChangeBay,
+  onReauthenticate
 }) => {
   const { settings } = useKioskSettings();
   const isQrCouponOnly = authMember.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false;
@@ -327,6 +368,27 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               <span style={{ fontSize: '26px', fontWeight: 900, color: '#1d1d1f' }}>
                 {authMember.member_name} 님
               </span>
+              {onReauthenticate && (
+                <button
+                  type="button"
+                  data-testid="asset-reauthenticate-btn"
+                  onClick={onReauthenticate}
+                  style={{
+                    height: '40px',
+                    padding: '0 16px',
+                    borderRadius: '999px',
+                    background: '#f8fafc',
+                    border: '1.5px solid #cbd5e1',
+                    color: '#334155',
+                    fontSize: '15px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {lang === 'KO' ? '다른 회원으로 변경' : 'Switch Member'}
+                </button>
+              )}
               {selectedBayNo !== null && (
                 <>
                   <span style={{ fontSize: '24px', color: '#d1d5db', fontWeight: 700 }}>·</span>

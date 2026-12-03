@@ -5,6 +5,9 @@ import {
   KioskSettings,
   KioskAuthModeKey,
   KioskTopDashboardMode,
+  KioskIntroScreenMode,
+  KioskReceiptPrintMode,
+  normalizeReceiptPrintMode,
   KioskAuthMethodsConfig,
   KioskMenuVisibilityMap,
   DEFAULT_AUTH_METHODS,
@@ -110,6 +113,18 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const [formQrCouponOnlyMode, setFormQrCouponOnlyMode] = useState<boolean>(
     settings.qrCouponOnlyMode !== false
   );
+  const [formIntroScreenMode, setFormIntroScreenMode] = useState<KioskIntroScreenMode>(
+    settings.introScreenMode === 'SKIP' ? 'SKIP' : 'BANNER'
+  );
+  const [formFaceApproachAutoWake, setFormFaceApproachAutoWake] = useState<boolean>(
+    settings.faceApproachAutoWake !== false
+  );
+  const [formSkipDecisionModal, setFormSkipDecisionModal] = useState<boolean>(
+    settings.skipDecisionModal !== false
+  );
+  const [formReceiptPrintMode, setFormReceiptPrintMode] = useState<KioskReceiptPrintMode>(
+    normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK')
+  );
   const [formParkingConfig, setFormParkingConfig] = useState<KioskParkingConfig>(() =>
     sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG)
   );
@@ -193,6 +208,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setFormMinGapMinutes(settings.minGapMinutes ?? 60);
       setFormTopDashboardMode(settings.topDashboardMode || 'AUTO');
       setFormQrCouponOnlyMode(settings.qrCouponOnlyMode !== false);
+      setFormIntroScreenMode(settings.introScreenMode === 'SKIP' ? 'SKIP' : 'BANNER');
+      setFormFaceApproachAutoWake(settings.faceApproachAutoWake !== false);
+      setFormSkipDecisionModal(settings.skipDecisionModal !== false);
+      setFormReceiptPrintMode(normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'));
       setFormParkingConfig(sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG));
       setIsParkingTestOpen(false);
       setParkingSessionMsg(null);
@@ -402,6 +421,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       minGapMinutes: formMinGapMinutes,
       topDashboardMode: formTopDashboardMode,
       qrCouponOnlyMode: formQrCouponOnlyMode,
+      introScreenMode: formIntroScreenMode,
+      faceApproachAutoWake: formFaceApproachAutoWake,
+      skipDecisionModal: formSkipDecisionModal,
+      receiptPrintMode: formReceiptPrintMode,
       parkingConfig: sanitizeKioskParkingConfig(formParkingConfig, DEFAULT_PARKING_CONFIG),
     };
 
@@ -1189,6 +1212,198 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       </button>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* Section D-2: 빠른 배정 UX 단계 축소 & 대기화면 동작 모드 */}
+              <div
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '16px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px',
+                }}
+              >
+                <div>
+                  <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                    ⚡ 빠른 배정 UX &amp; 대기화면 동작 모드
+                  </h4>
+                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
+                    광고 대기화면 유지/생략, 안면 단말기 고객 접근 자동 해제(Auto-Wake) 및 회원권·일일권 분기창 생략 여부를 기기별로 설정합니다.
+                  </p>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+                  {([
+                    { mode: 'BANNER' as KioskIntroScreenMode, label: '🖼️ 광고 대기화면 (기본)', desc: '광고 배너 유지 · 터치 또는 안면 접근 시 메인 진입' },
+                    { mode: 'SKIP' as KioskIntroScreenMode, label: '🚀 대기화면 생략 (바로 메인)', desc: '광고 대기 없이 메인 대시보드 상시 유지' },
+                  ]).map((opt) => {
+                    const isSelected = formIntroScreenMode === opt.mode;
+                    return (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        data-testid={`intro-screen-mode-${opt.mode}`}
+                        onClick={() => setFormIntroScreenMode(opt.mode)}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: '12px',
+                          textAlign: 'left',
+                          background: isSelected ? '#ecfdf5' : '#ffffff',
+                          border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
+                          color: '#0f172a',
+                          boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: isSelected ? '#047857' : '#1e293b' }}>
+                          {opt.label}
+                        </div>
+                        <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px', fontWeight: 500 }}>
+                          {opt.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    paddingTop: '10px',
+                    borderTop: '1px solid #e2e8f0',
+                    opacity: formIntroScreenMode === 'SKIP' || faceTerminalEnabled === false ? 0.65 : 1,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                      안면인식 접근 시 대기화면 자동 해제 (Auto-Wake)
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                      {faceTerminalEnabled === false
+                        ? '매장에 키오스크 안면인식 단말기가 미연동 상태입니다 (화면 터치로 시작).'
+                        : formIntroScreenMode === 'SKIP'
+                          ? '대기화면 생략 모드에서는 메인 대시보드가 상시 노출됩니다.'
+                          : 'ON 시 고객이 키오스크 안면 카메라 앞에 서면 터치 없이 메인 대시보드가 자동으로 열립니다.'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-face-approach-auto-wake"
+                    onClick={() => setFormFaceApproachAutoWake((prev) => !prev)}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      border: formFaceApproachAutoWake ? '1px solid #059669' : '1px solid #cbd5e1',
+                      background: formFaceApproachAutoWake ? '#059669' : '#ffffff',
+                      color: formFaceApproachAutoWake ? '#ffffff' : '#475569',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {formFaceApproachAutoWake ? '자동 해제 ON' : '자동 해제 OFF'}
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    paddingTop: '10px',
+                    borderTop: '1px solid #e2e8f0',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                      타석 터치 후 바로 회원인증 진입 (분기창 생략)
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                      ON 시 회원권/일일권 선택 팝업을 생략하고 인증 화면(비회원 일일권 버튼 내장)으로 직행합니다.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-skip-decision-modal"
+                    onClick={() => setFormSkipDecisionModal((prev) => !prev)}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      border: formSkipDecisionModal ? '1px solid #059669' : '1px solid #cbd5e1',
+                      background: formSkipDecisionModal ? '#059669' : '#ffffff',
+                      color: formSkipDecisionModal ? '#ffffff' : '#475569',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {formSkipDecisionModal ? '생략 ON (빠름)' : '표시 OFF (기존)'}
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    paddingTop: '10px',
+                    borderTop: '1px solid #e2e8f0',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                      🧾 결제 영수증 출력 방식 (타석 배정표·라카 확인증은 기본 자동 출력)
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                      감열지 낭비 방지를 위해 카드 매출전표를 고객 선택 시에만 출력할지 설정합니다.
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                    {([
+                      { mode: 'ASK' as KioskReceiptPrintMode, label: '🌿 선택 출력 (추천)', desc: '완료 화면 [영수증 출력] 터치 시 출력' },
+                      { mode: 'AUTO' as KioskReceiptPrintMode, label: '🖨️ 자동 출력 (기존)', desc: '결제 완료 즉시 영수증 자동 출력' },
+                      { mode: 'OFF' as KioskReceiptPrintMode, label: '🚫 영수증 미출력', desc: '배정표만 출력 (필요 시 POS 재출력)' },
+                    ]).map((opt) => {
+                      const isSelected = formReceiptPrintMode === opt.mode;
+                      return (
+                        <button
+                          key={opt.mode}
+                          type="button"
+                          data-testid={`receipt-print-mode-${opt.mode}`}
+                          onClick={() => setFormReceiptPrintMode(opt.mode)}
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: '12px',
+                            textAlign: 'left',
+                            background: isSelected ? '#ecfdf5' : '#ffffff',
+                            border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
+                            color: '#0f172a',
+                            boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#047857' : '#1e293b' }}>
+                            {opt.label}
+                          </div>
+                          <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px', fontWeight: 500 }}>
+                            {opt.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

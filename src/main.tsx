@@ -50,6 +50,32 @@ function initDemoEnvironment() {
 
 initDemoEnvironment();
 
+// [브라우저 미리보기 배율 자동 맞춤 — ?fit=1 명시 시에만 활성 (실기기/Electron/E2E 무영향)]
+function initPreviewViewportFit() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const params = new URLSearchParams(window.location.search);
+  const fitParam = params.get('fit');
+  if (fitParam !== '1' && fitParam !== 'true') return;
+
+  const applyFit = () => {
+    const scale = Math.min(
+      Math.max((window.innerWidth - 16) / 1080, 0.2),
+      Math.max((window.innerHeight - 16) / 1920, 0.2),
+      1
+    );
+    document.documentElement.style.background = '#090d16';
+    document.documentElement.style.minHeight = '100%';
+    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.zoom = String(scale);
+    document.body.style.margin = '0 auto';
+    document.body.style.boxShadow = '0 0 64px rgba(0, 0, 0, 0.65)';
+  };
+  applyFit();
+  window.addEventListener('resize', applyFit);
+}
+
+initPreviewViewportFit();
+
 // [전역 가딩] 브라우저 기본 Zoom 단축키 무조건 방지
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '-' || e.key === '+' || e.key === '0')) {

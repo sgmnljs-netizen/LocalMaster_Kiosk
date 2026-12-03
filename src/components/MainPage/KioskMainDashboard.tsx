@@ -81,6 +81,7 @@ interface KioskMainDashboardProps {
   lang: 'KO' | 'EN';
   bays?: Bay[];
   storeName?: string;
+  showStoreBadge?: boolean;
   onReturnToIntro?: () => void;
   onPracticeTeebox: () => void;
   onCheckin?: () => void;
@@ -118,6 +119,7 @@ export default function KioskMainDashboard({
   lang,
   bays,
   storeName,
+  showStoreBadge,
   onReturnToIntro,
   onPracticeTeebox,
   onCheckin,
@@ -358,30 +360,52 @@ export default function KioskMainDashboard({
           gap: '10px',
         }}
       >
-        {cleanStoreLabel && onReturnToIntro && (
-          <button
-            type="button"
-            onClick={onReturnToIntro}
-            title={lang === 'KO' ? '대기화면으로 돌아가기' : 'Return to Intro'}
-            style={{
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '7px 18px',
-              borderRadius: '999px',
-              background: '#ffffff',
-              border: '1px solid #e2e8f0',
-              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
-              color: '#0f172a',
-              fontSize: '16px',
-              fontWeight: 800,
-              letterSpacing: '-0.3px',
-            }}
-          >
-            <MapPin size={16} strokeWidth={2.6} style={{ color: '#059669', flexShrink: 0 }} />
-            <span>{cleanStoreLabel}</span>
-          </button>
+        {cleanStoreLabel && (showStoreBadge ?? Boolean(onReturnToIntro)) && (
+          onReturnToIntro ? (
+            <button
+              type="button"
+              onClick={onReturnToIntro}
+              title={lang === 'KO' ? '대기화면으로 돌아가기' : 'Return to Intro'}
+              style={{
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '7px 18px',
+                borderRadius: '999px',
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
+                color: '#0f172a',
+                fontSize: '16px',
+                fontWeight: 800,
+                letterSpacing: '-0.3px',
+              }}
+            >
+              <MapPin size={16} strokeWidth={2.6} style={{ color: '#059669', flexShrink: 0 }} />
+              <span>{cleanStoreLabel}</span>
+            </button>
+          ) : (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '7px 18px',
+                borderRadius: '999px',
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
+                color: '#0f172a',
+                fontSize: '16px',
+                fontWeight: 800,
+                letterSpacing: '-0.3px',
+              }}
+            >
+              <MapPin size={16} strokeWidth={2.6} style={{ color: '#059669', flexShrink: 0 }} />
+              <span>{cleanStoreLabel}</span>
+            </div>
+          )
         )}
         <h2 style={{ fontSize: '44px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-1.1px', lineHeight: 1.18, wordBreak: 'keep-all' }}>
           {t.welcome}

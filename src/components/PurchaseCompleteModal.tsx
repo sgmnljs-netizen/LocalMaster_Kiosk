@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { CheckCircle2, Printer, ArrowRight, CreditCard, Calendar, User, ShoppingBag, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Check, CheckCircle2, Printer, ArrowRight, CreditCard, Calendar, User, ShoppingBag, ShieldCheck, RefreshCw } from 'lucide-react';
 import { TimeMaster } from '../utils/timeMaster';
 import { kioskHardwareBridge } from '../services/hardware/services/HardwareBridgeClient';
 import { printKioskLockerSlip } from '../utils/kioskSlipPrinter';
-import { useKioskSettings } from '../stores/kioskSettings';
+import { useKioskSettings, normalizeReceiptPrintMode } from '../stores/kioskSettings';
 import { api, type KioskStoreInfo } from '../services/api';
 
 export interface CompletedPurchaseInfo {
@@ -59,8 +59,16 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
   onAllocateNow,
   onClose
 }) => {
+  const { settings } = useKioskSettings();
+  const storeName = settings.deviceName || '골포스 스마트 키오스크';
+  const autoPrintReceipt = settings.autoPrintReceipt ?? true;
+  const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
+  const isLockerPurchase = purchaseInfo?.purchaseType === 'LOCKER';
+  const hasInitialAutoPrintJob = autoPrintReceipt && (isLockerPurchase || receiptPrintMode === 'AUTO');
   const [countdown, setCountdown] = useState(10);
-  const [isPrinting, setIsPrinting] = useState(true);
+  const [isPrinting, setIsPrinting] = useState(hasInitialAutoPrintJob);
+  const [isPrintingReceipt, setIsPrintingReceipt] = useState(false);
+  const [receiptPrinted, setReceiptPrinted] = useState(false);
   const [printStatus, setPrintStatus] = useState<string | null>(null);
   const [hasPrintError, setHasPrintError] = useState(false);
   const [storeInfo, setStoreInfo] = useState<KioskStoreInfo | null>(null);
@@ -68,9 +76,6 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
   const isPrintingRef = useRef(false);
   const receiptDoneRef = useRef(false);
   const lockerSlipDoneRef = useRef(false);
-  const { settings } = useKioskSettings();
-  const storeName = settings.deviceName || '골포스 스마트 키오스크';
-  const autoPrintReceipt = settings.autoPrintReceipt ?? true;
 
   // 오늘 날짜 및 유효기간 계산 (TimeMaster SSOT 적용 — 무기한 횟수권은 30일 강제 합성 금지)
   const ONE_DAY_MS = 86400000;
@@ -100,11 +105,14 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
     }).catch(console.error);
   }, []);
 
-  const handlePrint = useCallback(async () => {
+  const handlePrint = useCallback(async (printOpts?: { includeReceipt?: boolean; includeLockerSlip?: boolean }) => {
     if (isPrintingRef.current) return;
     isPrintingRef.current = true;
     setIsPrinting(true);
     setHasPrintError(false);
+    const includeReceipt = printOpts?.includeReceipt ?? true;
+    const includeLockerSlip = printOpts?.includeLockerSlip ?? isLockerPurchase;
+    setIsPrintingReceipt(includeReceipt);
     setPrintStatus(lang === 'KO' ? '출력 중...' : 'Printing...');
     try {
       const safeApprNo = purchaseInfo?.apprNo || `NONVAN-${Date.now().toString().slice(-6)}`;
@@ -131,12 +139,14 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
       };
 
       const tradeDtStr = purchaseInfo?.tradeDate || TimeMaster.formatKstDateTime(new Date());
-      const isLockerPurchase = purchaseInfo?.purchaseType === 'LOCKER';
-      const bothPreviouslySucceeded = receiptDoneRef.current && (!isLockerPurchase || lockerSlipDoneRef.current);
-      const shouldPrintReceipt = bothPreviouslySucceeded || !receiptDoneRef.current;
-      const shouldPrintLockerSlip = isLockerPurchase && (bothPreviouslySucceeded || !lockerSlipDoneRef.current);
+      const targetReceipt = includeReceipt;
+      const targetLockerSlip = isLockerPurchase && includeLockerSlip;
+      const allTargetsDone =
+        (!targetReceipt || receiptDoneRef.current) && (!targetLockerSlip || lockerSlipDoneRef.current);
+      const shouldPrintReceipt = targetReceipt && (allTargetsDone || !receiptDoneRef.current);
+      const shouldPrintLockerSlip = targetLockerSlip && (allTargetsDone || !lockerSlipDoneRef.current);
 
-      let receiptOk = receiptDoneRef.current;
+      let receiptOk = !targetReceipt || receiptDoneRef.current;
       let errDetail = '';
       if (shouldPrintReceipt) {
         const res = await kioskHardwareBridge.printReceipt({
@@ -177,12 +187,15 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         });
         receiptOk = Boolean(res?.success);
         receiptDoneRef.current = receiptOk;
+        if (receiptOk) {
+          setReceiptPrinted(true);
+        }
         if (!receiptOk && res?.message) {
           errDetail = res.message;
         }
       }
 
-      let lockerSlipOk = !isLockerPurchase || lockerSlipDoneRef.current;
+      let lockerSlipOk = !targetLockerSlip || lockerSlipDoneRef.current;
       if (shouldPrintLockerSlip) {
         const extractedLockerNo =
           purchaseInfo.lockerNo ||
@@ -229,17 +242,21 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
     } finally {
       isPrintingRef.current = false;
       setIsPrinting(false);
+      setIsPrintingReceipt(false);
     }
-  }, [purchaseInfo, propOriginalAmount, propDiscountAmount, propUsedPoints, propVatYn, storeName, storeInfo, settings.terminalId, lang, periodDisplayStr, startDate, endDate]);
+  }, [purchaseInfo, propOriginalAmount, propDiscountAmount, propUsedPoints, propVatYn, storeName, storeInfo, settings.terminalId, lang, periodDisplayStr, startDate, endDate, isLockerPurchase]);
 
   useEffect(() => {
-    if (autoPrintReceipt && !hasAutoPrintedRef.current) {
+    if (hasInitialAutoPrintJob && !hasAutoPrintedRef.current) {
       hasAutoPrintedRef.current = true;
-      handlePrint();
-    } else if (!autoPrintReceipt) {
+      void handlePrint({
+        includeReceipt: receiptPrintMode === 'AUTO',
+        includeLockerSlip: isLockerPurchase,
+      });
+    } else if (!hasInitialAutoPrintJob) {
       setIsPrinting(false);
     }
-  }, [autoPrintReceipt, handlePrint]);
+  }, [hasInitialAutoPrintJob, handlePrint, receiptPrintMode, isLockerPurchase]);
 
   useEffect(() => {
     if (isPrinting) return;
@@ -340,11 +357,25 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         >
           <Printer size={20} className={isPrinting ? 'animate-bounce' : ''} />
           <span>
-            {isPrinting
-              ? (lang === 'KO' ? '영수증이 인출기에서 인쇄 중입니다...' : 'Printing receipt...')
-              : isPrinterOffline
-                ? `${lang === 'KO' ? '영수증 인쇄 상태' : 'Print Status'}: ${printStatus}`
-                : (lang === 'KO' ? '영수증 출력이 완료되었습니다. 영수증을 챙겨주세요!' : 'Receipt printed successfully!')}
+            {!autoPrintReceipt
+              ? (lang === 'KO' ? '결제가 완료되었습니다. (프린터 미사용 설정)' : 'Payment completed.')
+              : isPrinting
+                ? (lang === 'KO'
+                    ? (isPrintingReceipt ? '영수증이 인출기에서 인쇄 중입니다...' : '라카 확인증이 인쇄 중입니다...')
+                    : 'Printing...')
+                : isPrinterOffline
+                  ? `${lang === 'KO' ? '영수증 인쇄 상태' : 'Print Status'}: ${printStatus}`
+                  : receiptPrintMode === 'OFF'
+                    ? (lang === 'KO'
+                        ? (isLockerPurchase ? '라카 확인증이 출력되었습니다.' : '결제가 완료되었습니다. (영수증 미출력 설정)')
+                        : 'Payment completed.')
+                    : receiptPrintMode === 'ASK' && !receiptPrinted
+                      ? (lang === 'KO'
+                          ? (isLockerPurchase
+                              ? '라카 확인증이 출력되었습니다 · 영수증 필요 시 아래 [영수증 출력] 터치'
+                              : '결제가 완료되었습니다 · 영수증이 필요하시면 아래 [영수증 출력]을 눌러주세요')
+                          : 'Tap [Print Receipt] below if you need a receipt.')
+                      : (lang === 'KO' ? '영수증 출력이 완료되었습니다. 영수증을 챙겨주세요!' : 'Receipt printed successfully!')}
           </span>
         </div>
 
@@ -469,32 +500,89 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
           </button>
         )}
 
-        {/* 버튼 영역: 재출력 버튼 + 확인 버튼 */}
+        {/* 버튼 영역: 선택 출력(ASK)/자동 출력(AUTO) 영수증 버튼 + 확인 버튼 (OFF+라카 실패 시 라카 확인증 재출력, 그 외 OFF·프린터 비활성 시 확인 풀폭) */}
         <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
-          <button
-            onClick={handlePrint}
-            disabled={isPrinting}
-            style={{
-              flex: '1',
-              height: '64px',
-              borderRadius: '999px',
-              background: '#f5f5f7',
-              color: '#1d1d1f',
-              border: '1px solid #e5e5ea',
-              fontSize: '18px',
-              fontWeight: 800,
-              cursor: isPrinting ? 'not-allowed' : 'pointer',
-              opacity: isPrinting ? 0.55 : 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)'
-            }}
-          >
-            <Printer size={20} style={{ color: '#1d1d1f' }} />
-            <span>{lang === 'KO' ? '영수증 재출력' : 'Reprint'}</span>
-          </button>
+          {autoPrintReceipt && receiptPrintMode !== 'OFF' && (
+            <button
+              type="button"
+              data-testid="purchase-print-receipt-btn"
+              onClick={() =>
+                void handlePrint({
+                  includeReceipt: true,
+                  includeLockerSlip: isLockerPurchase && !lockerSlipDoneRef.current,
+                })
+              }
+              disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
+              style={{
+                flex: '1',
+                height: '64px',
+                borderRadius: '999px',
+                background: receiptPrintMode === 'ASK' && receiptPrinted ? '#ecfdf5' : '#f5f5f7',
+                color: receiptPrintMode === 'ASK' && receiptPrinted ? '#047857' : '#1d1d1f',
+                border:
+                  receiptPrintMode === 'ASK' && receiptPrinted
+                    ? '1.5px solid #6ee7b7'
+                    : '1.5px solid #cbd5e1',
+                fontSize: '18px',
+                fontWeight: 800,
+                cursor: isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted) ? 'default' : 'pointer',
+                opacity: isPrinting ? 0.55 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {receiptPrintMode === 'ASK' && receiptPrinted ? (
+                <Check size={20} strokeWidth={2.8} style={{ color: '#059669' }} />
+              ) : (
+                <Printer size={20} style={{ color: '#1d1d1f' }} />
+              )}
+              <span>
+                {receiptPrintMode === 'ASK'
+                  ? receiptPrinted
+                    ? (lang === 'KO' ? '영수증 출력 완료' : 'Printed')
+                    : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')
+                  : (lang === 'KO' ? '영수증 재출력' : 'Reprint')}
+              </span>
+            </button>
+          )}
+          {autoPrintReceipt && receiptPrintMode === 'OFF' && isLockerPurchase && isPrinterOffline && (
+            <button
+              type="button"
+              data-testid="purchase-retry-locker-slip-btn"
+              onClick={() =>
+                void handlePrint({
+                  includeReceipt: false,
+                  includeLockerSlip: true,
+                })
+              }
+              disabled={isPrinting}
+              style={{
+                flex: '1',
+                height: '64px',
+                borderRadius: '999px',
+                background: '#f5f5f7',
+                color: '#1d1d1f',
+                border: '1.5px solid #cbd5e1',
+                fontSize: '18px',
+                fontWeight: 800,
+                cursor: isPrinting ? 'default' : 'pointer',
+                opacity: isPrinting ? 0.55 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Printer size={20} style={{ color: '#1d1d1f' }} />
+              <span>{lang === 'KO' ? '라카 확인증 재출력' : 'Reprint Locker Slip'}</span>
+            </button>
+          )}
 
           <button
             onClick={onClose}

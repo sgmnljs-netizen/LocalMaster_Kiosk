@@ -11,6 +11,7 @@ interface IntroScreenProps {
   bays?: Bay[];
   photoUrl?: string;
   logoUrl?: string;
+  faceApproachAutoWake?: boolean;
 }
 
 export interface KioskIntroSlide {
@@ -124,7 +125,8 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
   storeName,
   bays = [],
   photoUrl,
-  logoUrl
+  logoUrl,
+  faceApproachAutoWake = false,
 }) => {
   const [currentAdIdx, setCurrentAdIdx] = useState(0);
   const [isOnline, setIsOnline] = useState(true);
@@ -453,7 +455,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
           </p>
         </div>
 
-        {/* 메인 액션 탭 (거대한 텍스트와 애니메이션 손가락 그래픽) */}
+        {/* 메인 액션 탭: 기존 깔끔한 전체 터치 유도 카드 유지 (+ 안면 Auto-Wake 활성 시 1줄 절제 안내) */}
         <div 
           onClick={onStart}
           style={{
@@ -505,6 +507,21 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
           <p style={{ color: 'var(--neon-indigo)', fontSize: '20px', fontWeight: 700, marginTop: '12px', letterSpacing: '-0.5px', opacity: 0.85 }}>
             Touch the screen to start
           </p>
+          {faceApproachAutoWake && (
+            <p
+              data-testid="intro-auto-wake-hint"
+              style={{
+                color: 'rgba(167, 243, 208, 0.86)',
+                fontSize: '18px',
+                fontWeight: 700,
+                marginTop: '14px',
+                marginBottom: 0,
+                letterSpacing: '-0.3px',
+              }}
+            >
+              안면인식 카메라 앞에 서시면 자동으로 화면이 열립니다
+            </p>
+          )}
         </div>
 
         {/* 하단 시스템 스태터스 바 (애플의 차분한 풋터 마감) */}

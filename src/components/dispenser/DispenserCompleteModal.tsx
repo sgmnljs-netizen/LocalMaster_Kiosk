@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, MapPin, Printer, RefreshCw, Ticket } from 'lucide-react';
+import { Check, CheckCircle2, MapPin, Printer, RefreshCw, Ticket } from 'lucide-react';
 import { api, type DispenserPassSummary, type KioskStoreInfo } from '../../services/api';
 import { kioskHardwareBridge } from '../../services/hardware/services/HardwareBridgeClient';
-import { useKioskSettings } from '../../stores/kioskSettings';
+import { useKioskSettings, normalizeReceiptPrintMode } from '../../stores/kioskSettings';
 import { TimeMaster } from '../../utils/timeMaster';
 
 export interface DispenserReceiptContext {
@@ -34,13 +34,23 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   onDone,
 }) => {
   const { settings } = useKioskSettings();
+  const autoPrintReceipt = settings.autoPrintReceipt ?? true;
+  const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
   const [countdown, setCountdown] = useState<number>(AUTO_CLOSE_SEC);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
+  const [receiptPrinted, setReceiptPrinted] = useState<boolean>(false);
   const [printStatus, setPrintStatus] = useState<string | null>(null);
   const [hasPrintError, setHasPrintError] = useState<boolean>(false);
   const storeInfoRef = useRef<KioskStoreInfo | null>(null);
   const isPrintingRef = useRef<boolean>(false);
   const hasAutoPrintedRef = useRef<boolean>(false);
+  const hasTriggeredDoneRef = useRef<boolean>(false);
+
+  const triggerDoneOnce = useCallback(() => {
+    if (hasTriggeredDoneRef.current) return;
+    hasTriggeredDoneRef.current = true;
+    onDone();
+  }, [onDone]);
 
   const handlePrintReceipt = useCallback(async () => {
     if (!receiptContext || isPrintingRef.current) return;
@@ -111,8 +121,10 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       });
 
       if (res?.success) {
+        setReceiptPrinted(true);
         setPrintStatus('영수증 출력 완료');
         setHasPrintError(false);
+        setCountdown((prev) => Math.max(prev, 6));
       } else {
         const msg = res?.message || '';
         setHasPrintError(true);
@@ -123,10 +135,12 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               ? '프린터 커버 열림'
               : '프린터 미연결'
         );
+        setCountdown(20);
       }
     } catch {
       setHasPrintError(true);
       setPrintStatus('프린터 미연결');
+      setCountdown(20);
     } finally {
       isPrintingRef.current = false;
       setIsPrinting(false);
@@ -135,26 +149,27 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
 
   useEffect(() => {
     if (!receiptContext) return;
-    const autoPrint = settings.autoPrintReceipt ?? true;
+    const autoPrint = autoPrintReceipt && receiptPrintMode === 'AUTO';
     if (autoPrint && !hasAutoPrintedRef.current) {
       hasAutoPrintedRef.current = true;
       void handlePrintReceipt();
     }
-  }, [handlePrintReceipt, receiptContext, settings.autoPrintReceipt]);
+  }, [handlePrintReceipt, receiptContext, autoPrintReceipt, receiptPrintMode]);
 
   useEffect(() => {
+    // 영수증 출력 중에는 카운트다운을 일시정지하여 출력 도중 모달 강제 종료를 방지한다.
+    if (isPrinting) return;
     const timer = window.setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer);
-          onDone();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [onDone]);
+  }, [isPrinting]);
+
+  useEffect(() => {
+    if (!isPrinting && countdown <= 0) {
+      triggerDoneOnce();
+    }
+  }, [countdown, isPrinting, triggerDoneOnce]);
 
   const quotaText =
     passInfo.total_quota === null || passInfo.total_quota === undefined
@@ -305,7 +320,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
             </ol>
           </div>
 
-          {receiptContext && (
+          {receiptContext && autoPrintReceipt && receiptPrintMode !== 'OFF' && (
             <div
               style={{
                 display: 'flex',
@@ -322,7 +337,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 <Printer size={26} style={{ color: hasPrintError ? '#dc2626' : '#334155', flexShrink: 0 }} />
                 <div>
                   <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>
-                    {printStatus || '결제 영수증 출력 가능'}
+                    {printStatus || (receiptPrintMode === 'ASK' ? '영수증이 필요하시면 오른쪽 버튼을 눌러주세요' : '결제 영수증 출력 가능')}
                   </div>
                   <div style={{ fontSize: '16px', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
                     {receiptContext.amount.toLocaleString()}원 · 승인번호 {receiptContext.apprNo || '-'}
@@ -331,32 +346,33 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               </div>
               <button
                 type="button"
-                disabled={isPrinting}
+                data-testid="dispenser-print-receipt-btn"
+                disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
                 onClick={() => void handlePrintReceipt()}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
                   borderRadius: '16px',
-                  border: '2px solid #cbd5e1',
-                  background: '#ffffff',
+                  border: receiptPrintMode === 'ASK' && receiptPrinted ? '2px solid #6ee7b7' : '2px solid #cbd5e1',
+                  background: receiptPrintMode === 'ASK' && receiptPrinted ? '#ecfdf5' : '#ffffff',
                   padding: '12px 22px',
                   fontSize: '19px',
                   fontWeight: 900,
-                  color: '#0f172a',
-                  cursor: isPrinting ? 'wait' : 'pointer',
+                  color: receiptPrintMode === 'ASK' && receiptPrinted ? '#047857' : '#0f172a',
+                  cursor: isPrinting ? 'wait' : receiptPrintMode === 'ASK' && receiptPrinted ? 'default' : 'pointer',
                   flexShrink: 0,
                 }}
               >
-                <RefreshCw size={20} />
-                {isPrinting ? '출력 중' : '영수증 출력'}
+                {receiptPrintMode === 'ASK' && receiptPrinted ? <Check size={20} /> : <RefreshCw size={20} />}
+                {isPrinting ? '출력 중' : receiptPrintMode === 'ASK' && receiptPrinted ? '출력 완료' : '영수증 출력'}
               </button>
             </div>
           )}
 
           <button
             type="button"
-            onClick={onDone}
+            onClick={triggerDoneOnce}
             style={{
               width: '100%',
               borderRadius: '24px',

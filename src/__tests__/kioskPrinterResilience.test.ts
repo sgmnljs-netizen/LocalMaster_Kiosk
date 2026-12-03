@@ -243,7 +243,7 @@ describe('Kiosk Thermal Printer (:18080 vcat_bridge.py) Paper-Out / Offline UX R
 
     // PurchaseCompleteModal checks
     expect(purchaseModalSrc).toContain('isPrintingRef');
-    expect(purchaseModalSrc).toContain('disabled={isPrinting}');
+    expect(purchaseModalSrc).toContain("disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}");
     expect(purchaseModalSrc).toContain('receiptDoneRef');
     expect(purchaseModalSrc).toContain('lockerSlipDoneRef');
     expect(purchaseModalSrc).toContain('setCountdown(20)');

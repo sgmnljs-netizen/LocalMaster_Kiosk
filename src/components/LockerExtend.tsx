@@ -16,6 +16,7 @@ interface LockerExtendProps {
   lang?: 'KO' | 'EN';
   onLockerPaymentTriggered: (lockerNo: number, prod: Product, extendDays: number, displayLockerNo?: string) => Promise<void> | void;
   onCancel: () => void;
+  onReauthenticate?: () => void;
 }
 
 const formatYmdDisplay = (raw?: string | null): string => {
@@ -82,7 +83,8 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
   discountRate,
   lang = 'KO',
   onLockerPaymentTriggered,
-  onCancel
+  onCancel,
+  onReauthenticate
 }) => {
   const isEn = lang === 'EN';
   const [myLockers, setMyLockers] = useState<Locker[]>([]);
@@ -294,9 +296,32 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
             <h2 style={{ fontSize: '36px', fontWeight: 800, color: '#1d1d1f', margin: 0, letterSpacing: '-0.5px' }}>
               {isEn ? 'Locker Extension' : '개인 사물함 연장'}
             </h2>
-            <p style={{ fontSize: '21px', color: '#4b5563', margin: '4px 0 0 0', fontWeight: 600 }}>
-              <strong style={{ color: '#111827' }}>{memberName}</strong> {isEn ? '— Active Lockers' : '님의 이용 중인 라카'}
-            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
+              <p style={{ fontSize: '21px', color: '#4b5563', margin: 0, fontWeight: 600 }}>
+                <strong style={{ color: '#111827' }}>{memberName}</strong> {isEn ? '— Active Lockers' : '님의 이용 중인 라카'}
+              </p>
+              {onReauthenticate && (
+                <button
+                  type="button"
+                  data-testid="locker-reauthenticate-btn"
+                  onClick={onReauthenticate}
+                  style={{
+                    height: '38px',
+                    padding: '0 14px',
+                    borderRadius: '999px',
+                    background: '#f8fafc',
+                    border: '1.5px solid #cbd5e1',
+                    color: '#334155',
+                    fontSize: '14px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {isEn ? 'Switch Member' : '다른 회원으로 변경'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

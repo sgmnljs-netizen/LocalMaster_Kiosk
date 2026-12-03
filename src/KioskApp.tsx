@@ -43,6 +43,11 @@ import {
   type KioskParkingConfig,
 } from './stores/kioskSettings';
 import {
+  resolveKioskTapReductionPolicy,
+  shouldTriggerKioskApproachWake,
+  type KioskApproachWakeGateState,
+} from './utils/kioskFlowPolicy';
+import {
   extractBayNumberOrderFromMeta,
   normalizeBayNumberOrder,
   type BayNumberOrder,
@@ -166,10 +171,16 @@ export default function KioskApp() {
     setIsAdminPinOpen(true);
   };
 
-  const [step, setStep] = useState<KioskStep>('INTRO');
+  const isDemoRuntime = checkIsDemoEnvironment();
+  const [step, setStep] = useState<KioskStep>(() =>
+    resolveKioskTapReductionPolicy(getKioskSettings(), { isDemoEnv: isDemoRuntime }).introScreenMode === 'SKIP'
+      ? 'MAIN_DASHBOARD'
+      : 'INTRO'
+  );
   const [purpose, setPurpose] = useState<KioskPurpose | null>(null);
   const lang: 'KO' | 'EN' = 'KO';
-  const [initialAuthMode, setInitialAuthMode] = useState<'SMART_TAG' | 'FACE'>('SMART_TAG');
+  const [initialAuthMode, setInitialAuthMode] = useState<'SMART_TAG' | 'FACE' | 'PHONE_KEYPAD'>('SMART_TAG');
+  const [forceInitialAuthMode, setForceInitialAuthMode] = useState<boolean>(false);
   const [faceTerminalEnabled, setFaceTerminalEnabled] = useState<boolean>(true);
   const effectiveFaceTerminalEnabled = faceTerminalEnabled && settings.authMethods?.FACE !== false;
 
@@ -179,8 +190,10 @@ export default function KioskApp() {
     localStorage.removeItem('kiosk_zoom_scale');
   }, []);
 
-  // 이중 클릭 및 중복 API 호출 방어 락 Ref
+  // 이중 클릭 및 중복 API 호출·비동기 인증 TOCTOU 방어 락 Ref
   const isAllocatingRef = useRef(false);
+  const miniBayLockingRef = useRef(false);
+  const authSessionGenRef = useRef(0);
 
   // 🛡️ [Layer 2 & 4] 결제 승인 후 백엔드 전송 재시도 대기 상태 및 미전송 Outbox 자동 동기화
   const [paymentRetryStatus, setPaymentRetryStatus] = useState<PaymentRetryStatus>({
@@ -258,6 +271,22 @@ export default function KioskApp() {
   const [storeOperationMode, setStoreOperationMode] = useState<StoreOperationMode>(() => getCachedStoreOperationMode());
   const [showDispenserFlow, setShowDispenserFlow] = useState<boolean>(false);
   const [checkinPolicy, setCheckinPolicy] = useState<string>('CHECKIN_REQUIRED');
+  const tapPolicy = resolveKioskTapReductionPolicy(settings, {
+    isDemoEnv: isDemoRuntime,
+    isGroupAllocation: selectedBayNos.length > 0,
+    isDispenserMode: storeOperationMode === 'BALL_DISPENSER',
+    faceTerminalEnabled: effectiveFaceTerminalEnabled,
+  });
+  const effectiveMenuOverrides = isDemoRuntime
+    ? { ...settings.menuOverrides, CHECKIN: false, PAR3: false }
+    : settings.menuOverrides;
+
+  // 서버 비동기 hydrate로 SKIP 모드가 적용된 경우 INTRO 상태에서만 안전하게 MAIN_DASHBOARD로 전환 (사용 중 화면 강제 초기화 차단)
+  useEffect(() => {
+    if (tapPolicy.introScreenMode === 'SKIP' && step === 'INTRO') {
+      setStep('MAIN_DASHBOARD');
+    }
+  }, [tapPolicy.introScreenMode, step]);
   const [bayNumberOrder, setBayNumberOrder] = useState<BayNumberOrder>(() =>
     normalizeBayNumberOrder(settings.bayNumberOrder)
   );
@@ -334,6 +363,34 @@ export default function KioskApp() {
   const [inactiveNotice, setInactiveNotice] = useState<string>('');
   const [kioskMenuConfigs, setKioskMenuConfigs] = useState<KioskMenuConfig[]>([]);
   const [customMenuNotice, setCustomMenuNotice] = useState<{ title: string; desc: string } | null>(null);
+
+  // ⚡ [안면인식 접근 시 대기화면 자동 해제 (Auto-Wake)]
+  // - POS PII WS(/v1/face-terminal/ws/events)를 구독하지 않고, 기존 키오스크 전용 인증 WS(/ws/kiosk)
+  //   onMessage 콜백이 최신 게이트 상태(step/Auto-Wake/영업중/호기 격리)를 stale closure 없이 평가하도록 ref 동기화.
+  const autoWakeGateRef = useRef<Omit<KioskApproachWakeGateState, 'boundFaceIp'>>({
+    step,
+    faceApproachAutoWake: tapPolicy.faceApproachAutoWake,
+    faceTerminalEnabled: effectiveFaceTerminalEnabled,
+    isDemoRuntime,
+    isNetworkOffline,
+    isMaintenanceMode: settings.isMaintenanceMode,
+    isKioskActive,
+    isStoreClosed,
+    isSettingsOpen,
+    isAdminPinOpen,
+  });
+  autoWakeGateRef.current = {
+    step,
+    faceApproachAutoWake: tapPolicy.faceApproachAutoWake,
+    faceTerminalEnabled: effectiveFaceTerminalEnabled,
+    isDemoRuntime,
+    isNetworkOffline,
+    isMaintenanceMode: settings.isMaintenanceMode,
+    isKioskActive,
+    isStoreClosed,
+    isSettingsOpen,
+    isAdminPinOpen,
+  };
 
   useEffect(() => {
     const isDemoEnvironment = 
@@ -633,6 +690,27 @@ export default function KioskApp() {
       },
       (msg) => {
         const data = msg as Record<string, unknown>;
+        if (data.type === 'kiosk_approach_wake' || data.event_type === 'KIOSK_APPROACH_WAKE') {
+          const boundFaceIp =
+            typeof localStorage !== 'undefined'
+              ? (localStorage.getItem('face_terminal_ip') || '').trim()
+              : '';
+          if (
+            shouldTriggerKioskApproachWake(data, {
+              ...autoWakeGateRef.current,
+              boundFaceIp,
+            })
+          ) {
+            const incomingIp = String(data.device_ip || '').trim();
+            const detectedType = String(data.detected_type || 'VISITOR');
+            api.writeKioskLog(
+              'KIOSK_START',
+              `안면인식 단말기 고객 접근 자동 해제 (Auto-Wake, type=${detectedType}, ip=${incomingIp || '-'})`
+            );
+            setStep('MAIN_DASHBOARD');
+          }
+          return;
+        }
         if (data.type === 'middleware_offline') {
           console.warn('[WS-Kiosk] 미들웨어 오프라인 신호 수신');
         }
@@ -785,6 +863,7 @@ export default function KioskApp() {
 
   // 회원 로그아웃 및 세션 원자적 초기화 (INTRO 또는 MAIN_DASHBOARD 복귀 시 100% 대칭 클린업 보장)
   const resetKioskSessionState = (targetStep: 'INTRO' | 'MAIN_DASHBOARD') => {
+    authSessionGenRef.current += 1;
     api.clearLocalBleCache();
     if (authMember) {
       api.writeKioskLog('SESSION_CLOSE', `${authMember.member_name} 회원 세션 정상 종료`, authMember.member_no);
@@ -827,6 +906,7 @@ export default function KioskApp() {
     setIsAdminPinOpen(false);
     setIsSettingsOpen(false);
     setIsParkingPopupOpen(false);
+    setShowDispenserFlow(false);
     setCustomMenuNotice(null);
     setErrorModal(prev => ({ ...prev, isVisible: false }));
     setHwFailAlert(null);
@@ -834,6 +914,7 @@ export default function KioskApp() {
     setErrorMasterCard(null);
     setClosingPromptModal(null);
     setInitialAuthMode('SMART_TAG');
+    setForceInitialAuthMode(false);
     isVanBusyRef.current = false;
     setIsVanBusy(false);
     setStep(targetStep);
@@ -862,7 +943,7 @@ export default function KioskApp() {
       );
       return;
     }
-    resetKioskSessionState('INTRO');
+    resetKioskSessionState(tapPolicy.introScreenMode === 'SKIP' ? 'MAIN_DASHBOARD' : 'INTRO');
   };
 
   const handleLogoutRef = useRef(handleLogout);
@@ -876,10 +957,19 @@ export default function KioskApp() {
   const completedPurchaseInfoRef = useRef(completedPurchaseInfo);
   completedPurchaseInfoRef.current = completedPurchaseInfo;
 
-  // 2. 무인기기 비활성 세션 아웃 (40초간 조작이 없으면 자동으로 광고 인트로로 복귀, 결제/파3 화면은 90초 보호 + 만료 10초 전 사전 경고 카운트다운 + VAN 통신/관리자 모드/완료 모달 중 보호)
+  // 2. 무인기기 비활성 세션 아웃 (40초간 조작이 없으면 자동으로 복귀, 결제/파3 화면은 90초 보호 + SKIP 모드 유휴 메인 정지 & showDispenserFlow 타임아웃 보존)
   useEffect(() => {
     setInactivityCountdown(prev => (prev !== null ? null : prev));
     if (step === 'INTRO') return;
+    if (
+      tapPolicy.introScreenMode === 'SKIP' &&
+      step === 'MAIN_DASHBOARD' &&
+      !showDispenserFlow &&
+      !errorMasterCard &&
+      !customMenuNotice
+    ) {
+      return;
+    }
 
     const timeoutMs = (step === 'PAYMENT' || step === 'PAR3_ALLOCATION' || step === 'MEMBER_REGISTER') ? 90000 : 40000;
     const warningLeadMs = 10000;
@@ -937,7 +1027,14 @@ export default function KioskApp() {
         clearAllTimers();
         setInactivityCountdown(null);
         handleLogoutRef.current();
-        showToast(lang === 'KO' ? '일정 시간 조작이 없어 광고 화면으로 복귀합니다.' : 'Session timeout. Returning to ad screen.', false);
+        showToast(
+          lang === 'KO'
+            ? (tapPolicy.introScreenMode === 'SKIP'
+                ? '일정 시간 조작이 없어 처음 화면으로 복귀합니다.'
+                : '일정 시간 조작이 없어 광고 화면으로 복귀합니다.')
+            : 'Session timeout. Returning to home screen.',
+          false
+        );
       }, timeoutMs);
     };
 
@@ -949,7 +1046,7 @@ export default function KioskApp() {
       events.forEach(ev => window.removeEventListener(ev, resetTimer));
       clearAllTimers();
     };
-  }, [step, lang]);
+  }, [step, lang, tapPolicy.introScreenMode, showDispenserFlow, errorMasterCard, customMenuNotice]);
 
   // 2-1. 타석 선택·회원인증·결제·회원가입·상품/이용권 선택 대기 중 선점 타석(Soft-Lock) 만료 방지를 위한 25초 주기 Heartbeat 연장
   useEffect(() => {
@@ -1045,6 +1142,9 @@ export default function KioskApp() {
 
   // 실시간 미니 모니터 타석 클릭 단축키
   const handleMiniBayClick = async (bayNo: number) => {
+    if (miniBayLockingRef.current) {
+      return;
+    }
     if (!guardStoreOperatingHours('타석 배정')) {
       return;
     }
@@ -1061,14 +1161,21 @@ export default function KioskApp() {
       );
       return;
     }
+    miniBayLockingRef.current = true;
     showToast(lang === 'KO' ? `${bayNo}번 타석 선점 시도 중...` : `Securing teebox ${bayNo}...`);
     try {
       const success = await api.preoccupyBay(bayNo);
       if (success) {
         setSelectedBayNo(bayNo);
         selectedBayNoRef.current = bayNo;
-        // 타석이 선점된 상태로 연습타석 분기 선택으로 직행
-        setStep('PRACTICE_SELECT');
+        void loadBays();
+        if (tapPolicy.skipDecisionModal) {
+          // ⚡ 분기 모달 생략 모드: 선점 타석을 유지한 채 회원 인증 화면으로 1-Tap 직행
+          void handlePracticeSelectConfirm(bayNo, 'ALLOCATE_MEMBERSHIP');
+        } else {
+          // 타석이 선점된 상태로 연습타석 분기 선택으로 직행
+          setStep('PRACTICE_SELECT');
+        }
       } else {
         showToast(
           api.resolvePreoccupyFailureMessage(
@@ -1088,6 +1195,8 @@ export default function KioskApp() {
         ),
         false
       );
+    } finally {
+      miniBayLockingRef.current = false;
     }
   };
 
@@ -1155,6 +1264,8 @@ export default function KioskApp() {
       return;
     }
     if (step === 'MEMBER_AUTH') {
+      authSessionGenRef.current += 1;
+      setForceInitialAuthMode(false);
       // 🛡️ BUG-P05: 일일 타석권 상품 매대(PRODUCT_SHOP) 또는 결제창(PAYMENT)에서 [👤 회원 인증하고 혜택 받기]를 눌러 진입한 경우,
       // [이전 단계로] 터치 시 타석 선점 락을 해제하지 않고 원래 화면(PAYMENT 또는 PRODUCT_SHOP)으로 안전하게 복귀
       if (purpose === 'ALLOCATE_DAILY' && (selectedBayNo ?? selectedBayNoRef.current) !== null) {
@@ -1241,12 +1352,92 @@ export default function KioskApp() {
     setStep('MAIN_DASHBOARD');
   };
 
+  // ⚡ [메인 대시보드 공용] 연습 타석 배정 진입 핸들러
+  const handlePracticeTeeboxAction = () => {
+    if (!guardStoreOperatingHours('타석 배정')) {
+      return;
+    }
+    if (storeOperationMode === 'BALL_DISPENSER') {
+      setStep('MAIN_DASHBOARD');
+      setShowDispenserFlow(true);
+      return;
+    }
+    setStep('PRACTICE_SELECT');
+  };
+
+  // ⚡ [메인 대시보드 공용] 예약 타석 체크인 진입 핸들러
+  const handleCheckinAction = () => {
+    setPurpose('CHECKIN_RESERVATION');
+    setInitialAuthMode('SMART_TAG');
+    setForceInitialAuthMode(false);
+    if (authMember) {
+      setStep('CHECKIN_SELECT');
+    } else {
+      setStep('MEMBER_AUTH');
+    }
+  };
+
+  // 🔄 [안 A 탈출구] 본인확인 팝업 생략 모드에서 오인식·타인 인식 시 즉시 재인증(전화번호 키패드 강제 우선) 전환
+  const handleReauthenticate = (options?: {
+    preserveBayLock?: boolean;
+    returnStep?: 'PRODUCT_SHOP' | 'PAYMENT' | null;
+    cancelHold?: boolean;
+    clearSelectedProduct?: boolean;
+    clearSelectedLocker?: boolean;
+  }) => {
+    if (isCriticalPaymentLocked()) {
+      showToast(
+        lang === 'KO'
+          ? '카드 결제 또는 타석 배정 처리 진행 중에는 회원을 변경할 수 없습니다.'
+          : 'Cannot switch member while payment or allocation is in progress.',
+        false
+      );
+      return;
+    }
+    authSessionGenRef.current += 1;
+    api.clearLocalBleCache();
+    keepAuthAfterPurchaseRef.current = false;
+    setAuthMember(null);
+    setSelectedAssetId(null);
+    if (options?.cancelHold) {
+      const holdId = currentHoldResId || currentHoldResIdRef.current;
+      if (holdId) {
+        api.cancelHoldReservation(holdId).catch(console.error);
+        setCurrentHoldResId(null);
+        currentHoldResIdRef.current = null;
+      }
+    }
+    if (options?.clearSelectedLocker) {
+      setSelectedLockerNo(null);
+      setSelectedLockerDisplayNo(null);
+    }
+    if (options?.clearSelectedProduct) {
+      setSelectedProduct(null);
+    }
+    if (options?.preserveBayLock === false) {
+      const bayToRelease = selectedBayNo ?? selectedBayNoRef.current;
+      if (bayToRelease !== null) {
+        api.releaseBay(bayToRelease).catch(console.error);
+        setSelectedBayNo(null);
+        selectedBayNoRef.current = null;
+      }
+    }
+    if (options?.returnStep !== undefined) {
+      authReturnStepRef.current = options.returnStep;
+    }
+    setInitialAuthMode('PHONE_KEYPAD');
+    setForceInitialAuthMode(true);
+    setStep('MEMBER_AUTH');
+  };
+
   // --------------------------------------------------------------------------
   // ⚡ 세부 기능 라우팅 및 검증 엔진 (ErrorMaster-First 진단 탑재)
   // --------------------------------------------------------------------------
 
   // 1. 회원인증 성공 시 핸들러
   const handleAuthSuccess = async (member: Member) => {
+    const myAuthGen = authSessionGenRef.current;
+    setForceInitialAuthMode(false);
     // 🛡️ [QR Purpose Guard] 라카 연장·회원권/일일권 구매 퍼널에서는 QR 인증 진입을 원천 차단 (이중 방어)
     if (member.auth_channel === 'QR' && isQrDisallowedForPurpose(purpose)) {
       const bayToRelease = selectedBayNo ?? selectedBayNoRef.current;
@@ -1273,6 +1464,9 @@ export default function KioskApp() {
     
     // 감사 로그 적재
     await api.writeKioskLog('AUTH_SUCCESS', `${member.member_name} 회원 인증 성공 (${member.hp}, ch=${member.auth_channel || 'STD'})`, member.member_no);
+    if (authSessionGenRef.current !== myAuthGen) {
+      return;
+    }
 
     // 회원인증의 목적에 따라 다음 단계로 지능형 라우팅
     if (purpose === 'ALLOCATE_MEMBERSHIP') {
@@ -1310,6 +1504,9 @@ export default function KioskApp() {
             : `회원권 만료 제약 차단 (Trace ID: ${trace})`,
           member.member_no
         );
+        if (authSessionGenRef.current !== myAuthGen) {
+          return;
+        }
         
         setErrorMasterCard({
           code: hasRestrictedPeriodOnly ? 'ERR_QR_COUPON_ONLY' : 'ERR_MEMBERSHIP_EXPIRED',
@@ -1337,6 +1534,11 @@ export default function KioskApp() {
           setSelectedAssetId(
             resolveDefaultSelectedAssetId(member, targetBayForAuto, {
               qrCouponOnlyMode: settings.qrCouponOnlyMode,
+              autoSelectSingleAsset: tapPolicy.autoSelectSingleAsset,
+              prepareMin: storePrepareMin,
+              storeCloseTime,
+              storeOpenTime,
+              isStore24h,
             })
           );
           setStep('ASSET_SELECT');
@@ -1345,6 +1547,32 @@ export default function KioskApp() {
     } else if (purpose === 'ALLOCATE_DAILY') {
       if (authReturnStepRef.current === 'PAYMENT' && selectedProduct) {
         authReturnStepRef.current = null;
+        // 🛡️ 성별 제한 상품 결제창 내 회원 변경 시 새 회원의 성별 적합성 재검증
+        const rawTargetGender = String(
+          selectedProduct.target_gender ||
+            selectedProduct.access_rules?.restricted_gender ||
+            selectedProduct.rules_detail?.restricted_gender ||
+            'ALL'
+        ).toUpperCase();
+        const targetGenderNorm =
+          rawTargetGender === 'MALE' ? 'M' : rawTargetGender === 'FEMALE' ? 'F' : rawTargetGender;
+        const normMemG = String(member.gender || '').toUpperCase();
+        const memG =
+          normMemG === 'MALE' || normMemG === '남'
+            ? 'M'
+            : normMemG === 'FEMALE' || normMemG === '여'
+              ? 'F'
+              : normMemG;
+        if ((targetGenderNorm === 'M' || targetGenderNorm === 'F') && memG && memG !== targetGenderNorm) {
+          const reqLabel = targetGenderNorm === 'F' ? '여성' : '남성';
+          setSelectedProduct(null);
+          setStep('PRODUCT_SHOP');
+          showErrorModal(
+            `선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다. 다른 상품을 선택해 주세요.`,
+            '성별 제한 상품 안내'
+          );
+          return;
+        }
         setStep('PAYMENT');
       } else {
         authReturnStepRef.current = null;
@@ -1439,11 +1667,16 @@ export default function KioskApp() {
     setSelectedBayNo(bayNo);
 
     if (purpose === 'ALLOCATE_MEMBERSHIP' && authMember) {
-      // 회원권 타석 배정은 이용권 선택 화면으로 유도 (1건 보유 시에도 미선택 상태로 시작하여 2단 시선 릴레이 작동)
+      // 회원권 타석 배정은 이용권 선택 화면으로 유도 (유효 단일 비단축 이용권 시 정책에 따라 자동 선선택)
       const targetBayForAuto = bays.find((b) => Number(b.bay_no) === Number(bayNo));
       setSelectedAssetId(
         resolveDefaultSelectedAssetId(authMember, targetBayForAuto, {
           qrCouponOnlyMode: settings.qrCouponOnlyMode,
+          autoSelectSingleAsset: tapPolicy.autoSelectSingleAsset,
+          prepareMin: storePrepareMin,
+          storeCloseTime,
+          storeOpenTime,
+          isStore24h,
         })
       );
       setStep('ASSET_SELECT');
@@ -1714,6 +1947,11 @@ export default function KioskApp() {
           setSelectedAssetId(
             resolveDefaultSelectedAssetId(authMember, targetBayForAuto, {
               qrCouponOnlyMode: settings.qrCouponOnlyMode,
+              autoSelectSingleAsset: tapPolicy.autoSelectSingleAsset,
+              prepareMin: storePrepareMin,
+              storeCloseTime,
+              storeOpenTime,
+              isStore24h,
             })
           );
         }
@@ -1721,6 +1959,7 @@ export default function KioskApp() {
         return;
       }
       setInitialAuthMode('FACE');
+      setForceInitialAuthMode(false);
       // 🔒 [2차 방어막] 단일 타석 선택 시 이전 비정상 잔존 세션이 있더라도 100% 강제 파기 후 신규 안면인식 유도
       setAuthMember(null);
       setStep('MEMBER_AUTH');
@@ -1742,6 +1981,7 @@ export default function KioskApp() {
       keepAuthAfterPurchaseRef.current = false;
       setAuthMember(null);
       setInitialAuthMode('FACE');
+      setForceInitialAuthMode(false);
       setStep('MEMBER_AUTH');
     }
   };
@@ -2807,6 +3047,7 @@ export default function KioskApp() {
           bays={bays}
           photoUrl={photoUrl}
           logoUrl={logoUrl}
+          faceApproachAutoWake={tapPolicy.faceApproachAutoWake}
         />
       )}
 
@@ -2850,7 +3091,7 @@ export default function KioskApp() {
                 {step === 'MAIN_DASHBOARD' ? (
                   <div
                     style={{
-                      cursor: 'pointer',
+                      cursor: tapPolicy.introScreenMode !== 'SKIP' ? 'pointer' : 'default',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '8px',
@@ -2860,8 +3101,8 @@ export default function KioskApp() {
                       border: '1px solid #e2e8f0',
                       boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
                     }}
-                    onClick={() => handleLogout()}
-                    title="대기화면으로 돌아가기"
+                    onClick={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
+                    title={tapPolicy.introScreenMode !== 'SKIP' ? '대기화면으로 돌아가기' : undefined}
                   >
                     <MapPin size={16} strokeWidth={2.5} style={{ color: '#059669' }} />
                     <span style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.3px' }}>
@@ -2949,30 +3190,22 @@ export default function KioskApp() {
                 lang={lang}
                 bays={bays}
                 storeName={storeName}
-                onReturnToIntro={settings.topDashboardMode !== 'HIDDEN' ? () => handleLogout() : undefined}
+                showStoreBadge={settings.topDashboardMode !== 'HIDDEN'}
+                onReturnToIntro={
+                  settings.topDashboardMode !== 'HIDDEN' && tapPolicy.introScreenMode !== 'SKIP'
+                    ? () => handleLogout()
+                    : undefined
+                }
                 kioskMenuConfigs={kioskMenuConfigs}
                 operationMode={storeOperationMode}
                 parkingConfig={
-                  checkIsDemoEnvironment()
+                  isDemoRuntime
                     ? DEFAULT_PARKING_CONFIG
                     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig)
                 }
                 onOpenParking={() => setIsParkingPopupOpen(true)}
-                menuOverrides={
-                  checkIsDemoEnvironment()
-                    ? { ...settings.menuOverrides, CHECKIN: false, PAR3: false }
-                    : settings.menuOverrides
-                }
-                onPracticeTeebox={() => {
-                  if (!guardStoreOperatingHours('타석 배정')) {
-                    return;
-                  }
-                  if (storeOperationMode === 'BALL_DISPENSER') {
-                    setShowDispenserFlow(true);
-                    return;
-                  }
-                  setStep('PRACTICE_SELECT');
-                }}
+                menuOverrides={effectiveMenuOverrides}
+                onPracticeTeebox={handlePracticeTeeboxAction}
                 onPar3Allocation={() => {
                   if (!guardStoreOperatingHours('파3 배정')) {
                     return;
@@ -2983,6 +3216,7 @@ export default function KioskApp() {
                 onPurchaseMembership={() => {
                   setPurpose('PURCHASE_PRODUCT');
                   setInitialAuthMode('FACE');
+                  setForceInitialAuthMode(false);
                   if (authMember) {
                     setStep('PRODUCT_SHOP');
                   } else {
@@ -2995,6 +3229,7 @@ export default function KioskApp() {
                   }
                   setPurpose('MOVE_BAY');
                   setInitialAuthMode('FACE');
+                  setForceInitialAuthMode(false);
                   if (authMember) {
                     setStep('TEEBOX_MAP');
                   } else {
@@ -3004,6 +3239,7 @@ export default function KioskApp() {
                 onLockerExtend={() => {
                   setPurpose('EXTEND_LOCKER');
                   setInitialAuthMode('FACE');
+                  setForceInitialAuthMode(false);
                   if (authMember) {
                     setStep('LOCKER_EXTEND');
                   } else {
@@ -3015,15 +3251,7 @@ export default function KioskApp() {
                   setAuthMember(null);
                   setStep('MEMBER_REGISTER');
                 }}
-                onCheckin={!checkIsDemoEnvironment() && checkinPolicy !== 'DISABLED' ? () => {
-                  setPurpose('CHECKIN_RESERVATION');
-                  setInitialAuthMode('SMART_TAG');
-                  if (authMember) {
-                    setStep('CHECKIN_SELECT');
-                  } else {
-                    setStep('MEMBER_AUTH');
-                  }
-                } : undefined}
+                onCheckin={!isDemoRuntime && checkinPolicy !== 'DISABLED' ? handleCheckinAction : undefined}
                 onMenuClick={(menuId, zoneIds) => {
                   const zIds = zoneIds || [];
                   setSelectedZoneIds(zIds);
@@ -3105,6 +3333,7 @@ export default function KioskApp() {
                     setAuthMember(null);
                     setStep('MAIN_DASHBOARD');
                   }}
+                  onReauthenticate={() => handleReauthenticate({ returnStep: null })}
                   onCancel={handleGoHome}
                 />
               )
@@ -3134,6 +3363,10 @@ export default function KioskApp() {
               >
                 <MemberAuth
                   initialAuthMode={initialAuthMode}
+                  forceInitialAuthMode={forceInitialAuthMode}
+                  requireConfirmModal={tapPolicy.requireAuthConfirmModal}
+                  autoSubmitPhone8={tapPolicy.autoSubmitPhone8}
+                  autoSubmitPhoneDelayMs={tapPolicy.autoSubmitPhoneDelayMs}
                   faceTerminalEnabled={effectiveFaceTerminalEnabled}
                   enabledAuthModes={resolveEnabledAuthModesForPurpose(
                     settings.authMethods,
@@ -3167,6 +3400,20 @@ export default function KioskApp() {
                   storeOpenTime={storeOpenTime}
                   isStore24h={isStore24h}
                   onAuthSuccess={handleAuthSuccess}
+                  onSwitchToDaily={
+                    purpose === 'ALLOCATE_MEMBERSHIP' &&
+                    selectedBayNo !== null &&
+                    selectedBayNos.length === 0
+                      ? () => {
+                          authSessionGenRef.current += 1;
+                          setForceInitialAuthMode(false);
+                          keepAuthAfterPurchaseRef.current = false;
+                          setAuthMember(null);
+                          setPurpose('ALLOCATE_DAILY');
+                          setStep('PRODUCT_SHOP');
+                        }
+                      : undefined
+                  }
                   onCancel={
                     (purpose as string) === 'ALLOCATE_MEMBERSHIP' || (purpose as string) === 'ALLOCATE_DAILY'
                       ? handleGoBack
@@ -3247,6 +3494,8 @@ export default function KioskApp() {
                 bayNumberOrder={bayNumberOrder}
                 initialSelectedBayNo={selectedBayNo}
                 externalSelectedBayNos={selectedBayNos}
+                skipDecisionModal={tapPolicy.skipDecisionModal}
+                isParentFlowConfirmed={step !== 'PRACTICE_SELECT'}
                 justAllocatedBayNo={justAllocatedBayNo}
                 feedbackCountdown={feedbackCountdown}
                 onCancelCountdown={cancelFeedbackCountdown}
@@ -3305,6 +3554,7 @@ export default function KioskApp() {
                   feedbackCountdown={feedbackCountdown}
                   onCancelCountdown={cancelFeedbackCountdown}
                   onBaySelected={handleBaySelected}
+                  onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: null }) : undefined}
                   onCancel={handleGoHome}
                   onGoPractice={() => {
                     keepAuthAfterPurchaseRef.current = false;
@@ -3359,8 +3609,10 @@ export default function KioskApp() {
                       onMemberAuthClick={!authMember ? () => {
                         authReturnStepRef.current = 'PRODUCT_SHOP';
                         setInitialAuthMode('SMART_TAG');
+                        setForceInitialAuthMode(false);
                         setStep('MEMBER_AUTH');
                       } : undefined}
+                      onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP' }) : undefined}
                       onProductSelected={handleProductSelected}
                       onCancel={() => {
                         const bayToRelease = selectedBayNo ?? selectedBayNoRef.current;
@@ -3396,6 +3648,7 @@ export default function KioskApp() {
                   storeOpenTime={storeOpenTime}
                   storeCloseTime={storeCloseTime}
                   isStore24h={isStore24h}
+                  onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: null }) : undefined}
                   onProductSelected={handleProductSelected}
                   onCancel={handleGoHome}
                 />
@@ -3422,6 +3675,7 @@ export default function KioskApp() {
                   discountRate={authMember.discount_rate || 0}
                   lang={lang}
                   onLockerPaymentTriggered={handleLockerPaymentTriggered}
+                  onReauthenticate={() => handleReauthenticate({ returnStep: null })}
                   onCancel={handleGoHome}
                 />
               </div>
@@ -3522,10 +3776,33 @@ export default function KioskApp() {
                 businessMerchantId={selectedProduct?.business_merchant_id}
                 onPaymentSuccess={handlePaymentCompleted}
                 onCancel={handlePaymentCancel}
+                onReauthenticate={
+                  authMember && companionTargets.length === 0 && purpose !== 'BOOK_PAR3'
+                    ? (
+                        purpose === 'ALLOCATE_DAILY'
+                          ? () => handleReauthenticate({ returnStep: 'PAYMENT' })
+                          : purpose === 'EXTEND_LOCKER'
+                            ? () => handleReauthenticate({
+                                returnStep: null,
+                                cancelHold: true,
+                                clearSelectedLocker: true,
+                                clearSelectedProduct: true,
+                              })
+                            : purpose === 'PURCHASE_PRODUCT'
+                              ? () => handleReauthenticate({
+                                  returnStep: null,
+                                  clearSelectedProduct: true,
+                                })
+                              : undefined
+                      )
+                    : undefined
+                }
                 onRequestMemberAuth={
                   purpose === 'ALLOCATE_DAILY' && !authMember
                     ? () => {
                         authReturnStepRef.current = 'PAYMENT';
+                        setInitialAuthMode('SMART_TAG');
+                        setForceInitialAuthMode(false);
                         setStep('MEMBER_AUTH');
                       }
                     : undefined
@@ -3549,6 +3826,7 @@ export default function KioskApp() {
                 isStore24h={isStore24h}
                 onSelectAsset={(assetId) => setSelectedAssetId(assetId)}
                 onConfirm={(assetId) => handleAssetSelected(assetId)}
+                onReauthenticate={() => handleReauthenticate({ returnStep: null })}
                 onCancel={() => {
                   setSelectedAssetId(null);
                   keepAuthAfterPurchaseRef.current = false;

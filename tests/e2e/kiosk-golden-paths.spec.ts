@@ -13,18 +13,22 @@ async function authenticateWithKeypad(page: any, phone: string = '01012345678') 
     await page.locator(`button.keypad-num-btn:text-is("${char}")`).first().click();
   }
   const submitBtn = page.locator('button:has-text("회원 조회하기")');
-  await expect(submitBtn).toBeEnabled({ timeout: 5000 });
-  await submitBtn.click();
+  if (await submitBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+    if (await submitBtn.isEnabled().catch(() => false)) {
+      await submitBtn.click().catch(() => {});
+    }
+  }
 
   const candidateBtn = page.locator('button:has-text("M260501")').or(page.locator('button:has-text("김*프")')).first();
   try {
-    await candidateBtn.waitFor({ state: 'visible', timeout: 5000 });
+    await candidateBtn.waitFor({ state: 'visible', timeout: 2500 });
     await candidateBtn.click();
   } catch {}
 
   const confirmModalBtn = page.locator('button:has-text("예, 맞습니다!")');
-  await confirmModalBtn.waitFor({ state: 'visible', timeout: 5000 });
-  await confirmModalBtn.click();
+  if (await confirmModalBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+    await confirmModalBtn.click();
+  }
 }
 
 function resetDatabaseForTests() {
@@ -86,39 +90,25 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await expect(bayTile11).toBeVisible({ timeout: 5000 });
     await bayTile11.click();
 
-    // 4. 배정 방식 선택 모달 표출 -> [보유 회원권으로 배정] 선택
-    await expect(page.locator('text=배정 방식을 선택해 주세요')).toBeVisible({ timeout: 5000 });
-    await page.locator('text=보유 회원권으로 배정').click();
-
-    // 5. 회원 인증 모달 (전화번호 키패드로 전체 11자리 01012345678 입력 및 조회)
-    const keypadTab = page.locator('button:has-text("전화번호")').first();
-    await expect(keypadTab).toBeVisible({ timeout: 5000 });
-    await keypadTab.click();
-
-    for (const char of ['0', '1', '0', '1', '2', '3', '4', '5', '6', '7', '8']) {
-      await page.locator(`button.keypad-num-btn:text-is("${char}")`).first().click();
+    // 4. 배정 방식 선택 모달(표시 시) 경유 또는 분기 생략 모드 회원인증 직행
+    const decisionHeading11 = page.locator('text=배정 방식을 선택해 주세요');
+    if (await decisionHeading11.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.locator('text=보유 회원권으로 배정').click();
     }
-    const submitBtn = page.locator('button:has-text("회원 조회하기")');
-    await expect(submitBtn).toBeEnabled({ timeout: 5000 });
-    await submitBtn.click();
 
-    // 6. 다중 후보 선택 후 본인 확인 다이얼로그
-    const candidateBtn = page.locator('button:has-text("M260501")').or(page.locator('button:has-text("김*프")')).first();
-    await candidateBtn.waitFor({ state: 'visible', timeout: 5000 });
-    await candidateBtn.click();
+    // 5~6. 회원 인증 모달 (전화번호 키패드로 11자리 입력 -> 자동/수동 조회, 일반 퍼널은 본인확인 팝업 생략)
+    await authenticateWithKeypad(page, '01012345678');
 
-    const confirmModalBtn = page.locator('button:has-text("예, 맞습니다!")');
-    await confirmModalBtn.waitFor({ state: 'visible', timeout: 5000 });
-    await confirmModalBtn.click();
-
-    // 7. 보유 이용권 선택 모달 표출 확인
+    // 7. 보유 이용권 선택 모달 표출 확인 (단일 유효 이용권은 자동 선선택, 다수 보유 시 첫 카드 클릭)
     await expect(page.locator('text=보유 이용권 선택')).toBeVisible({ timeout: 5000 });
-    const firstAssetItem = page.locator('div[style*="cursor: pointer"]:has-text("유효기간")').first();
-    await expect(firstAssetItem).toBeVisible({ timeout: 5000 });
-    await firstAssetItem.click();
+    const assignBtn = page.locator('button').filter({ hasText: /선택한 이용권으로 배정|선택 완료 — 배정하기/ }).first();
+    if (!(await assignBtn.isEnabled().catch(() => false))) {
+      const firstAssetItem = page.locator('div[style*="cursor: pointer"]:has-text("유효기간")').first();
+      await expect(firstAssetItem).toBeVisible({ timeout: 5000 });
+      await firstAssetItem.click();
+    }
 
     // [선택한 이용권으로 배정 / 선택 완료 — 배정하기] 버튼 클릭
-    const assignBtn = page.locator('button').filter({ hasText: /선택한 이용권으로 배정|선택 완료 — 배정하기/ }).first();
     await expect(assignBtn).toBeEnabled({ timeout: 5000 });
     await assignBtn.click();
 
@@ -154,9 +144,15 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await expect(bayTile14).toBeVisible({ timeout: 5000 });
     await bayTile14.click();
 
-    // 4. [일일권 즉시 결제] 카드 선택
-    await expect(page.locator('text=배정 방식을 선택해 주세요')).toBeVisible({ timeout: 5000 });
-    await page.locator('text=일일권 즉시 결제').click();
+    // 4. [일일권 즉시 결제] 분기 모달 선택 또는 분기 생략 모드 MemberAuth 내 [비회원 · 일일권 바로 결제] 전환
+    const decisionHeading14 = page.locator('text=배정 방식을 선택해 주세요');
+    if (await decisionHeading14.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.locator('text=일일권 즉시 결제').click();
+    } else {
+      const switchDailyBtn = page.locator('[data-testid="member-auth-switch-daily-btn"]');
+      await expect(switchDailyBtn).toBeVisible({ timeout: 5000 });
+      await switchDailyBtn.click();
+    }
 
     // 5. 일일권 상품 매대 표출 확인 -> 비동기 상품 목록 로드 대기 후 60분 상품(야간 마감시각 가드 준수) 선택
     await expect(page.locator('text=일일 타석권 선택 및 결제')).toBeVisible({ timeout: 5000 });
@@ -455,25 +451,30 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await expect(bayTile15).toBeVisible({ timeout: 5000 });
     await bayTile15.click();
 
-    await expect(page.locator('text=배정 방식을 선택해 주세요')).toBeVisible({ timeout: 5000 });
-    await page.locator('text=보유 회원권으로 배정').click();
+    const decisionHeading15 = page.locator('text=배정 방식을 선택해 주세요');
+    if (await decisionHeading15.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.locator('text=보유 회원권으로 배정').click();
+    }
 
     // 4. 회원 인증 모달에서 [전화번호 입력] 탭 전환
     const keypadTab = page.locator('button:has-text("전화번호 입력")').first();
     await expect(keypadTab).toBeVisible({ timeout: 5000 });
     await keypadTab.click();
 
-    // 5. 가상 키패드로 미등록 번호(010-0000-9999) 입력 테스트
+    // 5. 가상 키패드로 미등록 번호(010-0000-9999) 입력 테스트 (400ms 자동조회 또는 수동 버튼 조회)
     for (const char of ['0', '1', '0', '0', '0', '0', '0', '9', '9', '9', '9']) {
       await page.locator(`button.keypad-num-btn:text-is("${char}")`).first().click();
     }
     
-    // [회원 조회하기] 클릭 -> 에러 메세지 표출 확인
-    const submitBtn = page.locator('button:has-text("회원 조회하기")');
-    await expect(submitBtn).toBeEnabled({ timeout: 3000 });
-    await submitBtn.click();
+    const notFoundText = page.locator('text=/등록되지 않은 모바일 회원/');
+    if (!(await notFoundText.isVisible({ timeout: 800 }).catch(() => false))) {
+      const submitBtn = page.locator('button:has-text("회원 조회하기")');
+      if (await submitBtn.isEnabled().catch(() => false)) {
+        await submitBtn.click().catch(() => {});
+      }
+    }
 
-    await expect(page.locator('text=/등록되지 않은 모바일 회원/')).toBeVisible({ timeout: 5000 });
+    await expect(notFoundText).toBeVisible({ timeout: 5000 });
 
     // 6. [돌아가기] 클릭 시 크래시 없이 타석 맵 또는 배정 선택 모달로 안전 복귀
     const backBtn = page.locator('button:has-text("돌아가기")').first();

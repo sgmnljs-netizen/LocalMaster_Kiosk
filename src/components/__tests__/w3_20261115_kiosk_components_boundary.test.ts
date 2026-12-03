@@ -74,7 +74,12 @@ describe('Wave 3 (20261115) Kiosk Components Boundary Audit', () => {
       { todayDigits: '20261115' }
     );
     expect(validOnPar3).toEqual([]);
-    expect(resolveDefaultSelectedAssetId(member, { zone_code: 'BAY', floor_no: 1 })).toBeNull();
+    // 단일 유효·비단축 이용권 보유 시 1-Tap 확정을 위해 자동 선선택(101), 명시적 비활성화 시 null
+    expect(resolveDefaultSelectedAssetId(member, { zone_code: 'BAY', floor_no: 1 })).toBe(101);
+    expect(
+      resolveDefaultSelectedAssetId(member, { zone_code: 'BAY', floor_no: 1 }, { autoSelectSingleAsset: false })
+    ).toBeNull();
+    expect(resolveDefaultSelectedAssetId(member, { zone_code: 'PAR3', floor_no: 1 })).toBeNull();
   });
 
   it('AssetSelectModal: QR 쿠폰 전용 모드(qrCouponOnlyMode=true)에서 층 불일치/일일한도 초과 개인 정기권이 불가 목록에 노출되지 않는다', () => {

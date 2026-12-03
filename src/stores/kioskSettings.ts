@@ -8,6 +8,8 @@ export { normalizeBayNumberOrder, type BayNumberOrder };
 
 export type KioskAuthModeKey = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE';
 export type KioskTopDashboardMode = 'AUTO' | 'COMPACT_1ROW' | 'HIDDEN';
+export type KioskIntroScreenMode = 'BANNER' | 'SKIP';
+export type KioskReceiptPrintMode = 'ASK' | 'AUTO' | 'OFF';
 
 export interface KioskAuthMethodsConfig {
   SMART_TAG: boolean;
@@ -155,6 +157,14 @@ export interface KioskSettings {
   bayNumberOrder?: BayNumberOrder;
   /** 외부 주차할인 웹 팝업 공식 연동 설정 (기본 OFF) */
   parkingConfig?: KioskParkingConfig;
+  /** 대기화면(IntroScreen) 동작 모드: BANNER(원본 광고 대기화면, 기본) | SKIP(대기화면 생략·메인 상시) */
+  introScreenMode?: KioskIntroScreenMode;
+  /** 안면인식 단말기 고객 접근 시 대기화면 자동 해제(Auto-Wake) 여부 (기본 true) */
+  faceApproachAutoWake?: boolean;
+  /** 타석 터치 시 회원권/일일권 분기 모달 생략 후 회원인증 직행 여부 (기본 true) */
+  skipDecisionModal?: boolean;
+  /** 결제 영수증(카드 매출전표) 출력 방식: ASK(완료 화면 선택 출력, 기본) | AUTO(자동 출력) | OFF(미출력). 배정표·라카확인증은 기본 자동 출력 */
+  receiptPrintMode?: KioskReceiptPrintMode;
 }
 
 export const DEFAULT_AUTH_METHODS: KioskAuthMethodsConfig = {
@@ -176,6 +186,37 @@ const VALID_TOP_DASHBOARD_MODES: readonly KioskTopDashboardMode[] = [
   'COMPACT_1ROW',
   'HIDDEN',
 ];
+
+const VALID_INTRO_SCREEN_MODES: readonly KioskIntroScreenMode[] = [
+  'BANNER',
+  'SKIP',
+];
+
+const VALID_RECEIPT_PRINT_MODES: readonly KioskReceiptPrintMode[] = [
+  'ASK',
+  'AUTO',
+  'OFF',
+];
+
+export function normalizeIntroScreenMode(
+  raw: unknown,
+  fallback: KioskIntroScreenMode = 'BANNER'
+): KioskIntroScreenMode {
+  const safeFallback = VALID_INTRO_SCREEN_MODES.includes(fallback) ? fallback : 'BANNER';
+  if (typeof raw !== 'string') return safeFallback;
+  const upper = raw.trim().toUpperCase() as KioskIntroScreenMode;
+  return VALID_INTRO_SCREEN_MODES.includes(upper) ? upper : safeFallback;
+}
+
+export function normalizeReceiptPrintMode(
+  raw: unknown,
+  fallback: KioskReceiptPrintMode = 'ASK'
+): KioskReceiptPrintMode {
+  const safeFallback = VALID_RECEIPT_PRINT_MODES.includes(fallback) ? fallback : 'ASK';
+  if (typeof raw !== 'string') return safeFallback;
+  const upper = raw.trim().toUpperCase() as KioskReceiptPrintMode;
+  return VALID_RECEIPT_PRINT_MODES.includes(upper) ? upper : safeFallback;
+}
 
 export function normalizeDefaultAuthMode(
   raw: unknown,
@@ -282,9 +323,13 @@ export function resolveEnabledAuthModesForPurpose(
 export function resolveEffectiveAuthMode(
   requestedMode: KioskAuthModeKey | undefined,
   defaultAuthMode: KioskAuthModeKey | undefined,
-  enabledModes: KioskAuthModeKey[]
+  enabledModes: KioskAuthModeKey[],
+  forceRequestedMode: boolean = false
 ): KioskAuthModeKey {
   const safeEnabled: KioskAuthModeKey[] = enabledModes.length > 0 ? enabledModes : ['PHONE_KEYPAD'];
+  if (forceRequestedMode && requestedMode && safeEnabled.includes(requestedMode)) {
+    return requestedMode;
+  }
   if (defaultAuthMode && safeEnabled.includes(defaultAuthMode)) {
     return defaultAuthMode;
   }
@@ -320,6 +365,10 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   qrCouponOnlyMode: true,
   bayNumberOrder: 'ASC',
   parkingConfig: { ...DEFAULT_PARKING_CONFIG },
+  introScreenMode: 'BANNER',
+  faceApproachAutoWake: true,
+  skipDecisionModal: true,
+  receiptPrintMode: 'ASK',
 };
 
 const STORAGE_KEY = 'lm-kiosk-settings';
@@ -461,6 +510,26 @@ export function getKioskSettings(): KioskSettings {
       parkingConfig: sanitizeKioskParkingConfig(
         parsed.parkingConfig ?? parsed.parking_config,
         DEFAULT_PARKING_CONFIG
+      ),
+      introScreenMode: normalizeIntroScreenMode(
+        parsed.introScreenMode ?? parsed.intro_screen_mode,
+        DEFAULT_KIOSK_SETTINGS.introScreenMode ?? 'BANNER'
+      ),
+      faceApproachAutoWake:
+        typeof parsed.faceApproachAutoWake === 'boolean'
+          ? parsed.faceApproachAutoWake
+          : typeof parsed.face_approach_auto_wake === 'boolean'
+            ? parsed.face_approach_auto_wake
+            : DEFAULT_KIOSK_SETTINGS.faceApproachAutoWake ?? true,
+      skipDecisionModal:
+        typeof parsed.skipDecisionModal === 'boolean'
+          ? parsed.skipDecisionModal
+          : typeof parsed.skip_decision_modal === 'boolean'
+            ? parsed.skip_decision_modal
+            : DEFAULT_KIOSK_SETTINGS.skipDecisionModal ?? true,
+      receiptPrintMode: normalizeReceiptPrintMode(
+        parsed.receiptPrintMode ?? parsed.receipt_print_mode,
+        DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
       ),
     };
   } catch {
@@ -698,6 +767,22 @@ export function saveKioskSettings(
       settings.bayNumberOrder ?? current.bayNumberOrder,
       current.bayNumberOrder ?? DEFAULT_KIOSK_SETTINGS.bayNumberOrder ?? 'ASC'
     ),
+    introScreenMode: normalizeIntroScreenMode(
+      settings.introScreenMode ?? current.introScreenMode,
+      current.introScreenMode ?? DEFAULT_KIOSK_SETTINGS.introScreenMode ?? 'BANNER'
+    ),
+    faceApproachAutoWake:
+      typeof (settings.faceApproachAutoWake ?? current.faceApproachAutoWake) === 'boolean'
+        ? Boolean(settings.faceApproachAutoWake ?? current.faceApproachAutoWake)
+        : true,
+    skipDecisionModal:
+      typeof (settings.skipDecisionModal ?? current.skipDecisionModal) === 'boolean'
+        ? Boolean(settings.skipDecisionModal ?? current.skipDecisionModal)
+        : true,
+    receiptPrintMode: normalizeReceiptPrintMode(
+      settings.receiptPrintMode ?? current.receiptPrintMode,
+      current.receiptPrintMode ?? DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
+    ),
   };
   if (typeof localStorage !== 'undefined') {
     try {
@@ -808,6 +893,10 @@ export async function pushKioskDeviceSettingsToServer(
       min_gap_minutes: settings.minGapMinutes ?? 60,
       top_dashboard_mode: settings.topDashboardMode || 'AUTO',
       qr_coupon_only_mode: settings.qrCouponOnlyMode !== false,
+      intro_screen_mode: normalizeIntroScreenMode(settings.introScreenMode, 'BANNER'),
+      face_approach_auto_wake: settings.faceApproachAutoWake !== false,
+      skip_decision_modal: settings.skipDecisionModal !== false,
+      receipt_print_mode: normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'),
       parking_config: sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG),
     };
     if (newAdminPin && /^\d{4}$/.test(newAdminPin)) {
@@ -902,6 +991,40 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     const rawParking = srv.parkingConfig ?? srv.parking_config;
     if (rawParking && typeof rawParking === 'object' && !Array.isArray(rawParking)) {
       patch.parkingConfig = sanitizeKioskParkingConfig(rawParking, current.parkingConfig ?? DEFAULT_PARKING_CONFIG);
+    }
+    const rawIntroMode = srv.introScreenMode ?? srv.intro_screen_mode;
+    if (typeof rawIntroMode === 'string' && rawIntroMode.trim()) {
+      const upperIntro = rawIntroMode.trim().toUpperCase();
+      // Why: 구형 DB에 폐기된 QUICK_ACTIONS 값이 잔존하는 경우 로컬 SKIP 유지 대신 표준 BANNER로 안전 정규화한다.
+      patch.introScreenMode =
+        upperIntro === 'QUICK_ACTIONS'
+          ? 'BANNER'
+          : normalizeIntroScreenMode(rawIntroMode, current.introScreenMode);
+    }
+    if (typeof srv.faceApproachAutoWake === 'boolean') {
+      patch.faceApproachAutoWake = srv.faceApproachAutoWake;
+    } else if (typeof srv.face_approach_auto_wake === 'boolean') {
+      patch.faceApproachAutoWake = srv.face_approach_auto_wake;
+    }
+    if (typeof srv.skipDecisionModal === 'boolean') {
+      patch.skipDecisionModal = srv.skipDecisionModal;
+    } else if (typeof srv.skip_decision_modal === 'boolean') {
+      patch.skipDecisionModal = srv.skip_decision_modal;
+    }
+    const rawReceiptMode = srv.receiptPrintMode ?? srv.receipt_print_mode;
+    if (typeof rawReceiptMode === 'string' && rawReceiptMode.trim()) {
+      patch.receiptPrintMode = normalizeReceiptPrintMode(rawReceiptMode, current.receiptPrintMode);
+    }
+
+    // 실제 변경된 필드가 없을 때는 saveKioskSettings(및 kiosk-settings-changed 이벤트) 발화를 생략해 10초 폴링 리렌더 폭주 방지
+    const hasMeaningfulDiff = (Object.keys(patch) as Array<keyof KioskSettings>).some((key) => {
+      if (key === 'adminPin') {
+        return Boolean(patch.adminPin) && computeOwnerPinDigest(String(patch.adminPin)) !== current.adminPinDigest;
+      }
+      return JSON.stringify(patch[key]) !== JSON.stringify(current[key]);
+    });
+    if (!hasMeaningfulDiff) {
+      return current;
     }
 
     return saveKioskSettings(patch, { syncRemote: false });

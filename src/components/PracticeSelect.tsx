@@ -29,6 +29,10 @@ interface PracticeSelectProps {
   bayNumberOrder?: BayNumberOrder;
   initialSelectedBayNo?: number | null;
   externalSelectedBayNos?: number[];
+  /** true: 타석 터치 시 회원권/일일권 분기 모달을 생략하고 회원인증(비회원 일일권 버튼 내장)으로 직행 */
+  skipDecisionModal?: boolean;
+  /** true: 상위 KioskApp이 이미 다음 단계(MEMBER_AUTH/PRODUCT_SHOP 등)로 진입 확정해 배경 유지 중인 상태 (60초/언마운트 락 증발 차단) */
+  isParentFlowConfirmed?: boolean;
   justAllocatedBayNo?: number | null;
   feedbackCountdown?: number | null;
   onCancelCountdown?: () => void;
@@ -45,6 +49,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
   bayNumberOrder,
   initialSelectedBayNo,
   externalSelectedBayNos,
+  skipDecisionModal = false,
+  isParentFlowConfirmed = false,
   justAllocatedBayNo = null,
   feedbackCountdown = null,
   onCancelCountdown,
@@ -79,12 +85,21 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [countdown, setCountdown] = useState<number>(60);
   
-  // 회원/비회원 배정 방식 선택 모달 상태 (이전 화면에서 돌아왔을 때 복원 지원)
-  const [showDecisionModal, setShowDecisionModal] = useState<boolean>(!!initialSelectedBayNo);
+  // 회원/비회원 배정 방식 선택 모달 상태 (상위 직행/분기모달 생략 시 자동 억제)
+  const [showDecisionModal, setShowDecisionModal] = useState<boolean>(
+    Boolean(initialSelectedBayNo && !skipDecisionModal && !isParentFlowConfirmed)
+  );
 
-  // 정상적인 단계 이동(Confirm) 시에만 언마운트 클린업 락 해제를 스킵하기 위한 Ref
-  const isConfirmedRef = useRef(false);
+  // 정상적인 단계 이동(Confirm) 또는 상위 직행 시 언마운트/60초 타이머가 선점 락을 해제하지 않도록 보호
+  const isConfirmedRef = useRef<boolean>(Boolean(isParentFlowConfirmed));
   const isLockingRef = useRef(false);
+
+  useEffect(() => {
+    if (isParentFlowConfirmed) {
+      isConfirmedRef.current = true;
+      setShowDecisionModal(false);
+    }
+  }, [isParentFlowConfirmed]);
   const selectedBayNoRef = useRef<number | null>(selectedBayNo);
   const selectedBayNosRef = useRef<number[]>(selectedBayNos);
   const allocModeRef = useRef<'SINGLE' | 'GROUP'>(allocMode);
@@ -333,7 +348,13 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
       setSelectedBayNos([bayNo]);
       const bayFloor = resolveBayFloorKey(bay);
       if (bayFloor !== activeFloor) setActiveFloor(bayFloor);
-      setShowDecisionModal(true);
+      if (skipDecisionModal) {
+        isConfirmedRef.current = true;
+        setShowDecisionModal(false);
+        onBaySelected(bayNo, 'ALLOCATE_MEMBERSHIP');
+      } else {
+        setShowDecisionModal(true);
+      }
       return;
     }
     
@@ -367,8 +388,14 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           setSelectedBayNos([bayNo]);
           const bayFloor = resolveBayFloorKey(bay);
           if (bayFloor !== activeFloor) setActiveFloor(bayFloor);
-          // 타석 클릭 즉시 배정 방식 선택 모달 팝업
-          setShowDecisionModal(true);
+          if (skipDecisionModal) {
+            isConfirmedRef.current = true;
+            setShowDecisionModal(false);
+            onBaySelected(bayNo, 'ALLOCATE_MEMBERSHIP');
+          } else {
+            // 타석 클릭 즉시 배정 방식 선택 모달 팝업
+            setShowDecisionModal(true);
+          }
         } else {
           setErrorMsg(
             api.resolvePreoccupyFailureMessage(
@@ -476,10 +503,16 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
     }
   };
 
-  // 선택 완료 버튼 클릭 -> 분기 의사결정 모달 노출 또는 동반자 설정
+  // 선택 완료 버튼 클릭 -> 분기 의사결정 모달 노출 또는 인증 직행 / 동반자 설정
   const handleConfirmClick = () => {
     if (allocMode === 'SINGLE' && selectedBayNo !== null) {
-      setShowDecisionModal(true);
+      if (skipDecisionModal) {
+        isConfirmedRef.current = true;
+        setShowDecisionModal(false);
+        onBaySelected(selectedBayNo, 'ALLOCATE_MEMBERSHIP');
+      } else {
+        setShowDecisionModal(true);
+      }
     } else if (allocMode === 'GROUP' && selectedBayNos.length > 0) {
       isConfirmedRef.current = true;
       if (onGroupBaySelected) {

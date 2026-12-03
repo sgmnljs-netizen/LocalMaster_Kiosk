@@ -258,21 +258,46 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(html).toContain('07번 타석 · 12:26 ~ 13:58 대기 예약');
   });
 
-  it('AS-05: 단일 유효 이용권(1장) 보유 시에도 자동 선택되지 않고 1.6:1 직사각형(480x296) 유리 광택 카드로 시작하며, 카드 선택 즉시 하단 배정 버튼 비콘(asset-cta-ready)으로 시선이 전환된다', () => {
+  it('AS-05: 단일 유효·비단축 이용권(1장) 보유 시 자동 선선택되어 1-Tap 확정 가능하며, 다수 보유·0분/단축 타석·비활성 옵션에서는 null을 유지한다', () => {
     const singlePassMember: Member = {
       ...mockMember,
       assets: [mockMember.assets![0]],
     };
 
-    // 1장 보유 시에도 자동 선택하지 않고 null 반환 (2단 시선 릴레이 일관성 보장)
+    // 1장 보유 + 비단축 정상 타석 시 자동 선선택(101)
     expect(
       resolveDefaultSelectedAssetId(singlePassMember, mockOpenKunsanBay[0], {
         qrCouponOnlyMode: true,
         todayDigits: '20261114',
       })
+    ).toBe(101);
+
+    // 정책(배리어프리 등)에서 autoSelectSingleAsset=false 지정 시 null 유지
+    expect(
+      resolveDefaultSelectedAssetId(singlePassMember, mockOpenKunsanBay[0], {
+        qrCouponOnlyMode: true,
+        todayDigits: '20261114',
+        autoSelectSingleAsset: false,
+      })
     ).toBeNull();
 
-    // 2건 보유 시에도 동일하게 null
+    // 다음 예약 임박(max_assignable_min=0) 또는 단축 타석(max_assignable_min < duration_min)에서는 자동 선택 금지
+    expect(
+      resolveDefaultSelectedAssetId(
+        singlePassMember,
+        { ...mockOpenKunsanBay[0], max_assignable_min: 0 },
+        { qrCouponOnlyMode: true, todayDigits: '20261114' }
+      )
+    ).toBeNull();
+    expect(
+      resolveDefaultSelectedAssetId(
+        singlePassMember,
+        { ...mockOpenKunsanBay[0], max_assignable_min: 45 },
+        { qrCouponOnlyMode: true, todayDigits: '20261114' }
+      )
+    ).toBeNull();
+
+    // 2건 보유 시에는 사용자 직접 선택을 위해 null 유지
     expect(
       resolveDefaultSelectedAssetId(mockMember, mockOpenKunsanBay[0], {
         qrCouponOnlyMode: true,
@@ -522,6 +547,30 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     ).replace(/<!--.*?-->/g, '');
     expect(decisionHtml).toContain('배정 방식을 선택해 주세요');
     expect(decisionHtml).toContain('보유 회원권으로 배정');
+
+    // 분기 모달 생략 모드(skipDecisionModal=true)에서는 초기 선점 타석이 있어도 분기 모달을 중복 띄우지 않는다
+    const skippedDecisionHtml = renderToString(
+      React.createElement(PracticeSelect, {
+        bays: [
+          {
+            bay_no: 11,
+            bay_name: '11번 타석',
+            store_cd: 'H01-SE-001',
+            floor: '1F',
+            zone_code: 'BAY',
+            status: 'AVAILABLE',
+          },
+        ],
+        lang: 'KO',
+        initialSelectedBayNo: 11,
+        skipDecisionModal: true,
+        isParentFlowConfirmed: true,
+        onBaySelected: vi.fn(),
+        onCancel: vi.fn(),
+        onRefreshBays: vi.fn(),
+      })
+    ).replace(/<!--.*?-->/g, '');
+    expect(skippedDecisionHtml).not.toContain('배정 방식을 선택해 주세요');
 
     const selectedModalHtml = renderToString(
       React.createElement(AssetSelectModal, {

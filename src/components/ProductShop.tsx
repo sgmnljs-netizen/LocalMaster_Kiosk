@@ -55,6 +55,7 @@ interface ProductShopProps {
   nowOverride?: Date;
   initialProducts?: Product[];
   onMemberAuthClick?: () => void;
+  onReauthenticate?: () => void;
   onProductSelected: (product: Product) => void;
   onCancel: () => void;
 }
@@ -88,6 +89,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   nowOverride,
   initialProducts,
   onMemberAuthClick,
+  onReauthenticate,
   onProductSelected,
   onCancel
 }) => {
@@ -285,8 +287,29 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           </div>
         </div>
 
-        {/* 우측 액션: 모달 내 회원 인증 버튼 + 60px 애플 볼드 원형 닫기 버튼 */}
+        {/* 우측 액션: 모달 내 회원 인증/변경 버튼 + 60px 애플 볼드 원형 닫기 버튼 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+          {onReauthenticate && Boolean(memberNo) && (
+            <button
+              type="button"
+              data-testid="product-shop-reauthenticate-btn"
+              onClick={onReauthenticate}
+              style={{
+                height: '50px',
+                padding: '0 18px',
+                borderRadius: '999px',
+                background: '#f8fafc',
+                border: '1.5px solid #cbd5e1',
+                color: '#334155',
+                fontSize: '15px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              다른 회원으로 변경
+            </button>
+          )}
           {onMemberAuthClick && !memberNo && (
             <button
               type="button"
