@@ -45,6 +45,13 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
   const isPrintingRef = useRef(false);
   const cardReceiptDoneRef = useRef(false);
   const slipDoneRef = useRef(false);
+  const hasClosedRef = useRef(false);
+
+  const triggerCloseOnce = useCallback(() => {
+    if (hasClosedRef.current) return;
+    hasClosedRef.current = true;
+    onClose();
+  }, [onClose]);
 
   const handlePrint = useCallback(async (printOpts?: { includeCardReceipt?: boolean; includeSlip?: boolean }) => {
     if (isPrintingRef.current) return;
@@ -167,11 +174,13 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
         includeCardReceipt && receiptData.totalAmount > 0 ? '영수증' : '라운딩 배정표';
       setPrintStatusMsg(
         finalOk
-          ? (receiptData.totalAmount > 0 && receiptPrintMode === 'ASK' && !cardReceiptDoneRef.current
-              ? '라운딩 배정표가 출력되었습니다. 영수증이 필요하시면 아래 [영수증 출력]을 눌러주세요.'
-              : receiptData.totalAmount > 0 && receiptPrintMode === 'OFF'
-                ? '발행된 라운딩 배정표를 받아 가시기 바랍니다.'
-                : '발행된 영수증과 배정표를 받아 가시기 바랍니다.')
+          ? (receiptData.totalAmount <= 0
+              ? '발행된 라운딩 배정표를 받아 가시기 바랍니다.'
+              : receiptPrintMode === 'ASK' && !cardReceiptDoneRef.current
+                ? '라운딩 배정표가 출력되었습니다. 영수증이 필요하시면 아래 [영수증 출력]을 눌러주세요.'
+                : receiptPrintMode === 'OFF'
+                  ? '발행된 라운딩 배정표를 받아 가시기 바랍니다.'
+                  : '발행된 영수증과 배정표를 받아 가시기 바랍니다.')
           : errDetail && errDetail.includes('용지')
             ? `프린터 용지가 부족하여 ${targetDocLabel}이(가) 출력되지 않았습니다. 아래 내역을 확인하시거나 ${retryLabel}을 눌러주세요.`
             : errDetail && errDetail.includes('커버')
@@ -203,17 +212,16 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
   useEffect(() => {
     if (isPrinting) return;
     const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          onClose();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setCountdown((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isPrinting, onClose]);
+  }, [isPrinting]);
+
+  useEffect(() => {
+    if (!isPrinting && countdown <= 0) {
+      triggerCloseOnce();
+    }
+  }, [countdown, isPrinting, triggerCloseOnce]);
 
   const formatAmount = (num: number) => {
     return num.toLocaleString();
@@ -283,9 +291,11 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
               ? '결제 완료 (영수증 인쇄 지연 안내)'
               : !autoPrintReceipt
                 ? '파3 라운딩 결제가 완료되었습니다!'
-                : (receiptData.totalAmount > 0 && (receiptPrintMode === 'OFF' || (receiptPrintMode === 'ASK' && !cardReceiptPrinted)))
-                  ? '결제 완료 및 라운딩 배정표 발행!'
-                  : '결제 완료 및 영수증 발행 성공!'}
+                : receiptData.totalAmount <= 0
+                  ? '예약 완료 및 라운딩 배정표 발행!'
+                  : (receiptPrintMode === 'OFF' || (receiptPrintMode === 'ASK' && !cardReceiptPrinted))
+                    ? '결제 완료 및 라운딩 배정표 발행!'
+                    : '결제 완료 및 영수증 발행 성공!'}
         </h3>
         <p style={{ fontSize: '18px', color: hasPrintError ? '#fca5a5' : '#c8c8cd', margin: 0, maxWidth: '560px', lineHeight: 1.4 }}>
           {isPrinting
@@ -513,7 +523,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={triggerCloseOnce}
             className="kiosk-btn"
             style={{
               height: '72px',

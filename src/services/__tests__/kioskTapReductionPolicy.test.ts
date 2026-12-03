@@ -20,6 +20,7 @@ import {
   saveKioskSettings,
 } from '../../stores/kioskSettings';
 import { api } from '../api';
+import { kioskEscPosPrinter } from '../printer/escpos_printer';
 import { AllocationCompleteModal } from '../../components/AllocationCompleteModal';
 import { PurchaseCompleteModal } from '../../components/PurchaseCompleteModal';
 import { DispenserCompleteModal } from '../../components/dispenser/DispenserCompleteModal';
@@ -960,6 +961,117 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+
+    it('TR-23: [DEFECT-01] api.scanFace는 matched_via_lookback=true 시 Fail-Closed 플래그를 전파하고 MemberAuth가 2차 팝업을 강제한다', async () => {
+      const originalFetch = globalThis.fetch;
+      const getMemberSpy = vi.spyOn(api, 'getMember').mockResolvedValue({ ...sampleMember });
+
+      try {
+        // 1) Lookback 매칭 응답 ➔ face_matched_via_lookback: true 부여
+        globalThis.fetch = vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            success: true,
+            member_id: 'M001',
+            message: 'ok',
+            matched_via_lookback: true,
+          }),
+        }) as unknown as typeof fetch;
+
+        const lbMember = await api.scanFace('192.168.0.135');
+        expect(lbMember?.member_no).toBe('M001');
+        expect(lbMember?.face_matched_via_lookback).toBe(true);
+
+        // 2) 실시간 신규 촬영 응답 ➔ face_matched_via_lookback 미부여 (안 A 직행 허용)
+        globalThis.fetch = vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            success: true,
+            member_id: 'M001',
+            message: 'ok',
+            matched_via_lookback: false,
+          }),
+        }) as unknown as typeof fetch;
+
+        const liveMember = await api.scanFace('192.168.0.135');
+        expect(liveMember?.member_no).toBe('M001');
+        expect(liveMember?.face_matched_via_lookback).toBeUndefined();
+
+        // MemberAuth completeAuth가 face_matched_via_lookback 시 requireConfirmModal=false여도 2차 팝업 강제
+        const memberAuthSrc = fs.readFileSync(
+          path.resolve(__dirname, '../../components/MemberAuth.tsx'),
+          'utf-8'
+        );
+        expect(memberAuthSrc).toContain('Boolean(resolved.face_matched_via_lookback)');
+        expect(memberAuthSrc).toContain('if (effectiveSuffix8.length >= 8) return;');
+      } finally {
+        getMemberSpy.mockRestore();
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('TR-24: [DEFECT-02/03/04] ReceiptPrinter 0원 파3 배정표 문구 정합·StrictMode 안전 종료·ASK 라카 재출력 분기를 보장한다', () => {
+      saveKioskSettings({ receiptPrintMode: 'ASK', autoPrintReceipt: true }, { syncRemote: false });
+
+      // ReceiptPrinter 0원(이용권 전액) + autoPrintReceipt=true/false 문구 및 triggerCloseOnce 분리 검증
+      const receiptSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/ReceiptPrinter.tsx'),
+        'utf-8'
+      );
+      expect(receiptSrc).toContain('예약 완료 및 라운딩 배정표 발행!');
+      expect(receiptSrc).toContain('triggerCloseOnce');
+      expect(receiptSrc).not.toContain('clearInterval(timer);\n          onClose();');
+
+      const purchaseSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/PurchaseCompleteModal.tsx'),
+        'utf-8'
+      );
+      expect(purchaseSrc).toContain('triggerCloseOnce');
+      expect(purchaseSrc).not.toContain('clearInterval(timer);\n          onClose();');
+      expect(purchaseSrc).toContain("(receiptPrintMode === 'ASK' && !lockerSlipDoneRef.current)");
+
+      const kioskSettingsModalSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/KioskSettingsModal.tsx'),
+        'utf-8'
+      );
+      expect(kioskSettingsModalSrc).toContain('}, [isOpen]);');
+
+      const kioskAppSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../KioskApp.tsx'),
+        'utf-8'
+      );
+      expect(kioskAppSrc).toContain('[settings.storeCode, settings.apiUrl, settings.terminalId, settings.deviceKey]');
+    });
+
+    it('TR-25: [DEFECT-05] escpos_printer 폴백 경로는 0원 POINT/FREE 결제에서 가짜 신용카드 매출전표 대신 결제 영수증을 생성한다', () => {
+      const pointBuf = kioskEscPosPrinter.buildReceiptBuffer({
+        storeName: '골포스 서초점',
+        receiptNo: 'RC-POINT-1',
+        tradeDate: '2026-12-03 22:00:00',
+        payAmount: 0,
+        payMethod: 'POINT',
+        itemName: '1개월 정기권',
+        approvalNo: 'POINT-12345678',
+      });
+      const pointText = new TextDecoder().decode(pointBuf);
+      expect(pointText).toContain('[ 결제 영수증 (고객용) ]');
+      expect(pointText).toContain('포인트 결제');
+      expect(pointText).not.toContain('[ 신용카드 매출전표');
+      expect(pointText).not.toContain('신용카드 (****)');
+
+      const freeBuf = kioskEscPosPrinter.buildReceiptBuffer({
+        storeName: '골포스 서초점',
+        receiptNo: 'RC-FREE-1',
+        tradeDate: '2026-12-03 22:00:00',
+        payAmount: 0,
+        payMethod: 'FREE',
+        itemName: '일일 볼배급권',
+      });
+      const freeText = new TextDecoder().decode(freeBuf);
+      expect(freeText).toContain('[ 결제 영수증 (고객용) ]');
+      expect(freeText).toContain('무료 / 쿠폰 결제');
+      expect(freeText).not.toContain('[ 신용카드 매출전표');
     });
   });
 });

@@ -147,13 +147,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const saveCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (saveCloseTimerRef.current) {
+      clearTimeout(saveCloseTimerRef.current);
+      saveCloseTimerRef.current = null;
+    }
     return () => {
       if (saveCloseTimerRef.current) {
         clearTimeout(saveCloseTimerRef.current);
         saveCloseTimerRef.current = null;
       }
     };
-  }, []);
+  }, [isOpen]);
 
   const configurableMenus = useMemo(() => {
     const builtinCanonicalSet = new Set(STANDARD_KIOSK_MENUS.map((m) => m.id));

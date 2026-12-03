@@ -125,6 +125,8 @@ export interface Member {
   deleted_at?: number | string | null;
   auth_channel?: 'QR' | 'FACE' | 'SMART_TAG' | 'PHONE_KEYPAD' | 'BLE' | 'NFC' | string | null;
   qr_restricted_period_count?: number;
+  /** 클라이언트 전용 힌트: 2.5초 Lookback 과거 안면 이벤트로 매칭된 경우 본인확인 2차 팝업 Fail-Closed 강제 */
+  face_matched_via_lookback?: boolean;
 }
 
 export function isPeriodMembershipAsset(asset: MemberAsset): boolean {
@@ -4501,10 +4503,16 @@ class HybridAPIClient {
           return null;
         }
         if (data && data.success && data.member_id && data.member_id !== 'UNREGISTERED_FACE') {
-          console.log(`[Kiosk Face Auth] 안면 식별 성공: member_id=${data.member_id}`);
+          const matchedViaLookback = data.matched_via_lookback === true;
+          console.log(
+            `[Kiosk Face Auth] 안면 식별 성공: member_id=${data.member_id}, lookback=${matchedViaLookback}`
+          );
           const member = await this.getMember(data.member_id);
           if (controller.signal.aborted || externalSignal?.aborted) {
             return null;
+          }
+          if (member && matchedViaLookback) {
+            return { ...member, face_matched_via_lookback: true };
           }
           return member;
         }

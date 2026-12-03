@@ -763,7 +763,7 @@ export default function KioskApp() {
       clearInterval(masterSyncInterval);
       window.removeEventListener('online', handleOnlineResync);
     };
-  }, [settings.storeCode, settings.apiUrl, settings.terminalId]);
+  }, [settings.storeCode, settings.apiUrl, settings.terminalId, settings.deviceKey]);
 
   // 0-1. 화면 전환 시 (특히 타석 배치도 진입 시) 최신 타석 데이터 즉시 강제 갱신
   useEffect(() => {

@@ -246,10 +246,19 @@ export class KioskEscPosPrinterService {
       appendBytes(0x1b, 0x64, 0x01); // Feed 1 line
       appendBytes(0x1d, 0x56, 0x41, 0x00); // Full Cut
     } else {
-      // ===== [신용카드 매출전표 / 현금영수증 슬림화 (약 6.0cm)] =====
+      // ===== [신용카드 매출전표 / 현금영수증 / 0원 포인트·무료 결제 영수증 슬림화 (약 6.0cm)] =====
       // 1) 헤더 및 가맹점 사업자 정보 (컴팩트 압축)
       appendBytes(0x1b, 0x61, 0x00); // Left Align
-      const headerTitle = data.headerMessage || (data.cashInfo ? '[ 현금영수증 (고객용) ]' : '[ 신용카드 매출전표 (고객용) ]');
+      const isNonCardReceipt =
+        ['POINT', 'FREE', 'COUPON', 'MEMBERSHIP_TICKET'].includes(normalizedMethod) ||
+        (!data.cashInfo && !data.cardInfo && !data.cardIssuer && !data.cardNoMasked && Number(data.payAmount || 0) <= 0);
+      const headerTitle =
+        data.headerMessage ||
+        (data.cashInfo
+          ? '[ 현금영수증 (고객용) ]'
+          : isNonCardReceipt
+            ? '[ 결제 영수증 (고객용) ]'
+            : '[ 신용카드 매출전표 (고객용) ]');
       append(`${formatTwoCol(headerTitle, '고객용', colWidth)}\n`);
 
       const bizParts = [data.storeName, data.bizNo, data.ceoName].filter(Boolean);
@@ -271,14 +280,27 @@ export class KioskEscPosPrinterService {
       if (data.cashInfo) {
         append(`${formatTwoCol('현금영수증', data.cashInfo.receiptType || '소득공제', colWidth)}\n`);
         append(`${formatTwoCol('승인번호', data.cashInfo.approvalNo || '-', colWidth)}\n`);
+      } else if (isNonCardReceipt) {
+        const nonCardLabel =
+          normalizedMethod === 'POINT'
+            ? '포인트 결제'
+            : normalizedMethod === 'COUPON'
+              ? '쿠폰 할인 결제'
+              : normalizedMethod === 'MEMBERSHIP_TICKET'
+                ? '회원권 차감'
+                : '무료 / 쿠폰 결제';
+        append(`${formatTwoCol('결제수단', nonCardLabel, colWidth)}\n`);
+        if (resolvedApprNo && resolvedApprNo !== '-') {
+          append(`${formatTwoCol('거래번호', resolvedApprNo, colWidth)}\n`);
+        }
       } else {
         append(`${formatTwoCol('카드종류', `${resolvedIssuer} (${resolvedCardNo})`, colWidth)}\n`);
         append(`${formatTwoCol('승인번호', resolvedApprNo, colWidth)}\n`);
       }
-      if (resolvedTermId) {
+      if (resolvedTermId && !isNonCardReceipt) {
         append(`${formatTwoCol('단말기ID', resolvedTermId, colWidth)}\n`);
       }
-      append(`${formatTwoCol('거래일시', `${data.tradeDate} (${installment})`, colWidth)}\n`);
+      append(`${formatTwoCol('거래일시', isNonCardReceipt ? data.tradeDate : `${data.tradeDate} (${installment})`, colWidth)}\n`);
       append(`${divider}\n`);
 
       // 3) 금액 내역

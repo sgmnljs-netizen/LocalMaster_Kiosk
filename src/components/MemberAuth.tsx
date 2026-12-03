@@ -263,8 +263,13 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   onAuthSuccessRef.current = onAuthSuccess;
 
   // 단일 인증 완료 헬퍼 (4개 채널 경로 통합 · requireConfirmModal=false 시 2차 팝업 없이 즉시 직행 + BLE 10초 대칭 쿨다운)
+  // 단, 안면인식 2.5초 Lookback 과거 이벤트 매칭(face_matched_via_lookback=true)은 선행 통행자 교차 오인식 방어를 위해 Fail-Closed로 2차 팝업 강제
   const completeAuth = useCallback(
-    (resolved: Member, authType?: 'BLE' | 'NFC' | 'QR' | 'FACE') => {
+    (
+      resolved: Member,
+      authType?: 'BLE' | 'NFC' | 'QR' | 'FACE',
+      options?: { forceConfirmModal?: boolean }
+    ) => {
       if (!resolved.masked_name && resolved.member_name) {
         resolved.masked_name = buildMaskedName(resolved.member_name);
       }
@@ -275,7 +280,12 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         lastDetectedBleTokenRef.current = null;
       }
 
-      if (!requireConfirmModal) {
+      const mustRequireConfirm =
+        requireConfirmModal ||
+        Boolean(options?.forceConfirmModal) ||
+        Boolean(resolved.face_matched_via_lookback);
+
+      if (!mustRequireConfirm) {
         if (autoSubmitTimerRef.current) {
           clearTimeout(autoSubmitTimerRef.current);
           autoSubmitTimerRef.current = null;
@@ -579,9 +589,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const effectiveSuffix8 = extractPhoneSuffix8(phoneDigits);
   const isPhoneReadyToSubmit = effectiveSuffix8.length === 8;
 
-  // 전화번호 키패드 입력 제어 핸들러 (번호 수정 시에만 자동조회 시도 이력 초기화 -> 중복후보 [닫기]/거절 [아니오] 무한 루프 원천 차단)
+  // 전화번호 키패드 입력 제어 핸들러 (실제 8자리 미만 번호 수정 시에만 자동조회 시도 이력 초기화 -> 중복후보/9번째 오입력 무한 루프 차단)
   const handleKeypadDigit = (digit: string) => {
     if (isAuthConfirmed) return;
+    if (effectiveSuffix8.length >= 8) return;
     lastAutoSubmittedPhoneRef.current = null;
     setPhoneDigits((prev) => {
       const currSuffix = extractPhoneSuffix8(prev);
@@ -735,10 +746,13 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       }
 
       if (member) {
-        // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 안면 인식 완료 시 700ms 중간 대기 배너를 생략하고 단일 completeAuth로 즉시 처리
+        // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 실시간 신규 안면 스캔은 단일 completeAuth로 즉시 처리하되,
+        // 2.5초 Lookback 과거 이벤트 매칭(face_matched_via_lookback=true)은 본인확인 2차 팝업을 Fail-Closed 강제한다.
         setFaceMatchResult(null);
         setFaceScanning(false);
-        completeAuth(member, 'FACE');
+        completeAuth(member, 'FACE', {
+          forceConfirmModal: Boolean(member.face_matched_via_lookback),
+        });
       } else {
         setErrorMsg('등록된 안면 정보가 없습니다. 다른 인증 수단(전화번호·스마트태그 등)을 이용해 주세요.');
         setFaceScanning(false);

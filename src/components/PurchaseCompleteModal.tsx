@@ -76,6 +76,13 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
   const isPrintingRef = useRef(false);
   const receiptDoneRef = useRef(false);
   const lockerSlipDoneRef = useRef(false);
+  const hasClosedRef = useRef(false);
+
+  const triggerCloseOnce = useCallback(() => {
+    if (hasClosedRef.current) return;
+    hasClosedRef.current = true;
+    onClose();
+  }, [onClose]);
 
   // 오늘 날짜 및 유효기간 계산 (TimeMaster SSOT 적용 — 무기한 횟수권은 30일 강제 합성 금지)
   const ONE_DAY_MS = 86400000;
@@ -260,22 +267,21 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
 
   useEffect(() => {
     if (isPrinting) return;
-    // 10초 카운트다운 타이머 (인쇄 중에는 대기, 실패 시 20초)
+    // 10초 카운트다운 타이머 (인쇄 중에는 대기, 실패 시 20초 — React 18 StrictMode 안전을 위해 updater 내부 onClose 호출 금지)
     const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          onClose();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setCountdown((prev) => Math.max(0, prev - 1));
     }, 1000);
 
     return () => {
       clearInterval(timer);
     };
-  }, [onClose, isPrinting]);
+  }, [isPrinting]);
+
+  useEffect(() => {
+    if (!isPrinting && countdown <= 0) {
+      triggerCloseOnce();
+    }
+  }, [countdown, isPrinting, triggerCloseOnce]);
 
   const isPrinterOffline = !isPrinting && (hasPrintError || printStatus === '프린터 미연결' || printStatus === 'Printer Offline' || printStatus === '프린터 용지 부족' || printStatus === 'Paper Out');
 
@@ -549,7 +555,11 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
               </span>
             </button>
           )}
-          {autoPrintReceipt && receiptPrintMode === 'OFF' && isLockerPurchase && isPrinterOffline && (
+          {autoPrintReceipt &&
+            isLockerPurchase &&
+            isPrinterOffline &&
+            (receiptPrintMode === 'OFF' ||
+              (receiptPrintMode === 'ASK' && !lockerSlipDoneRef.current)) && (
             <button
               type="button"
               data-testid="purchase-retry-locker-slip-btn"
@@ -585,7 +595,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
           )}
 
           <button
-            onClick={onClose}
+            onClick={triggerCloseOnce}
             style={{
               flex: '2',
               height: '64px',
