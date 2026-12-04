@@ -39,8 +39,13 @@ export const maskDisplayName = (name?: string | null, fallback = '회원'): stri
  */
 export const maskHp = (hp?: string | null): string => {
   if (!hp || !hp.trim()) return '010-****-****';
-  let clean = hp.replace(/[^0-9]/g, '');
-  if (clean.startsWith('8201') && clean.length === 13) {
+  const trimmed = hp.trim();
+  // [W2 Guard] 백엔드에서 이미 마스킹되어 전달된 번호(010-****-5678 / ***-5678 등) 멱등 보존
+  if (/^\d{2,4}-\*{3,4}-\d{4}$/.test(trimmed) || /^\*{3}-\d{4}$/.test(trimmed)) {
+    return trimmed;
+  }
+  let clean = trimmed.replace(/[^0-9]/g, '');
+  if (clean.startsWith('8201') && (clean.length === 12 || clean.length === 13)) {
     clean = clean.slice(2);
   } else if (clean.startsWith('821') && (clean.length === 11 || clean.length === 12)) {
     clean = `0${clean.slice(2)}`;

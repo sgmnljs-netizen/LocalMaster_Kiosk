@@ -115,6 +115,11 @@ describe('W3-KSK-utils: 바코드·층수·마스킹·자격판별·시간마스
       expect(maskHp('1566-8705')).toBe('1566-8705');
       // DEFECT-05: 비표준 장문/국제/일반 8자리 가입자 번호 Fail-Closed 마스킹 검증
       expect(maskHp('+82-010-1234-5678')).toBe('010-****-5678');
+      expect(maskHp('+82-011-234-5678')).toBe('011-***-5678');
+      // [W2 Guard] 이미 마스킹된 전화번호 재호출 시 국번 훼손 없이 멱등 보존
+      expect(maskHp('010-****-5678')).toBe('010-****-5678');
+      expect(maskHp('02-***-5678')).toBe('02-***-5678');
+      expect(maskHp('***-5678')).toBe('***-5678');
       expect(maskHp('010-1234-567890')).toBe('010-****-7890');
       expect(maskHp('031-123-456')).toBe('031-****-3456');
       expect(maskHp('1234-5678')).toBe('***-5678');
