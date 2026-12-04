@@ -9,8 +9,13 @@ import { getIsMockHardware } from '../services/hardware/adapters/HardwareAdapter
 import { api, isDemoEnvironment } from '../services/api';
 import { sanitizeVanPort } from './useKioskVanPayment';
 
-const HEARTBEAT_INTERVAL_MS = 30000;
-const PING_TIMEOUT_MS = 1500;
+export const HEARTBEAT_INTERVAL_MS = 30000;
+// Why: vcat_bridge.py가 KCP SecureVCAT(:29000)에 timeout=5s로 질의하므로,
+// 1.5s 클라이언트 타임아웃은 저사양 키오스크 PC의 순간 OS/CPU 스파이크 시 정상 응답(200 OK) 직전에 Abort 오탐을 유발함.
+export const PING_TIMEOUT_MS = 3500;
+// Why: 단발성 1~5초 응답 지연(Abort/503)에는 즉시 KIOSK_HW_ERROR를 발송하지 않고,
+// 연속 2회 실패 시에만 OFFLINE 전환 및 서버 보고(단, PAPER_OUT·COVER_OPEN·isOnline:false 등 명시적 하드웨어 장애는 1회 즉시 반영).
+export const TRANSIENT_OFFLINE_THRESHOLD = 2;
 
 export interface HardwareProbeResult {
     nextVcat: 'ONLINE' | 'OFFLINE';
@@ -19,7 +24,12 @@ export interface HardwareProbeResult {
     nextPrinterReason: string | null;
 }
 
-export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResult> {
+interface DetailedHardwareProbeResult extends HardwareProbeResult {
+    vcatTransientFailure: boolean;
+    printerTransientFailure: boolean;
+}
+
+async function probeKioskHardwareHealthDetailed(): Promise<DetailedHardwareProbeResult> {
     // Why: 웹 쇼룸(/demo)에서는 127.0.0.1 로컬 포트 프로브가 브라우저 LNA/CORS 경고 및 콘솔 에러를 유발하므로 즉시 ONLINE 가상 응답
     if (isDemoEnvironment()) {
         return {
@@ -27,6 +37,8 @@ export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResul
             nextVcatReason: null,
             nextPrinter: 'ONLINE',
             nextPrinterReason: null,
+            vcatTransientFailure: false,
+            printerTransientFailure: false,
         };
     }
 
@@ -38,6 +50,7 @@ export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResul
 
     let nextVcat: 'ONLINE' | 'OFFLINE' = 'OFFLINE';
     let nextVcatReason: string | null = null;
+    let vcatTransientFailure = false;
     {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
@@ -63,18 +76,23 @@ export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResul
                     nextVcatReason =
                         (typeof vcatBody?.message === 'string' && vcatBody.message.trim()) ||
                         `VCAT 단말기 오프라인(${port}${statusPath})`;
+                    vcatTransientFailure = false;
                 } else {
                     nextVcat = 'ONLINE';
+                    vcatTransientFailure = false;
                 }
             } else if (isMock && !res) {
                 nextVcat = 'ONLINE';
+                vcatTransientFailure = false;
             } else {
                 nextVcat = 'OFFLINE';
                 nextVcatReason = `VCAT 포트(${port}${statusPath}) 응답 없음`;
+                vcatTransientFailure = true;
             }
         } catch (err) {
             nextVcat = 'OFFLINE';
             nextVcatReason = String(err);
+            vcatTransientFailure = true;
         } finally {
             clearTimeout(timer);
         }
@@ -82,6 +100,7 @@ export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResul
 
     let nextPrinter: 'ONLINE' | 'OFFLINE' = 'OFFLINE';
     let nextPrinterReason: string | null = null;
+    let printerTransientFailure = false;
     {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
@@ -107,23 +126,41 @@ export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResul
                     nextPrinterReason =
                         (typeof healthBody?.message === 'string' && healthBody.message.trim()) ||
                         `프린터 상태 이상 (${rawPrinterSt || rawDaemonSt})`;
+                    printerTransientFailure = false;
                 } else {
                     nextPrinter = 'ONLINE';
+                    printerTransientFailure = false;
                 }
             } else if (isMock && !res) {
                 nextPrinter = 'ONLINE';
+                printerTransientFailure = false;
             } else {
                 nextPrinter = 'OFFLINE';
                 nextPrinterReason = '브릿지 데몬(:18080) 응답 없음';
+                printerTransientFailure = true;
             }
         } catch (err) {
             nextPrinter = 'OFFLINE';
             nextPrinterReason = String(err);
+            printerTransientFailure = true;
         } finally {
             clearTimeout(timer);
         }
     }
 
+    return {
+        nextVcat,
+        nextVcatReason,
+        nextPrinter,
+        nextPrinterReason,
+        vcatTransientFailure,
+        printerTransientFailure,
+    };
+}
+
+export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResult> {
+    const { nextVcat, nextVcatReason, nextPrinter, nextPrinterReason } =
+        await probeKioskHardwareHealthDetailed();
     return { nextVcat, nextVcatReason, nextPrinter, nextPrinterReason };
 }
 
@@ -138,6 +175,8 @@ export function useKioskHardwareHeartbeat() {
 
     const lastVcatRef = useRef(vcatStatus);
     const lastPrinterRef = useRef(printerStatus);
+    const vcatTransientFailCountRef = useRef(0);
+    const printerTransientFailCountRef = useRef(0);
     const inFlightPromiseRef = useRef<Promise<void> | null>(null);
     const pendingRecheckRef = useRef(false);
     const isMountedRef = useRef(true);
@@ -155,27 +194,67 @@ export function useKioskHardwareHeartbeat() {
                     if (!isMountedRef.current) break;
 
                     setLastCheckedAt(Date.now());
-                    const { nextVcat, nextVcatReason, nextPrinter, nextPrinterReason } =
-                        await probeKioskHardwareHealthOnce();
+                    const {
+                        nextVcat,
+                        nextVcatReason,
+                        nextPrinter,
+                        nextPrinterReason,
+                        vcatTransientFailure,
+                        printerTransientFailure,
+                    } = await probeKioskHardwareHealthDetailed();
                     if (!isMountedRef.current) break;
 
-                    if (lastVcatRef.current !== nextVcat) {
+                    let effectiveVcat: 'ONLINE' | 'OFFLINE' = nextVcat;
+                    let effectiveVcatReason: string | null = nextVcatReason;
+                    if (nextVcat === 'ONLINE') {
+                        vcatTransientFailCountRef.current = 0;
+                    } else if (vcatTransientFailure) {
+                        vcatTransientFailCountRef.current += 1;
+                        if (
+                            lastVcatRef.current === 'ONLINE' &&
+                            vcatTransientFailCountRef.current < TRANSIENT_OFFLINE_THRESHOLD
+                        ) {
+                            effectiveVcat = 'ONLINE';
+                            effectiveVcatReason = null;
+                        }
+                    } else {
+                        vcatTransientFailCountRef.current = TRANSIENT_OFFLINE_THRESHOLD;
+                    }
+
+                    if (lastVcatRef.current !== effectiveVcat) {
                         api.writeKioskLog(
                             'HW_HEARTBEAT_VCAT',
-                            `VCAT 단말기 상태 전환: ${lastVcatRef.current} -> ${nextVcat}${nextVcatReason ? ` (${nextVcatReason})` : ''}`
+                            `VCAT 단말기 상태 전환: ${lastVcatRef.current} -> ${effectiveVcat}${effectiveVcatReason ? ` (${effectiveVcatReason})` : ''}`
                         ).catch(() => {});
-                        lastVcatRef.current = nextVcat;
+                        lastVcatRef.current = effectiveVcat;
                     }
-                    setVcatStatus(nextVcat, nextVcatReason);
+                    setVcatStatus(effectiveVcat, effectiveVcatReason);
 
-                    if (lastPrinterRef.current !== nextPrinter) {
+                    let effectivePrinter: 'ONLINE' | 'OFFLINE' = nextPrinter;
+                    let effectivePrinterReason: string | null = nextPrinterReason;
+                    if (nextPrinter === 'ONLINE') {
+                        printerTransientFailCountRef.current = 0;
+                    } else if (printerTransientFailure) {
+                        printerTransientFailCountRef.current += 1;
+                        if (
+                            lastPrinterRef.current === 'ONLINE' &&
+                            printerTransientFailCountRef.current < TRANSIENT_OFFLINE_THRESHOLD
+                        ) {
+                            effectivePrinter = 'ONLINE';
+                            effectivePrinterReason = null;
+                        }
+                    } else {
+                        printerTransientFailCountRef.current = TRANSIENT_OFFLINE_THRESHOLD;
+                    }
+
+                    if (lastPrinterRef.current !== effectivePrinter) {
                         api.writeKioskLog(
                             'HW_HEARTBEAT_PRINTER',
-                            `프린터 브릿지 상태 전환: ${lastPrinterRef.current} -> ${nextPrinter}${nextPrinterReason ? ` (${nextPrinterReason})` : ''}`
+                            `프린터 브릿지 상태 전환: ${lastPrinterRef.current} -> ${effectivePrinter}${effectivePrinterReason ? ` (${effectivePrinterReason})` : ''}`
                         ).catch(() => {});
-                        lastPrinterRef.current = nextPrinter;
+                        lastPrinterRef.current = effectivePrinter;
                     }
-                    setPrinterStatus(nextPrinter, nextPrinterReason);
+                    setPrinterStatus(effectivePrinter, effectivePrinterReason);
                 } while (pendingRecheckRef.current && isMountedRef.current);
             } finally {
                 inFlightPromiseRef.current = null;

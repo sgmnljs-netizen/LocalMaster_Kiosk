@@ -149,8 +149,14 @@ function mountHook<T>(render: () => T): {
 
 import { useHiddenAdminTrigger } from '../useHiddenAdminTrigger';
 import { useKioskVanPayment } from '../useKioskVanPayment';
-import { probeKioskHardwareHealthOnce, useKioskHardwareHeartbeat } from '../useKioskHardwareHeartbeat';
+import {
+  PING_TIMEOUT_MS,
+  TRANSIENT_OFFLINE_THRESHOLD,
+  probeKioskHardwareHealthOnce,
+  useKioskHardwareHeartbeat,
+} from '../useKioskHardwareHeartbeat';
 import { getKioskHardwareHealth, setKioskHardwareHealth } from '../../stores/useKioskHardwareHealthStore';
+import { api } from '../../services/api';
 
 const storageMap = new Map<string, string>();
 const mockLocalStorage = {
@@ -471,6 +477,114 @@ describe('W3-KSK-hooks: 키오스크 커스텀 훅 타이머·상태머신·언�
       expect(requestedUrls.some((u) => u.includes('127.0.0.1:9099/vcat/status'))).toBe(true);
       expect(requestedUrls.some((u) => u.includes('127.0.0.1:8089/smartro/status'))).toBe(true);
       expect(getKioskHardwareHealth().vcatStatus).toBe('ONLINE');
+
+      hb.unmount();
+    });
+
+    it('타임아웃(3500ms) 및 단발성 1회 일시 응답 지연(503/타임아웃)은 OFFLINE 전환·서버 에러 보고를 억제하고, 회복 시 카운터를 초기화한다', async () => {
+      expect(PING_TIMEOUT_MS).toBe(3500);
+      expect(TRANSIENT_OFFLINE_THRESHOLD).toBe(2);
+
+      const writeLogSpy = vi.spyOn(api, 'writeKioskLog').mockResolvedValue(undefined);
+      let vcatMode: 'OK' | 'HTTP_503' | 'TIMEOUT' = 'OK';
+      let printerMode: 'OK' | 'TIMEOUT' = 'OK';
+
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/status')) {
+          if (vcatMode === 'HTTP_503') {
+            return new Response(JSON.stringify({ isOnline: false, message: '단말기 연결 실패' }), { status: 503 });
+          }
+          if (vcatMode === 'TIMEOUT') {
+            throw new DOMException('The operation was aborted', 'AbortError');
+          }
+          return new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 });
+        }
+        if (printerMode === 'TIMEOUT') {
+          throw new DOMException('The operation was aborted', 'AbortError');
+        }
+        return new Response(JSON.stringify({ status: 'ONLINE', printer_status: 'ONLINE' }), { status: 200 });
+      });
+
+      const hb = mountHook(() => useKioskHardwareHeartbeat());
+      // 초기 마운트 프로브(ONLINE) 완료 대기
+      await Promise.resolve();
+      await Promise.resolve();
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().vcatStatus).toBe('ONLINE');
+      expect(writeLogSpy).not.toHaveBeenCalled();
+
+      // 1회 일시 Abort/타임아웃 발생 -> ONLINE 유지 및 HW_HEARTBEAT_VCAT/PRINTER 미발송
+      vcatMode = 'TIMEOUT';
+      printerMode = 'TIMEOUT';
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().vcatStatus).toBe('ONLINE');
+      expect(getKioskHardwareHealth().printerStatus).toBe('ONLINE');
+      expect(writeLogSpy).not.toHaveBeenCalled();
+
+      // 다음 주기에 정상 복구 -> 실패 카운터 초기화
+      vcatMode = 'OK';
+      printerMode = 'OK';
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().vcatStatus).toBe('ONLINE');
+
+      // 다시 단발성 HTTP 503 1회 발생 -> 직전 초기화 덕에 여전히 ONLINE 유지
+      vcatMode = 'HTTP_503';
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().vcatStatus).toBe('ONLINE');
+      expect(writeLogSpy).not.toHaveBeenCalled();
+
+      hb.unmount();
+    });
+
+    it('일시 장애(503/타임아웃)가 2회 연속 발생하면 OFFLINE 전환 및 HW_HEARTBEAT_VCAT 로그를 기록하고, 다음 정상 응답에 즉시 ONLINE 복구한다', async () => {
+      const writeLogSpy = vi.spyOn(api, 'writeKioskLog').mockResolvedValue(undefined);
+      let vcatMode: 'OK' | 'HTTP_503' = 'OK';
+
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/status')) {
+          if (vcatMode === 'HTTP_503') {
+            return new Response(JSON.stringify({ isOnline: false, message: 'KCP 타임아웃' }), { status: 503 });
+          }
+          return new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ status: 'ONLINE', printer_status: 'ONLINE' }), { status: 200 });
+      });
+
+      const hb = mountHook(() => useKioskHardwareHeartbeat());
+      await Promise.resolve();
+      await Promise.resolve();
+      await hb.current.checkHealth();
+
+      // 1회차 503: 보류
+      vcatMode = 'HTTP_503';
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().vcatStatus).toBe('ONLINE');
+      expect(writeLogSpy).not.toHaveBeenCalled();
+
+      // 2회차 연속 503: OFFLINE 확정 + 서버 보고
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().vcatStatus).toBe('OFFLINE');
+      expect(writeLogSpy).toHaveBeenCalledTimes(1);
+      expect(writeLogSpy).toHaveBeenCalledWith(
+        'HW_HEARTBEAT_VCAT',
+        expect.stringContaining('ONLINE -> OFFLINE')
+      );
+
+      // 3회차 연속 503: 이미 OFFLINE이므로 중복 에러 로그 미발송
+      await hb.current.checkHealth();
+      expect(writeLogSpy).toHaveBeenCalledTimes(1);
+
+      // 정상 응답 복귀: 1회 만에 즉시 ONLINE 전환 + 복구 로그
+      vcatMode = 'OK';
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().vcatStatus).toBe('ONLINE');
+      expect(writeLogSpy).toHaveBeenCalledTimes(2);
+      expect(writeLogSpy).toHaveBeenLastCalledWith(
+        'HW_HEARTBEAT_VCAT',
+        expect.stringContaining('OFFLINE -> ONLINE')
+      );
 
       hb.unmount();
     });

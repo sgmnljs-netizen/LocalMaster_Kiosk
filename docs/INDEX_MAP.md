@@ -2,7 +2,7 @@
 
 > **최종 동기화 일자**: 2026-12-04
 > **포트 규약**: `Port 5179` (Vite React + TypeScript + Electron/Windows Hardware Bridge)
-> **역할**: 무인 타석 배정, 예약 체크인, 30초 회원가입, 상품 구매, 라카 연장, 타석 이동, 다중 사업자 VAN 결제, 공식 주차할인 웹 팝업 및 서멀 인쇄 키오스크 (Vitest 113개 파일 674 passed / 8대 골든 패스 E2E 100% 통과)
+> **역할**: 무인 타석 배정, 예약 체크인, 30초 회원가입, 상품 구매, 라카 연장, 타석 이동, 다중 사업자 VAN 결제, 공식 주차할인 웹 팝업 및 서멀 인쇄 키오스크 (Vitest 114개 파일 682 passed / 8대 골든 패스 E2E 100% 통과)
 
 ---
 
@@ -43,7 +43,7 @@
 - **`utils/kioskProductSpecSummary.ts` & `kioskPurchaseEligibility.ts` & `kioskBlackBox.ts`**: 상품 스펙·자격 판정, 블랙박스 로거
 - **`utils/masking.ts`**: 공용 화면 PII 마스킹(`maskDisplayName`/`maskHp`, 종이 배정표·API 원본 보존)
 - **`components/AdminPinModal.tsx` & `KioskSettingsModal.tsx` & `ParkingPopupModal.tsx` & `stores/kioskSettings.ts`**: 관리자/엔지니어 PIN, 5-Tap 설정, 호기별 분리, 공식 주차팝업(`parkingConfig`), `X-Device-Key` 인증 및 앱 제어
-- **`hooks/useKioskHardwareHeartbeat.ts` & `stores/useKioskHardwareHealthStore.ts` & `hooks/useKioskVanPayment.ts`**: 멀티 VAN·프린터 헬스 하트비트(`isDemoEnvironment` 0ms 격리), VAN 결제 `E_BUSY` 잠금 및 QR 스캐너(`useHardwareScanner.ts`) 훅
+- **`hooks/useKioskHardwareHeartbeat.ts` & `stores/useKioskHardwareHealthStore.ts` & `hooks/useKioskVanPayment.ts`**: 멀티 VAN·프린터 헬스 하트비트(`isDemoEnvironment` 0ms 격리·`3500ms` 타임아웃·일시 지연 2회 연속 디바운스), VAN 결제 `E_BUSY` 잠금 및 QR 스캐너(`useHardwareScanner.ts`) 훅
 - **`services/hardware/kioskPowerCheckin.ts`**: 부팅 1회 무소음 `:18080/health` 유선 MAC·LAN IP 자동 수집(`wol-checkin`) 및 안전 종료용 `X-Power-Key` 루프백 등록 (워밍업 미완료 시 3초 뒤 1회 재시도)
 - **`services/api.ts`**: API 클라이언트 및 `isDemoEnvironment()` 0ms 가상 Edge DB(50타석 미배정 클린 시드·숫자 `id: 1001` 이용권·LNA 차단)
 - **`electron/main.cjs` & `preload.cjs` & `parking_*_preload.cjs`**: 24/7 무인 키오스크 셸 (`applyMonitorZoomFit`, `persist:parking` 주차 모달·터치 유휴리셋, LAN PNA 해제, 크래시 복구)
