@@ -77,6 +77,66 @@ export function shouldAcceptFaceScanResolution(input: FaceScanResolutionGuardInp
   );
 }
 
+export interface FaceScanErrorAction {
+  errorMsg: string;
+  duplicateCandidates?: Member[];
+  hardwareTimeout?: {
+    code: 'ERR_HARDWARE_TIMEOUT';
+    message: string;
+  };
+}
+
+export function resolveFaceScanErrorAction(err: unknown): FaceScanErrorAction {
+  const lookupErr = err as {
+    status?: number;
+    inactive?: boolean;
+    duplicate?: boolean;
+    networkError?: boolean;
+    message?: string;
+    detail?: string;
+    candidates?: Member[];
+    response?: { status?: number; data?: { detail?: string; candidates?: Member[] } };
+  } | null;
+  const status = lookupErr?.response?.status || lookupErr?.status;
+  const detail = String(lookupErr?.response?.data?.detail || lookupErr?.detail || lookupErr?.message || '');
+  const candidates = lookupErr?.candidates || lookupErr?.response?.data?.candidates;
+
+  if (status === 403 || lookupErr?.inactive) {
+    return {
+      errorMsg:
+        detail || '현재 휴면 또는 이용 제한(일시정지/탈퇴) 상태인 회원입니다. 프런트 데스크에 문의해 주세요.',
+    };
+  }
+  if (Array.isArray(candidates) && candidates.length > 0) {
+    return {
+      errorMsg: '',
+      duplicateCandidates: candidates,
+    };
+  }
+  if (status === 409 || lookupErr?.duplicate) {
+    return {
+      errorMsg: detail || '동일한 번호를 사용하는 회원이 여러 명 있습니다. 프런트 데스크에 문의해 주세요.',
+    };
+  }
+  if (status === 400) {
+    return {
+      errorMsg: detail || '유효하지 않은 회원 정보입니다. 프런트 데스크에 문의해 주세요.',
+    };
+  }
+  if (status === 503 || lookupErr?.networkError) {
+    return {
+      errorMsg: detail || '서버와 일시적으로 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    };
+  }
+  return {
+    errorMsg: '안면인식 장치 응답 지연이 발생했습니다.',
+    hardwareTimeout: {
+      code: 'ERR_HARDWARE_TIMEOUT',
+      message: '안면인식 스캔 모듈로부터 데이터를 수신하는 데 실패했습니다. 응답 타임아웃.',
+    },
+  };
+}
+
 export interface SmartTagTriggerGuardInput {
   isSearching: boolean;
   hasDetectedMember: boolean;
@@ -725,10 +785,6 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
 
     try {
       const member = await api.scanFace(undefined, newController.signal);
-      if (faceTimerRef.current) {
-        clearInterval(faceTimerRef.current);
-        faceTimerRef.current = null;
-      }
 
       const canApply = shouldAcceptFaceScanResolution({
         aborted: newController.signal.aborted,
@@ -743,6 +799,11 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         return;
       }
 
+      if (faceTimerRef.current) {
+        clearInterval(faceTimerRef.current);
+        faceTimerRef.current = null;
+      }
+
       if (member) {
         // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 실시간 신규 안면 스캔은 단일 completeAuth로 즉시 처리하되,
         // 2.5초 Lookback 과거 이벤트 매칭(face_matched_via_lookback=true)은 본인확인 2차 팝업을 Fail-Closed 강제한다.
@@ -755,22 +816,30 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         setErrorMsg('등록된 안면 정보가 없습니다. 다른 인증 수단(전화번호·스마트태그 등)을 이용해 주세요.');
         setFaceScanning(false);
       }
-    } catch {
+    } catch (err: unknown) {
+      const canApplyErr = shouldAcceptFaceScanResolution({
+        aborted: newController.signal.aborted,
+        isCurrentController: faceAbortControllerRef.current === newController,
+        isMounted: isMountedRef.current,
+        hasDetectedMember: detectedMemberRef.current !== null,
+        hasDuplicateCandidates: duplicateCandidatesCountRef.current > 0,
+        isAuthConfirmed: authConfirmedRef.current,
+      });
+      if (!canApplyErr) {
+        return;
+      }
       if (faceTimerRef.current) {
         clearInterval(faceTimerRef.current);
         faceTimerRef.current = null;
       }
-      if (
-        !newController.signal.aborted &&
-        faceAbortControllerRef.current === newController &&
-        isMountedRef.current &&
-        !authConfirmedRef.current
-      ) {
-        setErrorMsg('안면인식 장치 응답 지연이 발생했습니다.');
-        setFaceScanning(false);
-        if (onAuthErrorRef.current) {
-          onAuthErrorRef.current('ERR_HARDWARE_TIMEOUT', '안면인식 스캔 모듈로부터 데이터를 수신하는 데 실패했습니다. 응답 타임아웃.');
-        }
+      setFaceScanning(false);
+      const action = resolveFaceScanErrorAction(err);
+      if (action.duplicateCandidates && action.duplicateCandidates.length > 0) {
+        setDuplicateCandidates(action.duplicateCandidates);
+      }
+      setErrorMsg(action.errorMsg);
+      if (action.hardwareTimeout && onAuthErrorRef.current) {
+        onAuthErrorRef.current(action.hardwareTimeout.code, action.hardwareTimeout.message);
       }
     }
   }, [completeAuth]);

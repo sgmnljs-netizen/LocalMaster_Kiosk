@@ -2115,8 +2115,58 @@ class HybridAPIClient {
     // Edge DB 모드
     const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
     const cleanSearch = searchTarget.replace(/[^0-9]/g, '');
+    const parseValidYmd8 = (raw: unknown): string | null => {
+      if (typeof raw !== 'string') return null;
+      const text = raw.trim();
+      if (!text) return null;
+      let ymd8: string | null = null;
+      const sepMatch = text.match(/^(\d{4})[-./](\d{2})[-./](\d{2})(?:$|[T\s])/);
+      if (sepMatch) {
+        ymd8 = `${sepMatch[1]}${sepMatch[2]}${sepMatch[3]}`;
+      } else if (/^\d{8}$/.test(text)) {
+        ymd8 = text;
+      } else {
+        return null;
+      }
+      const y = Number(ymd8.slice(0, 4));
+      const m = Number(ymd8.slice(4, 6));
+      const d = Number(ymd8.slice(6, 8));
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) {
+        return null;
+      }
+      return ymd8;
+    };
+    const isFutureScheduledPauseMember = (m: Member): boolean => {
+      const st = String(m.status_cd || '').trim().toUpperCase();
+      if (st !== '20' && st !== 'PAUSED' && st !== 'PAUSE') return false;
+      const mRecord = m as Member & { meta_data?: unknown; pause_start_dt?: unknown };
+      let rawPs: unknown = mRecord.pause_start_dt;
+      if (!rawPs && mRecord.meta_data) {
+        let cur: unknown = mRecord.meta_data;
+        for (let depth = 0; depth < 3; depth += 1) {
+          if (cur && typeof cur === 'object' && !Array.isArray(cur)) {
+            rawPs = (cur as Record<string, unknown>).pause_start_dt;
+            break;
+          }
+          if (typeof cur === 'string') {
+            try {
+              cur = JSON.parse(cur);
+              continue;
+            } catch {
+              break;
+            }
+          }
+          break;
+        }
+      }
+      const ps8 = parseValidYmd8(rawPs);
+      if (!ps8) return false;
+      const today8 = TimeMaster.getKstYmd(TimeMaster.getSyncedDate()).replace(/-/g, '');
+      return today8 < ps8;
+    };
     const isMemberActive = (m: Member): boolean =>
-      (!m.status_cd || m.status_cd === '10' || m.status_cd === 'ACTIVE') &&
+      (!m.status_cd || m.status_cd === '10' || m.status_cd === 'ACTIVE' || isFutureScheduledPauseMember(m)) &&
       m.use_yn !== 'N' &&
       !m.deleted_at;
 
@@ -4518,6 +4568,31 @@ class HybridAPIClient {
         }
       }
     } catch (err: unknown) {
+      // 외부 취소 또는 15초 타임아웃이 이미 발동한 상태에서는 어떤 예외도 전파하지 않고 기존 계약대로 null 반환
+      if (controller.signal.aborted || externalSignal?.aborted) {
+        return null;
+      }
+      // 안면 식별 성공 직후 getMember()에서 발생한 회원 상태(403)·입력(400)·중복후보(409)·서버통신(503) 오류는
+      // 삼키지 않고 호출자(MemberAuth.tsx)로 재전파하여 정확한 안내 문구를 표출한다.
+      const errObj = err as {
+        status?: number;
+        inactive?: boolean;
+        duplicate?: boolean;
+        networkError?: boolean;
+      } | null;
+      const errStatus = errObj?.status;
+      if (
+        errStatus === 403 ||
+        errStatus === 400 ||
+        errStatus === 409 ||
+        errStatus === 503 ||
+        errObj?.inactive ||
+        errObj?.duplicate ||
+        errObj?.networkError
+      ) {
+        console.warn('[Kiosk Face Auth] 안면 식별 후 회원 상태/조회 제한 오류:', err);
+        throw err;
+      }
       const errName = err instanceof Error ? err.name : '';
       if (errName === 'AbortError') {
         console.log('[Kiosk Face Auth] 안면 스캔 비동기 작업이 취소되었습니다.');
