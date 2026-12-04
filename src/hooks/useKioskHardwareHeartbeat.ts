@@ -29,7 +29,17 @@ interface DetailedHardwareProbeResult extends HardwareProbeResult {
     printerTransientFailure: boolean;
 }
 
-async function probeKioskHardwareHealthDetailed(): Promise<DetailedHardwareProbeResult> {
+async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Promise<DetailedHardwareProbeResult> {
+    if (outerSignal?.aborted) {
+        return {
+            nextVcat: 'OFFLINE',
+            nextVcatReason: 'aborted',
+            nextPrinter: 'OFFLINE',
+            nextPrinterReason: 'aborted',
+            vcatTransientFailure: true,
+            printerTransientFailure: true,
+        };
+    }
     // Why: 웹 쇼룸(/demo)에서는 127.0.0.1 로컬 포트 프로브가 브라우저 LNA/CORS 경고 및 콘솔 에러를 유발하므로 즉시 ONLINE 가상 응답
     if (isDemoEnvironment()) {
         return {
@@ -53,6 +63,10 @@ async function probeKioskHardwareHealthDetailed(): Promise<DetailedHardwareProbe
     let vcatTransientFailure = false;
     {
         const controller = new AbortController();
+        const onOuterAbort = () => controller.abort();
+        if (outerSignal) {
+            outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+        }
         const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
         try {
             const res = await fetch(`http://127.0.0.1:${port}${statusPath}`, {
@@ -95,7 +109,21 @@ async function probeKioskHardwareHealthDetailed(): Promise<DetailedHardwareProbe
             vcatTransientFailure = true;
         } finally {
             clearTimeout(timer);
+            if (outerSignal) {
+                outerSignal.removeEventListener('abort', onOuterAbort);
+            }
         }
+    }
+
+    if (outerSignal?.aborted) {
+        return {
+            nextVcat,
+            nextVcatReason,
+            nextPrinter: 'OFFLINE',
+            nextPrinterReason: 'aborted',
+            vcatTransientFailure,
+            printerTransientFailure: true,
+        };
     }
 
     let nextPrinter: 'ONLINE' | 'OFFLINE' = 'OFFLINE';
@@ -103,6 +131,10 @@ async function probeKioskHardwareHealthDetailed(): Promise<DetailedHardwareProbe
     let printerTransientFailure = false;
     {
         const controller = new AbortController();
+        const onOuterAbort = () => controller.abort();
+        if (outerSignal) {
+            outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+        }
         const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
         try {
             const res = await fetch('http://127.0.0.1:18080/health', {
@@ -145,6 +177,9 @@ async function probeKioskHardwareHealthDetailed(): Promise<DetailedHardwareProbe
             printerTransientFailure = true;
         } finally {
             clearTimeout(timer);
+            if (outerSignal) {
+                outerSignal.removeEventListener('abort', onOuterAbort);
+            }
         }
     }
 
@@ -180,6 +215,7 @@ export function useKioskHardwareHeartbeat() {
     const inFlightPromiseRef = useRef<Promise<void> | null>(null);
     const pendingRecheckRef = useRef(false);
     const isMountedRef = useRef(true);
+    const activeAbortControllerRef = useRef<AbortController | null>(null);
 
     const checkHealth = useCallback((): Promise<void> => {
         if (inFlightPromiseRef.current) {
@@ -194,6 +230,8 @@ export function useKioskHardwareHeartbeat() {
                     if (!isMountedRef.current) break;
 
                     setLastCheckedAt(Date.now());
+                    const probeController = new AbortController();
+                    activeAbortControllerRef.current = probeController;
                     const {
                         nextVcat,
                         nextVcatReason,
@@ -201,8 +239,11 @@ export function useKioskHardwareHeartbeat() {
                         nextPrinterReason,
                         vcatTransientFailure,
                         printerTransientFailure,
-                    } = await probeKioskHardwareHealthDetailed();
-                    if (!isMountedRef.current) break;
+                    } = await probeKioskHardwareHealthDetailed(probeController.signal);
+                    if (activeAbortControllerRef.current === probeController) {
+                        activeAbortControllerRef.current = null;
+                    }
+                    if (!isMountedRef.current || probeController.signal.aborted) break;
 
                     let effectiveVcat: 'ONLINE' | 'OFFLINE' = nextVcat;
                     let effectiveVcatReason: string | null = nextVcatReason;
@@ -284,6 +325,8 @@ export function useKioskHardwareHeartbeat() {
         return () => {
             isMountedRef.current = false;
             pendingRecheckRef.current = false;
+            activeAbortControllerRef.current?.abort();
+            activeAbortControllerRef.current = null;
             clearInterval(intervalId);
             window.removeEventListener('focus', handleFocus);
             window.removeEventListener('kiosk-settings-changed', handleSettingsChanged);

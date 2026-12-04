@@ -588,5 +588,33 @@ describe('W3-KSK-hooks: 키오스크 커스텀 훅 타이머·상태머신·언�
 
       hb.unmount();
     });
+
+    it('[W2 회귀] VCAT fetch hang 상태에서 언마운트 시 진행 중인 fetch를 즉시 abort하고 2차 :18080/health fetch를 실행하지 않는다', async () => {
+      const seenUrls: string[] = [];
+      let vcatSignalAborted = false;
+
+      globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        seenUrls.push(url);
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            vcatSignalAborted = true;
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+      });
+
+      const hb = mountHook(() => useKioskHardwareHeartbeat());
+      await Promise.resolve();
+      expect(seenUrls.length).toBe(1);
+      expect(seenUrls[0]).toContain('/status');
+
+      hb.unmount();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(vcatSignalAborted).toBe(true);
+      expect(seenUrls.some((u) => u.includes(':18080/health'))).toBe(false);
+    });
   });
 });
