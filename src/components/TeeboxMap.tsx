@@ -3,6 +3,7 @@ import { ArrowLeftRight, ArrowRight, Check, Compass, Home, ShieldAlert, Timer } 
 import { api, Bay, Member } from '../services/api';
 import { TeeboxTileCard } from './TeeboxTileCard';
 import { TimeMaster } from '../utils/timeMaster';
+import { maskDisplayName } from '../utils/masking';
 import {
   BLOCKED_BAY_STATUSES,
   evaluateBayHardwareState,
@@ -519,7 +520,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
             {memberName && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
                 <p style={{ fontSize: '21px', color: '#4b5563', margin: 0, fontWeight: 600 }}>
-                  <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName}</strong> {isMoveMode ? (lang === 'KO' ? '님의 이용 중인 타석' : '— Active Teebox') : '님'}
+                  <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> {isMoveMode ? (lang === 'KO' ? '님의 이용 중인 타석' : '— Active Teebox') : '님'}
                 </p>
                 {onReauthenticate && (
                   <button
@@ -669,13 +670,13 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
             <p style={{ fontSize: '23px', color: '#1f2937', lineHeight: 1.75, margin: 0, fontWeight: 600, maxWidth: '720px' }}>
               {lang === 'KO' ? (
                 <>
-                  <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName || '고객'}</strong> 회원님 명의로 점유 중인 타석을 찾을 수 없습니다.<br/>
+                  <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName, '고객')}</strong> 회원님 명의로 점유 중인 타석을 찾을 수 없습니다.<br/>
                   무인 키오스크의 <strong style={{ color: '#0071e3' }}>[타석 이동]</strong>은 현재 연습 중인 타석의 위치를 변경하는 메뉴입니다.<br/>
                   새로운 타석을 배정받으시려면 <strong style={{ color: '#059669', textDecoration: 'underline' }}>[연습타석 배정]</strong> 메뉴를 이용해 주세요.
                 </>
               ) : (
                 <>
-                  <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName || 'Customer'}</strong> does not have an active teebox at this store.<br/>
+                  <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName, 'Customer')}</strong> does not have an active teebox at this store.<br/>
                   <strong style={{ color: '#0071e3' }}>[Move Teebox]</strong> is only for changing your currently occupied practice spot.<br/>
                   To get a new teebox, please use the <strong style={{ color: '#059669', textDecoration: 'underline' }}>[Practice Teebox]</strong> menu.
                 </>
@@ -891,7 +892,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                         )}
                       </div>
                       <p style={{ fontSize: '17px', color: '#374151', margin: '6px 0 0 0', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                        회원명: <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName}</strong> | {isReservedNotStarted ? '예정 이용 시간: ' : '이용 잔여 시간: '}
+                        회원명: <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> | {isReservedNotStarted ? '예정 이용 시간: ' : '이용 잔여 시간: '}
                         <strong style={{ color: '#059669', fontWeight: 800 }}>{currentRemMin}분</strong> {currentBay?.end_time ? `(${formatEndTime(currentBay.end_time)} 종료)` : ''}
                       </p>
                     </div>

@@ -3,6 +3,7 @@ import { Check, X, AlertTriangle, CreditCard, ShieldAlert, ArrowRight } from 'lu
 import { Member, MemberAsset, Bay, isPeriodMembershipAsset } from '../services/api';
 import { useKioskSettings } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
+import { maskDisplayName } from '../utils/masking';
 import { parseNullableFloorNumber } from '../utils/floorUtils';
 import { normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
 
@@ -288,20 +289,27 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
   });
 
   const bayShortLabel = selectedBayNo !== null ? `${String(selectedBayNo).padStart(2, '0')}번 타석` : '선택 타석';
+  const isBayZeroAssignable =
+    typeof bayMaxMin === 'number' && Number.isFinite(bayMaxMin) && bayMaxMin <= 0;
   const hasZeroAssignableDuration =
     selectedAssetObj !== null &&
     finalPreview.isTruncated &&
     finalPreview.effectiveDurationMin !== null &&
     finalPreview.effectiveDurationMin <= 0;
   const isConfirmDisabled = selectedAssetId === null || hasZeroAssignableDuration;
+  const showInlineDailySwitchBar =
+    validAssets.length > 0 &&
+    selectedBayNo !== null &&
+    !isBayZeroAssignable &&
+    !hasZeroAssignableDuration;
 
   return (
     <div
       style={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         backgroundColor: 'rgba(15, 23, 42, 0.56)',
         backdropFilter: 'blur(18px)',
         WebkitBackdropFilter: 'blur(18px)',
@@ -318,7 +326,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
         style={{
           width: '1008px',
           maxWidth: '96%',
-          maxHeight: 'calc(100vh - 156px)',
+          maxHeight: '100%',
           overflowY: 'auto',
           background: '#ffffff',
           borderRadius: '38px',
@@ -366,7 +374,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 {lang === 'KO' ? '보유 이용권 선택' : 'Pass Selection'}
               </span>
               <span style={{ fontSize: '26px', fontWeight: 900, color: '#1d1d1f' }}>
-                {authMember.member_name} 님
+                {maskDisplayName(authMember.member_name)} 님
               </span>
               {onReauthenticate && (
                 <button
@@ -491,7 +499,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: '18px',
-            maxHeight: '596px',
+            maxHeight: '520px',
             overflowY: 'auto',
             padding: '14px 16px 18px 16px',
             margin: '0 -16px',
@@ -566,6 +574,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               })()}
               <button
                 type="button"
+                data-testid="asset-empty-switch-daily-btn"
                 onClick={onSwitchToDaily}
                 style={{
                   padding: '18px 38px',
@@ -925,6 +934,68 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
             </>
           )}
         </div>
+
+        {/* [보유 이용권 보유 회원 1-Tap 일일권 전환 보조 바] — 안면 자동인식 직후에도 회원 혜택 유지 상태로 일일권 결제 전환 */}
+        {showInlineDailySwitchBar && (
+          <button
+            type="button"
+            data-testid="asset-switch-daily-bar"
+            className="asset-daily-switch-bar"
+            onClick={onSwitchToDaily}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: 1 }}>
+              <span className="asset-daily-switch-icon" aria-hidden="true">
+                <CreditCard size={22} strokeWidth={2.4} />
+              </span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                <span
+                  style={{
+                    fontSize: '18.5px',
+                    fontWeight: 800,
+                    color: '#1d1d1f',
+                    letterSpacing: '-0.4px',
+                    lineHeight: 1.22,
+                    wordBreak: 'keep-all',
+                  }}
+                >
+                  {lang === 'KO'
+                    ? '보유 이용권 대신 일일 타석권으로 결제하시겠어요?'
+                    : 'Prefer to pay for a daily pass instead?'}
+                </span>
+                <span
+                  style={{
+                    fontSize: '14.5px',
+                    fontWeight: 700,
+                    color: '#475569',
+                    letterSpacing: '-0.2px',
+                    lineHeight: 1.25,
+                    wordBreak: 'keep-all',
+                  }}
+                >
+                  {isQrCouponOnly
+                    ? (lang === 'KO'
+                        ? '비회원 일일 타석권 결제 화면으로 전환합니다'
+                        : 'Switch to guest daily pass checkout')
+                    : finalPreview.isWaitlist
+                      ? (lang === 'KO'
+                          ? '회원 정보·포인트를 유지해 선택한 타석 대기를 바로 결제합니다'
+                          : 'Keep member benefits and pay for waitlist on this bay')
+                      : (lang === 'KO'
+                          ? '회원 정보·포인트를 유지해 선택한 타석을 바로 배정합니다'
+                          : 'Keep member benefits and allocate this bay immediately')}
+                </span>
+              </span>
+            </span>
+            <span className="asset-daily-switch-pill">
+              <span>
+                {finalPreview.isWaitlist
+                  ? (lang === 'KO' ? '일일권 대기 결제' : 'Daily Waitlist Pay')
+                  : (lang === 'KO' ? '일일권으로 결제' : 'Pay Daily Pass')}
+              </span>
+              <ArrowRight size={18} strokeWidth={2.8} className="asset-daily-switch-arrow" aria-hidden="true" />
+            </span>
+          </button>
+        )}
 
         {/* [최종 배정 확인 서머리 독] — 카드 선택 시 시맨틱 틴트로 시선을 하단 확정 버튼으로 연결 */}
         {selectedBayNo !== null && validAssets.length > 0 && (

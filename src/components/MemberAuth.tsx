@@ -11,6 +11,7 @@ import {
 } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
 import { schedulePhone8AutoSubmit } from '../utils/kioskFlowPolicy';
+import { maskDisplayName, maskName } from '../utils/masking';
 
 export type AuthMode = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE';
 
@@ -53,10 +54,7 @@ const AUTH_MODE_SHORT_LABELS: Record<AuthMode, string> = {
 export function buildMaskedName(name?: string | null): string {
   const trimmed = String(name ?? '').trim();
   if (!trimmed) return '';
-  const chars = Array.from(trimmed);
-  if (chars.length < 2) return chars[0] || '';
-  if (chars.length === 2) return `${chars[0]}*`;
-  return `${chars[0]}${'*'.repeat(chars.length - 2)}${chars[chars.length - 1]}`;
+  return maskName(trimmed);
 }
 
 export interface FaceScanResolutionGuardInput {
@@ -1394,7 +1392,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   안면 매칭 성공!
                 </h3>
                 <p style={{ fontSize: '24px', color: '#34d399', fontWeight: 800, margin: 0 }}>
-                  {faceMatchResult.masked_name || faceMatchResult.member_name} 회원 ({faceMatchResult.member_no})
+                  {faceMatchResult.masked_name || buildMaskedName(faceMatchResult.member_name)} 회원
                 </p>
                 <p style={{ fontSize: '18px', color: '#cbd5e1', fontWeight: 600, margin: 0 }}>본인 확인 창으로 이동합니다...</p>
               </div>
@@ -1894,7 +1892,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 <div>
                   <h3 style={{ fontSize: '56px', fontWeight: 900, color: '#1d1d1f', marginBottom: '10px', letterSpacing: '-1.2px', lineHeight: 1.1 }}>
                     <span style={{ color: '#059669', fontWeight: 900 }}>
-                      [{detectedMember.masked_name || buildMaskedName(detectedMember.member_name) || detectedMember.member_name}]
+                      [{maskDisplayName(detectedMember.masked_name || detectedMember.member_name, '회원')}]
                     </span> 회원님
                   </h3>
                   <p style={{ fontSize: '32px', color: '#374151', fontWeight: 800, margin: 0, letterSpacing: '-0.5px' }}>

@@ -10,6 +10,7 @@ import {
 } from '../utils/kioskProductSpecSummary';
 import { isKioskChannelProduct } from '../utils/kioskPurchaseEligibility';
 import { TimeMaster } from '../utils/timeMaster';
+import { maskDisplayName } from '../utils/masking';
 
 const resolveProductTypeMeta = (
   resolvedLogicType: string,
@@ -270,7 +271,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 <span style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', padding: '3px 10px', borderRadius: '999px', fontSize: '13px', fontWeight: 800 }}>
                   인증 완료
                 </span>
-                <span>회원번호: <strong style={{ color: '#0f172a', fontWeight: 800 }}>{memberNo} ({memberName})</strong> 님 전용 구매</span>
+                <span><strong style={{ color: '#0f172a', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> 님 전용 구매</span>
               </p>
             ) : (
               <p style={{ fontSize: '18px', color: '#515154', fontWeight: 700, margin: '6px 0 0 0' }}>
@@ -999,7 +1000,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         );
       })() : (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', gap: '10px' }}>
-          <span style={{ fontSize: '18px', color: '#86868b', fontWeight: 700 }}>이 카테고리에는 판매 중인 상품이 없습니다.</span>
+          <span style={{ fontSize: '18px', color: '#86868b', fontWeight: 700 }}>
+            {isDailyPurpose
+              ? '현재 선택 가능한 일일 타석권 상품이 없습니다.'
+              : '이 카테고리에는 판매 중인 상품이 없습니다.'}
+          </span>
         </div>
       )}
 

@@ -33,6 +33,9 @@ interface PracticeSelectProps {
   skipDecisionModal?: boolean;
   /** true: 상위 KioskApp이 이미 다음 단계(MEMBER_AUTH/PRODUCT_SHOP 등)로 진입 확정해 배경 유지 중인 상태 (60초/언마운트 락 증발 차단) */
   isParentFlowConfirmed?: boolean;
+  /** 다른 타석 선택·구매 직후 재인증 없이 유지 중인 마스킹 회원명 (공용 화면 이탈 오차감 방지용 배너) */
+  activeMemberDisplayName?: string | null;
+  onClearActiveSession?: () => void;
   justAllocatedBayNo?: number | null;
   feedbackCountdown?: number | null;
   onCancelCountdown?: () => void;
@@ -51,6 +54,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
   externalSelectedBayNos,
   skipDecisionModal = false,
   isParentFlowConfirmed = false,
+  activeMemberDisplayName = null,
+  onClearActiveSession,
   justAllocatedBayNo = null,
   feedbackCountdown = null,
   onCancelCountdown,
@@ -681,6 +686,93 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           }}
         />
       </div>
+
+      {/* 🛡️ [DEFECT-04] 다른 타석 선택·구매 직후 세션 유지 중 명시 배너 (이탈 시 타인 오차감 차단) */}
+      {activeMemberDisplayName && (
+        <div
+          data-testid="practice-active-session-banner"
+          style={{
+            width: '100%',
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '14px',
+            padding: '12px 18px',
+            borderRadius: '18px',
+            background: 'linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%)',
+            border: '1.5px solid #86efac',
+            boxShadow: '0 4px 14px rgba(5, 150, 105, 0.08)',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+            <span
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                background: '#059669',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <UserCheck size={19} strokeWidth={2.5} />
+            </span>
+            <span style={{ fontSize: '18px', fontWeight: 800, color: '#065f46', letterSpacing: '-0.3px' }}>
+              {lang === 'KO'
+                ? `${activeMemberDisplayName} 님 · 다른 타석을 선택해 주세요`
+                : `${activeMemberDisplayName} · Select another bay`}
+            </span>
+            <span
+              style={{
+                fontSize: '13px',
+                fontWeight: 800,
+                color: '#047857',
+                background: '#ffffff',
+                border: '1px solid #a7f3d0',
+                padding: '4px 10px',
+                borderRadius: '999px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {lang === 'KO' ? '15초 무조작 자동 종료' : 'Auto-logout 15s'}
+            </span>
+          </div>
+          {onClearActiveSession && (
+            <button
+              type="button"
+              data-testid="practice-clear-session-btn"
+              onClick={() => {
+                void handleReleaseAll();
+                onClearActiveSession();
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 18px',
+                borderRadius: '999px',
+                background: '#ffffff',
+                color: '#065f46',
+                border: '1.5px solid #6ee7b7',
+                fontSize: '15px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <X size={16} strokeWidth={2.6} />
+              <span>{lang === 'KO' ? '세션 종료' : 'End Session'}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 2. 하단 조작 영역 컨테이너 (Apple Minimalist Bento Box) */}
       <div 

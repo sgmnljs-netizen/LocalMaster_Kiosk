@@ -3,6 +3,7 @@ import { UserPlus, Timer, X, AlertCircle, UserCheck, ArrowRight, CreditCard } fr
 import { api, Member, MemberAsset, Bay, isPeriodMembershipAsset } from '../services/api';
 import { getKioskSettings } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
+import { maskDisplayName, maskHp } from '../utils/masking';
 import { parseNullableFloorNumber } from '../utils/floorUtils';
 import { isKioskChannelProduct, normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
 import { checkIfKioskDailyProduct, evaluateDailyPassEligibility } from '../utils/kioskProductSpecSummary';
@@ -646,7 +647,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                 </h3>
                 {currentTarget.isLeader ? (
                   <span style={{ background: '#1d1d1f', color: '#ffffff', padding: '6px 14px', borderRadius: '999px', fontSize: '13px', fontWeight: 800 }}>
-                    인증 회원 ({currentTarget.memberName})
+                    인증 회원 ({maskDisplayName(currentTarget.memberName)})
                   </span>
                 ) : (
                   <div style={{ display: 'flex', gap: '6px', background: '#ffffff', padding: '4px', borderRadius: '999px', border: '1px solid #d2d2d7' }}>
@@ -777,7 +778,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                             cursor: 'pointer',
                           }}
                         >
-                          👤 {cand.masked_name || cand.member_name} ({cand.member_no}) 선택
+                          👤 {cand.masked_name || maskDisplayName(cand.member_name)} 선택
                         </button>
                       ))}
                     </div>
@@ -785,7 +786,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
 
                   {currentTarget.memberNo && (
                     <div style={{ fontSize: '14px', fontWeight: 800, color: '#1d1d1f', background: '#f5f5f7', border: '1px solid #d2d2d7', padding: '10px 14px', borderRadius: '12px' }}>
-                      ✅ 조회된 동반 회원: {currentTarget.memberName} ({currentTarget.hp || currentTarget.memberNo})
+                      ✅ 조회된 동반 회원: {maskDisplayName(currentTarget.memberName)}{currentTarget.hp ? ` (${maskHp(currentTarget.hp)})` : ''}
                     </div>
                   )}
                 </div>

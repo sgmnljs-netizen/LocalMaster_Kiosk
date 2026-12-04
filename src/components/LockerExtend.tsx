@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarRange, Check, Clock, Compass, KeyRound, ShieldAlert } from 'lucide-react';
 import { api, Locker, Member, Product } from '../services/api';
 import { TimeMaster } from '../utils/timeMaster';
+import { maskDisplayName } from '../utils/masking';
 import {
   evaluateLockerRenewalWindow,
   isKioskLockerExtensionProduct,
@@ -298,7 +299,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
             </h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
               <p style={{ fontSize: '21px', color: '#4b5563', margin: 0, fontWeight: 600 }}>
-                <strong style={{ color: '#111827' }}>{memberName}</strong> {isEn ? '— Active Lockers' : '님의 이용 중인 라카'}
+                <strong style={{ color: '#111827' }}>{maskDisplayName(memberName)}</strong> {isEn ? '— Active Lockers' : '님의 이용 중인 라카'}
               </p>
               {onReauthenticate && (
                 <button
@@ -420,13 +421,13 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
             <p style={{ fontSize: '23px', color: '#1f2937', lineHeight: 1.75, margin: 0, fontWeight: 600, maxWidth: '720px' }}>
               {isEn ? (
                 <>
-                  <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName}</strong> does not have an active locker at this store.<br/>
+                  <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName, 'Member')}</strong> does not have an active locker at this store.<br/>
                   The kiosk only supports <strong style={{ color: '#0071e3' }}>period extensions</strong> for currently assigned lockers.<br/>
                   To register a new locker or select a spot, please visit the <strong style={{ color: '#ea580c', textDecoration: 'underline' }}>front desk</strong>.
                 </>
               ) : (
                 <>
-                  <strong style={{ color: '#111827', fontWeight: 800 }}>{memberName}</strong> 회원님은 현재 매장에 등록된 개인 라카가 없습니다.<br/>
+                  <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> 회원님은 현재 매장에 등록된 개인 라카가 없습니다.<br/>
                   무인 키오스크에서는 기존 이용 중인 라카의 <strong style={{ color: '#0071e3' }}>기간 연장만</strong> 지원하오니,<br/>
                   신규 라카 배정 및 위치 선택은 <strong style={{ color: '#ea580c', textDecoration: 'underline' }}>안내 데스크(카운터)</strong>를 이용해 주시기 바랍니다.
                 </>

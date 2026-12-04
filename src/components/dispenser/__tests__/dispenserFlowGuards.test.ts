@@ -122,4 +122,24 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     expect(reversalIdx).toBeGreaterThan(0);
     expect(catchMountedIdx).toBeGreaterThan(reversalIdx);
   });
+
+  it('DP-06: [DEFECT-03] DispenserFlowModal이 onVanBusyChange를 PaymentTerminal·PROCESSING·COMPLETE에 연동하고 KioskApp 90초/BUSY 보호를 유지한다', () => {
+    const dispenserSrc = fs.readFileSync(
+      path.resolve(__dirname, '../DispenserFlowModal.tsx'),
+      'utf-8'
+    );
+    const appSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../../KioskApp.tsx'),
+      'utf-8'
+    );
+
+    expect(dispenserSrc).toContain('onVanBusyChange?: (busy: boolean) => void;');
+    expect(dispenserSrc).toContain('onVanBusyChange={onVanBusyChange}');
+    expect(dispenserSrc).toContain("if (stage === 'PROCESSING' || stage === 'COMPLETE')");
+    expect(dispenserSrc).toContain('onVanBusyChange?.(false);');
+
+    expect(appSrc).toContain('showDispenserFlow\n        ? 90000');
+    expect(appSrc).toContain("if (step !== 'PAYMENT' && step !== 'PAR3_ALLOCATION' && !showDispenserFlow)");
+    expect(appSrc).toContain('onVanBusyChange={setVanBusyState}');
+  });
 });

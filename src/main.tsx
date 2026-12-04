@@ -63,11 +63,22 @@ function initPreviewViewportFit() {
       Math.max((window.innerHeight - 16) / 1920, 0.2),
       1
     );
+    const offsetX = Math.max(0, Math.round((window.innerWidth - 1080 * scale) / 2));
+    const offsetY = Math.max(0, Math.round((window.innerHeight - 1920 * scale) / 2));
     document.documentElement.style.background = '#090d16';
-    document.documentElement.style.minHeight = '100%';
+    document.documentElement.style.width = '100%';
+    document.documentElement.style.height = '100%';
     document.documentElement.style.overflow = 'hidden';
-    document.documentElement.style.zoom = String(scale);
-    document.body.style.margin = '0 auto';
+    document.documentElement.style.zoom = '';
+    // Why: CSS transform on body creates a 1080x1920 containing block for all position:fixed
+    //      modals and body portals (AssetSelectModal, ProductShop, KioskBottomBar) so they scale identically to a real 27" kiosk.
+    document.body.style.position = 'relative';
+    document.body.style.width = '1080px';
+    document.body.style.height = '1920px';
+    document.body.style.margin = '0';
+    document.body.style.overflow = 'hidden';
+    document.body.style.transformOrigin = 'top left';
+    document.body.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
     document.body.style.boxShadow = '0 0 64px rgba(0, 0, 0, 0.65)';
   };
   applyFit();

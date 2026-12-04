@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { maskDisplayName } from '../../utils/masking';
 import {
   AlertCircle,
   ArrowLeft,
@@ -33,6 +34,7 @@ export interface DispenserFlowModalProps {
   storeOpenTime?: string | null;
   storeCloseTime?: string | null;
   isStore24h?: boolean;
+  onVanBusyChange?: (busy: boolean) => void;
   onExecuteAutoReversal: (
     cardApproval: CardApprovalResult | undefined,
     amount: number,
@@ -57,6 +59,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   storeOpenTime,
   storeCloseTime,
   isStore24h,
+  onVanBusyChange,
   onExecuteAutoReversal,
   onClose,
 }) => {
@@ -95,8 +98,19 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      onVanBusyChange?.(false);
     };
-  }, []);
+  }, [onVanBusyChange]);
+
+  // 🛡️ [DEFECT-03] 볼배급 일일권 카드 결제 승인 후 등록·망취소(PROCESSING) 및 완료 영수증 출력(COMPLETE) 중 전역 무조작 타이머 강제 종료 차단
+  useEffect(() => {
+    if (!onVanBusyChange) return;
+    if (stage === 'PROCESSING' || stage === 'COMPLETE') {
+      onVanBusyChange(true);
+    } else if (stage !== 'DAILY_PAYMENT') {
+      onVanBusyChange(false);
+    }
+  }, [stage, onVanBusyChange]);
 
   const fetchFilteredDailyProducts = useCallback(async (): Promise<Product[]> => {
     const allProducts = await api.getProducts();
@@ -242,6 +256,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       const price = resolveDailyProductPrice(productSnapshot);
       const actualPaid = payResult?.amount ?? price;
 
+      onVanBusyChange?.(true);
       setLoadingText('결제 확인 및 1·2층 볼 배급기 임시 안면 등록 중입니다...');
       setStage('PROCESSING');
 
@@ -317,7 +332,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         dailyPaymentSubmittingRef.current = false;
       }
     },
-    [capturedFaceB64, onExecuteAutoReversal, selectedDailyProduct]
+    [capturedFaceB64, onExecuteAutoReversal, onVanBusyChange, selectedDailyProduct]
   );
 
   const handleDailyFaceCaptured = useCallback((b64: string) => {
@@ -414,10 +429,12 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           storeOpenTime={storeOpenTime}
           storeCloseTime={storeCloseTime}
           isStore24h={isStore24h}
+          onVanBusyChange={onVanBusyChange}
           onPaymentSuccess={(payRes) => {
             void handleDailyPaymentSuccess(payRes);
           }}
           onCancel={() => {
+            onVanBusyChange?.(false);
             setCapturedFaceB64('');
             setStage('DAILY_PRODUCT_SELECT');
           }}
@@ -452,7 +469,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
     stage === 'CHOICE'
       ? '이용 방식을 선택해 주세요'
       : stage === 'ASSET_SELECT'
-        ? `${authMember?.member_name || '회원'}님, 사용하실 이용권을 선택해 주세요`
+        ? `${maskDisplayName(authMember?.member_name, '회원')}님, 사용하실 이용권을 선택해 주세요`
         : stage === 'DAILY_PRODUCT_SELECT'
           ? '구매하실 일일권을 선택해 주세요'
           : stage === 'PROCESSING'

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   AssetSelectModal,
   filterValidAssignableAssets,
@@ -150,8 +152,9 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(html).not.toContain('HOLDER:');
     expect(html).not.toContain('EXP:');
 
-    // 회원명, 층·타석 및 즉시배정 배지 확인
-    expect(html).toContain('홍길동');
+    // 회원명(공용 키오스크 PII 마스킹 적용), 층·타석 및 즉시배정 배지 확인
+    expect(html).toContain('홍*동');
+    expect(html).not.toContain('홍길동');
     expect(html).toContain('1F · 6번 타석');
     expect(html).toContain('>즉시 배정<');
     expect(html).not.toContain('⚡ 즉시 배정');
@@ -591,5 +594,131 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(selectedModalHtml).toContain('보유 이용권 선택');
     expect(selectedModalHtml).toContain('선택한 이용권으로 배정');
     expect(selectedModalHtml).toContain('07번 타석 · 12:00 ~ 13:32 즉시 배정');
+  });
+
+  it('AS-09: 보유 이용권이 1건 이상인 회원도 AssetSelectModal에서 1-Tap 일일권 전환 보조 바를 통해 회원 혜택을 유지하며 즉시/대기 결제로 전환할 수 있다', () => {
+    // 1. 일반 회원 + 빈 타석(즉시 배정) -> 일일권으로 결제 보조 바 노출 (중복 빈 상태 CTA 없음)
+    const openDailySwitchHtml = renderToString(
+      React.createElement(AssetSelectModal, {
+        authMember: mockMember,
+        selectedBayNo: 7,
+        bays: mockOpenKunsanBay,
+        lang: 'KO',
+        selectedAssetId: 101,
+        prepareMin: 2,
+        now: fixedNow,
+        onSelectAsset: vi.fn(),
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+        onSwitchToDaily: vi.fn(),
+        onChangeBay: vi.fn(),
+      })
+    ).replace(/<!--.*?-->/g, '');
+
+    expect(openDailySwitchHtml).toContain('asset-switch-daily-bar');
+    expect(openDailySwitchHtml).toContain('보유 이용권 대신 일일 타석권으로 결제하시겠어요?');
+    expect(openDailySwitchHtml).toContain('회원 정보·포인트를 유지해 선택한 타석을 바로 배정합니다');
+    expect(openDailySwitchHtml).toContain('일일권으로 결제');
+    expect(openDailySwitchHtml).not.toContain('asset-empty-switch-daily-btn');
+
+    // 2. 일반 회원 + 사용 중 타석(대기 예약) -> 대기 결제 문구 적응
+    const waitlistDailySwitchHtml = renderToString(
+      React.createElement(AssetSelectModal, {
+        authMember: mockMember,
+        selectedBayNo: 7,
+        bays: mockWaitlistKunsanBay,
+        lang: 'KO',
+        selectedAssetId: 101,
+        prepareMin: 2,
+        now: fixedNow,
+        onSelectAsset: vi.fn(),
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+        onSwitchToDaily: vi.fn(),
+        onChangeBay: vi.fn(),
+      })
+    ).replace(/<!--.*?-->/g, '');
+
+    expect(waitlistDailySwitchHtml).toContain('asset-switch-daily-bar');
+    expect(waitlistDailySwitchHtml).toContain('회원 정보·포인트를 유지해 선택한 타석 대기를 바로 결제합니다');
+    expect(waitlistDailySwitchHtml).toContain('일일권 대기 결제');
+
+    // 3. QR 공유 인증 회원(qrCouponOnlyMode 기본 ON) -> 본회원 포인트 노출 약속 차단, 비회원 결제 전환 안내
+    const qrCouponMember: Member = {
+      ...mockMember,
+      auth_channel: 'QR',
+      assets: [mockMember.assets![1]], // COUNT 쿠폰권 1건
+    };
+    const qrDailySwitchHtml = renderToString(
+      React.createElement(AssetSelectModal, {
+        authMember: qrCouponMember,
+        selectedBayNo: 7,
+        bays: mockOpenKunsanBay,
+        lang: 'KO',
+        selectedAssetId: 102,
+        prepareMin: 2,
+        now: fixedNow,
+        onSelectAsset: vi.fn(),
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+        onSwitchToDaily: vi.fn(),
+        onChangeBay: vi.fn(),
+      })
+    ).replace(/<!--.*?-->/g, '');
+
+    expect(qrDailySwitchHtml).toContain('asset-switch-daily-bar');
+    expect(qrDailySwitchHtml).toContain('비회원 일일 타석권 결제 화면으로 전환합니다');
+    expect(qrDailySwitchHtml).not.toContain('회원 정보·포인트를 유지해');
+
+    // 4. 0분 이용 불가 타석(max_assignable_min=0)에서는 막다른 일일권 전환 바 숨김
+    const zeroBayHtml = renderToString(
+      React.createElement(AssetSelectModal, {
+        authMember: mockMember,
+        selectedBayNo: 6,
+        bays: [{ ...mockBaysWithLimit[0], max_assignable_min: 0 }],
+        lang: 'KO',
+        selectedAssetId: null,
+        prepareMin: 2,
+        now: fixedNow,
+        onSelectAsset: vi.fn(),
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+        onSwitchToDaily: vi.fn(),
+        onChangeBay: vi.fn(),
+      })
+    ).replace(/<!--.*?-->/g, '');
+
+    expect(zeroBayHtml).not.toContain('asset-switch-daily-bar');
+
+    // 5. 보유 이용권 0건(빈 상태)에서는 중앙 전용 CTA만 표시하고 하단 보조 바는 중복 노출하지 않음
+    const emptyAssetHtml = renderToString(
+      React.createElement(AssetSelectModal, {
+        authMember: { ...mockMember, assets: [] },
+        selectedBayNo: 7,
+        bays: mockOpenKunsanBay,
+        lang: 'KO',
+        selectedAssetId: null,
+        prepareMin: 2,
+        now: fixedNow,
+        onSelectAsset: vi.fn(),
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+        onSwitchToDaily: vi.fn(),
+        onChangeBay: vi.fn(),
+      })
+    ).replace(/<!--.*?-->/g, '');
+
+    expect(emptyAssetHtml).toContain('asset-empty-switch-daily-btn');
+    expect(emptyAssetHtml).not.toContain('asset-switch-daily-bar');
+
+    // 6. KioskApp AssetSelectModal 콜백들이 비동기 배정 진행 중(isAllocatingRef.current) 연타 화면 이탈을 차단하고 selectedAssetId를 초기화하는지 계약 검증
+    const kioskAppSrc = fs.readFileSync(path.resolve(__dirname, '../../KioskApp.tsx'), 'utf-8');
+    const assetBlockStart = kioskAppSrc.indexOf('<AssetSelectModal');
+    const assetBlockEnd = kioskAppSrc.indexOf('/>', assetBlockStart);
+    const assetBlock = kioskAppSrc.slice(assetBlockStart, assetBlockEnd);
+    expect(assetBlock).toMatch(/onReauthenticate=\{\(\) => \{\s*if \(isAllocatingRef\.current\) return;/);
+    expect(assetBlock).toMatch(/onCancel=\{\(\) => \{\s*if \(isAllocatingRef\.current\) return;/);
+    expect(assetBlock).toMatch(/onSwitchToDaily=\{\(\) => \{\s*if \(isAllocatingRef\.current\) return;\s*setSelectedAssetId\(null\);/);
+    expect(assetBlock).toMatch(/onChangeBay=\{\(\) => \{\s*if \(isAllocatingRef\.current\) return;/);
   });
 });

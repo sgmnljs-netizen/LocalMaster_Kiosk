@@ -3,6 +3,7 @@ import { QrCode, CheckCircle2, AlertCircle, Calendar, Clock, ArrowRight, Refresh
 import { api } from '../services/api';
 import { TimeMaster } from '../utils/timeMaster';
 import { recordKioskBlackBox } from '../utils/kioskBlackBox';
+import { maskDisplayName } from '../utils/masking';
 
 interface CheckinReservationItem {
   res_id: string;
@@ -207,7 +208,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 {lang === 'KO' ? '사전 예약 타석 체크인' : 'Reservation Check-in'}
               </h2>
               <p style={{ fontSize: '16px', color: '#86868b', fontWeight: 600, marginTop: '4px', margin: 0 }}>
-                {memberName ? `${memberName} 님의 당일 예약 목록입니다.` : '당일 예약 내역을 확인하고 체크인을 진행해 주세요.'}
+                {memberName ? `${maskDisplayName(memberName)} 님의 당일 예약 목록입니다.` : '당일 예약 내역을 확인하고 체크인을 진행해 주세요.'}
               </p>
             </div>
           </div>

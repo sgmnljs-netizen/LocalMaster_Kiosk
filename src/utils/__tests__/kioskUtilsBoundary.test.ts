@@ -11,7 +11,7 @@ import {
   sortFloorsAscending,
   sortFloorsDescending,
 } from '../floorUtils';
-import { maskHp, maskName } from '../masking';
+import { maskDisplayName, maskHp, maskName } from '../masking';
 import {
   canAllocatePracticeBayImmediately,
   evaluateLockerRenewalWindow,
@@ -95,12 +95,29 @@ describe('W3-KSK-utils: 바코드·층수·마스킹·자격판별·시간마스
       expect(maskName('남궁민수')).toBe('남**수');
     });
 
-    it('전화번호 포맷(null/11자리/10자리/비표준 내선번호) 경계값을 처리한다', () => {
+    it('maskDisplayName은 실명을 마스킹하되 비식별 플레이스홀더(동반자/비회원)와 기마스킹 문자열은 멱등 보존한다', () => {
+      expect(maskDisplayName('홍길동')).toBe('홍*동');
+      expect(maskDisplayName('김철')).toBe('김*');
+      expect(maskDisplayName('남궁민수')).toBe('남**수');
+      expect(maskDisplayName('홍*동')).toBe('홍*동');
+      expect(maskDisplayName('동반자 1')).toBe('동반자 1');
+      expect(maskDisplayName('비회원 2')).toBe('비회원 2');
+      expect(maskDisplayName('일일방문객')).toBe('일일방문객');
+      expect(maskDisplayName('', '회원')).toBe('회원');
+      expect(maskDisplayName(null, '고객')).toBe('고객');
+    });
+
+    it('전화번호 포맷(null/11자리/10자리/비표준·국제번호 Fail-Closed/8자리 대표번호) 경계값을 처리한다', () => {
       expect(maskHp(null)).toBe('010-****-****');
       expect(maskHp('01012345678')).toBe('010-****-5678');
       expect(maskHp('010-9876-5432')).toBe('010-****-5432');
       expect(maskHp('011-234-5678')).toBe('011-***-5678');
       expect(maskHp('1566-8705')).toBe('1566-8705');
+      // DEFECT-05: 비표준 장문/국제/일반 8자리 가입자 번호 Fail-Closed 마스킹 검증
+      expect(maskHp('+82-010-1234-5678')).toBe('010-****-5678');
+      expect(maskHp('010-1234-567890')).toBe('010-****-7890');
+      expect(maskHp('031-123-456')).toBe('031-****-3456');
+      expect(maskHp('1234-5678')).toBe('***-5678');
     });
   });
 

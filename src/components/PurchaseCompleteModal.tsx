@@ -3,6 +3,7 @@ import { Check, CheckCircle2, Printer, ArrowRight, CreditCard, Calendar, User, S
 import { TimeMaster } from '../utils/timeMaster';
 import { kioskHardwareBridge } from '../services/hardware/services/HardwareBridgeClient';
 import { printKioskLockerSlip } from '../utils/kioskSlipPrinter';
+import { maskDisplayName, maskHp } from '../utils/masking';
 import { useKioskSettings, normalizeReceiptPrintMode } from '../stores/kioskSettings';
 import { api, type KioskStoreInfo } from '../services/api';
 
@@ -433,7 +434,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                 <span>구매 회원</span>
               </div>
               <span style={{ fontWeight: 800, color: '#1e293b' }}>
-                {purchaseInfo.memberName} 님 {purchaseInfo.memberHp ? `(${purchaseInfo.memberHp})` : ''}
+                {maskDisplayName(purchaseInfo.memberName)} 님 {purchaseInfo.memberHp ? `(${maskHp(purchaseInfo.memberHp)})` : ''}
               </span>
             </div>
 

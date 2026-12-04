@@ -3,6 +3,7 @@ import { ArrowRight, CreditCard, Printer, ShieldAlert, ShieldCheck, RefreshCw, T
 import { api, type Bay, type KioskCouponItem } from '../services/api';
 import { recordKioskBlackBox } from '../utils/kioskBlackBox';
 import { useKioskSettings } from '../stores/kioskSettings';
+import { maskDisplayName } from '../utils/masking';
 import { useKioskVanPayment, sanitizeVanPort } from '../hooks/useKioskVanPayment';
 import { kioskVanClient } from '../services/van/van_client';
 import { KIOSK_VAN_APPROVAL_TIMEOUT_SEC, extractKstYyyyMmDd } from '../services/van/adapters/BaseVanAdapter';
@@ -1212,10 +1213,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <span style={{ fontSize: '22px', fontWeight: 900, color: '#1d1d1f' }}>
-                      {memberName || '회원'} 님
-                    </span>
-                    <span style={{ fontSize: '16px', color: '#86868b', fontWeight: 600 }}>
-                      ({memberNo})
+                      {maskDisplayName(memberName, '회원')} 님
                     </span>
                     <span
                       style={{
@@ -2376,7 +2374,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ccc', paddingBottom: '8px', marginTop: '8px' }}>
                     <span style={{ color: '#555' }}>이용회원:</span>
-                    <strong style={{ fontSize: '15px' }}>{memberName || '회원'} 님 {memberNo ? `(${memberNo})` : ''}</strong>
+                    <strong style={{ fontSize: '15px' }}>{maskDisplayName(memberName, '회원')} 님</strong>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ccc', paddingBottom: '8px' }}>

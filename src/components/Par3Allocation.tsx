@@ -3,6 +3,7 @@ import { Calendar, User, Users, Clock, ArrowLeft, ArrowRight, CreditCard, Check,
 import { api, isDemoEnvironment, Par3Slot, Product, KioskZone, Member, MemberAsset, KioskCompanionItem, isPeriodMembershipAsset } from '../services/api';
 import { ReceiptPrinter, ReceiptData } from './ReceiptPrinter';
 import { MemberAuth } from './MemberAuth';
+import { maskDisplayName, maskHp } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
 import { kioskVanClient } from '../services/van/van_client';
 import { normalizeVanProvider, type CardApprovalResult } from '../services/van/van_types';
@@ -1348,11 +1349,13 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                           {idx === 0 ? '대표' : '동반'} | {p.is_member ? '회원' : '비회원'}
                         </span>
                         <span style={{ fontSize: '16px', fontWeight: 800, color: '#1d1d1f' }}>
-                          {p.guest_nm}
+                          {maskDisplayName(p.guest_nm, '비회원')}
                         </span>
-                        <span style={{ fontSize: '14px', color: '#86868b', fontFamily: 'monospace' }}>
-                          ({p.hp_no})
-                        </span>
+                        {p.hp_no && (
+                          <span style={{ fontSize: '14px', color: '#86868b', fontFamily: 'monospace' }}>
+                            ({maskHp(p.hp_no)})
+                          </span>
+                        )}
                       </div>
                       
                       {/* 쿠폰/이용권 사용 배지 */}
@@ -1895,7 +1898,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             </div>
 
             <p style={{ fontSize: '14px', color: '#86868b', margin: 0, lineHeight: 1.4 }}>
-              <strong>{selectedMemberForTicket.member.member_name}</strong> 회원이 보유한 이용권(회원권) 목록입니다. 사용하실 이용권을 터치 선택하면 해당 인원의 **결제 예정 요금이 ₩0** 면제 처리됩니다.
+              <strong>{maskDisplayName(selectedMemberForTicket.member.member_name)}</strong> 회원이 보유한 이용권(회원권) 목록입니다. 사용하실 이용권을 터치 선택하면 해당 인원의 <strong style={{ color: '#059669' }}>결제 예정 요금이 ₩0</strong> 면제 처리됩니다.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '240px', overflowY: 'auto' }} className="kiosk-ultra-scrollbar">

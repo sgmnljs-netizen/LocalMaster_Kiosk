@@ -3,6 +3,7 @@ import { Check, CheckCircle2, MapPin, Printer, RefreshCw, Ticket } from 'lucide-
 import { api, type DispenserPassSummary, type KioskStoreInfo } from '../../services/api';
 import { kioskHardwareBridge } from '../../services/hardware/services/HardwareBridgeClient';
 import { useKioskSettings, normalizeReceiptPrintMode } from '../../stores/kioskSettings';
+import { maskDisplayName } from '../../utils/masking';
 import { TimeMaster } from '../../utils/timeMaster';
 
 export interface DispenserReceiptContext {
@@ -228,7 +229,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   lineHeight: 1.2,
                 }}
               >
-                {passInfo.member_name || passInfo.member_no} 님, 준비되었습니다!
+                {maskDisplayName(passInfo.member_name, '회원')} 님, 준비되었습니다!
               </h2>
             </div>
           </div>
