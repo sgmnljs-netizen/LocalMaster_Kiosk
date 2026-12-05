@@ -1,8 +1,8 @@
 # 🗺️ LocalMaster Kiosk (`LocalMaster_Kiosk`) 단일 진실 공급원(SSOT) 맵
 
-> **최종 동기화 일자**: 2026-12-04
+> **최종 동기화 일자**: 2026-12-05
 > **포트 규약**: `Port 5179` (Vite React + TypeScript + Electron/Windows Hardware Bridge)
-> **역할**: 무인 타석 배정, 예약 체크인, 30초 회원가입, 상품 구매, 라카 연장, 타석 이동, 다중 사업자 VAN 결제, 공식 주차할인 웹 팝업 및 서멀 인쇄 키오스크 (Vitest 114개 파일 682 passed / 8대 골든 패스 E2E 100% 통과)
+> **역할**: 무인 타석 배정, 예약 체크인, 30초 회원가입, 상품 구매, 라카 연장, 타석 이동, 다중 사업자 VAN 결제, 공식 주차할인 웹 팝업 및 서멀 인쇄 키오스크 (Vitest 115개 파일 691 passed / 8대 골든 패스 E2E 100% 통과)
 
 ---
 
@@ -45,6 +45,6 @@
 - **`components/AdminPinModal.tsx` & `KioskSettingsModal.tsx` & `ParkingPopupModal.tsx` & `stores/kioskSettings.ts`**: 관리자/엔지니어 PIN, 5-Tap 설정, 호기별 분리, 공식 주차팝업(`parkingConfig`), `X-Device-Key` 인증 및 앱 제어
 - **`hooks/useKioskHardwareHeartbeat.ts` & `stores/useKioskHardwareHealthStore.ts` & `hooks/useKioskVanPayment.ts`**: 멀티 VAN·프린터 헬스 하트비트(`isDemoEnvironment` 0ms 격리·`3500ms` 타임아웃·일시 지연 2회 연속 디바운스), VAN 결제 `E_BUSY` 잠금 및 QR 스캐너(`useHardwareScanner.ts`) 훅
 - **`services/hardware/kioskPowerCheckin.ts`**: 부팅 1회 무소음 `:18080/health` 유선 MAC·LAN IP 자동 수집(`wol-checkin`) 및 안전 종료용 `X-Power-Key` 루프백 등록 (워밍업 미완료 시 3초 뒤 1회 재시도)
-- **`services/api.ts`**: API 클라이언트 및 `isDemoEnvironment()` 0ms 가상 Edge DB(50타석 미배정 클린 시드·숫자 `id: 1001` 이용권·LNA 차단)
+- **`services/api.ts`**: API 클라이언트, SSD LevelDB 보호 스토리지 가드 및 `isDemoEnvironment()` 가상 Edge DB
 - **`electron/main.cjs` & `preload.cjs` & `parking_*_preload.cjs`**: 24/7 무인 키오스크 셸 (`applyMonitorZoomFit`, `persist:parking` 주차 모달·터치 유휴리셋, LAN PNA 해제, 크래시 복구)
 - **`run_kiosk_app.bat` · `update_kiosk.ps1`**: 부팅 LAN Auto-Pull(`sync_win_runtime`), `StageOnly` 워치독·`PT0S`·캐시정리 보정

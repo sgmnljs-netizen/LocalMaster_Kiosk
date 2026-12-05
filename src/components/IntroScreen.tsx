@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, Hand, Play, ShieldAlert, Sparkles, Tv } from 'lucide-react';
-import { api, isDemoEnvironment, type Bay } from '../services/api';
+import {
+  api,
+  isDemoEnvironment,
+  normalizeIntroBannersForStorageCompare,
+  setJsonStorageIfChanged,
+  type Bay,
+} from '../services/api';
 import { isBayTrulyAvailableForKiosk } from '../utils/bayStatusGuard';
 import { normalizeFloorZoneToken, sortFloorsAscending } from '../utils/floorUtils';
 import { KioskLiveClock } from './KioskLiveClock';
@@ -169,9 +175,10 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
             tag: String(item.tag || 'PROMOTION'),
           }));
         setHqBanners(mapped);
-        localStorage.setItem(
+        setJsonStorageIfChanged(
           `LM_KIOSK_INTRO_BANNERS_${storeCd}`,
-          JSON.stringify(mapped)
+          mapped as unknown as Array<Record<string, unknown>>,
+          normalizeIntroBannersForStorageCompare
         );
       } catch {
         // 오프라인 시 localStorage 캐시 유지

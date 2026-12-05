@@ -743,6 +743,294 @@ export function safeParseStorageObject<T extends object = Record<string, unknown
   }
 }
 
+/**
+ * 🛡️ [SSD 보호] Chromium/Electron LevelDB 쓰기 증폭 방지용 변경 감지 스토리지 유틸
+ * - localStorage.getItem()은 렌더러 메모리 읽기(디스크 I/O 0)이나 setItem()은 매 호출마다
+ *   Mojo IPC ➔ LevelDB WAL + compaction/fsync를 유발합니다.
+ * - 직렬화 결과가 동일하면 setItem()을 건너뛰고, QuotaExceededError 등 스토리지 예외를
+ *   안전하게 격리(로깅 후 false 반환)하여 라이브 API 응답 파기를 방지합니다.
+ */
+const NORMALIZED_STORAGE_CACHE_MAX_ENTRIES = 16;
+const _normalizedStorageCompareCache = new Map<
+  string,
+  { raw: string; normalized: string; normalizer: (val: unknown) => unknown }
+>();
+
+const PRESIGNED_URL_VOLATILE_PARAMS = [
+  'x-amz-algorithm',
+  'x-amz-credential',
+  'x-amz-date',
+  'x-amz-expires',
+  'x-amz-signedheaders',
+  'x-amz-signature',
+  'x-amz-security-token',
+  'signature',
+  'expires',
+  'awsaccesskeyid',
+];
+
+export function stripPresignedUrlQuery(value: unknown): unknown {
+  if (typeof value !== 'string' || !value.includes('?')) {
+    return value;
+  }
+  try {
+    const parsed = new URL(value, 'http://local.invalid');
+    let stripped = false;
+    for (const paramKey of Array.from(parsed.searchParams.keys())) {
+      if (PRESIGNED_URL_VOLATILE_PARAMS.includes(paramKey.toLowerCase())) {
+        parsed.searchParams.delete(paramKey);
+        stripped = true;
+      }
+    }
+    if (!stripped) return value;
+    const isAbsolute = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(value);
+    const search = parsed.searchParams.toString();
+    const suffix = `${parsed.pathname}${search ? `?${search}` : ''}${parsed.hash}`;
+    return isAbsolute ? `${parsed.origin}${suffix}` : suffix;
+  } catch {
+    return value;
+  }
+}
+
+function setNormalizedCompareCache(
+  key: string,
+  entry: { raw: string; normalized: string; normalizer: (val: unknown) => unknown }
+): void {
+  if (_normalizedStorageCompareCache.has(key)) {
+    _normalizedStorageCompareCache.delete(key);
+  } else if (_normalizedStorageCompareCache.size >= NORMALIZED_STORAGE_CACHE_MAX_ENTRIES) {
+    const oldestKey = _normalizedStorageCompareCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      _normalizedStorageCompareCache.delete(oldestKey);
+    }
+  }
+  _normalizedStorageCompareCache.set(key, entry);
+}
+
+function safeSetLocalStorageItem(key: string, value: string): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (err) {
+    console.warn(`[StorageGuard] localStorage.setItem('${key}') failed:`, err);
+    return false;
+  }
+}
+
+export function setLocalStorageIfChanged(key: string, nextValue: string): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  if (typeof nextValue !== 'string') return false;
+  if (localStorage.getItem(key) === nextValue) {
+    return false;
+  }
+  const written = safeSetLocalStorageItem(key, nextValue);
+  if (written) {
+    _normalizedStorageCompareCache.delete(key);
+  }
+  return written;
+}
+
+export function normalizeBaysForStorageCompare(bays: Bay[]): unknown[] {
+  return bays.map((bay) => {
+    const cloned: Record<string, unknown> = { ...bay };
+    delete cloned.server_epoch_ms;
+    const hasPrepareEpoch =
+      typeof bay.prepare_expired_epoch_ms === 'number' &&
+      Number.isFinite(bay.prepare_expired_epoch_ms) &&
+      bay.prepare_expired_epoch_ms > 0;
+    if (!bay.is_paused && hasPrepareEpoch) {
+      delete cloned.prepare_remaining_sec;
+    }
+    const hasEndEpoch =
+      typeof bay.end_epoch_ms === 'number' &&
+      Number.isFinite(bay.end_epoch_ms) &&
+      bay.end_epoch_ms > 0;
+    if (!bay.is_paused && hasEndEpoch) {
+      delete cloned.minutes_left;
+      delete cloned.elapsed_min;
+    }
+    const hasAvailEpoch =
+      typeof bay.available_from_epoch_ms === 'number' &&
+      Number.isFinite(bay.available_from_epoch_ms) &&
+      bay.available_from_epoch_ms > 0;
+    if (!bay.is_paused && hasAvailEpoch) {
+      delete cloned.total_wait_minutes;
+    }
+    return cloned;
+  });
+}
+
+export function normalizeStoreInfoForStorageCompare(info: Record<string, unknown>): Record<string, unknown> {
+  const cloned: Record<string, unknown> = { ...info };
+  delete cloned.server_epoch_ms;
+  delete cloned.server_time;
+  for (const urlField of ['logo_url', 'photo_url', 'banner_url']) {
+    if (urlField in cloned) {
+      cloned[urlField] = stripPresignedUrlQuery(cloned[urlField]);
+    }
+  }
+  return cloned;
+}
+
+export function normalizeIntroBannersForStorageCompare(
+  banners: Array<Record<string, unknown>>
+): Array<Record<string, unknown>> {
+  return banners.map((item) => ({
+    ...item,
+    ...(typeof item.url === 'string' ? { url: stripPresignedUrlQuery(item.url) } : {}),
+    ...(typeof item.image_url === 'string' ? { image_url: stripPresignedUrlQuery(item.image_url) } : {}),
+  }));
+}
+
+function normalizeKioskProductsForCache(prods: Array<Product & Record<string, unknown>>): Product[] {
+  return prods
+    .filter((p) => isKioskChannelProduct(p))
+    .map((p) => {
+      const restrictedGender =
+        p.access_rules && typeof p.access_rules.restricted_gender === 'string'
+          ? p.access_rules.restricted_gender
+          : undefined;
+      return {
+        ...p,
+        vat_yn: p.vat_yn,
+        tax_rate: p.tax_rate,
+        business_unit_type: p.business_unit_type,
+        business_merchant_id: p.business_merchant_id,
+        pro_id: p.pro_id,
+        total_count: p.total_count,
+        target_gender: p.target_gender || restrictedGender || 'ALL',
+        access_rules: p.access_rules,
+      };
+    });
+}
+
+export function setJsonStorageIfChanged<T>(
+  key: string,
+  value: T,
+  normalizeForCompare?: (val: T) => unknown
+): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  let nextRaw: string | undefined;
+  try {
+    nextRaw = JSON.stringify(value);
+  } catch (err) {
+    console.warn(`[StorageGuard] JSON.stringify('${key}') failed:`, err);
+    return false;
+  }
+  if (typeof nextRaw !== 'string') {
+    return false;
+  }
+  const existingRaw = localStorage.getItem(key);
+  if (existingRaw === nextRaw) {
+    return false;
+  }
+
+  let nextNorm: string | undefined;
+  if (normalizeForCompare) {
+    try {
+      const normStr = JSON.stringify(normalizeForCompare(value));
+      if (typeof normStr === 'string') {
+        nextNorm = normStr;
+      }
+    } catch {
+      nextNorm = undefined;
+    }
+  }
+
+  if (normalizeForCompare && nextNorm !== undefined && existingRaw !== null) {
+    let isEquivalent = false;
+    try {
+      const cached = _normalizedStorageCompareCache.get(key);
+      let prevNorm: string | undefined;
+      if (cached && cached.raw === existingRaw && cached.normalizer === normalizeForCompare) {
+        prevNorm = cached.normalized;
+      } else {
+        const parsedExisting = JSON.parse(existingRaw) as T;
+        if (
+          parsedExisting !== null &&
+          typeof parsedExisting === 'object' &&
+          Array.isArray(value) === Array.isArray(parsedExisting)
+        ) {
+          const computedPrev = JSON.stringify(normalizeForCompare(parsedExisting));
+          if (typeof computedPrev === 'string') {
+            prevNorm = computedPrev;
+            setNormalizedCompareCache(key, {
+              raw: existingRaw,
+              normalized: prevNorm,
+              normalizer: normalizeForCompare as (val: unknown) => unknown,
+            });
+          }
+        }
+      }
+      isEquivalent = prevNorm !== undefined && prevNorm === nextNorm;
+    } catch {
+      // 기존 캐시가 손상된 JSON이면 정상 값으로 복구 덮어쓰기
+      isEquivalent = false;
+    }
+    if (isEquivalent) {
+      return false;
+    }
+  }
+
+  const written = safeSetLocalStorageItem(key, nextRaw);
+  if (written) {
+    if (normalizeForCompare && nextNorm !== undefined) {
+      setNormalizedCompareCache(key, {
+        raw: nextRaw,
+        normalized: nextNorm,
+        normalizer: normalizeForCompare as (val: unknown) => unknown,
+      });
+    } else {
+      _normalizedStorageCompareCache.delete(key);
+    }
+  }
+  return written;
+}
+
+export function setBaysStorageIfChanged(bays: Bay[]): boolean {
+  return setJsonStorageIfChanged('LM_BAYS', bays, normalizeBaysForStorageCompare);
+}
+
+export function setStoreInfoStorageIfChanged(info: Record<string, unknown>): boolean {
+  return setJsonStorageIfChanged('LM_STORE_INFO', info, normalizeStoreInfoForStorageCompare);
+}
+
+/**
+ * 🛡️ [R2 방어] global_pause 일시정지 전환 시 LM_BAYS 캐시의 최초 minutes_left/prepare_remaining_sec가
+ * 그대로 동결되어 잔여시간이 과거값으로 역전 점프하는 회귀를 막기 위해, is_paused=true 설정 직전에
+ * epoch 기반 현재 잔여시간을 산출해 스냅샷 동결합니다.
+ */
+export function applyGlobalPauseToBaySnapshot(bay: Bay, pausedFlag: boolean, now?: Date | number): Bay {
+  const isActive = ['OCCUPIED', 'PREPARE', 'USE'].includes(bay.status);
+  const shouldFreezeNow = pausedFlag && isActive && !bay.is_paused;
+  const frozenMinutesLeft =
+    shouldFreezeNow && (bay.end_epoch_ms || bay.end_time)
+      ? TimeMaster.getRemainingMinutes(bay, now)
+      : bay.minutes_left;
+  const hasPrepareEpoch =
+    typeof bay.prepare_expired_epoch_ms === 'number' &&
+    Number.isFinite(bay.prepare_expired_epoch_ms) &&
+    bay.prepare_expired_epoch_ms > 0;
+  let frozenPrepareSec = bay.prepare_remaining_sec;
+  if (shouldFreezeNow && bay.status === 'PREPARE' && hasPrepareEpoch) {
+    if (now !== undefined) {
+      const refNowMs = typeof now === 'number' ? now : now.getTime();
+      frozenPrepareSec = Math.max(0, Math.ceil((bay.prepare_expired_epoch_ms! - refNowMs) / 1000));
+    } else {
+      frozenPrepareSec = TimeMaster.getPrepareRemainingSec(bay);
+    }
+  }
+  return {
+    ...bay,
+    minutes_left: frozenMinutesLeft,
+    prepare_remaining_sec: frozenPrepareSec,
+    is_paused: pausedFlag ? (isActive ? true : Boolean(bay.is_paused)) : false,
+    is_global_paused: pausedFlag,
+    pause_type: pausedFlag ? 'GLOBAL' : undefined,
+  };
+}
+
 const initializeEdgeDB = () => {
   if (typeof localStorage === 'undefined') return;
   // [P0-02] 구버전 스키마 감지 시 설정값(lm-kiosk-settings, LM_KIOSK_TERMINAL_ID, kiosk_zoom_scale, LM_KIOSK_AUDIT_LOGS)은 보존하고 캐시 키만 제거
@@ -1255,19 +1543,26 @@ class HybridAPIClient {
         if (res.ok) {
           const masterData: KioskMasterResponse = await res.json();
 
-          // Edge DB 캐시 실시간 바인딩 & 저장
+          // Edge DB 캐시 실시간 바인딩 & 저장 (변경 감지 가드로 무변경 SSD LevelDB 쓰기 차단)
           if (masterData.bays) {
             if (masterData.bays.length > 0 && masterData.bays[0].server_epoch_ms) {
               TimeMaster.syncServerTime(masterData.bays[0].server_epoch_ms);
             }
-            localStorage.setItem('LM_BAYS', JSON.stringify(masterData.bays));
+            setBaysStorageIfChanged(masterData.bays);
           }
-          if (masterData.lockers) localStorage.setItem('LM_LOCKERS', JSON.stringify(masterData.lockers));
-          if (masterData.products) localStorage.setItem('LM_PRODUCTS', JSON.stringify(masterData.products));
-          if (masterData.members) localStorage.setItem('LM_MEMBERS', JSON.stringify(masterData.members));
-          if (masterData.par3_slots) localStorage.setItem('LM_PAR3_SLOTS', JSON.stringify(masterData.par3_slots));
-          if (masterData.store_info) localStorage.setItem('LM_STORE_INFO', JSON.stringify(masterData.store_info));
-          if (masterData.zones) localStorage.setItem('LM_ZONES', JSON.stringify(masterData.zones));
+          if (masterData.lockers) setJsonStorageIfChanged('LM_LOCKERS', masterData.lockers);
+          if (masterData.products) {
+            setJsonStorageIfChanged(
+              'LM_PRODUCTS',
+              normalizeKioskProductsForCache(masterData.products as Array<Product & Record<string, unknown>>)
+            );
+          }
+          if (masterData.members) setJsonStorageIfChanged('LM_MEMBERS', masterData.members);
+          if (masterData.par3_slots) setJsonStorageIfChanged('LM_PAR3_SLOTS', masterData.par3_slots);
+          if (masterData.store_info) {
+            setStoreInfoStorageIfChanged(masterData.store_info as Record<string, unknown>);
+          }
+          if (masterData.zones) setJsonStorageIfChanged('LM_ZONES', masterData.zones);
 
           return masterData;
         }
@@ -1492,7 +1787,7 @@ class HybridAPIClient {
                     error_action_hint: (bayObj.error_action_hint as string) ?? (data.error_action_hint as string) ?? bays[idx].error_action_hint,
                   };
                 }
-                localStorage.setItem('LM_BAYS', JSON.stringify(bays));
+                setBaysStorageIfChanged(bays);
                 this.bayUpdateListeners.forEach(listener => listener(bays[idx]));
               }
             }
@@ -1503,17 +1798,11 @@ class HybridAPIClient {
               const bays = safeParseStorageArray<Bay>('LM_BAYS');
               let changed = false;
               for (let i = 0; i < bays.length; i++) {
-                const isActive = ['OCCUPIED', 'PREPARE', 'USE'].includes(bays[i].status);
-                bays[i] = {
-                  ...bays[i],
-                  is_paused: pausedFlag ? (isActive ? true : Boolean(bays[i].is_paused)) : false,
-                  is_global_paused: pausedFlag,
-                  pause_type: pausedFlag ? 'GLOBAL' : undefined,
-                };
+                bays[i] = applyGlobalPauseToBaySnapshot(bays[i], pausedFlag);
                 this.bayUpdateListeners.forEach(listener => listener(bays[i]));
                 changed = true;
               }
-              if (changed) localStorage.setItem('LM_BAYS', JSON.stringify(bays));
+              if (changed) setBaysStorageIfChanged(bays);
             }
 
             // bay_release: 종료된 타석 AVAILABLE 복원 (선점 해제 시 실제 이용 중인 타석 덮어쓰기 방어)
@@ -1544,7 +1833,7 @@ class HybridAPIClient {
                   changed = true;
                 }
               }
-              if (changed) localStorage.setItem('LM_BAYS', JSON.stringify(bays));
+              if (changed) setBaysStorageIfChanged(bays);
             }
 
             // SMART_CHECKIN_DETECTED / nfc_tag / ble_tag: 실시간 NFC/BLE 리더기 및 스마트 체크인 푸시 이벤트 전달
@@ -1749,12 +2038,17 @@ class HybridAPIClient {
           const serverStoreCd = typeof data?.store_cd === 'string' ? data.store_cd.trim() : '';
           if (serverStoreCd) {
             if (!hasExplicitStore) {
-              localStorage.setItem('LM_STORE_CD', serverStoreCd);
-              localStorage.setItem('LM_STORE_INFO', JSON.stringify(data));
+              setLocalStorageIfChanged('LM_STORE_CD', serverStoreCd);
+              setStoreInfoStorageIfChanged(data);
               saveKioskSettings({ storeCode: serverStoreCd }, { syncRemote: false });
               void hydrateKioskDeviceSettingsFromServer();
             } else if (serverStoreCd === currentResolvedStore) {
-              localStorage.setItem('LM_STORE_INFO', JSON.stringify(data));
+              // Why: checkConnection()(/api/store)은 5~10초마다 호출되므로 이미 LM_STORE_INFO 캐시가
+              // 채워진 경우 이종 스키마(PublicStoreInfoResponse)로 KioskStoreInfoResponse를 덮어쓰는 핑퐁을 방지
+              const cachedStore = safeParseStorageObject<Record<string, unknown>>('LM_STORE_INFO');
+              if (!cachedStore.store_cd || cachedStore.store_cd !== serverStoreCd) {
+                setStoreInfoStorageIfChanged(data);
+              }
             }
           }
         } catch {
@@ -1822,7 +2116,7 @@ class HybridAPIClient {
         });
         if (res.ok) {
           const data = await res.json();
-          localStorage.setItem('LM_STORE_INFO', JSON.stringify(data));
+          setStoreInfoStorageIfChanged(data as Record<string, unknown>);
           if (data.meta_data) {
             this.resolveKioskFaceTerminalIp(data.meta_data);
           }
@@ -2307,7 +2601,7 @@ class HybridAPIClient {
             TimeMaster.syncServerTime(bayList[0].server_epoch_ms);
           }
           if (Array.isArray(bayList) && bayList.length > 0) {
-            localStorage.setItem('LM_BAYS', JSON.stringify(bayList));
+            setBaysStorageIfChanged(bayList);
           }
           return bayList;
         }
@@ -2344,7 +2638,7 @@ class HybridAPIClient {
       return bay;
     });
 
-    localStorage.setItem('LM_BAYS', JSON.stringify(updatedBays));
+    setBaysStorageIfChanged(updatedBays);
     return updatedBays;
   }
 
@@ -3614,26 +3908,10 @@ class HybridAPIClient {
         if (res.ok) {
           const prods = await res.json();
           if (Array.isArray(prods)) {
-            const normalizedProds: Product[] = (prods as Array<Product & Record<string, unknown>>)
-              .filter((p) => isKioskChannelProduct(p))
-              .map((p) => {
-                const restrictedGender =
-                  p.access_rules && typeof p.access_rules.restricted_gender === 'string'
-                    ? p.access_rules.restricted_gender
-                    : undefined;
-                return {
-                  ...p,
-                  vat_yn: p.vat_yn,
-                  tax_rate: p.tax_rate,
-                  business_unit_type: p.business_unit_type,
-                  business_merchant_id: p.business_merchant_id,
-                  pro_id: p.pro_id,
-                  total_count: p.total_count,
-                  target_gender: p.target_gender || restrictedGender || 'ALL',
-                  access_rules: p.access_rules,
-                };
-              });
-            localStorage.setItem('LM_PRODUCTS', JSON.stringify(normalizedProds));
+            const normalizedProds = normalizeKioskProductsForCache(
+              prods as Array<Product & Record<string, unknown>>
+            );
+            setJsonStorageIfChanged('LM_PRODUCTS', normalizedProds);
             return normalizedProds;
           }
         }
@@ -4459,18 +4737,18 @@ class HybridAPIClient {
         });
         if (kioskTerminal) {
           const resolvedIp = String(kioskTerminal.ip).trim();
-          localStorage.setItem('face_terminal_ip', resolvedIp);
+          setLocalStorageIfChanged('face_terminal_ip', resolvedIp);
           return resolvedIp;
         }
         if (activeTerminals.length > 0) {
           const firstIp = String(activeTerminals[0].ip).trim();
-          localStorage.setItem('face_terminal_ip', firstIp);
+          setLocalStorageIfChanged('face_terminal_ip', firstIp);
           return firstIp;
         }
       }
       if (integration?.face_terminal_ip && String(integration.face_terminal_ip).trim()) {
         const singleIp = String(integration.face_terminal_ip).trim();
-        localStorage.setItem('face_terminal_ip', singleIp);
+        setLocalStorageIfChanged('face_terminal_ip', singleIp);
         return singleIp;
       }
     } catch {
@@ -4743,7 +5021,7 @@ class HybridAPIClient {
         if (res.ok) {
           const zones = await res.json() as KioskZone[];
           if (zones && zones.length > 0) {
-            localStorage.setItem('LM_KIOSK_ZONES', JSON.stringify(zones));
+            setJsonStorageIfChanged('LM_KIOSK_ZONES', zones);
             return zones;
           }
         }
