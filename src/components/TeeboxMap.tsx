@@ -345,10 +345,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
 
     const canonicalStatus = resolveCanonicalBayStatus(bay);
     const isBlocked =
-      bay.is_active === false ||
+      hwState.isStatusBlocked ||
       bay.is_paused === true ||
-      bay.is_global_paused === true ||
-      (BLOCKED_BAY_STATUSES as readonly string[]).includes(canonicalStatus);
+      bay.is_global_paused === true;
     if (isBlocked) return;
     if (['OCCUPIED', 'USE', 'IN_USE', 'PREPARE'].includes(canonicalStatus)) {
       if (isMoveMode) {

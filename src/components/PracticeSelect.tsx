@@ -308,10 +308,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
     }
 
     const canonicalStatus = resolveCanonicalBayStatus(bay);
-    const isBlockedStatus =
-      bay.is_active === false ||
-      (BLOCKED_BAY_STATUSES as readonly string[]).includes(canonicalStatus);
-    if (isBlockedStatus) return;
+    if (hwState.isStatusBlocked) return;
 
     if (bay.is_paused || bay.is_global_paused) {
       setErrorMsg(

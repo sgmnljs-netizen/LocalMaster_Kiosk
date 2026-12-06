@@ -232,4 +232,39 @@ describe('evaluateBayHardwareState - Kiosk Hardware Error & Ball Shortage Guard'
       isBayOwnedWithActiveSession({ ...baseBay, bay_no: 6, status: 'ERROR' }, 'M202601', '홍길동')
     ).toBe(false);
   });
+
+  it('B11: [Option A] IndoorPc(BayAgent) 타석은 통신 오류 시 키오스크 배정이 차단되지 않고, 명시적 수동 점검(REPAIR/MAINTENANCE/is_active=false)만 차단된다', () => {
+    const ipcCommErr: Bay = {
+      ...baseBay,
+      bay_no: 1,
+      status: 'AVAILABLE',
+      hardware_status: 'ERROR',
+      config_json: JSON.stringify({
+        model: 'IndoorPc',
+        status: 'communication_error',
+        has_error: true,
+      }),
+    };
+    const ipcEval = evaluateBayHardwareState(ipcCommErr);
+    expect(ipcEval.isIndoorPc).toBe(true);
+    expect(ipcEval.isHwError).toBe(false);
+    expect(ipcEval.isStatusBlocked).toBe(false);
+    expect(ipcEval.isBlocked).toBe(false);
+    expect(isBayTrulyAvailableForKiosk(ipcCommErr)).toBe(true);
+
+    const ipcLegacyErr: Bay = {
+      ...ipcCommErr,
+      status: 'ERROR',
+    };
+    expect(evaluateBayHardwareState(ipcLegacyErr).isBlocked).toBe(false);
+    expect(isBayTrulyAvailableForKiosk(ipcLegacyErr)).toBe(true);
+
+    const ipcManualRepair: Bay = {
+      ...ipcCommErr,
+      status: 'REPAIR',
+    };
+    expect(evaluateBayHardwareState(ipcManualRepair).isStatusBlocked).toBe(true);
+    expect(evaluateBayHardwareState(ipcManualRepair).isBlocked).toBe(true);
+    expect(isBayTrulyAvailableForKiosk(ipcManualRepair)).toBe(false);
+  });
 });
