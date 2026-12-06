@@ -1,6 +1,6 @@
 # 🗺️ LocalMaster Kiosk (`LocalMaster_Kiosk`) 단일 진실 공급원(SSOT) 맵
 
-> **최종 동기화 일자**: 2026-12-05
+> **최종 동기화 일자**: 2026-12-06
 > **포트 규약**: `Port 5179` (Vite React + TypeScript + Electron/Windows Hardware Bridge)
 > **역할**: 무인 타석 배정, 예약 체크인, 30초 회원가입, 상품 구매, 라카 연장, 타석 이동, 다중 사업자 VAN 결제, 공식 주차할인 웹 팝업 및 서멀 인쇄 키오스크 (Vitest 115개 파일 691 passed / 8대 골든 패스 E2E 100% 통과)
 
@@ -32,7 +32,7 @@
 - **`components/MemberAuth.tsx`**: 휴대폰 뒷 8자리(`010-` 고정) / 쿠폰전용 QR / 무선 스마트 체크인 / 안면인식(데모 시 `FACE` 단일 통일·1.2초 자동 스캔 및 `:18080` BLE 격리)
 - **`components/MemberRegister.tsx` & `VirtualKeyboard.tsx`**: 30초 즉석 회원가입 및 4대 모드(`HANGUL_NAME`·`COUPON_CODE`·`ASCII_TEXT`·`NUMERIC`) 가상 키보드
 - **`components/CheckinSelect.tsx`**: 당일 예약 조회 및 2-Track 체크인(Double-Check 대형 시간 티켓·Zero-Emoji 3D 체크인/재출력 분리)
-- **`components/PracticeSelect.tsx` & `TeeboxMap.tsx` & `TeeboxTileCard.tsx` & `utils/bayStatusGuard.ts`**: 층별 5열 타일(종료 `~HH:mm` KPI)·분기 `+1분` 입장 정렬, 동반/이동 바, 가용가드·선점거절 원문 표출
+- **`PracticeSelect`·`TeeboxMap`·`TeeboxTileCard`·`bayStatusGuard.ts`**: 5열 타일·`+1분` 정렬·`IndoorPc` 비차단·선점거절 원문
 - **`components/AssetSelectModal.tsx`**: 보유 이용권 선택(단일 비단축 자동선선택·2단 CTA 비콘·1-Tap 일일권 전환 바·`LESSON`/기소진권 차단)
 - **`components/CompanionSetupModal.tsx` & `ChainedBookingModal.tsx`**: 동반자 다중 타석(최대 4석)·연쇄 대기 예약(알림 설정 매장 알림톡·문자 안내)
 - **`components/Par3Allocation.tsx`**: 파3 코스/티타임·코스·인원 Double-Check, 3D `[선점 및 결제]` CTA, 서브 TID·WAL/망취소/DLQ 연동
