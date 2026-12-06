@@ -807,6 +807,16 @@ function setNormalizedCompareCache(
   _normalizedStorageCompareCache.set(key, entry);
 }
 
+function safeGetLocalStorageItem(key: string): string | null | undefined {
+  if (typeof localStorage === 'undefined') return undefined;
+  try {
+    return localStorage.getItem(key);
+  } catch (err) {
+    console.warn(`[StorageGuard] localStorage.getItem('${key}') failed:`, err);
+    return undefined;
+  }
+}
+
 function safeSetLocalStorageItem(key: string, value: string): boolean {
   if (typeof localStorage === 'undefined') return false;
   try {
@@ -821,7 +831,8 @@ function safeSetLocalStorageItem(key: string, value: string): boolean {
 export function setLocalStorageIfChanged(key: string, nextValue: string): boolean {
   if (typeof localStorage === 'undefined') return false;
   if (typeof nextValue !== 'string') return false;
-  if (localStorage.getItem(key) === nextValue) {
+  const existing = safeGetLocalStorageItem(key);
+  if (existing === undefined || existing === nextValue) {
     return false;
   }
   const written = safeSetLocalStorageItem(key, nextValue);
@@ -921,8 +932,8 @@ export function setJsonStorageIfChanged<T>(
   if (typeof nextRaw !== 'string') {
     return false;
   }
-  const existingRaw = localStorage.getItem(key);
-  if (existingRaw === nextRaw) {
+  const existingRaw = safeGetLocalStorageItem(key);
+  if (existingRaw === undefined || existingRaw === nextRaw) {
     return false;
   }
 

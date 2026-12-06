@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storageMap = new Map<string, string>();
+let throwOnGetItem: Error | null = null;
 let throwOnSetItem: Error | null = null;
 const mockLocalStorage = {
-  getItem: vi.fn((key: string): string | null => (storageMap.has(key) ? storageMap.get(key)! : null)),
+  getItem: vi.fn((key: string): string | null => {
+    if (throwOnGetItem) {
+      throw throwOnGetItem;
+    }
+    return storageMap.has(key) ? storageMap.get(key)! : null;
+  }),
   setItem: vi.fn((key: string, value: string): void => {
     if (throwOnSetItem) {
       throw throwOnSetItem;
@@ -71,11 +77,13 @@ function makeBay(overrides: Partial<Bay> = {}): Bay {
 describe('kioskStorageWriteGuard (SSD LevelDB 쓰기 증폭 방지 가드)', () => {
   beforeEach(() => {
     storageMap.clear();
+    throwOnGetItem = null;
     throwOnSetItem = null;
     vi.clearAllMocks();
   });
 
   afterEach(() => {
+    throwOnGetItem = null;
     throwOnSetItem = null;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -367,5 +375,17 @@ describe('kioskStorageWriteGuard (SSD LevelDB 쓰기 증폭 방지 가드)', () 
     // 이미 일시정지된 타석에 중복 global_pause 수신 시 동결값(20분) 보존
     const rePaused = applyGlobalPauseToBaySnapshot(frozenOcc, true, startMs + 50 * 60_000);
     expect(rePaused.minutes_left).toBe(20);
+  });
+
+  it('[W3-4 P2] localStorage.getItem이 SecurityError를 던져도 setLocalStorageIfChanged/setJsonStorageIfChanged가 예외 없이 false를 반환한다', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    throwOnGetItem = new DOMException('Access is denied for this document', 'SecurityError');
+
+    expect(() => setLocalStorageIfChanged('face_terminal_ip', '192.168.1.104')).not.toThrow();
+    expect(setLocalStorageIfChanged('face_terminal_ip', '192.168.1.104')).toBe(false);
+
+    expect(() => setJsonStorageIfChanged('LM_BAYS', [makeBay({ bay_no: 1 })])).not.toThrow();
+    expect(setJsonStorageIfChanged('LM_BAYS', [makeBay({ bay_no: 1 })])).toBe(false);
+    expect(warnSpy).toHaveBeenCalled();
   });
 });
