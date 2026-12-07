@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import KioskMainDashboard, {
+  resolveKioskDashboardLayoutMetrics,
   shouldAllowDashboardCardTap,
   sortKioskDashboardMenus,
 } from '../MainPage/KioskMainDashboard';
@@ -178,5 +179,71 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(fourSubHtml).toContain('grid-template-columns:1fr 1fr');
     expect(fourSubHtml).not.toContain('grid-column:1 / -1');
     expect(fourSubHtml).toContain('파3 코스 배정');
+  });
+
+  it('MD-06 (BUG-07): 3층 전광판 하단 1,254px 예산에서 주차 배너 ON 또는 5개+ 서브메뉴 시 밀집 압축을 활성화해 하단 잘림을 차단한다', () => {
+    const m3Parking = resolveKioskDashboardLayoutMetrics({
+      subMenuCount: 3,
+      hasParkingBanner: true,
+      isDispenserMode: false,
+    });
+    expect(m3Parking.isDenseSubGrid).toBe(true);
+    expect(m3Parking.heroMinHeightPx).toBeLessThanOrEqual(260);
+    // 3서브(1와이드+1행2열)+회원가입+주차배너 총 최소높이 예산 <= 1,254px
+    const h3Parking =
+      22 + 124 + m3Parking.outerGapPx + m3Parking.heroMinHeightPx +
+      m3Parking.bentoGapPx + (20 + 12 + m3Parking.wideCardMinHeightPx + 14 + m3Parking.subCardMinHeightPx) +
+      m3Parking.bentoGapPx + m3Parking.signupMinHeightPx +
+      m3Parking.bentoGapPx + m3Parking.parkingMinHeightPx;
+    expect(h3Parking).toBeLessThanOrEqual(1254);
+
+    const m5Parking = resolveKioskDashboardLayoutMetrics({
+      subMenuCount: 5,
+      hasParkingBanner: true,
+      isDispenserMode: false,
+    });
+    expect(m5Parking.isUltraDenseLayout).toBe(true);
+    const h5Parking =
+      18 + 124 + m5Parking.outerGapPx + m5Parking.heroMinHeightPx +
+      m5Parking.bentoGapPx + (m5Parking.wideCardMinHeightPx + 2 * m5Parking.subCardMinHeightPx + 24) +
+      m5Parking.bentoGapPx + m5Parking.signupMinHeightPx +
+      m5Parking.bentoGapPx + m5Parking.parkingMinHeightPx;
+    expect(h5Parking).toBeLessThanOrEqual(1254);
+
+    const html = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+        onOpenParking: () => {},
+        parkingConfig: {
+          enabled: true,
+          url: 'https://parking.example.com/store',
+          buttonLabel: '주차할인 등록',
+          idleTimeoutSec: 60,
+        },
+      })
+    );
+    expect(html).toContain('kiosk-parking-btn');
+    expect(html).toContain('min-height:236px');
+  });
+
+  it('MD-07 (BUG-08): 소문자/별칭 메뉴 ID(allocate_daily, register, par3, change_bay)도 표준 ID로 정규화해 히어로/가입/파3 배치를 유지한다', () => {
+    const aliasMenus: KioskMenuConfig[] = [
+      { menu_id: 'allocate_daily', menu_name: '연습타석 배정', description: '바로 배정', zone_ids: [], is_active: true, sort_order: 1, icon_type: 'TARGET' },
+      { menu_id: 'par3', menu_name: '파3 코스 배정', description: '야외 파3', zone_ids: [], is_active: true, sort_order: 2, icon_type: 'PAR3' },
+      { menu_id: 'change_bay', menu_name: '타석 이동', description: '이동', zone_ids: [], is_active: true, sort_order: 3, icon_type: 'REPEAT' },
+      { menu_id: 'register', menu_name: '신규 회원가입', description: '가입', zone_ids: [], is_active: true, sort_order: 4, icon_type: 'USER_PLUS' },
+    ];
+    const html = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        kioskMenuConfigs: aliasMenus,
+      })
+    );
+    // allocate_daily -> 히어로, register -> 하단 배너, par3 -> 파3 테마, change_bay -> 타석 이동 테마
+    expect(html).toContain('dashboard-hero-tactile-btn');
+    expect(html).toContain('dashboard-signup-cta');
+    expect(html).toContain('파3 배정하기');
+    expect(html).toContain('타석 이동하기');
   });
 });

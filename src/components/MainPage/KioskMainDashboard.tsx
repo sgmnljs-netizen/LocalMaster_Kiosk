@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   useKioskSettings,
+  canonicalizeKioskMenuId,
   isKioskMenuEnabled,
   isSafeParkingHttpUrl,
   DEFAULT_PARKING_BUTTON_LABEL,
@@ -115,6 +116,90 @@ export function shouldAllowDashboardCardTap(
   return nowMs - lastTapAtMs >= cooldownMs;
 }
 
+export interface KioskDashboardLayoutMetrics {
+  isDenseSubGrid: boolean;
+  isUltraDenseLayout: boolean;
+  outerGapPx: number;
+  bentoGapPx: number;
+  heroMinHeightPx: number;
+  wideCardMinHeightPx: number;
+  subCardMinHeightPx: number;
+  signupMinHeightPx: number;
+  parkingMinHeightPx: number;
+}
+
+/**
+ * Why(BUG-07): 1080×1920 세로 고정(overflow:hidden) 3층 전광판 하단 가용 높이(~1,254px) 안에서
+ * 주차할인 배너 ON 또는 5개+ 서브메뉴 구성 시 하단 회원가입/주차 배너가 화면 밖으로 잘리는 결함을 차단한다.
+ */
+export function resolveKioskDashboardLayoutMetrics(params: {
+  subMenuCount: number;
+  hasParkingBanner: boolean;
+  isDispenserMode: boolean;
+}): KioskDashboardLayoutMetrics {
+  const { subMenuCount, hasParkingBanner, isDispenserMode } = params;
+  const isUltraDenseLayout =
+    subMenuCount >= 5 || (subMenuCount >= 4 && hasParkingBanner);
+  const isDenseSubGrid =
+    isUltraDenseLayout ||
+    subMenuCount >= 4 ||
+    (subMenuCount >= 3 && hasParkingBanner);
+
+  if (isDispenserMode) {
+    return {
+      isDenseSubGrid,
+      isUltraDenseLayout,
+      outerGapPx: hasParkingBanner ? 16 : 26,
+      bentoGapPx: hasParkingBanner ? 16 : 24,
+      heroMinHeightPx: hasParkingBanner ? 276 : 320,
+      wideCardMinHeightPx: hasParkingBanner ? 184 : 220,
+      subCardMinHeightPx: hasParkingBanner ? 240 : 292,
+      signupMinHeightPx: hasParkingBanner ? 102 : 118,
+      parkingMinHeightPx: 96,
+    };
+  }
+
+  if (isUltraDenseLayout) {
+    return {
+      isDenseSubGrid: true,
+      isUltraDenseLayout: true,
+      outerGapPx: 12,
+      bentoGapPx: 12,
+      heroMinHeightPx: 236,
+      wideCardMinHeightPx: 156,
+      subCardMinHeightPx: subMenuCount >= 5 ? 184 : 202,
+      signupMinHeightPx: 96,
+      parkingMinHeightPx: 90,
+    };
+  }
+
+  if (isDenseSubGrid) {
+    return {
+      isDenseSubGrid: true,
+      isUltraDenseLayout: false,
+      outerGapPx: hasParkingBanner ? 14 : 20,
+      bentoGapPx: hasParkingBanner ? 14 : 20,
+      heroMinHeightPx: hasParkingBanner ? 256 : 292,
+      wideCardMinHeightPx: hasParkingBanner ? 172 : 202,
+      subCardMinHeightPx: hasParkingBanner ? 216 : 244,
+      signupMinHeightPx: hasParkingBanner ? 102 : 118,
+      parkingMinHeightPx: 94,
+    };
+  }
+
+  return {
+    isDenseSubGrid: false,
+    isUltraDenseLayout: false,
+    outerGapPx: 22,
+    bentoGapPx: 22,
+    heroMinHeightPx: 324,
+    wideCardMinHeightPx: 202,
+    subCardMinHeightPx: 272,
+    signupMinHeightPx: 118,
+    parkingMinHeightPx: 108,
+  };
+}
+
 export default function KioskMainDashboard({
   lang,
   bays,
@@ -184,29 +269,30 @@ export default function KioskMainDashboard({
       return;
     }
     lastCardTapAtRef.current = nowMs;
+    const canonId = canonicalizeKioskMenuId(menuId);
     if (onMenuClick) {
-      onMenuClick(menuId, zoneIds);
+      onMenuClick(canonId, zoneIds);
     }
-    if (menuId === 'ALLOCATE_DAILY' || menuId === 'ALLOCATION' || menuId === 'SCREEN_ROOM') onPracticeTeebox();
-    else if (menuId === 'CHECKIN') effectiveOnCheckin?.();
-    else if (menuId === 'PAR3') onPar3Allocation();
-    else if (menuId === 'PURCHASE_PRODUCT' || menuId === 'MEMBERSHIP' || menuId === 'PRODUCTS') onPurchaseMembership();
-    else if (menuId === 'MOVE_BAY' || menuId === 'CHANGE_BAY') onMoveBay();
-    else if (menuId === 'LOCKER') onLockerExtend();
-    else if (menuId === 'SIGNUP' || menuId === 'REGISTER') onSignUp();
+    if (canonId === 'ALLOCATE_DAILY' || canonId === 'SCREEN_ROOM') onPracticeTeebox();
+    else if (canonId === 'CHECKIN') effectiveOnCheckin?.();
+    else if (canonId === 'PAR3') onPar3Allocation();
+    else if (canonId === 'PURCHASE_PRODUCT') onPurchaseMembership();
+    else if (canonId === 'MOVE_BAY') onMoveBay();
+    else if (canonId === 'LOCKER') onLockerExtend();
+    else if (canonId === 'SIGNUP') onSignUp();
   };
 
-  // 연습타석(ALLOCATE_DAILY) 및 회원가입(SIGNUP) 메뉴 분리 (CHECKIN 중복 렌더링 방어 포함)
-  const heroMenu = activeMenus.find((m) => m.menu_id === 'ALLOCATE_DAILY' || m.menu_id === 'ALLOCATION');
-  const signupMenu = activeMenus.find((m) => m.menu_id === 'SIGNUP' || m.menu_id === 'REGISTER');
-  const gridSubMenus = activeMenus.filter(
-    (m) =>
-      m.menu_id !== 'ALLOCATE_DAILY' &&
-      m.menu_id !== 'ALLOCATION' &&
-      m.menu_id !== 'SIGNUP' &&
-      m.menu_id !== 'REGISTER' &&
-      !(effectiveOnCheckin && m.menu_id === 'CHECKIN')
-  );
+  // 연습타석(ALLOCATE_DAILY) 및 회원가입(SIGNUP) 메뉴 분리 (별칭 정규화 + CHECKIN 중복 렌더링 방어 포함)
+  const heroMenu = activeMenus.find((m) => canonicalizeKioskMenuId(m.menu_id) === 'ALLOCATE_DAILY');
+  const signupMenu = activeMenus.find((m) => canonicalizeKioskMenuId(m.menu_id) === 'SIGNUP');
+  const gridSubMenus = activeMenus.filter((m) => {
+    const canonId = canonicalizeKioskMenuId(m.menu_id);
+    return (
+      canonId !== 'ALLOCATE_DAILY' &&
+      canonId !== 'SIGNUP' &&
+      !(effectiveOnCheckin && canonId === 'CHECKIN')
+    );
+  });
 
   // 서브 메뉴별 전용 3D 스쿼클 테마 컬러 · 시맨틱 경량 택타일 CTA · 액션 문구 매핑 (Zero-Emoji)
   const getSubMenuTheme = (menuId: string) => {
@@ -218,7 +304,7 @@ export default function KioskMainDashboard({
       badgeBorder: '1px solid #cbd5e1',
     };
 
-    switch (menuId) {
+    switch (canonicalizeKioskMenuId(menuId)) {
       case 'PAR3':
         return {
           iconBg: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
@@ -309,8 +395,16 @@ export default function KioskMainDashboard({
   };
 
   const isDispenserMode = operationMode === 'BALL_DISPENSER';
-  const isDenseSubGrid = gridSubMenus.length >= 4;
-  const hasPar3SubMenu = gridSubMenus.some((m) => m.menu_id === 'PAR3');
+  const hasParkingBanner = Boolean(
+    onOpenParking && parkingConfig?.enabled && isSafeParkingHttpUrl(parkingConfig.url)
+  );
+  const layoutMetrics = resolveKioskDashboardLayoutMetrics({
+    subMenuCount: gridSubMenus.length,
+    hasParkingBanner,
+    isDispenserMode,
+  });
+  const { isDenseSubGrid, isUltraDenseLayout } = layoutMetrics;
+  const hasPar3SubMenu = gridSubMenus.some((m) => canonicalizeKioskMenuId(m.menu_id) === 'PAR3');
   const showSubSectionDivider = Boolean((effectiveOnCheckin || heroMenu) && !hasPar3SubMenu);
   const subWelcomeText = isDispenserMode
     ? lang === 'KO'
@@ -353,11 +447,17 @@ export default function KioskMainDashboard({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: isDispenserMode ? '26px' : '22px',
+        gap: `${layoutMetrics.outerGapPx}px`,
         justifyContent: 'flex-start',
         width: '100%',
         flex: 1,
-        padding: isDispenserMode ? '24px 10px 14px 10px' : '18px 10px 12px 10px',
+        padding: isUltraDenseLayout
+          ? '10px 10px 8px 10px'
+          : isDispenserMode
+            ? '24px 10px 14px 10px'
+            : hasParkingBanner
+              ? '12px 10px 10px 10px'
+              : '18px 10px 12px 10px',
       }}
     >
       {/* 헤더 섹션: 지점 Eyebrow 중앙 통합(전광판 노출 시) + ClearType 대형 타이틀 */}
@@ -433,7 +533,7 @@ export default function KioskMainDashboard({
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: isDispenserMode ? '24px' : '22px',
+          gap: `${layoutMetrics.bentoGapPx}px`,
           width: '100%',
           maxWidth: '1040px',
           flex: 1,
@@ -457,14 +557,14 @@ export default function KioskMainDashboard({
               <div
                 onClick={() => handleCardClick('CHECKIN')}
                 style={{
-                  minHeight: isDenseSubGrid ? '292px' : '324px',
+                  minHeight: `${layoutMetrics.heroMinHeightPx}px`,
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   background:
                     'radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.24) 0%, rgba(16, 185, 129, 0.04) 44%, transparent 66%), linear-gradient(145deg, #065f46 0%, #022c22 100%)',
                   borderRadius: '30px',
-                  padding: '28px 32px',
+                  padding: isUltraDenseLayout ? '20px 26px' : '28px 32px',
                   border: '1.5px solid rgba(52, 211, 153, 0.48)',
                   boxShadow: '0 18px 38px rgba(2, 44, 34, 0.28), inset 0 1px 1.5px rgba(255, 255, 255, 0.28)',
                   cursor: 'pointer',
@@ -543,14 +643,14 @@ export default function KioskMainDashboard({
               <div
                 onClick={() => handleCardClick(heroMenu.menu_id, heroMenu.zone_ids || [])}
                 style={{
-                  minHeight: isDispenserMode ? '320px' : isDenseSubGrid ? '292px' : '324px',
+                  minHeight: `${layoutMetrics.heroMinHeightPx}px`,
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   background:
                     'radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.24) 0%, rgba(16, 185, 129, 0.05) 40%, transparent 64%), linear-gradient(145deg, #1e2428 0%, #111417 100%)',
                   borderRadius: '30px',
-                  padding: '28px 32px',
+                  padding: isUltraDenseLayout ? '20px 26px' : '28px 32px',
                   border: '1.5px solid rgba(52, 211, 153, 0.26)',
                   boxShadow: '0 18px 40px rgba(15, 23, 42, 0.24), inset 0 1px 1.5px rgba(255, 255, 255, 0.24)',
                   cursor: 'pointer',
@@ -694,8 +794,18 @@ export default function KioskMainDashboard({
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: isDenseSubGrid ? '14px' : '18px',
-              marginTop: isDispenserMode ? '12px' : showSubSectionDivider ? (isDenseSubGrid ? '14px' : '34px') : '12px',
+              gap: isUltraDenseLayout ? '10px' : isDenseSubGrid ? '14px' : '18px',
+              marginTop: isDispenserMode
+                ? '12px'
+                : showSubSectionDivider
+                  ? isUltraDenseLayout
+                    ? '6px'
+                    : isDenseSubGrid
+                      ? '10px'
+                      : '34px'
+                  : isUltraDenseLayout
+                    ? '4px'
+                    : '12px',
               animationDelay: '0.3s',
             }}
           >
@@ -729,14 +839,14 @@ export default function KioskMainDashboard({
               style={{
                 display: 'grid',
                 gridTemplateColumns: gridSubMenus.length === 1 ? '1fr' : '1fr 1fr',
-                gap: '20px',
+                gap: isUltraDenseLayout ? '12px' : hasParkingBanner && isDenseSubGrid ? '14px' : '20px',
               }}
             >
             {gridSubMenus.map((menu, index: number) => {
               const IconComp = ICON_MAP[menu.icon_type || ''] || Target;
               const theme = getSubMenuTheme(menu.menu_id);
               const BadgeIcon = theme.BadgeIcon;
-              const isPar3 = menu.menu_id === 'PAR3';
+              const isPar3 = canonicalizeKioskMenuId(menu.menu_id) === 'PAR3';
               const isWideCard =
                 gridSubMenus.length === 1 || (gridSubMenus.length % 2 === 1 && index === 0);
 
@@ -747,13 +857,13 @@ export default function KioskMainDashboard({
                     onClick={() => handleCardClick(menu.menu_id, menu.zone_ids || [])}
                     style={{
                       gridColumn: '1 / -1',
-                      minHeight: isDispenserMode ? '220px' : '202px',
+                      minHeight: `${layoutMetrics.wideCardMinHeightPx}px`,
                       display: 'flex',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: '28px',
-                      padding: '26px 32px',
+                      padding: isUltraDenseLayout ? '18px 26px' : hasParkingBanner ? '20px 28px' : '26px 32px',
                       background: isPar3
                         ? 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)'
                         : theme.wideBg || '#ffffff',
@@ -873,11 +983,11 @@ export default function KioskMainDashboard({
                   key={menu.menu_id || index}
                   onClick={() => handleCardClick(menu.menu_id, menu.zone_ids || [])}
                   style={{
-                    minHeight: isDispenserMode ? '292px' : isDenseSubGrid ? '244px' : '272px',
+                    minHeight: `${layoutMetrics.subCardMinHeightPx}px`,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    padding: isDenseSubGrid ? '22px 26px' : '28px 30px',
+                    padding: isUltraDenseLayout ? '16px 22px' : isDenseSubGrid ? '20px 24px' : '28px 30px',
                     background: isPar3
                       ? 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)'
                       : '#ffffff',
@@ -974,12 +1084,12 @@ export default function KioskMainDashboard({
             style={{
               animationDelay: '0.4s',
               marginTop: 'auto',
-              minHeight: '118px',
+              minHeight: `${layoutMetrics.signupMinHeightPx}px`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '20px',
-              padding: '18px 30px',
+              padding: isUltraDenseLayout || hasParkingBanner ? '14px 26px' : '18px 30px',
               background: '#ffffff',
               borderRadius: '28px',
               border: '1.5px solid #e2e8f0',
@@ -1052,7 +1162,7 @@ export default function KioskMainDashboard({
         )}
 
         {/* Row 4: 공식 옵션 — 외부 주차할인 웹 팝업 등록 배너 (매장/기기 설정 ON + 유효 URL일 때만 노출) */}
-        {onOpenParking && parkingConfig?.enabled && isSafeParkingHttpUrl(parkingConfig.url) && (
+        {hasParkingBanner && parkingConfig && onOpenParking && (
           <div
             data-testid="kiosk-parking-btn"
             className="animate-fade-up apple-card-hover shop-tactile-card"
@@ -1066,12 +1176,12 @@ export default function KioskMainDashboard({
             }}
             style={{
               animationDelay: '0.45s',
-              minHeight: '108px',
+              minHeight: `${layoutMetrics.parkingMinHeightPx}px`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '20px',
-              padding: '16px 30px',
+              padding: isUltraDenseLayout || isDenseSubGrid ? '12px 26px' : '16px 30px',
               background: '#ffffff',
               borderRadius: '28px',
               border: '1.5px solid #cbd5e1',

@@ -32,6 +32,7 @@ import KioskMainDashboard from './components/MainPage/KioskMainDashboard';
 import { KioskBottomBar } from './components/KioskBottomBar';
 import {
   useKioskSettings,
+  canonicalizeKioskMenuId,
   hydrateKioskDeviceSettingsFromServer,
   bootstrapLocalKioskSettings,
   getKioskSettings,
@@ -3360,9 +3361,10 @@ export default function KioskApp() {
                 onMenuClick={(menuId, zoneIds) => {
                   const zIds = zoneIds || [];
                   setSelectedZoneIds(zIds);
-                  const builtinIds = ['ALLOCATE_DAILY', 'PAR3', 'PURCHASE_PRODUCT', 'LOCKER', 'MOVE_BAY', 'SIGNUP'];
-                  if (!builtinIds.includes(menuId)) {
-                    const customMenu = kioskMenuConfigs.find((m) => m.menu_id === menuId);
+                  const canonId = canonicalizeKioskMenuId(menuId);
+                  const builtinIds = ['ALLOCATE_DAILY', 'CHECKIN', 'PAR3', 'PURCHASE_PRODUCT', 'LOCKER', 'MOVE_BAY', 'SIGNUP'];
+                  if (!builtinIds.includes(canonId)) {
+                    const customMenu = kioskMenuConfigs.find((m) => canonicalizeKioskMenuId(m.menu_id) === canonId);
                     if (customMenu) {
                       if (zIds.length > 0) {
                         if (!guardStoreOperatingHours('타석 배정')) {
