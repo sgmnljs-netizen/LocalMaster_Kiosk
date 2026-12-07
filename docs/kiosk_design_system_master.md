@@ -44,6 +44,9 @@
   - 타석 배정 최종 확정 CTA (`AssetSelectModal.tsx` 2단 시선 릴레이): 미선택 시 뉴트럴 슬레이트(`#f1f5f9`)로 대기하다가, 고객이 이용권 카드를 터치하는 즉시 **즉시 배정 에메랄드 주얼 그라디언트(`.asset-cta-ready`)** / **대기 예약 앰버 주얼 그라디언트(`.asset-cta-ready-amber`)**와 외곽 호흡형 헤일로 링(`::before` `inset: -7px`)·내부 화이트 유리 광택 스윕(`.asset-cta-sheen-clip::after`)·우측 화살표 넛지(`.asset-cta-arrow`)가 동시 점등됩니다(`{NN}번 타석 · {HH:mm ~ HH:mm} 즉시 배정` / `대기 예약` 직접 각인, 이모지 미사용; `Why`: 1장 보유 시에도 자동 선선택하지 않고 카드 광택 ➔ 확정 CTA 점등으로 시선을 넘겨 오터치 배정을 방지).
 - **3D 택타일 CTA & 마이크로 넛지 인터랙션 ([kiosk_design_system.css](file:///Users/sgmnljs/workspace/Python/LocalMaster_Kiosk/src/styles/kiosk_design_system.css))**:
   - 대기 화면 진입 유도 배너(`IntroScreen.tsx`)에는 `animate-hand-tap` 아이콘을 유지하고, 메인 대시보드 및 주요 배정·결제·체크인·이동·연장·확인 확정 CTA에는 공용 **`.decision-tactile-btn`**(`.decision-btn-emerald`/`-amber`/`-blue` 3D 상단 하이라이트+하단 눌림 립+교차 광택 스윕+`.decision-btn-arrow` 화살표 넛지) 및 모디파이어(`.dashboard-hero-tactile-btn`, `.dashboard-hero-snow-btn`, `.dashboard-sub-cta`, `.dashboard-signup-cta`, `.shop-tactile-btn`, `.payment-tactile-btn`, `.kiosk-action-tactile-btn`, `.kiosk-confirm-tactile-btn`, `.locker-tactile-cta`)를 일관 적용합니다 (`:disabled` 상태에서는 셔머·화살표 넛지·`:active` 침강을 자동 차단; `Why`: 메인 대시보드는 Hero 에메랄드 3D > 서브 시맨틱 컬러 3D > 회원가입 소프트 블루 순으로 시각 무게 위계를 유지).
+- **메인 대시보드(`KioskMainDashboard.tsx`) 2열 대형 벤토 & 메인·부가 섹션 분리 규약**:
+  - 상단 메인 Hero 2열(`예약 타석 체크인`·`연습타석 배정`, 일반 `minHeight: 324px` / 4개+ 서브 시 `292px`)과 하단 서브 메뉴 그룹 사이에 상하 여백(`marginTop: 34px`, 4개+ 서브 시 `14px`) 및 헤어라인 섹션 구분선(`회원 · 부가 서비스`)을 배치하여 1순위 타석 배정과 2순위 회원/부가 서비스의 시각 위계를 명확히 분리합니다. 단, 핵심 이용 코스인 `파3 코스 배정(PAR3)`이 포함된 매장에서는 의미 충돌 방지를 위해 구분선 문구를 자동 숨기고 순수 상하 여백(`marginTop: 12px`)으로만 호흡을 분리합니다.
+  - 서브 메뉴는 3열 축소(`repeat(3, 1fr)`)를 폐기하고 **항상 2열 대형(`1fr 1fr`, `34px` 타이틀 · `60px` 스쿼클 아이콘)**을 유지하되, **홀수 개(예: 파3 비노출 일반 연습장 3개 — `회원권/상품 구매`·`라카 연장`·`타석 이동`)일 때 1순위 카드를 가로 풀폭 와이드(`gridColumn: '1 / -1'`, `minHeight: 202px`, `68px` 아이콘 · 테마별 글로우 · 우측 `244×66px` 3D CTA)**로 배치하는 **`1 + 2` 벤토 구조**를 적용합니다 (**Why**: 3열 축소 시 `334px` 폭/`27px` 타이틀 저하와 `space-between` 과다 공백으로 27인치 원거리 시인성이 떨어지는 문제를 해소하고, 4개+ 서브·주차배너 동시 노출 시에도 `isDenseSubGrid` 압축 가드로 `1080×1920` 무클리핑을 보장하기 위함).
 
 ---
 
@@ -93,6 +96,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-07 | v9.8 | 메인 대시보드 1+2 와이드 벤토 & 메인/부가 구분선 | `KioskMainDashboard` 3열 축소 폐기 ➔ 항상 2열 대형(`34px`) + 홀수 1순위 가로 풀폭 와이드(`202px`, 테마별 글로우·우측 `244×66px` 3D CTA), 메인 Hero(`324px`) ↔ 서브 간 상하 여백 및 `회원 · 부가 서비스` 헤어라인 분리, `isDenseSubGrid`(4개+ 서브) 오버플로우 방어 |
 | 2026-11-17 | v9.7 | 메인 대시보드 시각 위계·3D CTA 통일 | `KioskMainDashboard`·`KioskApp` 지점 Eyebrow 중앙 통합(`MapPin`), Hero `.dashboard-hero-tactile-btn`(에메랄드 3D·실시간 가용 N석)·`.dashboard-hero-snow-btn`, 서브 `.dashboard-sub-cta`·`h3` 수평 정렬, 회원가입 `.dashboard-signup-cta` 3순위 시각 분리 및 Zero-Emoji 통일 |
 | 2026-11-16 | v9.6 | 사용중 타석 종료시각(`~HH:mm`) 직관화 | `TeeboxTileCard` 대기 0명(`남은 시간`/`종료 시각 ~HH:mm`)·대기 1명+(`남은 대기`/`종료 예정 ~HH:mm`)·일시정지(`현재 상태: 정지중`) 분리 및 `'~종료'` 방어, `PracticeSelect` 분기모달 `formatNextQueueStartTime` 정렬 |
 | 2026-11-16 | v9.5 | 전 화면 3D 택타일 · Double-Check · 타일 스케일업 통일 | `TeeboxTileCard` `84px` 2단 KPI(`27px`/`23px`)·`10px 8px 9px 8px` 패딩, `.decision-tactile-btn` 3D 베벨·스윕·화살표 넛지 및 `:disabled` 가드 공용화(`PracticeSelect`·`ProductShop`·`PaymentTerminal`·`TeeboxMap`·`CheckinSelect`·`Par3Allocation`·`MemberAuth`·`CompanionSetupModal`·`LockerExtend`), Double-Check 타석/시간 요약·Zero-Emoji 일괄 동기화 |

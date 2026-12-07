@@ -224,6 +224,8 @@ export default function KioskMainDashboard({
           iconBg: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
           iconColor: '#ffffff',
           border: '1px solid rgba(52, 211, 153, 0.45)',
+          wideBg: 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)',
+          wideBorder: '1.5px solid rgba(52, 211, 153, 0.45)',
           BadgeIcon: Flag,
           badgeText: lang === 'KO' ? 'BEST 야외 코스' : 'PAR-3 COURSE',
           badgeColor: '#ffffff',
@@ -243,6 +245,8 @@ export default function KioskMainDashboard({
           iconBg: 'linear-gradient(145deg, #dbeafe 0%, #bfdbfe 100%)',
           iconColor: '#0071e3',
           border: '1px solid rgba(0, 113, 227, 0.24)',
+          wideBg: 'radial-gradient(circle at 92% 24%, rgba(0, 113, 227, 0.08) 0%, rgba(0, 113, 227, 0.015) 45%, transparent 70%), #ffffff',
+          wideBorder: '1.5px solid #dbe4f0',
           ...memberOnlyBadge,
           ctaBg: 'linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%)',
           ctaBorder: '1.5px solid #93c5fd',
@@ -256,6 +260,8 @@ export default function KioskMainDashboard({
           iconBg: 'linear-gradient(145deg, #fef3c7 0%, #fde68a 100%)',
           iconColor: '#d97706',
           border: '1px solid rgba(217, 119, 6, 0.28)',
+          wideBg: 'radial-gradient(circle at 92% 24%, rgba(217, 119, 6, 0.08) 0%, rgba(217, 119, 6, 0.015) 45%, transparent 70%), #ffffff',
+          wideBorder: '1.5px solid #f1e3c6',
           ...memberOnlyBadge,
           ctaBg: 'linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%)',
           ctaBorder: '1.5px solid #fcd34d',
@@ -270,6 +276,8 @@ export default function KioskMainDashboard({
           iconBg: 'linear-gradient(145deg, #cffafe 0%, #a5f3fc 100%)',
           iconColor: '#0891b2',
           border: '1px solid rgba(8, 145, 178, 0.26)',
+          wideBg: 'radial-gradient(circle at 92% 24%, rgba(8, 145, 178, 0.08) 0%, rgba(8, 145, 178, 0.015) 45%, transparent 70%), #ffffff',
+          wideBorder: '1.5px solid #cde8ee',
           ...memberOnlyBadge,
           ctaBg: 'linear-gradient(180deg, #ecfeff 0%, #cffafe 100%)',
           ctaBorder: '1.5px solid #67e8f9',
@@ -283,6 +291,8 @@ export default function KioskMainDashboard({
           iconBg: 'linear-gradient(145deg, #f1f5f9 0%, #e2e8f0 100%)',
           iconColor: '#334155',
           border: '1px solid rgba(100, 116, 139, 0.24)',
+          wideBg: 'radial-gradient(circle at 92% 24%, rgba(100, 116, 139, 0.07) 0%, rgba(100, 116, 139, 0.015) 45%, transparent 70%), #ffffff',
+          wideBorder: '1.5px solid #e2e8f0',
           BadgeIcon: Compass,
           badgeText: lang === 'KO' ? '맞춤 서비스' : 'CUSTOM',
           badgeColor: '#334155',
@@ -299,6 +309,9 @@ export default function KioskMainDashboard({
   };
 
   const isDispenserMode = operationMode === 'BALL_DISPENSER';
+  const isDenseSubGrid = gridSubMenus.length >= 4;
+  const hasPar3SubMenu = gridSubMenus.some((m) => m.menu_id === 'PAR3');
+  const showSubSectionDivider = Boolean((effectiveOnCheckin || heroMenu) && !hasPar3SubMenu);
   const subWelcomeText = isDispenserMode
     ? lang === 'KO'
       ? '터치 한 번으로 빠르게 입실 배정 및 일일권을 이용하실 수 있습니다.'
@@ -340,11 +353,11 @@ export default function KioskMainDashboard({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: isDispenserMode ? '26px' : '18px',
-        justifyContent: isDispenserMode ? 'flex-start' : 'space-between',
+        gap: isDispenserMode ? '26px' : '22px',
+        justifyContent: 'flex-start',
         width: '100%',
         flex: 1,
-        padding: isDispenserMode ? '24px 10px 14px 10px' : '6px 10px 10px 10px',
+        padding: isDispenserMode ? '24px 10px 14px 10px' : '18px 10px 12px 10px',
       }}
     >
       {/* 헤더 섹션: 지점 Eyebrow 중앙 통합(전광판 노출 시) + ClearType 대형 타이틀 */}
@@ -420,11 +433,11 @@ export default function KioskMainDashboard({
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: isDispenserMode ? '24px' : '18px',
+          gap: isDispenserMode ? '24px' : '22px',
           width: '100%',
           maxWidth: '1040px',
           flex: 1,
-          justifyContent: isDispenserMode ? 'flex-start' : 'space-between',
+          justifyContent: 'flex-start',
         }}
       >
 
@@ -444,7 +457,7 @@ export default function KioskMainDashboard({
               <div
                 onClick={() => handleCardClick('CHECKIN')}
                 style={{
-                  minHeight: '292px',
+                  minHeight: isDenseSubGrid ? '292px' : '324px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
@@ -530,7 +543,7 @@ export default function KioskMainDashboard({
               <div
                 onClick={() => handleCardClick(heroMenu.menu_id, heroMenu.zone_ids || [])}
                 style={{
-                  minHeight: isDispenserMode ? '320px' : '292px',
+                  minHeight: isDispenserMode ? '320px' : isDenseSubGrid ? '292px' : '324px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
@@ -674,39 +687,197 @@ export default function KioskMainDashboard({
           </div>
         )}
 
-        {/* Row 2: 서브 카드 (1개: 풀폭 / 3개: 3열 균등 대칭 / 2·4개+: 2열 그리드) */}
+        {/* Row 2: 서브 카드 (항상 2열 대형 유지 · 홀수 개일 때 1순위 카드 풀폭 와이드 1+2 벤토) */}
         {gridSubMenus.length > 0 && (
           <div
             className="animate-fade-up"
             style={{
-              display: 'grid',
-              gridTemplateColumns:
-                gridSubMenus.length === 1
-                  ? '1fr'
-                  : gridSubMenus.length === 3
-                    ? 'repeat(3, 1fr)'
-                    : '1fr 1fr',
-              gap: gridSubMenus.length === 3 ? '18px' : '20px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: isDenseSubGrid ? '14px' : '18px',
+              marginTop: isDispenserMode ? '12px' : showSubSectionDivider ? (isDenseSubGrid ? '14px' : '34px') : '12px',
               animationDelay: '0.3s',
             }}
           >
+            {/* 메인 서비스 vs 부가·회원 서비스 섹션 구분 헤어라인 (파3 포함 시 의미 충돌 방지를 위해 자동 숨김) */}
+            {showSubSectionDivider && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '16px',
+                  padding: '0 6px',
+                }}
+              >
+                <div style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, transparent 0%, #cbd5e1 100%)' }} />
+                <span
+                  style={{
+                    fontSize: '15px',
+                    fontWeight: 800,
+                    color: '#64748b',
+                    letterSpacing: '0.02em',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {lang === 'KO' ? '회원 · 부가 서비스' : 'MEMBER & ADDITIONAL SERVICES'}
+                </span>
+                <div style={{ flex: 1, height: '1px', background: 'linear-gradient(90deg, #cbd5e1 0%, transparent 100%)' }} />
+              </div>
+            )}
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: gridSubMenus.length === 1 ? '1fr' : '1fr 1fr',
+                gap: '20px',
+              }}
+            >
             {gridSubMenus.map((menu, index: number) => {
               const IconComp = ICON_MAP[menu.icon_type || ''] || Target;
               const theme = getSubMenuTheme(menu.menu_id);
               const BadgeIcon = theme.BadgeIcon;
               const isPar3 = menu.menu_id === 'PAR3';
-              const isThreeCol = gridSubMenus.length === 3;
+              const isWideCard =
+                gridSubMenus.length === 1 || (gridSubMenus.length % 2 === 1 && index === 0);
+
+              if (isWideCard) {
+                return (
+                  <div
+                    key={menu.menu_id || index}
+                    onClick={() => handleCardClick(menu.menu_id, menu.zone_ids || [])}
+                    style={{
+                      gridColumn: '1 / -1',
+                      minHeight: isDispenserMode ? '220px' : '202px',
+                      display: 'flex',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '28px',
+                      padding: '26px 32px',
+                      background: isPar3
+                        ? 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)'
+                        : theme.wideBg || '#ffffff',
+                      borderRadius: '28px',
+                      border: isPar3
+                        ? '1.5px solid rgba(52, 211, 153, 0.45)'
+                        : theme.wideBorder || '1.5px solid #e2e8f0',
+                      boxShadow: isPar3
+                        ? '0 14px 32px rgba(6, 78, 59, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.3)'
+                        : '0 12px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff',
+                      cursor: 'pointer',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                    }}
+                    className="apple-card-hover shop-tactile-card"
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '24px', minWidth: 0, flex: 1 }}>
+                      {/* 68x68px 대형 3D 스쿼클 아이콘 타일 */}
+                      <div
+                        style={{
+                          width: '68px',
+                          height: '68px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: isPar3 ? 'rgba(255, 255, 255, 0.18)' : theme.iconBg,
+                          borderRadius: '20px',
+                          border: isPar3 ? '1px solid rgba(255, 255, 255, 0.35)' : theme.border,
+                          boxShadow: isPar3
+                            ? '0 3px 8px rgba(0, 0, 0, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.4)'
+                            : '0 6px 14px rgba(15, 23, 42, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.85)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <IconComp size={34} strokeWidth={2.4} style={{ color: isPar3 ? '#ffffff' : theme.iconColor }} />
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                          <h3
+                            style={{
+                              fontSize: '34px',
+                              fontWeight: 900,
+                              color: isPar3 ? '#ffffff' : '#0f172a',
+                              margin: 0,
+                              letterSpacing: '-0.8px',
+                              lineHeight: 1.18,
+                              wordBreak: 'keep-all',
+                            }}
+                          >
+                            {menu.menu_name}
+                          </h3>
+                          {theme.badgeText && (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                fontSize: '15px',
+                                fontWeight: 800,
+                                color: theme.badgeColor,
+                                background: theme.badgeBg,
+                                padding: '5px 14px',
+                                borderRadius: '999px',
+                                letterSpacing: '-0.2px',
+                                border: theme.badgeBorder || (isPar3 ? '1px solid rgba(255, 255, 255, 0.35)' : theme.border),
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              <BadgeIcon size={13} strokeWidth={2.6} aria-hidden="true" />
+                              <span>{theme.badgeText}</span>
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          style={{
+                            fontSize: '19.5px',
+                            color: isPar3 ? '#d1fae5' : '#475569',
+                            fontWeight: 600,
+                            lineHeight: 1.45,
+                            margin: 0,
+                            letterSpacing: '-0.3px',
+                            wordBreak: 'keep-all',
+                          }}
+                        >
+                          {menu.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* 가로형 와이드 3D 택타일 CTA */}
+                    <div
+                      className="dashboard-sub-cta"
+                      style={{
+                        width: 'auto',
+                        minWidth: '244px',
+                        height: '66px',
+                        padding: '0 30px',
+                        fontSize: '21px',
+                        flexShrink: 0,
+                        background: theme.ctaBg,
+                        color: theme.ctaColor,
+                        border: theme.ctaBorder,
+                        boxShadow: theme.ctaShadow,
+                      }}
+                    >
+                      <span>{theme.actionLabel}</span>
+                      <ArrowRight size={22} strokeWidth={2.8} className="decision-btn-arrow" aria-hidden="true" />
+                    </div>
+                  </div>
+                );
+              }
 
               return (
                 <div
                   key={menu.menu_id || index}
                   onClick={() => handleCardClick(menu.menu_id, menu.zone_ids || [])}
                   style={{
-                    minHeight: isThreeCol ? '300px' : isDispenserMode ? '292px' : '262px',
+                    minHeight: isDispenserMode ? '292px' : isDenseSubGrid ? '244px' : '272px',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    padding: isThreeCol ? '24px 22px' : '26px 28px',
+                    padding: isDenseSubGrid ? '22px 26px' : '28px 30px',
                     background: isPar3
                       ? 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)'
                       : '#ffffff',
@@ -726,8 +897,8 @@ export default function KioskMainDashboard({
                     {/* 3D 스쿼클 아이콘 타일 (60x60px 대형화) */}
                     <div
                       style={{
-                        width: isThreeCol ? '54px' : '60px',
-                        height: isThreeCol ? '54px' : '60px',
+                        width: '60px',
+                        height: '60px',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -739,7 +910,7 @@ export default function KioskMainDashboard({
                           : '0 4px 10px rgba(15, 23, 42, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
                       }}
                     >
-                      <IconComp size={isThreeCol ? 26 : 30} strokeWidth={2.4} style={{ color: isPar3 ? '#ffffff' : theme.iconColor }} />
+                      <IconComp size={30} strokeWidth={2.4} style={{ color: isPar3 ? '#ffffff' : theme.iconColor }} />
                     </div>
 
                     {theme.badgeText && (
@@ -748,11 +919,11 @@ export default function KioskMainDashboard({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '5px',
-                          fontSize: isThreeCol ? '13.5px' : '15px',
+                          fontSize: '15px',
                           fontWeight: 800,
                           color: theme.badgeColor,
                           background: theme.badgeBg,
-                          padding: isThreeCol ? '5px 11px' : '6px 14px',
+                          padding: '6px 14px',
                           borderRadius: '999px',
                           letterSpacing: '-0.2px',
                           border: theme.badgeBorder || (isPar3 ? '1px solid rgba(255, 255, 255, 0.35)' : theme.border),
@@ -766,10 +937,10 @@ export default function KioskMainDashboard({
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', flex: 1, marginTop: '16px' }}>
-                    <h3 style={{ fontSize: isThreeCol ? '27px' : '34px', fontWeight: 900, color: isPar3 ? '#ffffff' : '#0f172a', margin: '0 0 8px 0', letterSpacing: '-0.7px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
+                    <h3 style={{ fontSize: '34px', fontWeight: 900, color: isPar3 ? '#ffffff' : '#0f172a', margin: '0 0 8px 0', letterSpacing: '-0.7px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
                       {menu.menu_name}
                     </h3>
-                    <p style={{ fontSize: isThreeCol ? '16.5px' : '19px', color: isPar3 ? '#d1fae5' : '#475569', fontWeight: 600, lineHeight: 1.45, margin: '0 0 20px 0', letterSpacing: '-0.3px', wordBreak: 'keep-all' }}>
+                    <p style={{ fontSize: '19px', color: isPar3 ? '#d1fae5' : '#475569', fontWeight: 600, lineHeight: 1.45, margin: '0 0 20px 0', letterSpacing: '-0.3px', wordBreak: 'keep-all' }}>
                       {menu.description}
                     </p>
 
@@ -791,6 +962,7 @@ export default function KioskMainDashboard({
                 </div>
               );
             })}
+            </div>
           </div>
         )}
 
@@ -801,7 +973,7 @@ export default function KioskMainDashboard({
             onClick={() => handleCardClick(signupMenu.menu_id, signupMenu.zone_ids || [])}
             style={{
               animationDelay: '0.4s',
-              marginTop: isDispenserMode ? 'auto' : undefined,
+              marginTop: 'auto',
               minHeight: '118px',
               display: 'flex',
               alignItems: 'center',

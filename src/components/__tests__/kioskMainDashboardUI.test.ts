@@ -151,4 +151,32 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(normalizeApiUrl('javascript:alert(1)')).toBe('http://127.0.0.1:8000/api');
     expect(normalizeApiUrl('file:///C:/kiosk/index.html')).toBe('http://127.0.0.1:8000/api');
   });
+
+  it('MD-05: 서브 메뉴 3개(홀수·파3 미포함) 시 3열 축소 금지·1순위 풀폭 와이드 + 하단 2열 및 회원·부가 구분선을 표출하고, 파3 포함 4개(짝수) 시 2x2 대칭과 함께 구분선 문구를 자동 은닉한다', () => {
+    const threeSubHtml = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+        menuOverrides: { PAR3: false },
+      })
+    );
+    expect(threeSubHtml).toContain('회원 · 부가 서비스');
+    expect(threeSubHtml).toContain('grid-template-columns:1fr 1fr');
+    expect(threeSubHtml).not.toContain('repeat(3, 1fr)');
+    expect(threeSubHtml).toContain('grid-column:1 / -1');
+    expect(threeSubHtml).toContain('회원권/상품 구매');
+    expect(threeSubHtml).toContain('라카 연장');
+    expect(threeSubHtml).toContain('타석 이동');
+
+    const fourSubHtml = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+      })
+    );
+    expect(fourSubHtml).not.toContain('회원 · 부가 서비스');
+    expect(fourSubHtml).toContain('grid-template-columns:1fr 1fr');
+    expect(fourSubHtml).not.toContain('grid-column:1 / -1');
+    expect(fourSubHtml).toContain('파3 코스 배정');
+  });
 });
