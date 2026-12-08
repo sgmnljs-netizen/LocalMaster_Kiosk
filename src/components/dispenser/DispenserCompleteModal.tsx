@@ -348,24 +348,35 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               <button
                 type="button"
                 data-testid="dispenser-print-receipt-btn"
+                className={
+                  receiptPrintMode === 'ASK' && !receiptPrinted && !isPrinting
+                    ? 'kiosk-receipt-ask-pulse-btn'
+                    : undefined
+                }
                 disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
                 onClick={() => void handlePrintReceipt()}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '8px',
-                  borderRadius: '16px',
+                  gap: '10px',
+                  borderRadius: '18px',
                   border: receiptPrintMode === 'ASK' && receiptPrinted ? '2px solid #6ee7b7' : '2px solid #cbd5e1',
                   background: receiptPrintMode === 'ASK' && receiptPrinted ? '#ecfdf5' : '#ffffff',
-                  padding: '12px 22px',
-                  fontSize: '19px',
+                  padding: receiptPrintMode === 'ASK' && !receiptPrinted ? '16px 28px' : '12px 22px',
+                  fontSize: receiptPrintMode === 'ASK' && !receiptPrinted ? '22px' : '19px',
                   fontWeight: 900,
                   color: receiptPrintMode === 'ASK' && receiptPrinted ? '#047857' : '#0f172a',
                   cursor: isPrinting ? 'wait' : receiptPrintMode === 'ASK' && receiptPrinted ? 'default' : 'pointer',
                   flexShrink: 0,
                 }}
               >
-                {receiptPrintMode === 'ASK' && receiptPrinted ? <Check size={20} /> : <RefreshCw size={20} />}
+                {receiptPrintMode === 'ASK' && receiptPrinted ? (
+                  <Check size={22} />
+                ) : receiptPrintMode === 'ASK' ? (
+                  <Printer size={22} style={{ color: '#ffffff' }} />
+                ) : (
+                  <RefreshCw size={20} />
+                )}
                 {isPrinting ? '출력 중' : receiptPrintMode === 'ASK' && receiptPrinted ? '출력 완료' : '영수증 출력'}
               </button>
             </div>

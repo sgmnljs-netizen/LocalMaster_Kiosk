@@ -10,6 +10,7 @@ export type KioskAuthModeKey = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE'
 export type KioskTopDashboardMode = 'AUTO' | 'COMPACT_1ROW' | 'HIDDEN';
 export type KioskIntroScreenMode = 'BANNER' | 'SKIP';
 export type KioskReceiptPrintMode = 'ASK' | 'AUTO' | 'OFF';
+export type KioskFaceSelfEnrollPlacement = 'MAIN_GRID' | 'BOTTOM_ROW';
 
 export interface KioskAuthMethodsConfig {
   SMART_TAG: boolean;
@@ -153,6 +154,10 @@ export interface KioskSettings {
   topDashboardMode?: KioskTopDashboardMode;
   /** QR 인증 시 개인 전용 정기권(PERIOD/MEMBERSHIP)·포인트·등급할인 노출 차단 여부 (기본값: true = 쿠폰/횟수권 전용) */
   qrCouponOnlyMode?: boolean;
+  /** 키오스크 메인 화면에서 안면 미등록 회원의 1회 한정 셀프 안면등록 허용 여부 (기본값: false = OFF) */
+  faceSelfEnrollEnabled?: boolean;
+  /** 셀프 안면등록 버튼 노출 위치: MAIN_GRID(상단 메인 회원권 구매 좌측, 기본) | BOTTOM_ROW(하단 회원가입 옆) */
+  faceSelfEnrollPlacement?: KioskFaceSelfEnrollPlacement;
   /** 각 층 타석 번호 가로(좌↔우) 배열 방향: ASC(1→11 정방향, 기본) | DESC(11→1 역방향, 매장 SSOT 연동) */
   bayNumberOrder?: BayNumberOrder;
   /** 외부 주차할인 웹 팝업 공식 연동 설정 (기본 OFF) */
@@ -197,6 +202,23 @@ const VALID_RECEIPT_PRINT_MODES: readonly KioskReceiptPrintMode[] = [
   'AUTO',
   'OFF',
 ];
+
+const VALID_FACE_SELF_ENROLL_PLACEMENTS: readonly KioskFaceSelfEnrollPlacement[] = [
+  'MAIN_GRID',
+  'BOTTOM_ROW',
+];
+
+export function normalizeFaceSelfEnrollPlacement(
+  raw: unknown,
+  fallback: KioskFaceSelfEnrollPlacement = 'MAIN_GRID'
+): KioskFaceSelfEnrollPlacement {
+  const safeFallback = VALID_FACE_SELF_ENROLL_PLACEMENTS.includes(fallback)
+    ? fallback
+    : 'MAIN_GRID';
+  if (typeof raw !== 'string') return safeFallback;
+  const upper = raw.trim().toUpperCase() as KioskFaceSelfEnrollPlacement;
+  return VALID_FACE_SELF_ENROLL_PLACEMENTS.includes(upper) ? upper : safeFallback;
+}
 
 export function normalizeIntroScreenMode(
   raw: unknown,
@@ -363,6 +385,8 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   minGapMinutes: 60,
   topDashboardMode: 'AUTO',
   qrCouponOnlyMode: true,
+  faceSelfEnrollEnabled: false,
+  faceSelfEnrollPlacement: 'MAIN_GRID',
   bayNumberOrder: 'ASC',
   parkingConfig: { ...DEFAULT_PARKING_CONFIG },
   introScreenMode: 'BANNER',
@@ -503,6 +527,16 @@ export function getKioskSettings(): KioskSettings {
         typeof parsed.qrCouponOnlyMode === 'boolean'
           ? parsed.qrCouponOnlyMode
           : DEFAULT_KIOSK_SETTINGS.qrCouponOnlyMode ?? true,
+      faceSelfEnrollEnabled:
+        typeof parsed.faceSelfEnrollEnabled === 'boolean'
+          ? parsed.faceSelfEnrollEnabled
+          : typeof parsed.face_self_enroll_enabled === 'boolean'
+            ? parsed.face_self_enroll_enabled
+            : DEFAULT_KIOSK_SETTINGS.faceSelfEnrollEnabled ?? false,
+      faceSelfEnrollPlacement: normalizeFaceSelfEnrollPlacement(
+        parsed.faceSelfEnrollPlacement ?? parsed.face_self_enroll_placement,
+        DEFAULT_KIOSK_SETTINGS.faceSelfEnrollPlacement ?? 'MAIN_GRID'
+      ),
       bayNumberOrder: normalizeBayNumberOrder(
         parsed.bayNumberOrder,
         DEFAULT_KIOSK_SETTINGS.bayNumberOrder ?? 'ASC'
@@ -763,6 +797,14 @@ export function saveKioskSettings(
       typeof (settings.qrCouponOnlyMode ?? current.qrCouponOnlyMode) === 'boolean'
         ? Boolean(settings.qrCouponOnlyMode ?? current.qrCouponOnlyMode)
         : true,
+    faceSelfEnrollEnabled:
+      typeof (settings.faceSelfEnrollEnabled ?? current.faceSelfEnrollEnabled) === 'boolean'
+        ? Boolean(settings.faceSelfEnrollEnabled ?? current.faceSelfEnrollEnabled)
+        : false,
+    faceSelfEnrollPlacement: normalizeFaceSelfEnrollPlacement(
+      settings.faceSelfEnrollPlacement ?? current.faceSelfEnrollPlacement,
+      current.faceSelfEnrollPlacement ?? DEFAULT_KIOSK_SETTINGS.faceSelfEnrollPlacement ?? 'MAIN_GRID'
+    ),
     bayNumberOrder: normalizeBayNumberOrder(
       settings.bayNumberOrder ?? current.bayNumberOrder,
       current.bayNumberOrder ?? DEFAULT_KIOSK_SETTINGS.bayNumberOrder ?? 'ASC'
@@ -893,6 +935,11 @@ export async function pushKioskDeviceSettingsToServer(
       min_gap_minutes: settings.minGapMinutes ?? 60,
       top_dashboard_mode: settings.topDashboardMode || 'AUTO',
       qr_coupon_only_mode: settings.qrCouponOnlyMode !== false,
+      face_self_enroll_enabled: settings.faceSelfEnrollEnabled === true,
+      face_self_enroll_placement: normalizeFaceSelfEnrollPlacement(
+        settings.faceSelfEnrollPlacement,
+        'MAIN_GRID'
+      ),
       intro_screen_mode: normalizeIntroScreenMode(settings.introScreenMode, 'BANNER'),
       face_approach_auto_wake: settings.faceApproachAutoWake !== false,
       skip_decision_modal: settings.skipDecisionModal !== false,
@@ -983,6 +1030,18 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
       patch.qrCouponOnlyMode = srv.qrCouponOnlyMode;
     } else if (typeof srv.qr_coupon_only_mode === 'boolean') {
       patch.qrCouponOnlyMode = srv.qr_coupon_only_mode;
+    }
+    if (typeof srv.faceSelfEnrollEnabled === 'boolean') {
+      patch.faceSelfEnrollEnabled = srv.faceSelfEnrollEnabled;
+    } else if (typeof srv.face_self_enroll_enabled === 'boolean') {
+      patch.faceSelfEnrollEnabled = srv.face_self_enroll_enabled;
+    }
+    const rawFacePlacement = srv.faceSelfEnrollPlacement ?? srv.face_self_enroll_placement;
+    if (typeof rawFacePlacement === 'string' && rawFacePlacement.trim()) {
+      patch.faceSelfEnrollPlacement = normalizeFaceSelfEnrollPlacement(
+        rawFacePlacement,
+        current.faceSelfEnrollPlacement ?? 'MAIN_GRID'
+      );
     }
     const rawBayOrder = srv.bayNumberOrder ?? srv.bay_number_order;
     if (typeof rawBayOrder === 'string' && rawBayOrder.trim()) {

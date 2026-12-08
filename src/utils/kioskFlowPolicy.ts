@@ -91,6 +91,25 @@ export function resolveKioskTapReductionPolicy(
   };
 }
 
+/**
+ * [SSOT] 키오스크 메인 화면 미등록 회원 1회 한정 셀프 안면등록 버튼 노출 판정기
+ * - 매장/기기 설정(faceSelfEnrollEnabled, 기본값 OFF)이 명시적으로 true이고,
+ * - 안면인식 기능이 활성화되어 있으며,
+ * - 실매장에서는 키오스크 전용 활성 단말기(role=KIOSK 등)가 실제 연동된 경우에만 노출한다.
+ */
+export function resolveKioskFaceSelfEnrollAvailable(params: {
+  faceSelfEnrollEnabled?: boolean;
+  effectiveFaceTerminalEnabled?: boolean;
+  hasKioskFaceTerminal?: boolean;
+  isDemoRuntime?: boolean;
+}): boolean {
+  return (
+    params.faceSelfEnrollEnabled === true &&
+    params.effectiveFaceTerminalEnabled === true &&
+    (Boolean(params.isDemoRuntime) || params.hasKioskFaceTerminal === true)
+  );
+}
+
 export interface KioskApproachWakePayload {
   type?: unknown;
   event_type?: unknown;

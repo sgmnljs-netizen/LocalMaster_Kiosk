@@ -303,13 +303,31 @@ export class KioskEscPosPrinterService {
       append(`${formatTwoCol('거래일시', isNonCardReceipt ? data.tradeDate : `${data.tradeDate} (${installment})`, colWidth)}\n`);
       append(`${divider}\n`);
 
-      // 3) 금액 내역
-      const resolvedItemName = data.itemName || (data.items && data.items.length > 0 ? data.items.map((i) => i.name).join(', ') : '타석 이용');
-      append(`${formatTwoCol('상 품 명', resolvedItemName, colWidth)}\n`);
+      // 3) 금액 내역 (다품목/복수수량은 품목별 수량·금액 행 출력으로 카운터 수령 검증 지원)
+      const structuredItems = Array.isArray(data.items) && data.items.length > 0 ? data.items : null;
+      const showDetailedItems =
+        Boolean(structuredItems && (structuredItems.length > 1 || (structuredItems[0]?.qty ?? 1) > 1));
+      if (showDetailedItems && structuredItems) {
+        append(`${formatTwoCol('구 매 품 목', '금액', colWidth)}\n`);
+        for (const item of structuredItems) {
+          const qtyVal = Math.max(1, Math.floor(Number(item.qty) || 1));
+          const label = `${item.name} x${qtyVal}`;
+          const amtText = `${Math.max(0, Number(item.amount) || 0).toLocaleString()}원`;
+          append(`${formatTwoCol(label, amtText, colWidth)}\n`);
+        }
+      } else {
+        const resolvedItemName =
+          data.itemName ||
+          (structuredItems ? structuredItems.map((i) => i.name).join(', ') : '타석 이용');
+        append(`${formatTwoCol('상 품 명', resolvedItemName, colWidth)}\n`);
+      }
       if (data.discountAmt !== undefined && data.discountAmt > 0) {
         append(`${formatTwoCol('할인금액', `-${data.discountAmt.toLocaleString()}원`, colWidth)}\n`);
       }
-      if (data.supplyAmt !== undefined && data.vatAmt !== undefined) {
+      if (data.taxFreeAmt !== undefined && data.taxFreeAmt > 0) {
+        append(`${formatTwoCol('면세금액', `${data.taxFreeAmt.toLocaleString()}원`, colWidth)}\n`);
+      }
+      if (data.supplyAmt !== undefined && data.vatAmt !== undefined && (data.supplyAmt > 0 || data.vatAmt > 0 || !data.taxFreeAmt)) {
         append(`${formatTwoCol('공급가/세액', `${data.supplyAmt.toLocaleString()}원 / ${data.vatAmt.toLocaleString()}원`, colWidth)}\n`);
       }
 

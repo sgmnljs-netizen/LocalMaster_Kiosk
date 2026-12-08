@@ -617,92 +617,108 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
           </div>
         </div>
 
-        {/* 하단 대형 CTA 영역 (유료 결제 + 영수증 선택 출력 ASK 시 [영수증 출력] + [확인] 2열 통합, 그 외 단일 풀와이드 확인 버튼) */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: showAskReceiptButton ? '1fr 1.35fr' : '1fr',
-            gap: '16px',
-            width: '100%',
-          }}
-        >
-          {showAskReceiptButton && (
-            <button
-              type="button"
-              data-testid="allocation-print-receipt-btn"
-              disabled={isPrinting || cardReceiptPrinted}
-              onClick={() => void handlePrint({ includeCardReceipt: true, includeSlip: !slipDoneRef.current })}
+        {/* 하단 대형 CTA 영역 (유료 결제 + 영수증 선택 출력 ASK 미출력 시 [영수증 출력] 1.45:1 두근두근 강조) */}
+        {(() => {
+          const isAskReceiptPending = showAskReceiptButton && !cardReceiptPrinted;
+          return (
+            <div
               style={{
+                display: 'grid',
+                gridTemplateColumns: showAskReceiptButton
+                  ? (isAskReceiptPending ? '1.45fr 1fr' : '1fr 1.35fr')
+                  : '1fr',
+                gap: '16px',
                 width: '100%',
-                height: '96px',
-                borderRadius: '999px',
-                background: cardReceiptPrinted ? '#ecfdf5' : '#ffffff',
-                color: cardReceiptPrinted ? '#047857' : '#0f172a',
-                border: cardReceiptPrinted ? '2px solid #6ee7b7' : '2px solid #cbd5e1',
-                fontSize: '27px',
-                fontWeight: 900,
-                letterSpacing: '-0.5px',
-                cursor: isPrinting || cardReceiptPrinted ? 'default' : 'pointer',
-                opacity: isPrinting ? 0.65 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '10px',
-                boxShadow: cardReceiptPrinted ? 'none' : '0 8px 20px rgba(15, 23, 42, 0.08)',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
               }}
             >
-              {cardReceiptPrinted ? (
-                <Check size={28} strokeWidth={3} style={{ color: '#059669' }} />
-              ) : (
-                <Printer size={28} strokeWidth={2.5} style={{ color: '#0f172a' }} />
+              {showAskReceiptButton && (
+                <button
+                  type="button"
+                  data-testid="allocation-print-receipt-btn"
+                  className={isAskReceiptPending && !isPrinting ? 'kiosk-receipt-ask-pulse-btn' : undefined}
+                  disabled={isPrinting || cardReceiptPrinted}
+                  onClick={() => void handlePrint({ includeCardReceipt: true, includeSlip: !slipDoneRef.current })}
+                  style={{
+                    width: '100%',
+                    height: '96px',
+                    borderRadius: '999px',
+                    background: cardReceiptPrinted ? '#ecfdf5' : '#ffffff',
+                    color: cardReceiptPrinted ? '#047857' : '#0f172a',
+                    border: cardReceiptPrinted ? '2px solid #6ee7b7' : '2px solid #cbd5e1',
+                    fontSize: isAskReceiptPending ? '30px' : '27px',
+                    fontWeight: 900,
+                    letterSpacing: '-0.5px',
+                    cursor: isPrinting || cardReceiptPrinted ? 'default' : 'pointer',
+                    opacity: isPrinting ? 0.65 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '12px',
+                    boxShadow: cardReceiptPrinted ? 'none' : '0 8px 20px rgba(15, 23, 42, 0.08)',
+                    whiteSpace: 'nowrap',
+                    transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                  }}
+                >
+                  {cardReceiptPrinted ? (
+                    <Check size={28} strokeWidth={3} style={{ color: '#059669' }} />
+                  ) : (
+                    <Printer
+                      size={30}
+                      strokeWidth={2.6}
+                      style={{ color: isAskReceiptPending ? '#ffffff' : '#0f172a' }}
+                    />
+                  )}
+                  <span>
+                    {isPrintingCardReceipt
+                      ? (lang === 'KO' ? '영수증 출력 중...' : 'Printing...')
+                      : cardReceiptPrinted
+                        ? (lang === 'KO' ? '영수증 출력 완료' : 'Receipt Printed')
+                        : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')}
+                  </span>
+                </button>
               )}
-              <span>
-                {isPrintingCardReceipt
-                  ? (lang === 'KO' ? '영수증 출력 중...' : 'Printing...')
-                  : cardReceiptPrinted
-                    ? (lang === 'KO' ? '영수증 출력 완료' : 'Receipt Printed')
-                    : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')}
-              </span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={triggerCloseOnce}
-            style={{
-              width: '100%',
-              height: '96px',
-              borderRadius: '999px',
-              background: isWaitlist ? '#d97706' : '#1d1d1f',
-              color: '#ffffff',
-              border: 'none',
-              fontSize: '32px',
-              fontWeight: 900,
-              letterSpacing: '-0.6px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '12px',
-              boxShadow: isWaitlist
-                ? '0 14px 32px rgba(217, 119, 6, 0.28)'
-                : '0 14px 32px rgba(0, 0, 0, 0.22)',
-              whiteSpace: 'nowrap',
-              transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)'
-            }}
-            onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.98)'; e.currentTarget.style.opacity = '0.9'; }}
-            onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.opacity = '1'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.opacity = '1'; }}
-          >
-            <span>
-              {lang === 'KO' 
-                ? `확인 (${countdown}s)` 
-                : `Confirm (${countdown}s)`}
-            </span>
-            <ArrowRight size={30} style={{ color: '#ffffff' }} />
-          </button>
-        </div>
+              <button
+                type="button"
+                onClick={triggerCloseOnce}
+                style={{
+                  width: '100%',
+                  height: '96px',
+                  borderRadius: '999px',
+                  background: isAskReceiptPending
+                    ? '#f1f5f9'
+                    : (isWaitlist ? '#d97706' : '#1d1d1f'),
+                  color: isAskReceiptPending ? '#1e293b' : '#ffffff',
+                  border: isAskReceiptPending ? '2px solid #cbd5e1' : 'none',
+                  fontSize: isAskReceiptPending ? '28px' : '32px',
+                  fontWeight: 900,
+                  letterSpacing: '-0.6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '12px',
+                  boxShadow: isAskReceiptPending
+                    ? 'none'
+                    : isWaitlist
+                      ? '0 14px 32px rgba(217, 119, 6, 0.28)'
+                      : '0 14px 32px rgba(0, 0, 0, 0.22)',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)'
+                }}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.98)'; e.currentTarget.style.opacity = '0.9'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.opacity = '1'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.opacity = '1'; }}
+              >
+                <span>
+                  {lang === 'KO'
+                    ? `확인 (${countdown}s)`
+                    : `Confirm (${countdown}s)`}
+                </span>
+                <ArrowRight size={28} style={{ color: isAskReceiptPending ? '#1e293b' : '#ffffff' }} />
+              </button>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

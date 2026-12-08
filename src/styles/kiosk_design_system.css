@@ -1440,6 +1440,79 @@ body {
     0 2px 6px rgba(0, 113, 227, 0.08);
 }
 
+/* ==========================================================================
+   결제 완료 모달 — 선택 출력(ASK) [영수증 출력] 두근두근 펄스 강조 버튼 (4대 완료 모달 공통)
+   ========================================================================== */
+@keyframes receiptAskHeartbeat {
+  0%, 100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.036);
+  }
+  28% {
+    transform: scale(1.004);
+  }
+  42% {
+    transform: scale(1.028);
+  }
+  62% {
+    transform: scale(1);
+  }
+}
+
+@keyframes receiptAskRingRipple {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  64% {
+    opacity: 0;
+    transform: scale(1.07, 1.24);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.07, 1.24);
+  }
+}
+
+.kiosk-receipt-ask-pulse-btn {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+  background: linear-gradient(180deg, #0a84ff 0%, #0071e3 52%, #0055b3 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #0055b3 !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.34),
+    0 12px 28px rgba(0, 113, 227, 0.36) !important;
+  animation: receiptAskHeartbeat 1.9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kiosk-receipt-ask-pulse-btn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 3px solid rgba(0, 113, 227, 0.82);
+  pointer-events: none;
+  z-index: -1;
+  animation: receiptAskRingRipple 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.kiosk-receipt-ask-pulse-btn:not(:disabled):active {
+  animation: none;
+  transform: scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-receipt-ask-pulse-btn,
+  .kiosk-receipt-ask-pulse-btn::before {
+    animation: none !important;
+  }
+}
+
 
 
 

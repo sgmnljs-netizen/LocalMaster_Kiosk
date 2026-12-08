@@ -1,0 +1,267 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  canStartSelfEnrollCapture,
+  evaluateMemberFaceSelfEnrollEligibility,
+  formatSelfEnrollPhoneDisplay,
+  normalizeSelfEnrollKeypadDigits,
+  resolveSelfEnrollBlockNotice,
+} from '../FaceSelfEnrollModal';
+import { resolveKioskFaceSelfEnrollAvailable } from '../../utils/kioskFlowPolicy';
+import {
+  DEFAULT_KIOSK_SETTINGS,
+  getKioskSettings,
+  hydrateKioskDeviceSettingsFromServer,
+  normalizeFaceSelfEnrollPlacement,
+  saveKioskSettings,
+} from '../../stores/kioskSettings';
+import { api } from '../../services/api';
+
+const storageMap = new Map<string, string>();
+const mockLocalStorage = {
+  getItem: (k: string) => (storageMap.has(k) ? storageMap.get(k)! : null),
+  setItem: (k: string, v: string) => storageMap.set(k, String(v)),
+  removeItem: (k: string) => storageMap.delete(k),
+  clear: () => storageMap.clear(),
+};
+
+Object.defineProperty(globalThis, 'localStorage', {
+  value: mockLocalStorage,
+  writable: true,
+});
+
+if (typeof window === 'undefined') {
+  Object.defineProperty(globalThis, 'window', {
+    value: {
+      localStorage: mockLocalStorage,
+      location: { protocol: 'http:', hostname: '127.0.0.1', port: '5179', origin: 'http://127.0.0.1:5179', search: '', pathname: '/' },
+      dispatchEvent: vi.fn(),
+    },
+    writable: true,
+  });
+}
+
+describe('키오스크 안면 미등록 회원 1회 한정 셀프 안면등록 규약 검증', () => {
+  beforeEach(() => {
+    storageMap.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('FSE-01: 기기설정 faceSelfEnrollEnabled(기본 OFF) 및 faceSelfEnrollPlacement(기본 MAIN_GRID)가 저장·서버 하이드레이트 시 양방향 정합을 유지한다', async () => {
+    expect(DEFAULT_KIOSK_SETTINGS.faceSelfEnrollEnabled).toBe(false);
+    expect(DEFAULT_KIOSK_SETTINGS.faceSelfEnrollPlacement).toBe('MAIN_GRID');
+    expect(getKioskSettings().faceSelfEnrollEnabled).toBe(false);
+    expect(getKioskSettings().faceSelfEnrollPlacement).toBe('MAIN_GRID');
+    expect(normalizeFaceSelfEnrollPlacement('invalid_val')).toBe('MAIN_GRID');
+    expect(normalizeFaceSelfEnrollPlacement('bottom_row')).toBe('BOTTOM_ROW');
+
+    saveKioskSettings(
+      { faceSelfEnrollEnabled: true, faceSelfEnrollPlacement: 'BOTTOM_ROW' },
+      { syncRemote: false }
+    );
+    expect(getKioskSettings().faceSelfEnrollEnabled).toBe(true);
+    expect(getKioskSettings().faceSelfEnrollPlacement).toBe('BOTTOM_ROW');
+
+    storageMap.set('LM_STORE_CD', 'S_TEST');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          has_saved_settings: true,
+          settings: {
+            face_self_enroll_enabled: false,
+            face_self_enroll_placement: 'MAIN_GRID',
+          },
+        }),
+      })
+    );
+    await hydrateKioskDeviceSettingsFromServer();
+    expect(getKioskSettings().faceSelfEnrollEnabled).toBe(false);
+    expect(getKioskSettings().faceSelfEnrollPlacement).toBe('MAIN_GRID');
+  });
+
+  it('FSE-02: 노출 판정기(resolveKioskFaceSelfEnrollAvailable)와 단말기 판별(hasDedicatedKioskFaceTerminal)이 POS 전용 매장을 차단한다', () => {
+    expect(
+      resolveKioskFaceSelfEnrollAvailable({
+        faceSelfEnrollEnabled: false,
+        effectiveFaceTerminalEnabled: true,
+        hasKioskFaceTerminal: true,
+        isDemoRuntime: false,
+      })
+    ).toBe(false);
+
+    expect(
+      resolveKioskFaceSelfEnrollAvailable({
+        faceSelfEnrollEnabled: true,
+        effectiveFaceTerminalEnabled: true,
+        hasKioskFaceTerminal: false,
+        isDemoRuntime: false,
+      })
+    ).toBe(false);
+
+    expect(
+      resolveKioskFaceSelfEnrollAvailable({
+        faceSelfEnrollEnabled: true,
+        effectiveFaceTerminalEnabled: true,
+        hasKioskFaceTerminal: true,
+        isDemoRuntime: false,
+      })
+    ).toBe(true);
+
+    // POS 전용 단말기만 존재하는 매장 -> false
+    expect(
+      api.hasDedicatedKioskFaceTerminal({
+        integration: {
+          face_terminal_yn: true,
+          face_terminals: [{ id: 'pos-1', name: '카운터 포스', role: 'POS', ip: '192.168.0.10', is_active: true }],
+        },
+      })
+    ).toBe(false);
+
+    // 비활성 KIOSK 단말기만 존재 -> false
+    expect(
+      api.hasDedicatedKioskFaceTerminal({
+        integration: {
+          face_terminal_yn: true,
+          face_terminals: [{ id: 'kiosk-1', name: '입구 키오스크', role: 'KIOSK', ip: '192.168.0.20', is_active: false }],
+        },
+      })
+    ).toBe(false);
+
+    // 활성 KIOSK 단말기 존재 -> true
+    expect(
+      api.hasDedicatedKioskFaceTerminal({
+        integration: {
+          face_terminal_yn: true,
+          face_terminals: [
+            { id: 'pos-1', name: '카운터 포스', role: 'POS', ip: '192.168.0.10', is_active: true },
+            { id: 'kiosk-1', name: '1층 키오스크', role: 'KIOSK', ip: '192.168.0.20', is_active: true },
+          ],
+        },
+      })
+    ).toBe(true);
+
+    // face_terminal_yn=false -> 단말기 목록이 있어도 false
+    expect(
+      api.hasDedicatedKioskFaceTerminal({
+        integration: {
+          face_terminal_yn: false,
+          face_terminals: [{ id: 'kiosk-1', role: 'KIOSK', ip: '192.168.0.20', is_active: true }],
+        },
+      })
+    ).toBe(false);
+
+    // 레거시 단일 face_terminal_ip만 존재하는 매장(백엔드 SSOT상 role='POS') -> false
+    expect(
+      api.hasDedicatedKioskFaceTerminal({
+        integration: {
+          face_terminal_yn: true,
+          face_terminal_ip: '192.168.0.10',
+        },
+      })
+    ).toBe(false);
+  });
+
+  it('FSE-03: 기등록·동기화대기·비활성 회원 자격 판정 및 PIPA 동의 가드를 엄격 검증한다', () => {
+    expect(evaluateMemberFaceSelfEnrollEligibility({ face_registered: false, face_enroll_pending: false, use_yn: 'Y' })).toBe('ELIGIBLE');
+    expect(evaluateMemberFaceSelfEnrollEligibility({ face_registered: true, face_enroll_pending: false, use_yn: 'Y' })).toBe('ALREADY_REGISTERED');
+    expect(evaluateMemberFaceSelfEnrollEligibility({ face_registered: false, face_enroll_pending: true, use_yn: 'Y' })).toBe('PENDING_SYNC');
+    expect(evaluateMemberFaceSelfEnrollEligibility({ face_registered: false, face_enroll_pending: false, use_yn: 'N' })).toBe('INACTIVE');
+
+    expect(
+      canStartSelfEnrollCapture({
+        member: { face_registered: false, face_enroll_pending: false, use_yn: 'Y' },
+        consentAgreed: false,
+        isSubmitting: false,
+      })
+    ).toBe(false);
+    expect(
+      canStartSelfEnrollCapture({
+        member: { face_registered: false, face_enroll_pending: false, use_yn: 'Y' },
+        consentAgreed: true,
+        isSubmitting: false,
+      })
+    ).toBe(true);
+    expect(
+      canStartSelfEnrollCapture({
+        member: { face_registered: true, face_enroll_pending: false, use_yn: 'Y' },
+        consentAgreed: true,
+        isSubmitting: false,
+      })
+    ).toBe(false);
+
+    expect(resolveSelfEnrollBlockNotice('ALREADY_REGISTERED').hint).toContain('프런트 데스크');
+    expect(resolveSelfEnrollBlockNotice('PENDING_SYNC').title).toContain('동기화 대기');
+  });
+
+  it('FSE-04: 010- 고정 키패드 습관적 010 선입력 자동 흡수 및 8자리 포맷 정규화를 보장한다', () => {
+    let digits = '';
+    for (const ch of ['0', '1', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+      digits = normalizeSelfEnrollKeypadDigits(digits, ch);
+    }
+    expect(digits).toBe('12345678');
+    expect(formatSelfEnrollPhoneDisplay(digits)).toBe('1234-5678');
+  });
+
+  it('FSE-05: selfEnrollMemberFace는 미동의 400 차단, 409 기등록 코드 파싱, 비데모 통신장애 시 가짜 성공 폴백 없이 Fail-Closed(503) 반환한다', async () => {
+    const noConsent = await api.selfEnrollMemberFace({
+      memberNo: 'M1001',
+      faceImageBase64: 'QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB',
+      biometricConsentAgreed: false,
+    });
+    expect(noConsent.success).toBe(false);
+    expect(noConsent.code).toBe('BIOMETRIC_CONSENT_REQUIRED');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          detail: {
+            code: 'FACE_ALREADY_REGISTERED',
+            message: '이미 안면이 등록된 회원입니다.',
+          },
+        }),
+      })
+    );
+    const conflictRes = await api.selfEnrollMemberFace({
+      memberNo: 'M1001',
+      faceImageBase64: 'QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB',
+      biometricConsentAgreed: true,
+    });
+    expect(conflictRes.success).toBe(false);
+    expect(conflictRes.status).toBe(409);
+    expect(conflictRes.code).toBe('FACE_ALREADY_REGISTERED');
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network down')));
+    const netFailRes = await api.selfEnrollMemberFace({
+      memberNo: 'M1001',
+      faceImageBase64: 'QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB',
+      biometricConsentAgreed: true,
+    });
+    expect(netFailRes.success).toBe(false);
+    expect(netFailRes.status).toBe(503);
+    expect(netFailRes.code).toBe('NETWORK_ERROR');
+  });
+
+  it('FSE-06: detectFaceCamera는 외부 Abort와 HTTP 500/네트워크 오류를 구분 반환해 영구 프리징과 Dead Catch를 차단한다', async () => {
+    const abortCtrl = new AbortController();
+    abortCtrl.abort();
+    const abortedRes = await api.detectFaceCamera('192.168.0.20', abortCtrl.signal);
+    expect(abortedRes.detected).toBe(false);
+    expect(abortedRes.aborted).toBe(true);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({ detail: 'internal error' }),
+      })
+    );
+    const errRes = await api.detectFaceCamera('192.168.0.20');
+    expect(errRes.detected).toBe(false);
+    expect(errRes.networkError).toBe(true);
+  });
+});

@@ -1,0 +1,1501 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Camera,
+  Check,
+  CheckCircle2,
+  Delete,
+  RefreshCw,
+  ScanFace,
+  ShieldAlert,
+  ShieldCheck,
+  UserCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { api, isDemoEnvironment, type Member } from '../services/api';
+import { PHONE_AUTO_SUBMIT_DELAY_MS } from '../utils/kioskFlowPolicy';
+import { maskDisplayName, maskHp } from '../utils/masking';
+
+export type FaceSelfEnrollEligibility =
+  | 'ELIGIBLE'
+  | 'ALREADY_REGISTERED'
+  | 'PENDING_SYNC'
+  | 'INACTIVE';
+
+export interface SelfEnrollBlockNotice {
+  title: string;
+  description: string;
+  hint: string;
+}
+
+/**
+ * [SSOT] 키오스크 미등록 회원 1회 한정 셀프 안면등록 자격 판정 (순수 함수)
+ * - 기등록(face_registered) 또는 오프라인 대기(face_enroll_pending) 회원은 카메라 기동 전 즉시 차단한다.
+ */
+export function evaluateMemberFaceSelfEnrollEligibility(
+  member: Pick<Member, 'face_registered' | 'face_enroll_pending' | 'use_yn'> | null | undefined
+): FaceSelfEnrollEligibility {
+  if (!member || member.use_yn === 'N') {
+    return 'INACTIVE';
+  }
+  if (member.face_registered === true) {
+    return 'ALREADY_REGISTERED';
+  }
+  if (member.face_enroll_pending === true) {
+    return 'PENDING_SYNC';
+  }
+  return 'ELIGIBLE';
+}
+
+export function canStartSelfEnrollCapture(params: {
+  member: Pick<Member, 'face_registered' | 'face_enroll_pending' | 'use_yn'> | null | undefined;
+  consentAgreed: boolean;
+  isSubmitting: boolean;
+}): boolean {
+  return (
+    evaluateMemberFaceSelfEnrollEligibility(params.member) === 'ELIGIBLE' &&
+    params.consentAgreed === true &&
+    !params.isSubmitting
+  );
+}
+
+/**
+ * 010- 고정 표시창 기준 뒷 8자리 키패드 입력 정규화.
+ * 고객이 습관적으로 '0','1','0'을 선입력한 경우 자동 흡수한다.
+ */
+export function normalizeSelfEnrollKeypadDigits(currentDigits: string, digit: string): string {
+  const cleanCurrent = (currentDigits || '').replace(/[^0-9]/g, '').slice(0, 8);
+  const cleanDigit = (digit || '').replace(/[^0-9]/g, '').slice(0, 1);
+  if (!cleanDigit || cleanCurrent.length >= 8) {
+    return cleanCurrent;
+  }
+  const next = cleanCurrent + cleanDigit;
+  if (next === '010') {
+    return '';
+  }
+  return next.slice(0, 8);
+}
+
+export function formatSelfEnrollPhoneDisplay(suffix8: string): string {
+  const clean = (suffix8 || '').replace(/[^0-9]/g, '').slice(0, 8);
+  if (clean.length <= 4) {
+    return clean;
+  }
+  return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+}
+
+export function resolveSelfEnrollBlockNotice(
+  reason: 'ALREADY_REGISTERED' | 'PENDING_SYNC'
+): SelfEnrollBlockNotice {
+  if (reason === 'PENDING_SYNC') {
+    return {
+      title: '안면 등록이 동기화 대기 중입니다',
+      description:
+        '이미 안면 촬영이 접수되어 단말기 동기화를 기다리고 있습니다. 잠시 후 다시 이용해 주세요.',
+      hint: '장시간 인식이 되지 않으면 프런트 데스크에 문의해 주세요.',
+    };
+  }
+  return {
+    title: '이미 안면이 등록된 회원입니다',
+    description:
+      '보안 정책상 키오스크에서는 기존 안면 정보를 변경·재등록할 수 없습니다.',
+    hint: '안면 변경 및 재등록은 프런트 데스크 또는 골포스 앱(마이페이지 > 안면 등록)을 이용해 주세요.',
+  };
+}
+
+interface FaceSelfEnrollModalProps {
+  lang: 'KO' | 'EN';
+  onComplete: (info: { queued: boolean }) => void;
+  onCancel: () => void;
+  onGoToSignUp?: () => void;
+}
+
+type EnrollStage =
+  | 'PHONE_INPUT'
+  | 'BLOCKED_EXISTING'
+  | 'CONFIRM_CONSENT'
+  | 'CAPTURING'
+  | 'RESULT';
+
+type CapturePhase = 'PREPARING' | 'SCANNING' | 'ENROLLING' | 'FAILED';
+
+const MAX_CAPTURE_WAIT_SEC = 25;
+const RESULT_AUTO_CLOSE_SEC = 6;
+const DEMO_PLACEHOLDER_FACE_B64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
+  lang,
+  onComplete,
+  onCancel,
+  onGoToSignUp,
+}) => {
+  const [stage, setStage] = useState<EnrollStage>('PHONE_INPUT');
+  const [phoneDigits, setPhoneDigits] = useState<string>('');
+  const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [showSignUpShortcut, setShowSignUpShortcut] = useState<boolean>(false);
+  const [duplicateCandidates, setDuplicateCandidates] = useState<Member[] | null>(null);
+
+  const [targetMember, setTargetMember] = useState<Member | null>(null);
+  const [blockReason, setBlockReason] = useState<'ALREADY_REGISTERED' | 'PENDING_SYNC'>(
+    'ALREADY_REGISTERED'
+  );
+  const [consentAgreed, setConsentAgreed] = useState<boolean>(false);
+
+  const [capturePhase, setCapturePhase] = useState<CapturePhase>('PREPARING');
+  const [remainingSec, setRemainingSec] = useState<number>(MAX_CAPTURE_WAIT_SEC);
+  const [previewSrc, setPreviewSrc] = useState<string>('');
+  const [captureAttemptKey, setCaptureAttemptKey] = useState<number>(0);
+  const [captureError, setCaptureError] = useState<string>('');
+
+  const [resultInfo, setResultInfo] = useState<{
+    queued: boolean;
+    message: string;
+  } | null>(null);
+  const [resultCountdown, setResultCountdown] = useState<number>(RESULT_AUTO_CLOSE_SEC);
+
+  const autoSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoSubmittedRef = useRef<string | null>(null);
+  const lookupSeqRef = useRef<number>(0);
+  const isSubmittingRef = useRef<boolean>(false);
+  const captureCancelledRef = useRef<boolean>(false);
+  const hasClosedRef = useRef<boolean>(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const resultQueuedRef = useRef<boolean>(false);
+  resultQueuedRef.current = Boolean(resultInfo?.queued);
+
+  const triggerCompleteOnce = useCallback(() => {
+    if (hasClosedRef.current) return;
+    hasClosedRef.current = true;
+    onCompleteRef.current({ queued: resultQueuedRef.current });
+  }, []);
+
+  // 능동 통신/촬영 진행 중에만 키오스크 전역 유휴 타이머 연장 (remainingSec===0 또는 사용자 대기 화면에서는 미발송)
+  // Why: 숫자 remainingSec를 deps에 직접 넣으면 1초마다 10초 인터벌이 리셋되므로 boolean 파생값으로 고정한다.
+  const hasScanCountdown = remainingSec > 0;
+  useEffect(() => {
+    const isActiveWork =
+      isSearching ||
+      (stage === 'CAPTURING' &&
+        (capturePhase === 'PREPARING' ||
+          (capturePhase === 'SCANNING' && hasScanCountdown) ||
+          capturePhase === 'ENROLLING'));
+    if (!isActiveWork) return;
+    const keepAlive = window.setInterval(() => {
+      window.dispatchEvent(new Event('keydown'));
+    }, 10000);
+    return () => window.clearInterval(keepAlive);
+  }, [isSearching, stage, capturePhase, hasScanCountdown]);
+
+  const applyResolvedMember = useCallback((member: Member) => {
+    setTargetMember(member);
+    setDuplicateCandidates(null);
+    setErrorMsg('');
+    setShowSignUpShortcut(false);
+    setConsentAgreed(false);
+
+    const eligibility = evaluateMemberFaceSelfEnrollEligibility(member);
+    if (eligibility === 'ALREADY_REGISTERED') {
+      setBlockReason('ALREADY_REGISTERED');
+      setStage('BLOCKED_EXISTING');
+      return;
+    }
+    if (eligibility === 'PENDING_SYNC') {
+      setBlockReason('PENDING_SYNC');
+      setStage('BLOCKED_EXISTING');
+      return;
+    }
+    if (eligibility === 'INACTIVE') {
+      setErrorMsg(
+        '현재 휴면 또는 이용 제한(일시정지/탈퇴) 상태인 회원입니다. 프런트 데스크에 문의해 주세요.'
+      );
+      setTargetMember(null);
+      setStage('PHONE_INPUT');
+      return;
+    }
+    setStage('CONFIRM_CONSENT');
+  }, []);
+
+  const executeMemberLookup = useCallback(
+    async (rawQuery: string) => {
+      const cleanQuery = rawQuery.trim();
+      if (!cleanQuery) return;
+      const mySeq = ++lookupSeqRef.current;
+      setIsSearching(true);
+      setErrorMsg('');
+      setShowSignUpShortcut(false);
+      try {
+        const found = await api.getMember(cleanQuery);
+        if (lookupSeqRef.current !== mySeq) return;
+        if (!found) {
+          setErrorMsg(
+            lang === 'EN'
+              ? 'No member found with this phone number.'
+              : '등록된 회원 정보를 찾을 수 없습니다. 번호를 확인하거나 신규 회원가입을 진행해 주세요.'
+          );
+          setShowSignUpShortcut(true);
+          return;
+        }
+        applyResolvedMember(found);
+      } catch (err: unknown) {
+        if (lookupSeqRef.current !== mySeq) return;
+        const lookupErr = err as {
+          status?: number;
+          inactive?: boolean;
+          duplicate?: boolean;
+          networkError?: boolean;
+          message?: string;
+          candidates?: Member[];
+        } | null;
+        if (lookupErr?.duplicate && Array.isArray(lookupErr.candidates) && lookupErr.candidates.length > 0) {
+          setDuplicateCandidates(lookupErr.candidates);
+          setErrorMsg('');
+          return;
+        }
+        if (lookupErr?.status === 403 || lookupErr?.inactive) {
+          setErrorMsg(
+            lookupErr.message ||
+              '현재 휴면 또는 이용 제한(일시정지/탈퇴) 상태인 회원입니다. 프런트 데스크에 문의해 주세요.'
+          );
+          return;
+        }
+        if (lookupErr?.status === 503 || lookupErr?.networkError) {
+          setErrorMsg(
+            lookupErr.message ||
+              '서버와 통신이 원활하지 않습니다. 잠시 후 다시 시도하거나 프런트 데스크에 문의해 주세요.'
+          );
+          return;
+        }
+        setErrorMsg(
+          lookupErr?.message || '회원 조회 중 오류가 발생했습니다. 휴대폰 번호 8자리를 확인해 주세요.'
+        );
+      } finally {
+        if (lookupSeqRef.current === mySeq) {
+          setIsSearching(false);
+        }
+      }
+    },
+    [applyResolvedMember, lang]
+  );
+
+  // 뒷 8자리 입력 완료 시 400ms 디바운스 자동 조회 (MemberAuth 표준)
+  useEffect(() => {
+    if (stage !== 'PHONE_INPUT' || duplicateCandidates) return;
+    if (phoneDigits.length !== 8) return;
+    if (lastAutoSubmittedRef.current === phoneDigits) return;
+
+    autoSubmitTimerRef.current = setTimeout(() => {
+      autoSubmitTimerRef.current = null;
+      lastAutoSubmittedRef.current = phoneDigits;
+      void executeMemberLookup(`010${phoneDigits}`);
+    }, PHONE_AUTO_SUBMIT_DELAY_MS);
+
+    return () => {
+      if (autoSubmitTimerRef.current) {
+        clearTimeout(autoSubmitTimerRef.current);
+        autoSubmitTimerRef.current = null;
+      }
+    };
+  }, [phoneDigits, stage, duplicateCandidates, executeMemberLookup]);
+
+  const handleDigitPress = (digit: string) => {
+    if (isSearching || phoneDigits.length >= 8) return;
+    lastAutoSubmittedRef.current = null;
+    setErrorMsg('');
+    setShowSignUpShortcut(false);
+    setPhoneDigits((prev) => normalizeSelfEnrollKeypadDigits(prev, digit));
+  };
+
+  const handleBackspace = () => {
+    if (isSearching) return;
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+    lastAutoSubmittedRef.current = null;
+    setErrorMsg('');
+    setShowSignUpShortcut(false);
+    setPhoneDigits((prev) => prev.slice(0, -1));
+  };
+
+  const handleClearDigits = () => {
+    if (isSearching) return;
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+    lastAutoSubmittedRef.current = null;
+    setErrorMsg('');
+    setShowSignUpShortcut(false);
+    setPhoneDigits('');
+  };
+
+  const handleManualLookup = () => {
+    if (isSearching) return;
+    if (phoneDigits.length < 8) {
+      setErrorMsg('휴대폰 번호 뒷 8자리를 모두 입력해 주세요.');
+      return;
+    }
+    if (autoSubmitTimerRef.current) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+    lastAutoSubmittedRef.current = phoneDigits;
+    void executeMemberLookup(`010${phoneDigits}`);
+  };
+
+  const handleResetToPhoneInput = () => {
+    lookupSeqRef.current += 1;
+    setTargetMember(null);
+    setDuplicateCandidates(null);
+    setConsentAgreed(false);
+    setErrorMsg('');
+    setShowSignUpShortcut(false);
+    setPreviewSrc('');
+    setCaptureError('');
+    setPhoneDigits('');
+    lastAutoSubmittedRef.current = null;
+    setStage('PHONE_INPUT');
+  };
+
+  // CAPTURING 단계: 단말기 단일 세션 캡처 (Trap 7 준수: start-capture 생략, detect-face 25s 단독 롱폴링)
+  useEffect(() => {
+    if (stage !== 'CAPTURING' || !targetMember) return;
+
+    captureCancelledRef.current = false;
+    isSubmittingRef.current = false;
+    setCapturePhase('PREPARING');
+    setRemainingSec(MAX_CAPTURE_WAIT_SEC);
+    setPreviewSrc('');
+    setCaptureError('');
+
+    let startTimer: number | null = null;
+    let countdownTimer: number | null = null;
+    let demoTimer: number | null = null;
+    let captureStarted = false;
+    let captureFinished = false;
+    const captureAbortCtrl = new AbortController();
+
+    const submitFaceImage = async (cleanB64: string) => {
+      if (captureCancelledRef.current || isSubmittingRef.current) return;
+      isSubmittingRef.current = true;
+      setCapturePhase('ENROLLING');
+      try {
+        const res = await api.selfEnrollMemberFace({
+          memberNo: targetMember.member_no,
+          faceImageBase64: cleanB64,
+          biometricConsentAgreed: true,
+        });
+        if (captureCancelledRef.current) return;
+
+        if (res.success) {
+          setResultInfo({
+            queued: res.queued_for_sync,
+            message: res.message,
+          });
+          setResultCountdown(RESULT_AUTO_CLOSE_SEC);
+          setStage('RESULT');
+          return;
+        }
+
+        if (
+          res.status === 409 ||
+          res.code === 'FACE_ALREADY_REGISTERED' ||
+          res.code === 'FACE_ENROLL_PENDING' ||
+          res.code === 'FACE_ENROLL_IN_PROGRESS'
+        ) {
+          setBlockReason(
+            res.code === 'FACE_ENROLL_PENDING' || res.code === 'FACE_ENROLL_IN_PROGRESS'
+              ? 'PENDING_SYNC'
+              : 'ALREADY_REGISTERED'
+          );
+          setStage('BLOCKED_EXISTING');
+          return;
+        }
+
+        setCaptureError(
+          res.message || '안면 등록에 실패했습니다. 카메라 정면을 바라보고 다시 촬영해 주세요.'
+        );
+        setCapturePhase('FAILED');
+      } finally {
+        isSubmittingRef.current = false;
+      }
+    };
+
+    const runCapture = async () => {
+      if (captureCancelledRef.current) return;
+
+      if (isDemoEnvironment()) {
+        setCapturePhase('SCANNING');
+        demoTimer = window.setTimeout(() => {
+          if (captureCancelledRef.current) return;
+          setPreviewSrc(`data:image/png;base64,${DEMO_PLACEHOLDER_FACE_B64}`);
+          void submitFaceImage(DEMO_PLACEHOLDER_FACE_B64);
+        }, 900);
+        return;
+      }
+
+      captureStarted = true;
+      setCapturePhase('SCANNING');
+      setRemainingSec(MAX_CAPTURE_WAIT_SEC);
+
+      countdownTimer = window.setInterval(() => {
+        setRemainingSec((prev) => {
+          if (prev <= 1) {
+            if (countdownTimer) window.clearInterval(countdownTimer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+
+      try {
+        const detectRes = await api.detectFaceCamera(undefined, captureAbortCtrl.signal, (MAX_CAPTURE_WAIT_SEC + 2) * 1000);
+        captureFinished = true;
+        if (countdownTimer) window.clearInterval(countdownTimer);
+        if (captureCancelledRef.current || detectRes.aborted) return;
+
+        if (detectRes.detected && detectRes.imageBase64) {
+          const cleanB64 = detectRes.imageBase64.includes(',')
+            ? detectRes.imageBase64.split(',')[1]
+            : detectRes.imageBase64;
+          setPreviewSrc(`data:image/jpeg;base64,${cleanB64}`);
+          // CaptureFaceData가 JPEG을 반환한 시점에 단말기는 이미 인증 모드로 복귀했으므로 cancel-capture 생략
+          await submitFaceImage(cleanB64);
+          return;
+        }
+
+        setCaptureError(
+          detectRes.networkError
+            ? '안면인식 단말기 통신 오류가 발생했습니다. 다시 시도하거나 프런트 데스크에 문의해 주세요.'
+            : '얼굴이 감지되지 않았습니다. 단말기 카메라 정면에 서서 다시 시도해 주세요.'
+        );
+        setCapturePhase('FAILED');
+        api.cancelFaceCaptureMode().catch(() => {});
+      } catch {
+        captureFinished = true;
+        if (countdownTimer) window.clearInterval(countdownTimer);
+        if (captureCancelledRef.current) return;
+        setCaptureError('안면인식 단말기 통신 오류가 발생했습니다. 다시 시도하거나 프런트 데스크에 문의해 주세요.');
+        setCapturePhase('FAILED');
+        api.cancelFaceCaptureMode().catch(() => {});
+      }
+    };
+
+    // React 18 StrictMode double-mount cancel 경합 방지용 40ms 지연 기동 (DispenserDailyFaceCaptureModal 표준)
+    startTimer = window.setTimeout(() => {
+      void runCapture();
+    }, 40);
+
+    return () => {
+      captureCancelledRef.current = true;
+      captureAbortCtrl.abort();
+      if (startTimer) window.clearTimeout(startTimer);
+      if (countdownTimer) window.clearInterval(countdownTimer);
+      if (demoTimer) window.clearTimeout(demoTimer);
+      if (captureStarted && !captureFinished && !isDemoEnvironment()) {
+        api.cancelFaceCaptureMode().catch(() => {});
+      }
+    };
+  }, [stage, targetMember, captureAttemptKey]);
+
+  // RESULT 단계 6초 자동 닫힘 카운트다운 (StrictMode 안전 분리)
+  useEffect(() => {
+    if (stage !== 'RESULT') return;
+    if (resultCountdown <= 0) {
+      triggerCompleteOnce();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setResultCountdown((prev) => prev - 1);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [stage, resultCountdown, triggerCompleteOnce]);
+
+  const isEnrollInFlight = stage === 'CAPTURING' && capturePhase === 'ENROLLING';
+
+  const handleCloseAction = () => {
+    if (isEnrollInFlight) {
+      return;
+    }
+    if (stage === 'RESULT') {
+      triggerCompleteOnce();
+      return;
+    }
+    onCancel();
+  };
+
+  const blockNotice = resolveSelfEnrollBlockNotice(blockReason);
+  const keypadRows = [
+    ['1', '2', '3'],
+    ['4', '5', '6'],
+    ['7', '8', '9'],
+  ];
+
+  return (
+    <div
+      data-testid="face-self-enroll-modal"
+      style={{
+        width: '100%',
+        maxWidth: '960px',
+        backgroundColor: '#ffffff',
+        borderRadius: '40px',
+        padding: '44px 48px',
+        boxShadow: '0 28px 80px rgba(15, 23, 42, 0.28)',
+        border: '1.5px solid #e2e8f0',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '24px',
+        position: 'relative',
+      }}
+    >
+      {/* 헤더 */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div
+            style={{
+              width: '62px',
+              height: '62px',
+              borderRadius: '20px',
+              background: 'linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%)',
+              border: '1.5px solid rgba(5, 150, 105, 0.28)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <ScanFace size={32} strokeWidth={2.4} style={{ color: '#059669' }} />
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <h2
+                style={{
+                  fontSize: '34px',
+                  fontWeight: 900,
+                  color: '#0f172a',
+                  margin: 0,
+                  letterSpacing: '-0.8px',
+                }}
+              >
+                {lang === 'EN' ? 'Self Face Registration' : '안면인식 셀프 등록'}
+              </h2>
+              <span
+                style={{
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  color: '#047857',
+                  background: 'rgba(16, 185, 129, 0.1)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  padding: '5px 14px',
+                  borderRadius: '999px',
+                }}
+              >
+                {lang === 'EN' ? 'First-time Only' : '미등록 회원 최초 1회'}
+              </span>
+            </div>
+            <p style={{ fontSize: '18px', color: '#475569', fontWeight: 600, margin: '4px 0 0 0' }}>
+              {lang === 'EN'
+                ? 'Look up your phone number to register your face once.'
+                : '휴대폰 번호로 본인을 확인하고 안면을 최초 1회 등록합니다.'}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          data-testid="face-self-enroll-close-btn"
+          disabled={isEnrollInFlight}
+          onClick={handleCloseAction}
+          aria-label="닫기"
+          style={{
+            width: '56px',
+            height: '56px',
+            borderRadius: '999px',
+            background: '#f1f5f9',
+            border: '1.5px solid #cbd5e1',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: isEnrollInFlight ? 'not-allowed' : 'pointer',
+            opacity: isEnrollInFlight ? 0.45 : 1,
+            color: '#334155',
+            flexShrink: 0,
+          }}
+        >
+          <X size={28} strokeWidth={2.6} />
+        </button>
+      </div>
+
+      {/* Stage 1: 휴대폰 번호 뒷 8자리 조회 */}
+      {stage === 'PHONE_INPUT' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* 010- 고정 표시창 */}
+          <div
+            style={{
+              height: '100px',
+              borderRadius: '24px',
+              background: '#f8fafc',
+              border: '2px solid #cbd5e1',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              padding: '0 28px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '42px',
+                fontWeight: 900,
+                color: '#64748b',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              010 -
+            </span>
+            <span
+              data-testid="face-self-enroll-phone-display"
+              style={{
+                fontSize: '42px',
+                fontWeight: 900,
+                color: phoneDigits.length > 0 ? '#0f172a' : '#94a3b8',
+                fontVariantNumeric: 'tabular-nums',
+                letterSpacing: '2px',
+                minWidth: '240px',
+                textAlign: 'left',
+              }}
+            >
+              {phoneDigits.length > 0 ? formatSelfEnrollPhoneDisplay(phoneDigits) : '0000-0000'}
+            </span>
+          </div>
+
+          {errorMsg && (
+            <div
+              data-testid="face-self-enroll-error"
+              style={{
+                padding: '16px 20px',
+                borderRadius: '18px',
+                background: '#fff1f2',
+                border: '1.5px solid #fecdd3',
+                color: '#be123c',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '14px',
+                fontSize: '18px',
+                fontWeight: 700,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <AlertCircle size={24} style={{ flexShrink: 0 }} />
+                <span>{errorMsg}</span>
+              </div>
+              {showSignUpShortcut && onGoToSignUp && (
+                <button
+                  type="button"
+                  onClick={onGoToSignUp}
+                  style={{
+                    height: '52px',
+                    padding: '0 20px',
+                    borderRadius: '999px',
+                    background: '#0071e3',
+                    color: '#ffffff',
+                    border: 'none',
+                    fontSize: '17px',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  <UserPlus size={18} />
+                  <span>신규 회원가입</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Zero-Wobble 3×4 대형 키패드 */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
+            {keypadRows.flat().map((d) => (
+              <button
+                key={d}
+                type="button"
+                data-testid={`face-enroll-key-${d}`}
+                disabled={isSearching}
+                onClick={() => handleDigitPress(d)}
+                style={{
+                  height: '92px',
+                  borderRadius: '20px',
+                  background: '#ffffff',
+                  border: '1.5px solid #cbd5e1',
+                  fontSize: '36px',
+                  fontWeight: 900,
+                  color: '#0f172a',
+                  cursor: 'pointer',
+                  fontVariantNumeric: 'tabular-nums',
+                  transform: 'none',
+                  boxShadow: '0 4px 10px rgba(15, 23, 42, 0.05)',
+                }}
+              >
+                {d}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={isSearching}
+              onClick={handleClearDigits}
+              style={{
+                height: '92px',
+                borderRadius: '20px',
+                background: '#f1f5f9',
+                border: '1.5px solid #cbd5e1',
+                fontSize: '22px',
+                fontWeight: 800,
+                color: '#475569',
+                cursor: 'pointer',
+                transform: 'none',
+              }}
+            >
+              전체삭제
+            </button>
+            <button
+              type="button"
+              data-testid="face-enroll-key-0"
+              disabled={isSearching}
+              onClick={() => handleDigitPress('0')}
+              style={{
+                height: '92px',
+                borderRadius: '20px',
+                background: '#ffffff',
+                border: '1.5px solid #cbd5e1',
+                fontSize: '36px',
+                fontWeight: 900,
+                color: '#0f172a',
+                cursor: 'pointer',
+                fontVariantNumeric: 'tabular-nums',
+                transform: 'none',
+                boxShadow: '0 4px 10px rgba(15, 23, 42, 0.05)',
+              }}
+            >
+              0
+            </button>
+            <button
+              type="button"
+              disabled={isSearching}
+              onClick={handleBackspace}
+              aria-label="한 글자 지우기"
+              style={{
+                height: '92px',
+                borderRadius: '20px',
+                background: '#f1f5f9',
+                border: '1.5px solid #cbd5e1',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#334155',
+                cursor: 'pointer',
+                transform: 'none',
+              }}
+            >
+              <Delete size={32} strokeWidth={2.4} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="face-self-enroll-lookup-btn"
+            disabled={isSearching || phoneDigits.length < 8}
+            onClick={handleManualLookup}
+            style={{
+              height: '84px',
+              borderRadius: '999px',
+              border: 'none',
+              background:
+                phoneDigits.length === 8 && !isSearching
+                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                  : '#cbd5e1',
+              color: '#ffffff',
+              fontSize: '26px',
+              fontWeight: 900,
+              cursor: phoneDigits.length === 8 && !isSearching ? 'pointer' : 'not-allowed',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px',
+              boxShadow:
+                phoneDigits.length === 8 && !isSearching
+                  ? '0 12px 28px rgba(5, 150, 105, 0.28)'
+                  : 'none',
+            }}
+          >
+            <span>{isSearching ? '회원 조회 중...' : '회원 조회하기'}</span>
+            {!isSearching && <ArrowRight size={24} strokeWidth={2.8} />}
+          </button>
+
+          {/* 가족 공용 번호 다중 후보 선택 오버레이 */}
+          {duplicateCandidates && duplicateCandidates.length > 0 && (
+            <div
+              data-testid="face-self-enroll-duplicate-modal"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                backdropFilter: 'blur(8px)',
+                zIndex: 999999,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '32px',
+              }}
+            >
+              <div
+                style={{
+                  width: '100%',
+                  maxWidth: '700px',
+                  backgroundColor: '#ffffff',
+                  borderRadius: '34px',
+                  padding: '36px 40px',
+                  boxShadow: '0 24px 60px rgba(0, 0, 0, 0.28)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '20px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                    본인 계정을 선택해 주세요
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setDuplicateCandidates(null)}
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '999px',
+                      background: '#f1f5f9',
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+                <p style={{ fontSize: '18px', color: '#475569', margin: 0, fontWeight: 600 }}>
+                  동일한 휴대폰 번호로 등록된 회원이 여러 명 있습니다.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {duplicateCandidates.map((cand) => (
+                    <button
+                      key={cand.member_no}
+                      type="button"
+                      onClick={() => {
+                        setDuplicateCandidates(null);
+                        void executeMemberLookup(cand.member_no);
+                      }}
+                      style={{
+                        minHeight: '84px',
+                        padding: '16px 24px',
+                        borderRadius: '22px',
+                        background: '#f8fafc',
+                        border: '2px solid #cbd5e1',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                        <UserCheck size={28} style={{ color: '#059669' }} />
+                        <div>
+                          <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a' }}>
+                            {maskDisplayName(cand.masked_name || cand.member_name)} 회원님
+                          </div>
+                          <div style={{ fontSize: '17px', color: '#64748b', fontWeight: 600 }}>
+                            {maskHp(cand.hp)}
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight size={24} style={{ color: '#059669' }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stage 1-B: 이미 등록된 / 대기 중인 회원 선제 차단 */}
+      {stage === 'BLOCKED_EXISTING' && (
+        <div
+          data-testid="face-self-enroll-blocked-view"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            gap: '22px',
+            padding: '24px 12px 8px',
+          }}
+        >
+          <div
+            style={{
+              width: '104px',
+              height: '104px',
+              borderRadius: '999px',
+              background: '#fffbeb',
+              border: '2px solid #fcd34d',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <ShieldAlert size={52} strokeWidth={2.2} style={{ color: '#d97706' }} />
+          </div>
+
+          {targetMember && (
+            <div
+              style={{
+                fontSize: '22px',
+                fontWeight: 800,
+                color: '#334155',
+                background: '#f8fafc',
+                border: '1.5px solid #e2e8f0',
+                padding: '10px 24px',
+                borderRadius: '999px',
+              }}
+            >
+              {maskDisplayName(targetMember.masked_name || targetMember.member_name)} 회원님 ({maskHp(targetMember.hp)})
+            </div>
+          )}
+
+          <h3 style={{ fontSize: '34px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+            {blockNotice.title}
+          </h3>
+          <p
+            style={{
+              fontSize: '21px',
+              color: '#334155',
+              fontWeight: 600,
+              lineHeight: 1.5,
+              margin: 0,
+              maxWidth: '720px',
+              wordBreak: 'keep-all',
+            }}
+          >
+            {blockNotice.description}
+          </p>
+          <div
+            style={{
+              width: '100%',
+              padding: '20px 24px',
+              borderRadius: '22px',
+              background: '#f8fafc',
+              border: '1.5px solid #cbd5e1',
+              fontSize: '19px',
+              fontWeight: 700,
+              color: '#0f172a',
+              wordBreak: 'keep-all',
+            }}
+          >
+            {blockNotice.hint}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', width: '100%', marginTop: '8px' }}>
+            <button
+              type="button"
+              onClick={handleResetToPhoneInput}
+              style={{
+                height: '82px',
+                borderRadius: '999px',
+                background: '#f1f5f9',
+                border: '1.5px solid #cbd5e1',
+                color: '#1e293b',
+                fontSize: '22px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              다른 번호 조회
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              style={{
+                height: '82px',
+                borderRadius: '999px',
+                background: '#0f172a',
+                border: 'none',
+                color: '#ffffff',
+                fontSize: '22px',
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              처음으로 돌아가기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Stage 2: 본인 확인 및 PIPA 민감정보(생체정보) 1-Tap 필수 동의 */}
+      {stage === 'CONFIRM_CONSENT' && targetMember && (
+        <div
+          data-testid="face-self-enroll-consent-view"
+          style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
+        >
+          {/* 본인 정보 확인 카드 */}
+          <div
+            style={{
+              padding: '24px 28px',
+              borderRadius: '26px',
+              background: 'linear-gradient(135deg, #f8fafc 0%, #f0fdf4 100%)',
+              border: '2px solid #86efac',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div
+                style={{
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '999px',
+                  background: '#059669',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <UserCheck size={32} />
+              </div>
+              <div>
+                <div style={{ fontSize: '30px', fontWeight: 900, color: '#0f172a' }}>
+                  {maskDisplayName(targetMember.masked_name || targetMember.member_name)} 회원님
+                </div>
+                <div style={{ fontSize: '20px', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
+                  {maskHp(targetMember.hp)}
+                </div>
+              </div>
+            </div>
+            <span
+              style={{
+                fontSize: '16px',
+                fontWeight: 800,
+                color: '#047857',
+                background: '#ffffff',
+                border: '1.5px solid #6ee7b7',
+                padding: '8px 16px',
+                borderRadius: '999px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              안면 미등록 회원
+            </span>
+          </div>
+
+          {/* 1회 한정 경고 */}
+          <div
+            style={{
+              padding: '16px 22px',
+              borderRadius: '18px',
+              background: '#fffbeb',
+              border: '1.5px solid #fde68a',
+              color: '#92400e',
+              fontSize: '18px',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              wordBreak: 'keep-all',
+            }}
+          >
+            <ShieldAlert size={24} style={{ flexShrink: 0, color: '#d97706' }} />
+            <span>
+              본인 계정이 맞는지 확인해 주세요. 안면 등록은 최초 1회만 가능하며, 등록 이후 키오스크에서 변경할 수 없습니다.
+            </span>
+          </div>
+
+          {/* PIPA 민감정보(생체정보) 고지 박스 */}
+          <div
+            style={{
+              padding: '22px 26px',
+              borderRadius: '24px',
+              background: '#f8fafc',
+              border: '1.5px solid #e2e8f0',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              fontSize: '17px',
+              color: '#334155',
+              lineHeight: 1.55,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '19px', fontWeight: 900, color: '#0f172a' }}>
+              <ShieldCheck size={22} style={{ color: '#059669' }} />
+              <span>민감정보(안면 생체정보) 수집·이용 안내</span>
+            </div>
+            <div>• <strong>수집 항목</strong>: 안면 촬영 이미지 및 안면 인식 특징 정보</div>
+            <div>• <strong>이용 목적</strong>: 무인 키오스크 본인확인, 타석 배정, 매장 출입 및 볼 배급 인증</div>
+            <div>• <strong>보유 및 파기</strong>: 회원 탈퇴 또는 안면 등록 해제 요청 시 즉시 영구 파기</div>
+            <div>• <strong>동의 거부 권리</strong>: 동의를 거부할 수 있으며, 미등록 시에도 휴대폰 번호·모바일 앱으로 정상 이용 가능합니다.</div>
+          </div>
+
+          {/* 1-Tap 필수 동의 체크 버튼 */}
+          <button
+            type="button"
+            data-testid="face-self-enroll-consent-checkbox"
+            onClick={() => setConsentAgreed((prev) => !prev)}
+            style={{
+              minHeight: '78px',
+              padding: '16px 24px',
+              borderRadius: '22px',
+              background: consentAgreed ? '#ecfdf5' : '#ffffff',
+              border: consentAgreed ? '2.5px solid #059669' : '2px solid #cbd5e1',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '10px',
+                background: consentAgreed ? '#059669' : '#ffffff',
+                border: consentAgreed ? '2px solid #059669' : '2px solid #94a3b8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#ffffff',
+                flexShrink: 0,
+              }}
+            >
+              {consentAgreed && <Check size={24} strokeWidth={3} />}
+            </div>
+            <span style={{ fontSize: '21px', fontWeight: 900, color: '#0f172a' }}>
+              [필수] 본인 계정을 확인하였으며 안면 생체정보 수집·이용에 동의합니다.
+            </span>
+          </button>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '16px', marginTop: '4px' }}>
+            <button
+              type="button"
+              onClick={handleResetToPhoneInput}
+              style={{
+                height: '84px',
+                borderRadius: '999px',
+                background: '#f1f5f9',
+                border: '1.5px solid #cbd5e1',
+                color: '#334155',
+                fontSize: '22px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              다른 번호 입력
+            </button>
+            <button
+              type="button"
+              data-testid="face-self-enroll-start-capture-btn"
+              disabled={
+                !canStartSelfEnrollCapture({
+                  member: targetMember,
+                  consentAgreed,
+                  isSubmitting: isSubmittingRef.current,
+                })
+              }
+              onClick={() => {
+                if (
+                  !canStartSelfEnrollCapture({
+                    member: targetMember,
+                    consentAgreed,
+                    isSubmitting: isSubmittingRef.current,
+                  })
+                ) {
+                  return;
+                }
+                setStage('CAPTURING');
+              }}
+              style={{
+                height: '84px',
+                borderRadius: '999px',
+                border: 'none',
+                background: consentAgreed
+                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                  : '#cbd5e1',
+                color: '#ffffff',
+                fontSize: '25px',
+                fontWeight: 900,
+                cursor: consentAgreed ? 'pointer' : 'not-allowed',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px',
+                boxShadow: consentAgreed ? '0 12px 28px rgba(5, 150, 105, 0.28)' : 'none',
+              }}
+            >
+              <Camera size={26} />
+              <span>안면 촬영 시작</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Stage 3: 단말기 안면 촬영 및 등록 */}
+      {stage === 'CAPTURING' && targetMember && (
+        <div
+          data-testid="face-self-enroll-capturing-view"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '22px',
+            padding: '12px 0',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '640px',
+              height: '400px',
+              borderRadius: '32px',
+              background: '#0f172a',
+              border:
+                capturePhase === 'FAILED'
+                  ? '3px solid #f43f5e'
+                  : capturePhase === 'ENROLLING'
+                    ? '3px solid #10b981'
+                    : '3px solid #38bdf8',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+              overflow: 'hidden',
+              gap: '16px',
+            }}
+          >
+            {previewSrc ? (
+              <img
+                src={previewSrc}
+                alt="안면 촬영 미리보기"
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              <>
+                <div
+                  style={{
+                    width: '210px',
+                    height: '260px',
+                    borderRadius: '50%',
+                    border:
+                      capturePhase === 'FAILED'
+                        ? '4px dashed #fb7185'
+                        : '4px dashed rgba(56, 189, 248, 0.85)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ScanFace
+                    size={88}
+                    strokeWidth={1.8}
+                    style={{ color: capturePhase === 'FAILED' ? '#fb7185' : '#38bdf8' }}
+                  />
+                </div>
+                {capturePhase === 'SCANNING' && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '20px',
+                      right: '24px',
+                      background: 'rgba(15, 23, 42, 0.8)',
+                      color: '#38bdf8',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      padding: '8px 18px',
+                      borderRadius: '999px',
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {remainingSec}초
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div style={{ textAlign: 'center' }}>
+            <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0f172a', margin: '0 0 8px 0' }}>
+              {capturePhase === 'PREPARING' && '안면 카메라를 준비하고 있습니다...'}
+              {capturePhase === 'SCANNING' && '안면인식 단말기 카메라 정면을 바라봐 주세요'}
+              {capturePhase === 'ENROLLING' && '안면 정보를 안전하게 등록하고 있습니다...'}
+              {capturePhase === 'FAILED' && '안면 촬영·등록에 실패했습니다'}
+            </h3>
+            <p style={{ fontSize: '19px', color: capturePhase === 'FAILED' ? '#be123c' : '#475569', fontWeight: 600, margin: 0 }}>
+              {capturePhase === 'FAILED'
+                ? captureError
+                : '모자·마스크를 벗고 카메라 중앙에 얼굴을 맞춰 주세요.'}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', gap: '16px', width: '100%' }}>
+            {capturePhase === 'FAILED' && (
+              <button
+                type="button"
+                data-testid="face-self-enroll-retry-btn"
+                onClick={() => setCaptureAttemptKey((prev) => prev + 1)}
+                style={{
+                  flex: 1.4,
+                  height: '82px',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                  color: '#ffffff',
+                  fontSize: '23px',
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                }}
+              >
+                <RefreshCw size={24} />
+                <span>다시 촬영하기</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={capturePhase === 'ENROLLING'}
+              onClick={onCancel}
+              style={{
+                flex: 1,
+                height: '82px',
+                borderRadius: '999px',
+                background: '#f1f5f9',
+                border: '1.5px solid #cbd5e1',
+                color: '#334155',
+                fontSize: '22px',
+                fontWeight: 800,
+                cursor: capturePhase === 'ENROLLING' ? 'not-allowed' : 'pointer',
+              }}
+            >
+              취소하고 나가기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Stage 4: 등록 완료 & 6초 자동 초기화 */}
+      {stage === 'RESULT' && resultInfo && (
+        <div
+          data-testid="face-self-enroll-result-view"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            gap: '22px',
+            padding: '24px 12px 8px',
+          }}
+        >
+          <div
+            style={{
+              width: '108px',
+              height: '108px',
+              borderRadius: '999px',
+              background: resultInfo.queued ? '#eff6ff' : '#ecfdf5',
+              border: resultInfo.queued ? '2.5px solid #93c5fd' : '2.5px solid #6ee7b7',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <CheckCircle2
+              size={56}
+              strokeWidth={2.4}
+              style={{ color: resultInfo.queued ? '#2563eb' : '#059669' }}
+            />
+          </div>
+
+          {targetMember && (
+            <div
+              style={{
+                fontSize: '22px',
+                fontWeight: 800,
+                color: '#065f46',
+                background: '#ecfdf5',
+                border: '1.5px solid #a7f3d0',
+                padding: '10px 26px',
+                borderRadius: '999px',
+              }}
+            >
+              {maskDisplayName(targetMember.masked_name || targetMember.member_name)} 회원님
+            </div>
+          )}
+
+          <h3 style={{ fontSize: '36px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+            {resultInfo.queued ? '안면 촬영이 접수되었습니다' : '안면 등록이 완료되었습니다'}
+          </h3>
+          <p
+            style={{
+              fontSize: '21px',
+              color: '#334155',
+              fontWeight: 600,
+              lineHeight: 1.5,
+              margin: 0,
+              maxWidth: '700px',
+              wordBreak: 'keep-all',
+            }}
+          >
+            {resultInfo.message}
+          </p>
+
+          <button
+            type="button"
+            data-testid="face-self-enroll-done-btn"
+            onClick={triggerCompleteOnce}
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              height: '86px',
+              marginTop: '8px',
+              borderRadius: '999px',
+              border: 'none',
+              background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+              color: '#ffffff',
+              fontSize: '25px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              boxShadow: '0 12px 28px rgba(5, 150, 105, 0.28)',
+            }}
+          >
+            확인 ({resultCountdown}초)
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

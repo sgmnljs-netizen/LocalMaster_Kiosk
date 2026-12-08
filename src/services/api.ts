@@ -114,6 +114,7 @@ export interface Member {
   } | null;
   assets?: MemberAsset[];
   face_registered?: boolean;
+  face_enroll_pending?: boolean;
   face_vector_id?: string | null;
   face_enroll_warning?: string;
   store_cd?: string;
@@ -369,10 +370,17 @@ export interface Product {
   today_day_type?: 'WEEKDAY' | 'WEEKEND' | 'PUBLIC_HOLIDAY' | 'STORE_CLOSED' | string | null;
   is_usable_now?: boolean;
   unusable_now_reason?: string | null;
+  image_url?: string | null;
+  is_stock_managed?: boolean;
+  current_stock?: number | null;
   meta_data?: {
     display_nm?: string;
     badge?: string;
     badges?: string[];
+    sub_type?: 'GOODS' | 'FNB' | string;
+    images?: string[];
+    image_url?: string;
+    thumbnail_url?: string;
     pos_button?: {
       badge?: string;
       color?: string;
@@ -1091,18 +1099,93 @@ const initializeEdgeDB = () => {
       localStorage.setItem('LM_BAYS', JSON.stringify(generateDefault50Bays()));
     }
 
-    // 4. 데모 전용 상품 목록 (PRODUCTS: 일일권 + 정기권 + 라카 연장 전용 상품)
+    // 4. 데모 전용 상품 목록 (PRODUCTS: 일일권 + 정기권 + 쿠폰 + 기타 현물 + 라카 연장 전용 상품)
+    const demoSeedProducts: Product[] = [
+      { prod_cd: 'D01', prod_nm: '일일 타석 60분', standard_price: 20000, sale_price: 20000, logic_type: 'DAILY', duration_min: 60 },
+      { prod_cd: 'D02', prod_nm: '일일 타석 90분', standard_price: 28000, sale_price: 28000, logic_type: 'DAILY', duration_min: 90 },
+      { prod_cd: 'D03', prod_nm: '일일 타석 120분', standard_price: 35000, sale_price: 35000, logic_type: 'DAILY', duration_min: 120 },
+      { prod_cd: 'P03', prod_nm: '1개월 정기 회원권', standard_price: 180000, sale_price: 180000, logic_type: 'MEMBERSHIP', days: 30 },
+      { prod_cd: 'P04', prod_nm: '3개월 정기 회원권', standard_price: 480000, sale_price: 450000, logic_type: 'MEMBERSHIP', days: 90 },
+      { prod_cd: 'C01', prod_nm: '10회 타석 쿠폰권', standard_price: 160000, sale_price: 150000, logic_type: 'COUNT', total_count: 10, duration_min: 60 },
+      { prod_cd: 'C02', prod_nm: '20회 타석 쿠폰권', standard_price: 300000, sale_price: 280000, logic_type: 'COUNT', total_count: 20, duration_min: 60 },
+      {
+        prod_cd: 'G01',
+        prod_nm: '프리미엄 양피 골프장갑',
+        standard_price: 25000,
+        sale_price: 25000,
+        logic_type: 'RETAIL',
+        image_url: './demo-products/golf_glove.jpg',
+        is_stock_managed: true,
+        current_stock: 12,
+        meta_data: { sales_channels: ['POS', 'KIOSK'], sub_type: 'GOODS', badges: ['인기'], images: ['./demo-products/golf_glove.jpg'] },
+      },
+      {
+        prod_cd: 'G02',
+        prod_nm: '프로 투어 골프공 (1슬리브)',
+        standard_price: 18000,
+        sale_price: 18000,
+        logic_type: 'RETAIL',
+        image_url: './demo-products/golfballs.jpg',
+        is_stock_managed: true,
+        current_stock: 3,
+        meta_data: { sales_channels: ['POS', 'KIOSK'], sub_type: 'GOODS', images: ['./demo-products/golfballs.jpg'] },
+      },
+      {
+        prod_cd: 'G03',
+        prod_nm: '아이스 아메리카노',
+        standard_price: 4500,
+        sale_price: 4500,
+        logic_type: 'FNB',
+        image_url: './demo-products/americano.jpg',
+        is_stock_managed: false,
+        meta_data: { sales_channels: ['POS', 'KIOSK'], sub_type: 'FNB', badges: ['BEST'], images: ['./demo-products/americano.jpg'] },
+      },
+      {
+        prod_cd: 'G04',
+        prod_nm: '스포츠 이온음료 (500ml)',
+        standard_price: 2500,
+        sale_price: 2500,
+        logic_type: 'FNB',
+        image_url: './demo-products/sports_drink.jpg',
+        is_stock_managed: true,
+        current_stock: 20,
+        meta_data: { sales_channels: ['POS', 'KIOSK'], sub_type: 'FNB', images: ['./demo-products/sports_drink.jpg'] },
+      },
+      { prod_cd: 'RNT-LOCKER-1M', prod_nm: '라카 1개월 연장', standard_price: 20000, sale_price: 20000, logic_type: 'RENTAL', days: 30 },
+      { prod_cd: 'RNT-LOCKER-3M', prod_nm: '라카 3개월 연장', standard_price: 60000, sale_price: 55000, logic_type: 'RENTAL', days: 90 },
+    ];
     const existingProducts = safeParseStorageArray<Product>('LM_PRODUCTS');
     if (existingProducts.length === 0) {
-      localStorage.setItem('LM_PRODUCTS', JSON.stringify([
-        { prod_cd: 'D01', prod_nm: '일일 타석 60분', standard_price: 20000, sale_price: 20000, logic_type: 'DAILY', duration_min: 60 },
-        { prod_cd: 'D02', prod_nm: '일일 타석 90분', standard_price: 28000, sale_price: 28000, logic_type: 'DAILY', duration_min: 90 },
-        { prod_cd: 'D03', prod_nm: '일일 타석 120분', standard_price: 35000, sale_price: 35000, logic_type: 'DAILY', duration_min: 120 },
-        { prod_cd: 'P03', prod_nm: '1개월 정기 회원권', standard_price: 180000, sale_price: 180000, logic_type: 'MEMBERSHIP', days: 30 },
-        { prod_cd: 'P04', prod_nm: '3개월 정기 회원권', standard_price: 480000, sale_price: 450000, logic_type: 'MEMBERSHIP', days: 90 },
-        { prod_cd: 'RNT-LOCKER-1M', prod_nm: '라카 1개월 연장', standard_price: 20000, sale_price: 20000, logic_type: 'RENTAL', days: 30 },
-        { prod_cd: 'RNT-LOCKER-3M', prod_nm: '라카 3개월 연장', standard_price: 60000, sale_price: 55000, logic_type: 'RENTAL', days: 90 },
-      ]));
+      localStorage.setItem('LM_PRODUCTS', JSON.stringify(demoSeedProducts));
+    } else {
+      const seedByCode = new Map(demoSeedProducts.map((p) => [p.prod_cd, p]));
+      const existingCodes = new Set(existingProducts.map((p) => p.prod_cd));
+      const isDefaultDemoCatalog = existingCodes.has('P03') && existingCodes.has('D01');
+      if (isDefaultDemoCatalog) {
+        let changed = false;
+        const upgradedProducts = existingProducts.map((p) => {
+          const seed = seedByCode.get(p.prod_cd);
+          if (!seed) return p;
+          const needsImageUpgrade = Boolean(seed.image_url && !p.image_url);
+          const needsStockUpgrade = Boolean(seed.is_stock_managed && p.is_stock_managed === undefined);
+          const needsSubTypeUpgrade = Boolean(seed.meta_data?.sub_type && !p.meta_data?.sub_type);
+          if (!needsImageUpgrade && !needsStockUpgrade && !needsSubTypeUpgrade) return p;
+          changed = true;
+          return {
+            ...p,
+            ...(needsImageUpgrade ? { image_url: seed.image_url } : {}),
+            ...(needsStockUpgrade ? { is_stock_managed: seed.is_stock_managed, current_stock: seed.current_stock } : {}),
+            meta_data: {
+              ...(seed.meta_data || {}),
+              ...(p.meta_data || {}),
+            },
+          };
+        });
+        const missingDemoItems = demoSeedProducts.filter((p) => !existingCodes.has(p.prod_cd));
+        if (changed || missingDemoItems.length > 0) {
+          localStorage.setItem('LM_PRODUCTS', JSON.stringify([...upgradedProducts, ...missingDemoItems]));
+        }
+      }
     }
 
     // 5. 데모 전용 회원 목록 (MEMBERS)
@@ -3068,10 +3151,12 @@ class HybridAPIClient {
     return releasedNos;
   }
 
-  // 쿠폰 실시간 검증 API
-  async verifyCoupon(couponNo: string): Promise<KioskCouponItem> {
+  // 쿠폰 실시간 검증 API (memberNo 전달 시 서버 측 쿠폰 소유자 사전 검증 활성화 — GUEST 포함)
+  async verifyCoupon(couponNo: string, memberNo?: string): Promise<KioskCouponItem> {
     const cleanBase = this.getBaseUrl().replace(/\/api$/, '');
-    const res = await fetch(`${cleanBase}/api/marketing/coupons/verify/${encodeURIComponent(couponNo)}`, {
+    const cleanMemberNo = String(memberNo || '').trim();
+    const queryStr = cleanMemberNo ? `?member_no=${encodeURIComponent(cleanMemberNo)}` : '';
+    const res = await fetch(`${cleanBase}/api/marketing/coupons/verify/${encodeURIComponent(couponNo)}${queryStr}`, {
       headers: this.getSecureHeaders({ 'Content-Type': 'application/json' })
     });
     if (!res.ok) {
@@ -3946,6 +4031,7 @@ class HybridAPIClient {
     extraOrUsedPoints?: {
       usedPoints?: number;
       gradeDiscountAmount?: number;
+      quantity?: number;
       terminalId?: string;
       cardNoMasked?: string;
       issuerName?: string;
@@ -3996,6 +4082,10 @@ class HybridAPIClient {
         !String(effectiveApprNo).startsWith('FREE-') &&
         !String(effectiveApprNo).startsWith('POINT-') &&
         effectiveApprNo !== 'MEMBERSHIP';
+      const purchaseQty = Math.max(
+        1,
+        Math.min(99, Math.floor(Number(extraPaymentInfo?.quantity ?? 1) || 1))
+      );
       const walId = isRealPurchaseCardWal && effectiveApprNo
         ? PaymentOutboxManager.recordWalInFlight({
             storeCd,
@@ -4005,7 +4095,7 @@ class HybridAPIClient {
             amount: payAmt,
             purpose: 'PURCHASE_PRODUCT',
             endpoint: '/v1/kiosk/products/purchase',
-            payload: { memberNo, prodCd, payAmt },
+            payload: { memberNo, prodCd, payAmt, quantity: purchaseQty },
           })
         : null;
       try {
@@ -4020,6 +4110,7 @@ class HybridAPIClient {
               pay_amt: payAmt,
               pay_method: 'CARD',
               store_cd: storeCd,
+              quantity: purchaseQty,
               appr_no: effectiveApprNo,
               approval_no: effectiveApprNo,
               van_tr_no: effectiveVanTrNo,
@@ -4044,7 +4135,7 @@ class HybridAPIClient {
           PaymentOutboxManager.removeEntry(walId);
           PaymentOutboxManager.removeByAuthCode(effectiveApprNo, storeCd);
           const data = await res.json();
-          this.syncLocalMemberProduct(memberNo, effectiveTargetProd, payAmt);
+          this.syncLocalMemberProduct(memberNo, effectiveTargetProd, payAmt, purchaseQty);
           return {
             success: true,
             sale_id: data.sale_id,
@@ -4073,17 +4164,216 @@ class HybridAPIClient {
     }
 
     // [Demo Mode Offline Fallback Only]
-    this.syncLocalMemberProduct(memberNo, effectiveTargetProd, payAmt);
-    return { success: true, message: `${effectiveTargetProd.prod_nm} 구매 및 결제가 완료되었습니다.` };
+    const demoQty = Math.max(
+      1,
+      Math.min(
+        99,
+        Math.floor(
+          Number(
+            (typeof extraOrUsedPoints === 'object' && extraOrUsedPoints !== null
+              ? extraOrUsedPoints.quantity
+              : 1) ?? 1
+          ) || 1
+        )
+      )
+    );
+    this.syncLocalMemberProduct(memberNo, effectiveTargetProd, payAmt, demoQty);
+    return {
+      success: true,
+      message:
+        demoQty > 1
+          ? `${effectiveTargetProd.prod_nm} ${demoQty}개 구매 및 결제가 완료되었습니다.`
+          : `${effectiveTargetProd.prod_nm} 구매 및 결제가 완료되었습니다.`,
+    };
   }
 
-  private syncLocalMemberProduct(memberNo: string, targetProd: Product, payAmt: number) {
+  // 8-B. 일반 현물/음료 장바구니 다품목 일괄 구매 처리
+  async purchaseCart(
+    memberNo: string,
+    cartItems: Array<{ prodCd: string; product?: Product; quantity: number }>,
+    payAmt: number,
+    apprNo?: string,
+    vanTrNo?: string,
+    couponNo?: string,
+    discountAmount?: number,
+    extraInfo?: {
+      usedPoints?: number;
+      gradeDiscountAmount?: number;
+      terminalId?: string;
+      cardNoMasked?: string;
+      issuerName?: string;
+      acquirerName?: string;
+      installmentMonths?: number;
+      rawData?: string;
+      cardApproval?: Partial<CardApprovalResult>;
+    }
+  ): Promise<{ success: boolean; message: string; sale_id?: string }> {
+    const normalizedItems = cartItems
+      .map((item) => ({
+        prod_cd: item.prodCd,
+        quantity: Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1))),
+        product: item.product,
+      }))
+      .filter((item) => Boolean(item.prod_cd));
+
+    if (normalizedItems.length === 0) {
+      return { success: false, message: '장바구니에 담긴 상품이 없습니다.' };
+    }
+
+    const storeCd = this.getStoreCd();
+    const cardApp = extraInfo?.cardApproval;
+    const isConnected = !isDemoEnvironment();
+
+    if (isConnected) {
+      const effectiveApprNo = apprNo || cardApp?.auth_code || cardApp?.apprNo || null;
+      const effectiveVanTrNo = vanTrNo || cardApp?.van_tr_no || effectiveApprNo || null;
+      const isRealCartCardWal =
+        payAmt > 0 &&
+        Boolean(effectiveApprNo) &&
+        !String(effectiveApprNo).startsWith('FREE-') &&
+        !String(effectiveApprNo).startsWith('POINT-') &&
+        effectiveApprNo !== 'MEMBERSHIP';
+      const walId =
+        isRealCartCardWal && effectiveApprNo
+          ? PaymentOutboxManager.recordWalInFlight({
+              storeCd,
+              terminalId: extraInfo?.terminalId || cardApp?.terminal_id || this.getTerminalId(),
+              authCode: effectiveApprNo,
+              vanTrNo: effectiveVanTrNo || undefined,
+              amount: payAmt,
+              purpose: 'PURCHASE_PRODUCT',
+              endpoint: '/v1/kiosk/products/purchase-cart',
+              payload: {
+                memberNo,
+                items: normalizedItems.map((i) => ({ prod_cd: i.prod_cd, quantity: i.quantity })),
+                payAmt,
+              },
+            })
+          : null;
+      try {
+        const res = await fetchWithPaymentRetry(
+          `${this.getBaseUrl()}/v1/kiosk/products/purchase-cart?store_cd=${encodeURIComponent(storeCd)}`,
+          {
+            method: 'POST',
+            headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              member_no: memberNo,
+              items: normalizedItems.map((i) => ({ prod_cd: i.prod_cd, quantity: i.quantity })),
+              pay_amt: payAmt,
+              pay_method: 'CARD',
+              store_cd: storeCd,
+              appr_no: effectiveApprNo,
+              approval_no: effectiveApprNo,
+              van_tr_no: effectiveVanTrNo,
+              coupon_no: couponNo || null,
+              discount_amount: discountAmount || 0,
+              used_points: extraInfo?.usedPoints ?? 0,
+              grade_discount_amount: extraInfo?.gradeDiscountAmount ?? 0,
+              terminal_id: extraInfo?.terminalId || cardApp?.terminal_id || this.getTerminalId(),
+              card_no_masked: extraInfo?.cardNoMasked || cardApp?.card_no_masked || null,
+              issuer_name: extraInfo?.issuerName || cardApp?.issuer_name || null,
+              acquirer_name: extraInfo?.acquirerName || cardApp?.acquirer_name || null,
+              installment_months: extraInfo?.installmentMonths ?? cardApp?.installment_months ?? 0,
+              raw_data: extraInfo?.rawData || cardApp?.raw_response || null,
+            }),
+          },
+          {
+            label: '장바구니 상품 구매 전산 등록',
+            idempotencyKey: effectiveVanTrNo || effectiveApprNo,
+          }
+        );
+        if (res.ok) {
+          PaymentOutboxManager.removeEntry(walId);
+          PaymentOutboxManager.removeByAuthCode(effectiveApprNo, storeCd);
+          const data = await res.json();
+          for (const item of normalizedItems) {
+            if (item.product) {
+              this.syncLocalMemberProduct(memberNo, item.product, 0, item.quantity);
+            }
+          }
+          return {
+            success: true,
+            sale_id: data.sale_id,
+            message: data.message || '장바구니 상품 구매 및 결제가 완료되었습니다.',
+          };
+        }
+        const errData = await res.json().catch(() => ({ detail: '장바구니 결제 처리 실패' }));
+        const errMsg =
+          typeof errData.detail === 'string'
+            ? errData.detail
+            : errData.detail?.message || errData.message || '장바구니 결제 처리 실패';
+        return { success: false, message: errMsg };
+      } catch (err) {
+        console.error('[Kiosk Cart Purchase] 백엔드 장바구니 API 실패:', err);
+        return {
+          success: false,
+          message: err instanceof Error ? err.message : '장바구니 결제 처리 실패',
+        };
+      }
+    }
+
+    // [Demo Mode Offline Fallback Only]
+    for (const item of normalizedItems) {
+      const target = item.product || ({ prod_cd: item.prod_cd, prod_nm: item.prod_cd, standard_price: 0, logic_type: 'RETAIL' } as Product);
+      this.syncLocalMemberProduct(memberNo, target, 0, item.quantity);
+    }
+    const summaryNm =
+      normalizedItems.length === 1
+        ? normalizedItems[0].product?.prod_nm || normalizedItems[0].prod_cd
+        : `${normalizedItems[0].product?.prod_nm || normalizedItems[0].prod_cd} 외 ${normalizedItems.length - 1}건`;
+    return {
+      success: true,
+      message: `${summaryNm} 구매 및 결제가 완료되었습니다.`,
+    };
+  }
+
+  private syncLocalMemberProduct(memberNo: string, targetProd: Product, payAmt: number, quantity: number = 1) {
+    const cleanMemberNo = String(memberNo || '').trim();
+    const syncedToday = TimeMaster.getSyncedDate();
+    const safeQty = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
+
+    // 데모/로컬 재고 관리 현물 상품은 구매 수량만큼 로컬 재고 즉시 반영
+    if (targetProd.is_stock_managed) {
+      try {
+        const cachedProds = JSON.parse(localStorage.getItem('LM_PRODUCTS') || '[]') as Product[];
+        let stockChanged = false;
+        const nextProds = cachedProds.map((p) => {
+          if (p.prod_cd !== targetProd.prod_cd || !p.is_stock_managed) return p;
+          const prevStock = typeof p.current_stock === 'number' ? p.current_stock : 0;
+          stockChanged = true;
+          return { ...p, current_stock: Math.max(0, prevStock - safeQty) };
+        });
+        if (stockChanged) {
+          localStorage.setItem('LM_PRODUCTS', JSON.stringify(nextProds));
+        }
+      } catch {
+        // ignore local demo stock cache error
+      }
+    }
+
+    // 비회원(GUEST) 현물 구매 시 LM_MEMBERS에 가짜 회원을 생성하지 않고 매출 원장(LM_SALES)만 적재
+    if (!cleanMemberNo || cleanMemberNo.toUpperCase() === 'GUEST') {
+      const sales = JSON.parse(localStorage.getItem('LM_SALES') || '[]') as unknown[];
+      sales.push({
+        sale_id: `S-${Date.now()}`,
+        sale_dt: TimeMaster.getKstYmd(syncedToday).replace(/-/g, ''),
+        total_amt: payAmt,
+        pay_amt: payAmt,
+        pay_method: 'CARD',
+        items: safeQty > 1 ? `${targetProd.prod_nm} x${safeQty}` : targetProd.prod_nm,
+        qty: safeQty,
+        status: 'COMPLETED',
+      });
+      localStorage.setItem('LM_SALES', JSON.stringify(sales));
+      return;
+    }
+
     const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
-    let mIdx = members.findIndex(m => m.member_no === memberNo);
+    let mIdx = members.findIndex(m => m.member_no === cleanMemberNo);
 
     if (mIdx === -1) {
       const newMember: Member = {
-        member_no: memberNo,
+        member_no: cleanMemberNo,
         member_name: '김골프',
         hp: '010-1234-5678',
         email: '',
@@ -4098,7 +4388,6 @@ class HybridAPIClient {
     }
 
     if (mIdx !== -1) {
-      const syncedToday = TimeMaster.getSyncedDate();
       members[mIdx].recent_product_nm = targetProd.prod_nm;
       
       if (targetProd.days) {
@@ -4724,6 +5013,41 @@ class HybridAPIClient {
   }
 
   /**
+   * 매장 메타데이터(integration.face_terminals)에 키오스크 전용 활성 안면단말기가 실제로 존재하는지 엄격 판정합니다.
+   * - POS 전용 단말기만 있는 매장에서 키오스크 셀프 안면등록 버튼이 오노출되어 카운터 카메라가 켜지는 사고를 차단합니다.
+   * - 백엔드(face_terminal_service.py)는 레거시 단일 face_terminal_ip를 role='POS'로 정의하므로,
+   *   반드시 face_terminals 배열 내 role/device_type/name/id가 KIOSK(키오스크)인 활성 단말기가 1대 이상일 때만 true를 반환합니다.
+   */
+  hasDedicatedKioskFaceTerminal(metaData?: unknown): boolean {
+    try {
+      let rawMeta = metaData;
+      if (!rawMeta) {
+        const cachedStore = JSON.parse(localStorage.getItem('LM_STORE_INFO') || '{}') as { meta_data?: unknown };
+        rawMeta = cachedStore?.meta_data;
+      }
+      const meta = (typeof rawMeta === 'string' ? JSON.parse(rawMeta) : rawMeta) as KioskStoreMetaData | null | undefined;
+      const integration = meta?.integration;
+      if (!integration || integration.face_terminal_yn !== true) {
+        return false;
+      }
+      if (Array.isArray(integration.face_terminals) && integration.face_terminals.length > 0) {
+        return integration.face_terminals.some((t) => {
+          if (!t || t.is_active === false || typeof t.ip !== 'string' || t.ip.trim().length === 0) {
+            return false;
+          }
+          const role = String(t.role || t.device_type || '').toUpperCase();
+          const name = String(t.name || '').toLowerCase();
+          const id = String(t.id || '').toLowerCase();
+          return role === 'KIOSK' || name.includes('키오스크') || name.includes('kiosk') || id.includes('kiosk');
+        });
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * 매장 메타데이터(integration.face_terminals)에서 무인키오스크 전용 안면인식 단말기 IP를 우선 해석합니다.
    * 멀티 단말기 환경(포스용 + 키오스크용)에서 포스 단말기(active_ips[0])로 잘못 라우팅되는 문제를 원천 차단합니다.
    */
@@ -4917,23 +5241,53 @@ class HybridAPIClient {
   }
 
   // 13.2. 프런트포스 표준: 단말기 카메라 정면 안면 감지 롱폴링 (이미지 base64 포함 반환)
-  async detectFaceCamera(deviceIp?: string): Promise<{ detected: boolean; imageBase64: string }> {
+  async detectFaceCamera(
+    deviceIp?: string,
+    externalSignal?: AbortSignal,
+    timeoutMs: number = 27000
+  ): Promise<{ detected: boolean; imageBase64: string; networkError?: boolean; aborted?: boolean }> {
     const ip = deviceIp || this.resolveKioskFaceTerminalIp();
     const storeCd = this.getStoreCd();
+    if (externalSignal?.aborted) {
+      return { detected: false, imageBase64: '', aborted: true };
+    }
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, Math.max(1000, timeoutMs));
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
     try {
-      const res = await fetch(`${this.getBaseUrl()}/v1/face-terminal/detect-face?ip=${encodeURIComponent(ip)}&store_cd=${encodeURIComponent(storeCd)}&role=KIOSK`, {
-        method: 'GET',
-        headers: this.getSecureHeaders({ 'Content-Type': 'application/json' })
-      });
+      const res = await fetch(
+        `${this.getBaseUrl()}/v1/face-terminal/detect-face?ip=${encodeURIComponent(ip)}&store_cd=${encodeURIComponent(storeCd)}&role=KIOSK`,
+        {
+          method: 'GET',
+          headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+          signal: controller.signal,
+        }
+      );
       if (res.ok) {
         const data = await res.json();
         const hasFace = data && (data.has_face === true || data.face_detected === true);
         return { detected: hasFace, imageBase64: data?.image_base64 || '' };
       }
+      return { detected: false, imageBase64: '', networkError: true };
     } catch (err) {
+      if (externalSignal?.aborted && !timedOut) {
+        return { detected: false, imageBase64: '', aborted: true };
+      }
       console.warn('[Kiosk Face Auth] detect-face 통신 오류:', err);
+      return { detected: false, imageBase64: '', networkError: true };
+    } finally {
+      clearTimeout(timeoutId);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
-    return { detected: false, imageBase64: '' };
   }
 
   // 13.3. 프런트포스 표준: 안면 단말기 출입 인증 모드 즉시 원복
@@ -5001,6 +5355,158 @@ class HybridAPIClient {
       }
     }
     return this.registerFace(memberNo, `FACE_${memberNo}`);
+  }
+
+  // 13.5. 키오스크 안면 미등록 회원 1회 한정 셀프 안면등록 (POST /v1/kiosk/face-enroll)
+  // Why: 기존 /face-terminal/enroll은 POS 재촬영용이라 기등록 회원을 덮어쓰며, 오프라인 시 가짜 로컬 성공 폴백을 타므로
+  //      셀프 등록은 전용 API에서 기등록/대기 409 및 설정 OFF 403을 백엔드 강제하고 Fail-Closed 처리한다.
+  async selfEnrollMemberFace(params: {
+    memberNo: string;
+    faceImageBase64: string;
+    biometricConsentAgreed: boolean;
+    deviceIp?: string;
+  }): Promise<{
+    success: boolean;
+    face_registered: boolean;
+    queued_for_sync: boolean;
+    status?: number;
+    code?: string;
+    message: string;
+  }> {
+    const cleanMemberNo = (params.memberNo || '').trim();
+    const cleanB64 = (params.faceImageBase64 || '').trim();
+    if (!params.biometricConsentAgreed) {
+      return {
+        success: false,
+        face_registered: false,
+        queued_for_sync: false,
+        status: 400,
+        code: 'BIOMETRIC_CONSENT_REQUIRED',
+        message: '안면 생체정보 수집·이용에 동의해 주셔야 등록할 수 있습니다.',
+      };
+    }
+
+    if (isDemoEnvironment()) {
+      const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
+      const idx = members.findIndex((m) => m.member_no === cleanMemberNo);
+      if (idx !== -1 && members[idx].face_registered) {
+        return {
+          success: false,
+          face_registered: true,
+          queued_for_sync: false,
+          status: 409,
+          code: 'FACE_ALREADY_REGISTERED',
+          message: '이미 안면이 등록된 회원입니다. 변경·재등록은 프런트 데스크 또는 골포스 앱을 이용해 주세요.',
+        };
+      }
+      if (idx !== -1) {
+        members[idx].face_registered = true;
+        members[idx].face_vector_id = `FACE_${cleanMemberNo}`;
+        localStorage.setItem('LM_MEMBERS', JSON.stringify(members));
+      }
+      return {
+        success: true,
+        face_registered: true,
+        queued_for_sync: false,
+        status: 200,
+        code: 'ENROLLED',
+        message: '안면 등록이 완료되었습니다. 다음 방문부터 얼굴 인식으로 빠르게 이용하실 수 있습니다.',
+      };
+    }
+
+    if (!cleanMemberNo || !cleanB64 || cleanB64 === 'MOCK_FACE_BASE64_DATA') {
+      return {
+        success: false,
+        face_registered: false,
+        queued_for_sync: false,
+        status: 400,
+        code: 'INVALID_FACE_IMAGE',
+        message: '유효한 안면 촬영 이미지가 없습니다. 다시 촬영해 주세요.',
+      };
+    }
+
+    const ip = params.deviceIp || this.resolveKioskFaceTerminalIp();
+    const storeCd = this.getStoreCd();
+    const kioskCfg = getKioskSettings();
+    try {
+      const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/face-enroll`, {
+        method: 'POST',
+        headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          store_cd: storeCd,
+          member_no: cleanMemberNo,
+          face_image_base64: cleanB64,
+          biometric_consent_agreed: true,
+          device_id: kioskCfg.deviceId || undefined,
+          device_ip: ip || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (res.ok) {
+        const ok = Boolean(data?.success);
+        const queued = Boolean(data?.queued_for_sync);
+        const registered = Boolean(data?.face_registered);
+        if (ok) {
+          if (registered) {
+            await this.registerFace(cleanMemberNo, `FACE_${cleanMemberNo}`).catch(() => {});
+          }
+          await this.writeKioskLog(
+            'KIOSK_SELF_FACE_ENROLL',
+            `키오스크 셀프 안면등록 완료 (member=${cleanMemberNo}, queued=${queued})`,
+            cleanMemberNo
+          );
+        }
+        return {
+          success: ok,
+          face_registered: registered,
+          queued_for_sync: queued,
+          status: res.status,
+          code: typeof data?.code === 'string' ? data.code : ok ? 'ENROLLED' : 'FACE_ENROLL_FAILED',
+          message:
+            typeof data?.message === 'string' && data.message
+              ? data.message
+              : ok
+                ? '안면 등록이 완료되었습니다.'
+                : '안면 등록에 실패했습니다. 다시 촬영해 주세요.',
+        };
+      }
+
+      const rawDetail = data?.detail;
+      const detailObj =
+        rawDetail && typeof rawDetail === 'object' ? (rawDetail as Record<string, unknown>) : null;
+      const errCode =
+        (typeof detailObj?.code === 'string' && detailObj.code) ||
+        (typeof data?.code === 'string' && data.code) ||
+        (res.status === 409 ? 'FACE_ALREADY_REGISTERED' : res.status === 403 ? 'FORBIDDEN' : 'FACE_ENROLL_ERROR');
+      const errMsg =
+        (typeof detailObj?.message === 'string' && detailObj.message) ||
+        (typeof rawDetail === 'string' && rawDetail) ||
+        (typeof data?.message === 'string' && data.message) ||
+        '안면 등록을 처리할 수 없습니다. 프런트 데스크에 문의해 주세요.';
+      await this.writeKioskLog(
+        'KIOSK_SELF_FACE_ENROLL_FAIL',
+        `키오스크 셀프 안면등록 거절/실패 (member=${cleanMemberNo}, status=${res.status}, code=${errCode})`,
+        cleanMemberNo
+      );
+      return {
+        success: false,
+        face_registered: errCode === 'FACE_ALREADY_REGISTERED',
+        queued_for_sync: errCode === 'FACE_ENROLL_PENDING',
+        status: res.status,
+        code: errCode,
+        message: errMsg,
+      };
+    } catch (err) {
+      console.warn('[Kiosk Self Face Enroll] 통신 오류:', err);
+      return {
+        success: false,
+        face_registered: false,
+        queued_for_sync: false,
+        status: 503,
+        code: 'NETWORK_ERROR',
+        message: '서버 또는 안면인식 단말기와 통신할 수 없습니다. 잠시 후 다시 시도하거나 프런트 데스크에 문의해 주세요.',
+      };
+    }
   }
 
   // 14. 안면 정보 등록 API

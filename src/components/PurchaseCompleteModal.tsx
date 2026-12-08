@@ -6,6 +6,7 @@ import { printKioskLockerSlip } from '../utils/kioskSlipPrinter';
 import { maskDisplayName, maskHp } from '../utils/masking';
 import { useKioskSettings, normalizeReceiptPrintMode } from '../stores/kioskSettings';
 import { api, type KioskStoreInfo } from '../services/api';
+import { allocateKioskCartDiscounts } from '../utils/kioskPurchaseEligibility';
 
 export interface CompletedPurchaseInfo {
   memberNo?: string;
@@ -13,6 +14,9 @@ export interface CompletedPurchaseInfo {
   memberHp?: string;
   itemId?: string | number | null;
   productName: string;
+  quantity?: number;
+  unitPrice?: number;
+  cartItems?: Array<{ name: string; quantity: number; unitPrice: number; vatYn?: string }>;
   amount: number;
   originalAmount?: number;
   discountAmount?: number;
@@ -65,6 +69,16 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
   const autoPrintReceipt = settings.autoPrintReceipt ?? true;
   const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
   const isLockerPurchase = purchaseInfo?.purchaseType === 'LOCKER';
+  const isRetailProductPurchase =
+    purchaseInfo?.purchaseType === 'PRODUCT' ||
+    ['RETAIL', 'GOODS', 'FNB', 'F&B', 'ITEM', 'GENERAL'].includes(
+      String(purchaseInfo?.logicType || '').trim().toUpperCase()
+    );
+  const isGuestBuyer =
+    !purchaseInfo?.memberNo ||
+    String(purchaseInfo.memberNo).trim().toUpperCase() === 'GUEST' ||
+    purchaseInfo.memberName === '비회원 고객';
+  const resolvedDisplayQty = Math.max(1, Math.floor(Number(purchaseInfo?.quantity || 1) || 1));
   const hasInitialAutoPrintJob = autoPrintReceipt && (isLockerPurchase || receiptPrintMode === 'AUTO');
   const [countdown, setCountdown] = useState(10);
   const [isPrinting, setIsPrinting] = useState(hasInitialAutoPrintJob);
@@ -130,12 +144,16 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
     setPrintStatus(lang === 'KO' ? '출력 중...' : 'Printing...');
     try {
       const safeApprNo = purchaseInfo?.apprNo || `NONVAN-${Date.now().toString().slice(-6)}`;
+      const resolvedQty = Math.max(1, Math.floor(Number(purchaseInfo?.quantity || 1) || 1));
       const totalAmt = purchaseInfo?.amount || 0;
       const resolvedDiscount =
         (propDiscountAmount ?? purchaseInfo?.discountAmount ?? 0) +
         (propUsedPoints ?? purchaseInfo?.usedPoints ?? 0);
-      const resolvedUnitPrice =
+      const resolvedOriginalTotal =
         propOriginalAmount ?? purchaseInfo?.originalAmount ?? (totalAmt + resolvedDiscount);
+      const resolvedUnitPrice =
+        purchaseInfo?.unitPrice ??
+        (resolvedQty > 1 ? Math.round(resolvedOriginalTotal / resolvedQty) : resolvedOriginalTotal);
       const isTaxFree = String(propVatYn || purchaseInfo?.vatYn || 'Y').toUpperCase() === 'N';
       const vat = isTaxFree ? 0 : Math.round(totalAmt / 11);
       const supply = isTaxFree ? 0 : totalAmt - vat;
@@ -163,30 +181,54 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
       let receiptOk = !targetReceipt || receiptDoneRef.current;
       let errDetail = '';
       if (shouldPrintReceipt) {
+        const hasCartLines = Array.isArray(purchaseInfo?.cartItems) && purchaseInfo.cartItems.length >= 2;
+        const receiptItems = hasCartLines
+          ? (() => {
+              const lines = purchaseInfo.cartItems!;
+              const grossList = lines.map((line) => {
+                const qtyVal = Math.max(1, Math.floor(Number(line.quantity) || 1));
+                return line.unitPrice * qtyVal;
+              });
+              const allocatedDiscs = allocateKioskCartDiscounts(grossList, resolvedDiscount);
+              return lines.map((line, idx) => {
+                const qtyVal = Math.max(1, Math.floor(Number(line.quantity) || 1));
+                const gross = grossList[idx];
+                const lineDisc = allocatedDiscs[idx] ?? 0;
+                return {
+                  name: line.name,
+                  qty: qtyVal,
+                  unit_price: line.unitPrice,
+                  amount: Math.max(0, gross - lineDisc),
+                  discount_amt: lineDisc,
+                  is_tax_free: String(line.vatYn || 'Y').toUpperCase() === 'N',
+                };
+              });
+            })()
+          : [
+              {
+                name: purchaseInfo?.productName || '이용권',
+                qty: resolvedQty,
+                unit_price: resolvedUnitPrice,
+                amount: totalAmt,
+                discount_amt: resolvedDiscount,
+                is_tax_free: isTaxFree,
+              },
+            ];
         const res = await kioskHardwareBridge.printReceipt({
           sale_id: `SALE-${safeApprNo}`,
           receipt_no: `RC-${safeApprNo.slice(-6)}`,
           trade_dt: tradeDtStr,
           client_type: 'KIOSK',
-          member_name: purchaseInfo?.memberName || '비회원',
-          member_no: purchaseInfo?.memberNo,
+          member_name: isGuestBuyer ? '비회원 고객' : (purchaseInfo?.memberName || '비회원'),
+          member_no: isGuestBuyer ? undefined : purchaseInfo?.memberNo,
           pay_method: totalAmt > 0 ? 'CARD' : 'POINT',
           store_info: resolvedStoreInfo,
-          items: [
-            {
-              name: purchaseInfo?.productName || '이용권',
-              qty: 1,
-              unit_price: resolvedUnitPrice,
-              amount: totalAmt,
-              discount_amt: resolvedDiscount,
-              is_tax_free: isTaxFree,
-            },
-          ],
+          items: receiptItems,
           tax_summary: {
             supply_amt: supply,
             tax_amt: vat,
             tax_free_amt: taxFreeAmt,
-            total_amt: resolvedUnitPrice,
+            total_amt: resolvedOriginalTotal,
             discount_amt: resolvedDiscount,
             pay_amt: totalAmt,
           },
@@ -197,7 +239,9 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
             installment_months: purchaseInfo?.installmentMonths ?? 0,
             terminal_id: purchaseInfo?.terminalId || settings.terminalId || api.getTerminalId(),
           } : undefined,
-          footer_message: `유효기간: ${periodDisplayStr}\n키오스크 결제가 완료되었습니다.`,
+          footer_message: isRetailProductPurchase
+            ? '영수증을 지참해 카운터에서 상품을 수령해 주세요.\n키오스크 결제가 완료되었습니다.'
+            : `유효기간: ${periodDisplayStr}\n키오스크 결제가 완료되었습니다.`,
         });
         receiptOk = Boolean(res?.success);
         receiptDoneRef.current = receiptOk;
@@ -421,32 +465,75 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
               <ShoppingBag size={20} style={{ color: '#047857' }} />
               <span style={{ fontSize: '16px', color: '#64748b', fontWeight: 600 }}>구매 상품</span>
             </div>
-            <span style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>
+            <span style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a', textAlign: 'right' }}>
               {purchaseInfo.productName}
+              {resolvedDisplayQty > 1 && !(purchaseInfo.cartItems && purchaseInfo.cartItems.length >= 2) && (
+                <span style={{ color: '#059669', marginLeft: '6px' }}>
+                  × {resolvedDisplayQty}개
+                </span>
+              )}
+              {purchaseInfo.cartItems && purchaseInfo.cartItems.length >= 2 && (
+                <span style={{ color: '#059669', marginLeft: '6px', fontSize: '16px' }}>
+                  (총 {resolvedDisplayQty}개)
+                </span>
+              )}
             </span>
           </div>
+
+          {purchaseInfo.cartItems && purchaseInfo.cartItems.length >= 2 && (
+            <div
+              data-testid="purchase-complete-cart-lines"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                padding: '10px 12px',
+                borderRadius: '14px',
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                fontSize: '14px',
+                maxHeight: '220px',
+                overflowY: 'auto',
+              }}
+            >
+              {purchaseInfo.cartItems.map((line, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ color: '#334155', fontWeight: 700 }}>
+                    {line.name} <strong style={{ color: '#059669' }}>× {line.quantity}</strong>
+                  </span>
+                  <span style={{ color: '#0f172a', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                    {(line.unitPrice * line.quantity).toLocaleString()}원
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* 구매 상세 항목 목록 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '15px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b' }}>
                 <User size={16} />
-                <span>구매 회원</span>
+                <span>{isGuestBuyer ? '구매 고객' : '구매 회원'}</span>
               </div>
               <span style={{ fontWeight: 800, color: '#1e293b' }}>
-                {maskDisplayName(purchaseInfo.memberName)} 님 {purchaseInfo.memberHp ? `(${maskHp(purchaseInfo.memberHp)})` : ''}
+                {isGuestBuyer
+                  ? '비회원 고객'
+                  : `${maskDisplayName(purchaseInfo.memberName)} 님 ${purchaseInfo.memberHp ? `(${maskHp(purchaseInfo.memberHp)})` : ''}`.trim()}
               </span>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b' }}>
-                <Calendar size={16} />
-                <span>유효 기간</span>
+            {!isRetailProductPurchase && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b' }}>
+                  <Calendar size={16} />
+                  <span>유효 기간</span>
+                </div>
+                <span style={{ fontWeight: 800, color: '#047857' }}>
+                  {periodDisplayStr}
+                </span>
               </div>
-              <span style={{ fontWeight: 800, color: '#047857' }}>
-                {periodDisplayStr}
-              </span>
-            </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b' }}>
@@ -460,8 +547,12 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ color: '#64748b' }}>결제 일시</span>
-              <span style={{ fontWeight: 600, color: '#64748b', fontSize: '14px' }}>
-                {purchaseInfo.tradeDate}
+              <span style={{ fontWeight: 600, color: '#64748b', fontSize: '14px', fontVariantNumeric: 'tabular-nums' }}>
+                {(() => {
+                  const raw = String(purchaseInfo.tradeDate || '').trim();
+                  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}:\d{2})/);
+                  return isoMatch ? `${isoMatch[1]}.${isoMatch[2]}.${isoMatch[3]} ${isoMatch[4]}` : raw;
+                })()}
               </span>
             </div>
 
@@ -514,125 +605,138 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
           </button>
         )}
 
-        {/* 버튼 영역: 선택 출력(ASK)/자동 출력(AUTO) 영수증 버튼 + 확인 버튼 (OFF+라카 실패 시 라카 확인증 재출력, 그 외 OFF·프린터 비활성 시 확인 풀폭) */}
-        <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
-          {autoPrintReceipt && receiptPrintMode !== 'OFF' && (
-            <button
-              type="button"
-              data-testid="purchase-print-receipt-btn"
-              onClick={() =>
-                void handlePrint({
-                  includeReceipt: true,
-                  includeLockerSlip: isLockerPurchase && !lockerSlipDoneRef.current,
-                })
-              }
-              disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
-              style={{
-                flex: '1',
-                height: '64px',
-                borderRadius: '999px',
-                background: receiptPrintMode === 'ASK' && receiptPrinted ? '#ecfdf5' : '#f5f5f7',
-                color: receiptPrintMode === 'ASK' && receiptPrinted ? '#047857' : '#1d1d1f',
-                border:
-                  receiptPrintMode === 'ASK' && receiptPrinted
-                    ? '1.5px solid #6ee7b7'
-                    : '1.5px solid #cbd5e1',
-                fontSize: '18px',
-                fontWeight: 800,
-                cursor: isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted) ? 'default' : 'pointer',
-                opacity: isPrinting ? 0.55 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {receiptPrintMode === 'ASK' && receiptPrinted ? (
-                <Check size={20} strokeWidth={2.8} style={{ color: '#059669' }} />
-              ) : (
-                <Printer size={20} style={{ color: '#1d1d1f' }} />
+        {/* 버튼 영역: 선택 출력(ASK) 미출력 시 [영수증 출력]을 에메랄드 두근두근 메인 버튼(1.45:1)으로 강조 */}
+        {(() => {
+          const isAskReceiptPending =
+            autoPrintReceipt && receiptPrintMode === 'ASK' && !receiptPrinted;
+          return (
+            <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
+              {autoPrintReceipt && receiptPrintMode !== 'OFF' && (
+                <button
+                  type="button"
+                  data-testid="purchase-print-receipt-btn"
+                  className={isAskReceiptPending && !isPrinting ? 'kiosk-receipt-ask-pulse-btn' : undefined}
+                  onClick={() =>
+                    void handlePrint({
+                      includeReceipt: true,
+                      includeLockerSlip: isLockerPurchase && !lockerSlipDoneRef.current,
+                    })
+                  }
+                  disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
+                  style={{
+                    flex: isAskReceiptPending ? '1.45' : '1',
+                    height: '76px',
+                    borderRadius: '999px',
+                    background: receiptPrintMode === 'ASK' && receiptPrinted ? '#ecfdf5' : '#f5f5f7',
+                    color: receiptPrintMode === 'ASK' && receiptPrinted ? '#047857' : '#1d1d1f',
+                    border:
+                      receiptPrintMode === 'ASK' && receiptPrinted
+                        ? '1.5px solid #6ee7b7'
+                        : '1.5px solid #cbd5e1',
+                    fontSize: isAskReceiptPending ? '22px' : '18px',
+                    fontWeight: 900,
+                    letterSpacing: '-0.4px',
+                    cursor: isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted) ? 'default' : 'pointer',
+                    opacity: isPrinting ? 0.55 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '10px',
+                    transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {receiptPrintMode === 'ASK' && receiptPrinted ? (
+                    <Check size={22} strokeWidth={2.8} style={{ color: '#059669' }} />
+                  ) : (
+                    <Printer
+                      size={isAskReceiptPending ? 24 : 20}
+                      strokeWidth={isAskReceiptPending ? 2.6 : 2.2}
+                      style={{ color: isAskReceiptPending ? '#ffffff' : '#1d1d1f' }}
+                    />
+                  )}
+                  <span>
+                    {receiptPrintMode === 'ASK'
+                      ? receiptPrinted
+                        ? (lang === 'KO' ? '영수증 출력 완료' : 'Printed')
+                        : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')
+                      : (lang === 'KO' ? '영수증 재출력' : 'Reprint')}
+                  </span>
+                </button>
               )}
-              <span>
-                {receiptPrintMode === 'ASK'
-                  ? receiptPrinted
-                    ? (lang === 'KO' ? '영수증 출력 완료' : 'Printed')
-                    : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')
-                  : (lang === 'KO' ? '영수증 재출력' : 'Reprint')}
-              </span>
-            </button>
-          )}
-          {autoPrintReceipt &&
-            isLockerPurchase &&
-            isPrinterOffline &&
-            (receiptPrintMode === 'OFF' ||
-              (receiptPrintMode === 'ASK' && !lockerSlipDoneRef.current)) && (
-            <button
-              type="button"
-              data-testid="purchase-retry-locker-slip-btn"
-              onClick={() =>
-                void handlePrint({
-                  includeReceipt: false,
-                  includeLockerSlip: true,
-                })
-              }
-              disabled={isPrinting}
-              style={{
-                flex: '1',
-                height: '64px',
-                borderRadius: '999px',
-                background: '#f5f5f7',
-                color: '#1d1d1f',
-                border: '1.5px solid #cbd5e1',
-                fontSize: '18px',
-                fontWeight: 800,
-                cursor: isPrinting ? 'default' : 'pointer',
-                opacity: isPrinting ? 0.55 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Printer size={20} style={{ color: '#1d1d1f' }} />
-              <span>{lang === 'KO' ? '라카 확인증 재출력' : 'Reprint Locker Slip'}</span>
-            </button>
-          )}
+              {autoPrintReceipt &&
+                isLockerPurchase &&
+                isPrinterOffline &&
+                (receiptPrintMode === 'OFF' ||
+                  (receiptPrintMode === 'ASK' && !lockerSlipDoneRef.current)) && (
+                <button
+                  type="button"
+                  data-testid="purchase-retry-locker-slip-btn"
+                  onClick={() =>
+                    void handlePrint({
+                      includeReceipt: false,
+                      includeLockerSlip: true,
+                    })
+                  }
+                  disabled={isPrinting}
+                  style={{
+                    flex: '1',
+                    height: '76px',
+                    borderRadius: '999px',
+                    background: '#f5f5f7',
+                    color: '#1d1d1f',
+                    border: '1.5px solid #cbd5e1',
+                    fontSize: '18px',
+                    fontWeight: 800,
+                    cursor: isPrinting ? 'default' : 'pointer',
+                    opacity: isPrinting ? 0.55 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Printer size={20} style={{ color: '#1d1d1f' }} />
+                  <span>{lang === 'KO' ? '라카 확인증 재출력' : 'Reprint Locker Slip'}</span>
+                </button>
+              )}
 
-          <button
-            onClick={triggerCloseOnce}
-            style={{
-              flex: '2',
-              height: '64px',
-              borderRadius: '999px',
-              background: '#1d1d1f',
-              color: '#ffffff',
-              border: 'none',
-              fontSize: '20px',
-              fontWeight: 800,
-              letterSpacing: '-0.5px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px',
-              boxShadow: '0 10px 25px rgba(0, 0, 0, 0.18)',
-              transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)'
-            }}
-            onMouseDown={(e) => {
-              e.currentTarget.style.transform = 'scale(0.97)';
-            }}
-            onMouseUp={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-            }}
-          >
-            <span>{lang === 'KO' ? `확인 (${countdown}s)` : `Confirm (${countdown}s)`}</span>
-            <ArrowRight size={22} style={{ color: '#ffffff' }} />
-          </button>
-        </div>
+              <button
+                onClick={triggerCloseOnce}
+                style={{
+                  flex: isAskReceiptPending ? '1' : '2',
+                  height: '76px',
+                  borderRadius: '999px',
+                  background: isAskReceiptPending ? '#f1f5f9' : '#1d1d1f',
+                  color: isAskReceiptPending ? '#1e293b' : '#ffffff',
+                  border: isAskReceiptPending ? '1.5px solid #cbd5e1' : 'none',
+                  fontSize: '20px',
+                  fontWeight: 800,
+                  letterSpacing: '-0.5px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  boxShadow: isAskReceiptPending ? 'none' : '0 10px 25px rgba(0, 0, 0, 0.18)',
+                  transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                  whiteSpace: 'nowrap',
+                }}
+                onMouseDown={(e) => {
+                  e.currentTarget.style.transform = 'scale(0.97)';
+                }}
+                onMouseUp={(e) => {
+                  e.currentTarget.style.transform = 'scale(1)';
+                }}
+              >
+                <span>{lang === 'KO' ? `확인 (${countdown}s)` : `Confirm (${countdown}s)`}</span>
+                <ArrowRight size={22} style={{ color: isAskReceiptPending ? '#1e293b' : '#ffffff' }} />
+              </button>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

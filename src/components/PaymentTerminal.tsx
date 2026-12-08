@@ -69,6 +69,9 @@ interface PaymentTerminalProps {
   productName: string;
   productSpecSummary?: string;
   amount: number;
+  quantity?: number;
+  unitPrice?: number;
+  cartItems?: Array<{ prodCd: string; name: string; quantity: number; unitPrice: number }>;
   discountableAmount?: number;
   productCategory?: string;
   assignedBayNo?: number | null;
@@ -115,6 +118,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   productName,
   productSpecSummary,
   amount,
+  quantity = 1,
+  unitPrice,
+  cartItems,
   discountableAmount,
   productCategory,
   assignedBayNo,
@@ -275,8 +281,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 ? ['COUNT', 'COUPON', 'TICKET', 'PASS', 'BAY', 'ALL']
                 : normProdCat === 'LESSON'
                   ? ['LESSON', 'ALL']
-                  : (normProdCat === 'GOODS' || normProdCat === 'FNB' || normProdCat === 'RETAIL')
-                    ? ['GOODS', 'FNB', 'RETAIL', 'ALL']
+                  : ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL'].includes(normProdCat)
+                    ? ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL', 'ALL']
                     : ['PERIOD', 'COUNT', 'PASS', 'BAY', 'LESSON', 'GOODS', 'ALL']);
       
       const isMatched = coupon.target_categories.some((cat: string) => allowedCategories.includes(String(cat).toUpperCase()));
@@ -355,19 +361,26 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     setCouponError('');
     setIsVerifyingCoupon(true);
     try {
+      const effectiveMemberNo = String(memberNo || '').trim();
+      const isAuthenticatedMember = Boolean(effectiveMemberNo) && effectiveMemberNo.toUpperCase() !== 'GUEST';
       let coupon: KioskCouponItem | undefined;
       try {
-        coupon = await api.verifyCoupon(targetCode);
+        coupon = await api.verifyCoupon(targetCode, isAuthenticatedMember ? effectiveMemberNo : 'GUEST');
       } catch (verifyErr: unknown) {
         const verifyMsg = verifyErr instanceof Error ? verifyErr.message : '유효하지 않은 쿠폰입니다.';
+        // Why(H3): 서버 verify_coupon이 소유자 불일치(비회원/타인 회원귀속 쿠폰)로 명시 차단한 경우,
+        // 시리얼 쿠폰 등록(registerSerialCoupon) 폴백으로 덮어쓰지 않고 원 에러를 그대로 표출한다.
+        if (verifyMsg.includes('본인에게 발급된 쿠폰')) {
+          throw verifyErr;
+        }
         // 🎯 일반 쿠폰 조회가 실패한 경우, 시리얼 쿠폰 자동 등록 시도
-        if (memberNo) {
+        if (isAuthenticatedMember) {
           try {
-            const serialRes = await api.registerSerialCoupon(targetCode, memberNo);
+            const serialRes = await api.registerSerialCoupon(targetCode, effectiveMemberNo);
             if (serialRes.success || serialRes.coupon_no) {
               coupon = serialRes;
               if (typeof api.getMemberCoupons === 'function') {
-                api.getMemberCoupons(memberNo).then((list) => {
+                api.getMemberCoupons(effectiveMemberNo).then((list) => {
                   if (Array.isArray(list)) setMemberCoupons(list);
                 }).catch((refreshErr: unknown) => {
                   recordKioskBlackBox(
@@ -394,6 +407,20 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         throw new Error('유효하지 않은 쿠폰입니다.');
       }
 
+      // Why(H3 Defense-in-Depth): 서버 verify_coupon(member_no) 사전 검증에 더해,
+      // 목/로컬 응답에 member_no가 포함된 경우에도 소유자 불일치를 VAN 승인 전에 이중 차단한다.
+      const couponOwnerNo = String(
+        (coupon as { member_no?: string | null }).member_no || ''
+      ).trim();
+      if (couponOwnerNo) {
+        if (!isAuthenticatedMember) {
+          throw new Error('본인에게 발급된 쿠폰은 회원 인증 후에만 사용할 수 있습니다.');
+        }
+        if (couponOwnerNo !== effectiveMemberNo) {
+          throw new Error('본인에게 발급된 쿠폰만 사용할 수 있습니다.');
+        }
+      }
+
       if (coupon.min_order_amt && amount < coupon.min_order_amt) {
         throw new Error(`최소 주문 금액(${coupon.min_order_amt.toLocaleString()}원) 이상일 때만 사용 가능합니다.`);
       }
@@ -410,8 +437,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   ? ['COUNT', 'COUPON', 'TICKET', 'PASS', 'BAY', 'ALL']
                   : normProdCat === 'LESSON'
                     ? ['LESSON', 'ALL']
-                    : (normProdCat === 'GOODS' || normProdCat === 'FNB' || normProdCat === 'RETAIL')
-                      ? ['GOODS', 'FNB', 'RETAIL', 'ALL']
+                    : ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL'].includes(normProdCat)
+                      ? ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL', 'ALL']
                       : ['PERIOD', 'COUNT', 'PASS', 'BAY', 'LESSON', 'GOODS', 'ALL']);
         
         const isMatched = coupon.target_categories.some((cat: string) => allowedCategories.includes(String(cat).toUpperCase()));
@@ -1068,61 +1095,105 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             </div>
           ) : (
             <div
+              data-testid="payment-order-summary-card"
               style={{
-                background: '#f5f5f7',
+                background: 'linear-gradient(135deg, #ecfdf5 0%, #ffffff 55%, #f0fdf4 100%)',
                 borderRadius: '24px',
-                border: '1px solid #e5e5ea',
-                padding: '24px 30px',
+                border: '2px solid #6ee7b7',
+                boxShadow: '0 10px 26px rgba(5, 150, 105, 0.10), inset 0 1px 0 #ffffff',
+                padding: '22px 28px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '18px',
+                gap: '20px',
                 boxSizing: 'border-box',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
-                <span
-                  style={{
-                    background: '#1d1d1f',
-                    color: '#ffffff',
-                    fontSize: '18px',
-                    fontWeight: 900,
-                    padding: '11px 18px',
-                    borderRadius: '14px',
-                    letterSpacing: '-0.3px',
-                    flexShrink: 0,
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {(assignedLockerNo !== undefined && assignedLockerNo !== null)
-                    ? `${assignedLockerNo}호 라카`
-                    : '이용권'}
-                </span>
-                <div>
-                  <div style={{ fontSize: '30px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.6px' }}>
-                    {productName}
-                  </div>
-                  <div
-                    data-testid="payment-product-spec-summary"
-                    style={{
-                      fontSize: '16px',
-                      color: productSpecSummary ? '#334155' : '#86868b',
-                      fontWeight: productSpecSummary ? 700 : 600,
-                      marginTop: '4px',
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    {productSpecSummary || '정규 이용권'}
-                  </div>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '18px', minWidth: 0 }}>
+                {(() => {
+                  const isMultiCart = Array.isArray(cartItems) && cartItems.length >= 2;
+                  const safeQty = isMultiCart
+                    ? cartItems.reduce((sum, line) => sum + Math.max(1, line.quantity), 0)
+                    : Math.max(1, Math.floor(Number(quantity) || 1));
+                  const normProdCat = String(productCategory || '').trim().toUpperCase();
+                  const isRetailItem = isMultiCart || ['RETAIL', 'GOODS', 'FNB', 'F&B', 'PRODUCT', 'ITEM', 'GENERAL'].includes(normProdCat);
+                  const resolvedUnitPrice =
+                    typeof unitPrice === 'number' && Number.isFinite(unitPrice) && unitPrice > 0
+                      ? unitPrice
+                      : Math.round(amount / safeQty);
+                  return (
+                    <>
+                      <span
+                        style={{
+                          background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                          color: '#ffffff',
+                          fontSize: '17px',
+                          fontWeight: 900,
+                          padding: '11px 18px',
+                          borderRadius: '14px',
+                          letterSpacing: '-0.3px',
+                          boxShadow: '0 6px 14px rgba(5, 150, 105, 0.24)',
+                          flexShrink: 0,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {(assignedLockerNo !== undefined && assignedLockerNo !== null)
+                          ? `${assignedLockerNo}호 라카`
+                          : isMultiCart
+                            ? `장바구니 ${safeQty}개`
+                            : isRetailItem
+                              ? (safeQty > 1 ? `상품 ×${safeQty}` : '일반 상품')
+                              : '이용권'}
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '30px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.6px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                          <span>{productName}</span>
+                          {!isMultiCart && safeQty > 1 && (
+                            <span
+                              data-testid="payment-quantity-badge"
+                              style={{ fontSize: '21px', fontWeight: 900, color: '#059669', fontVariantNumeric: 'tabular-nums' }}
+                            >
+                              × {safeQty}개
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          data-testid="payment-product-spec-summary"
+                          style={{
+                            fontSize: '16px',
+                            color: '#334155',
+                            fontWeight: 700,
+                            marginTop: '4px',
+                            lineHeight: 1.4,
+                          }}
+                        >
+                          {isMultiCart
+                            ? (productSpecSummary || cartItems.map((i) => `${i.name} ×${i.quantity}`).join(' · '))
+                            : isRetailItem
+                              ? (safeQty > 1
+                                  ? `단가 ${resolvedUnitPrice.toLocaleString()}원 × ${safeQty}개 · 결제 후 카운터 수령`
+                                  : '매장 현장 구매 상품 · 결제 후 카운터 수령')
+                              : (productSpecSummary || '정규 이용권')}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
 
-              <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#86868b' }}>
-                  기준 금액
+              <div
+                style={{
+                  textAlign: 'right',
+                  flexShrink: 0,
+                  paddingLeft: '24px',
+                  borderLeft: '1.5px solid #a7f3d0',
+                }}
+              >
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#047857' }}>
+                  주문 금액
                 </div>
-                <div style={{ fontSize: '36px', fontWeight: 900, color: '#1d1d1f', marginTop: '2px', letterSpacing: '-0.8px' }}>
-                  {amount.toLocaleString()} <span style={{ fontSize: '22px', fontWeight: 700 }}>원</span>
+                <div style={{ fontSize: '38px', fontWeight: 950, color: '#065f46', marginTop: '2px', letterSpacing: '-0.9px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.08 }}>
+                  {amount.toLocaleString()} <span style={{ fontSize: '22px', fontWeight: 800, color: '#047857' }}>원</span>
                 </div>
               </div>
             </div>

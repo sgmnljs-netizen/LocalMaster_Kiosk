@@ -367,8 +367,9 @@ describe('Kiosk Product Options & Restrictions Smart Display (Exception-Only)', 
         onCancel: () => {},
       })
     );
-    expect(retailHtml).toContain('STORE ITEM');
-    expect(retailHtml).toContain('매장 현장 구매 상품');
+    expect(retailHtml).toContain('data-card-variant="retail-store"');
+    expect(retailHtml).toContain('프로샵 용품');
+    expect(retailHtml).toContain('판매가');
     expect(retailHtml).not.toContain('1회 60분 배정');
   });
 

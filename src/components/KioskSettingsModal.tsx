@@ -8,6 +8,8 @@ import {
   KioskIntroScreenMode,
   KioskReceiptPrintMode,
   normalizeReceiptPrintMode,
+  KioskFaceSelfEnrollPlacement,
+  normalizeFaceSelfEnrollPlacement,
   KioskAuthMethodsConfig,
   KioskMenuVisibilityMap,
   DEFAULT_AUTH_METHODS,
@@ -37,6 +39,7 @@ interface KioskSettingsModalProps {
   kioskMenuConfigs?: KioskMenuConfig[];
   checkinPolicy?: string;
   faceTerminalEnabled?: boolean;
+  hasKioskFaceTerminal?: boolean;
 }
 
 interface TerminalDeviceItem {
@@ -77,6 +80,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   kioskMenuConfigs = [],
   checkinPolicy = 'CHECKIN_REQUIRED',
   faceTerminalEnabled = true,
+  hasKioskFaceTerminal = false,
 }) => {
   const { settings, updateSettings } = useKioskSettings();
 
@@ -113,6 +117,13 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const [formQrCouponOnlyMode, setFormQrCouponOnlyMode] = useState<boolean>(
     settings.qrCouponOnlyMode !== false
   );
+  const [formFaceSelfEnrollEnabled, setFormFaceSelfEnrollEnabled] = useState<boolean>(
+    settings.faceSelfEnrollEnabled === true
+  );
+  const [formFaceSelfEnrollPlacement, setFormFaceSelfEnrollPlacement] =
+    useState<KioskFaceSelfEnrollPlacement>(
+      normalizeFaceSelfEnrollPlacement(settings.faceSelfEnrollPlacement, 'MAIN_GRID')
+    );
   const [formIntroScreenMode, setFormIntroScreenMode] = useState<KioskIntroScreenMode>(
     settings.introScreenMode === 'SKIP' ? 'SKIP' : 'BANNER'
   );
@@ -212,6 +223,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setFormMinGapMinutes(settings.minGapMinutes ?? 60);
       setFormTopDashboardMode(settings.topDashboardMode || 'AUTO');
       setFormQrCouponOnlyMode(settings.qrCouponOnlyMode !== false);
+      setFormFaceSelfEnrollEnabled(settings.faceSelfEnrollEnabled === true);
+      setFormFaceSelfEnrollPlacement(
+        normalizeFaceSelfEnrollPlacement(settings.faceSelfEnrollPlacement, 'MAIN_GRID')
+      );
       setFormIntroScreenMode(settings.introScreenMode === 'SKIP' ? 'SKIP' : 'BANNER');
       setFormFaceApproachAutoWake(settings.faceApproachAutoWake !== false);
       setFormSkipDecisionModal(settings.skipDecisionModal !== false);
@@ -425,6 +440,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       minGapMinutes: formMinGapMinutes,
       topDashboardMode: formTopDashboardMode,
       qrCouponOnlyMode: formQrCouponOnlyMode,
+      faceSelfEnrollEnabled: formFaceSelfEnrollEnabled,
+      faceSelfEnrollPlacement: formFaceSelfEnrollPlacement,
       introScreenMode: formIntroScreenMode,
       faceApproachAutoWake: formFaceApproachAutoWake,
       skipDecisionModal: formSkipDecisionModal,
@@ -1116,6 +1133,136 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   >
                     {formQrCouponOnlyMode ? '쿠폰 전용 ON' : '정기권 허용됨'}
                   </button>
+                </div>
+
+                {/* 키오스크 메인 미등록 회원 1회 한정 셀프 안면등록 허용 스위치 (기본값 OFF) + 노출 위치 */}
+                <div
+                  style={{
+                    marginTop: '10px',
+                    padding: '12px 14px',
+                    borderRadius: '12px',
+                    background: formFaceSelfEnrollEnabled ? '#ecfdf5' : '#f8fafc',
+                    border: formFaceSelfEnrollEnabled ? '1.5px solid #10b981' : '1.5px solid #cbd5e1',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    opacity: !faceTerminalEnabled || !hasKioskFaceTerminal || formAuthMethods.FACE === false ? 0.72 : 1,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                    }}
+                  >
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>🙂 안면 미등록 회원 셀프 안면등록 허용 (최초 1회)</span>
+                        <span
+                          style={{
+                            fontSize: '10.5px',
+                            padding: '2px 7px',
+                            borderRadius: '999px',
+                            fontWeight: 800,
+                            background: formFaceSelfEnrollEnabled ? '#059669' : '#64748b',
+                            color: '#ffffff',
+                          }}
+                        >
+                          {formFaceSelfEnrollEnabled ? '사용 중 (ON)' : '미사용 (기본 OFF)'}
+                        </span>
+                      </div>
+                      <p style={{ fontSize: '11px', color: '#475569', margin: '3px 0 0 0', fontWeight: 500, lineHeight: 1.4 }}>
+                        {formAuthMethods.FACE === false
+                          ? '상단 [AI 안면 인식 (카메라)] 수단이 OFF 상태이므로 메인 화면에 버튼이 노출되지 않습니다.'
+                          : !faceTerminalEnabled || !hasKioskFaceTerminal
+                            ? '매장에 키오스크 전용 활성 안면 단말기(role=KIOSK)가 연동되어 있어야 메인 화면에 버튼이 노출됩니다.'
+                            : formFaceSelfEnrollEnabled
+                              ? '메인 화면에 [안면 등록] 버튼을 표시합니다. 미등록 회원은 휴대폰 번호 조회 후 최초 1회만 등록 가능하며, 기등록 회원 변경은 서버에서 원천 차단됩니다.'
+                              : '기본값 OFF입니다. ON으로 전환하면 안면 미등록 기존 회원이 데스크 방문 없이 키오스크에서 최초 1회 셀프 등록할 수 있습니다.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="toggle-face-self-enroll"
+                      onClick={() => setFormFaceSelfEnrollEnabled((prev) => !prev)}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                        border: formFaceSelfEnrollEnabled ? '1px solid #059669' : '1px solid #cbd5e1',
+                        background: formFaceSelfEnrollEnabled ? '#059669' : '#ffffff',
+                        color: formFaceSelfEnrollEnabled ? '#ffffff' : '#334155',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {formFaceSelfEnrollEnabled ? '셀프 등록 ON' : '셀프 등록 OFF'}
+                    </button>
+                  </div>
+
+                  {/* 노출 위치 선택: 오픈 초기 집중형(상단 메인 · 회원권 구매 좌측, 기본) vs 안정기(하단 회원가입 옆) */}
+                  <div
+                    style={{
+                      paddingTop: '10px',
+                      borderTop: formFaceSelfEnrollEnabled ? '1px dashed rgba(5, 150, 105, 0.28)' : '1px dashed #cbd5e1',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                      opacity: formFaceSelfEnrollEnabled ? 1 : 0.65,
+                    }}
+                  >
+                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155' }}>
+                      메인 화면 [안면 등록] 버튼 노출 위치
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      {([
+                        {
+                          mode: 'MAIN_GRID' as KioskFaceSelfEnrollPlacement,
+                          title: '상단 메인 (회원권 구매 좌측 · 기본)',
+                          desc: '오픈·도입 초기 집중 등록용 대형 카드 배치',
+                          testId: 'placement-face-self-enroll-main',
+                        },
+                        {
+                          mode: 'BOTTOM_ROW' as KioskFaceSelfEnrollPlacement,
+                          title: '하단 배너 (신규 회원가입 옆)',
+                          desc: '등록 안정기 이후 하단 보조 배너로 축소 배치',
+                          testId: 'placement-face-self-enroll-bottom',
+                        },
+                      ]).map((opt) => {
+                        const isSelected = formFaceSelfEnrollPlacement === opt.mode;
+                        return (
+                          <button
+                            key={opt.mode}
+                            type="button"
+                            data-testid={opt.testId}
+                            onClick={() => setFormFaceSelfEnrollPlacement(opt.mode)}
+                            style={{
+                              padding: '9px 11px',
+                              borderRadius: '10px',
+                              textAlign: 'left',
+                              background: isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
+                              border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
+                              boxShadow: isSelected ? '0 2px 8px rgba(5, 150, 105, 0.14)' : 'none',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '2px',
+                            }}
+                          >
+                            <span style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#047857' : '#334155' }}>
+                              {opt.title}
+                            </span>
+                            <span style={{ fontSize: '10.5px', fontWeight: 500, color: '#64748b', lineHeight: 1.35 }}>
+                              {opt.desc}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
 

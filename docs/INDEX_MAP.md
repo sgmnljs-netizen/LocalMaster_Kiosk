@@ -1,8 +1,8 @@
 # 🗺️ LocalMaster Kiosk (`LocalMaster_Kiosk`) 단일 진실 공급원(SSOT) 맵
 
-> **최종 동기화 일자**: 2026-12-07
+> **최종 동기화 일자**: 2026-12-08
 > **포트 규약**: `Port 5179` (Vite React + TypeScript + Electron/Windows Hardware Bridge)
-> **역할**: 무인 타석 배정, 예약 체크인, 30초 회원가입, 상품 구매, 라카 연장, 타석 이동, 다중 사업자 VAN 결제, 공식 주차할인 웹 팝업 및 서멀 인쇄 키오스크 (Vitest 115개 파일 694 passed / 8대 골든 패스 E2E 100% 통과)
+> **역할**: 무인 타석 배정, 예약 체크인, 30초 회원가입, 미등록 회원 1회 한정 셀프 안면등록, 상품 구매, 라카 연장, 타석 이동, 다중 사업자 VAN 결제, 공식 주차할인 웹 팝업 및 서멀 인쇄 키오스크 (Vitest 116개 스위트 · 8대 골든 패스 E2E)
 
 ---
 
@@ -31,15 +31,16 @@
 - **`components/TopTeeboxDashboard.tsx` & `MiniTeeboxMonitor.tsx` & `KioskLiveClock.tsx` & `utils/floorUtils.ts` & `utils/timeMaster.ts`**: 물리 층 내림차순 타석 현황판, KST 시계 및 운영시간·마감 잔여분(`evaluateStoreOperatingWindow`) 산출
 - **`components/MemberAuth.tsx`**: 휴대폰 뒷 8자리(`010-` 고정) / 쿠폰전용 QR / 무선 스마트 체크인 / 안면인식(데모 시 `FACE` 단일 통일·1.2초 자동 스캔 및 `:18080` BLE 격리)
 - **`components/MemberRegister.tsx` & `VirtualKeyboard.tsx`**: 30초 즉석 회원가입 및 4대 모드(`HANGUL_NAME`·`COUPON_CODE`·`ASCII_TEXT`·`NUMERIC`) 가상 키보드
+- **`components/FaceSelfEnrollModal.tsx`**: 안면 미등록 기존 회원 1회 한정 셀프 안면등록(번호조회·가족`409`·기등록 선차단·PIPA 동의·단일캡처·완료 파기)
 - **`components/CheckinSelect.tsx`**: 당일 예약 조회 및 2-Track 체크인(Double-Check 대형 시간 티켓·Zero-Emoji 3D 체크인/재출력 분리)
 - **`PracticeSelect`·`TeeboxMap`·`TeeboxTileCard`·`bayStatusGuard.ts`**: 5열 타일·`+1분` 정렬·`IndoorPc` 비차단·선점거절 원문
 - **`components/AssetSelectModal.tsx`**: 보유 이용권 선택(단일 비단축 자동선선택·2단 CTA 비콘·1-Tap 일일권 전환 바·`LESSON`/기소진권 차단)
 - **`components/CompanionSetupModal.tsx` & `ChainedBookingModal.tsx`**: 동반자 다중 타석(최대 4석)·연쇄 대기 예약(알림 설정 매장 알림톡·문자 안내)
 - **`components/Par3Allocation.tsx`**: 파3 코스/티타임·코스·인원 Double-Check, 3D `[선점 및 결제]` CTA, 서브 TID·WAL/망취소/DLQ 연동
-- **`components/ProductShop.tsx`**: 일일·회원권 2열 통일 3D 카드(실시간 예상 이용시간 푸터·`restrictionChips`·일일권 사전 가드·모달 스크롤 보호)
+- **`components/ProductShop.tsx`**: 일일·회원권 2열 3D 카드 및 현물 4열 스토어·하단 장바구니 도크(TID/과세 격리·최신 재동기화)
 - **`components/LockerExtend.tsx`**: 보유 라카 기간 연장(`holdLockerExtension`·`연장 결제` 3D 필·만료예정일 계산) 및 Empty View
 - **`components/PaymentTerminal.tsx` & `services/paymentResilience.ts`**: 2-Step 결제 시트(Double-Check 타석/시간·Step 2 연속 표출·3D 결제 CTA·할부·서브 TID·WAL/DLQ)
-- **`components/AllocationCompleteModal.tsx` & `PurchaseCompleteModal.tsx` & `ReceiptPrinter.tsx`**: 영수증/타석배정표/라카확인증 3단 분리 서멀 인쇄 (`kioskSlipPrinter.ts`, FIFO 큐)
+- **`AllocationCompleteModal`·`PurchaseCompleteModal`·`ReceiptPrinter`**: 3단 서멀 인쇄 및 `ASK` 딥블루 펄스 영수증 출력
 - **`utils/kioskProductSpecSummary.ts` & `kioskPurchaseEligibility.ts` & `kioskBlackBox.ts`**: 상품 스펙·자격 판정, 블랙박스 로거
 - **`utils/masking.ts`**: 공용 화면 PII 마스킹(`maskDisplayName`/`maskHp`, 종이 배정표·API 원본 보존)
 - **`components/AdminPinModal.tsx` & `KioskSettingsModal.tsx` & `ParkingPopupModal.tsx` & `stores/kioskSettings.ts`**: 관리자/엔지니어 PIN, 5-Tap 설정, 호기별 분리, 공식 주차팝업(`parkingConfig`), `X-Device-Key` 인증 및 앱 제어

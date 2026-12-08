@@ -2,11 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import KioskMainDashboard, {
+  insertFaceSelfEnrollIntoSubMenus,
   resolveKioskDashboardLayoutMetrics,
   shouldAllowDashboardCardTap,
   sortKioskDashboardMenus,
 } from '../MainPage/KioskMainDashboard';
 import { normalizeApiUrl } from '../../stores/kioskSettings';
+import { KioskBottomBar } from '../KioskBottomBar';
 import type { Bay, KioskMenuConfig } from '../../services/api';
 
 const storageMap = new Map<string, string>();
@@ -245,5 +247,135 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(html).toContain('dashboard-signup-cta');
     expect(html).toContain('파3 배정하기');
     expect(html).toContain('타석 이동하기');
+  });
+
+  it('MD-08: 셀프 안면등록(faceSelfEnrollEnabled) 기본 OFF 미노출, ON 기본(MAIN_GRID)은 회원권 구매 좌측 2x2 배치, BOTTOM_ROW는 Row 3 2열 분할 및 Zero-Emoji를 유지한다', () => {
+    const htmlOff = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onOpenFaceSelfEnroll: () => {},
+      })
+    );
+    expect(htmlOff).not.toContain('kiosk-face-self-enroll-btn');
+    expect(htmlOff).not.toContain('kiosk-row3-split-grid');
+
+    // 순수 헬퍼 검증: 일반 매장(3->4) 및 파3 매장(4->5) 모두 [회원권/상품 구매] 직전(좌측)에 삽입
+    const standardSubs: KioskMenuConfig[] = [
+      { menu_id: 'PURCHASE_PRODUCT', menu_name: '회원권/상품 구매', description: '', zone_ids: [], is_active: true, sort_order: 3, icon_type: 'SHOP' },
+      { menu_id: 'LOCKER', menu_name: '라카 연장', description: '', zone_ids: [], is_active: true, sort_order: 4, icon_type: 'LOCKER' },
+      { menu_id: 'MOVE_BAY', menu_name: '타석 이동', description: '', zone_ids: [], is_active: true, sort_order: 5, icon_type: 'REPEAT' },
+    ];
+    expect(insertFaceSelfEnrollIntoSubMenus(standardSubs, true, 'KO').map((m) => m.menu_id)).toEqual([
+      'FACE_SELF_ENROLL',
+      'PURCHASE_PRODUCT',
+      'LOCKER',
+      'MOVE_BAY',
+    ]);
+    const par3Subs: KioskMenuConfig[] = [
+      { menu_id: 'PAR3', menu_name: '파3 코스 배정', description: '', zone_ids: [], is_active: true, sort_order: 2, icon_type: 'PAR3' },
+      ...standardSubs,
+    ];
+    expect(insertFaceSelfEnrollIntoSubMenus(par3Subs, true, 'KO').map((m) => m.menu_id)).toEqual([
+      'PAR3',
+      'FACE_SELF_ENROLL',
+      'PURCHASE_PRODUCT',
+      'LOCKER',
+      'MOVE_BAY',
+    ]);
+
+    // Case 1: 기본 위치 MAIN_GRID (회원권/상품 구매 좌측 대형 카드, Row 3 중복 없음)
+    const htmlMainGrid = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        menuOverrides: { PAR3: false },
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'MAIN_GRID',
+        onOpenFaceSelfEnroll: () => {},
+      })
+    );
+    expect(htmlMainGrid).toContain('kiosk-face-self-enroll-btn');
+    expect(htmlMainGrid).not.toContain('kiosk-row3-split-grid');
+    expect(htmlMainGrid.match(/kiosk-face-self-enroll-btn/g)?.length).toBe(1);
+    expect(htmlMainGrid.indexOf('kiosk-face-self-enroll-btn')).toBeLessThan(
+      htmlMainGrid.indexOf('회원권/상품 구매')
+    );
+    expect(htmlMainGrid).toContain('안면 등록하기');
+    expect(htmlMainGrid).toContain('최초 1회');
+    expect(htmlMainGrid).toContain('dashboard-signup-cta');
+    expect(htmlMainGrid).not.toContain('👤');
+    expect(htmlMainGrid).not.toContain('🙂');
+    expect(htmlMainGrid).not.toContain('→');
+
+    // Case 2: BOTTOM_ROW (Row 3 2열 분할, 수직 높이 0px 증가)
+    const htmlBottom = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'BOTTOM_ROW',
+        onOpenFaceSelfEnroll: () => {},
+      })
+    );
+    expect(htmlBottom).toContain('kiosk-row3-split-grid');
+    expect(htmlBottom).toContain('kiosk-face-self-enroll-btn');
+    expect(htmlBottom.match(/kiosk-face-self-enroll-btn/g)?.length).toBe(1);
+    expect(htmlBottom).toContain('안면 등록');
+    expect(htmlBottom).toContain('최초 1회');
+    expect(htmlBottom).toContain('dashboard-signup-cta');
+    // B2/M3 가드: 가로 flex 카드 내 .dashboard-sub-cta의 width:100% 붕괴 방지(width:auto) 및 2열 래핑 차단(flex-wrap:nowrap)
+    expect(htmlBottom).toContain('width:auto');
+    expect(htmlBottom).toContain('flex-wrap:nowrap');
+    expect(htmlBottom).not.toContain('👤');
+    expect(htmlBottom).not.toContain('🙂');
+    expect(htmlBottom).not.toContain('→');
+
+    const htmlOnlyFaceBottom = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        menuOverrides: { SIGNUP: false },
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'BOTTOM_ROW',
+        onOpenFaceSelfEnroll: () => {},
+      })
+    );
+    expect(htmlOnlyFaceBottom).not.toContain('kiosk-row3-split-grid');
+    expect(htmlOnlyFaceBottom).toContain('kiosk-face-self-enroll-btn');
+    expect(htmlOnlyFaceBottom).toContain('안면 등록하기');
+
+    // Case 3 (H1 회귀 가드): 파3 매장(4->5개) + MAIN_GRID + 주차배너 ON 시 UltraDense 내부 치수(44px 아이콘·46px CTA·54px Hero CTA·1줄 말줄임) 실질 압축 보장
+    const htmlUltraDense = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'MAIN_GRID',
+        onOpenFaceSelfEnroll: () => {},
+        parkingConfig: {
+          enabled: true,
+          url: 'https://parking.example.com/register',
+          buttonLabel: '주차 등록',
+          idleTimeoutSec: 60,
+          popupWidthPct: 86,
+          popupHeightPct: 72,
+        },
+        onOpenParking: () => {},
+      })
+    );
+    expect(htmlUltraDense).toContain('kiosk-face-self-enroll-btn');
+    expect(htmlUltraDense).toContain('kiosk-parking-btn');
+    expect(htmlUltraDense).toContain('width:44px;height:44px');
+    expect(htmlUltraDense).toContain('height:46px');
+    expect(htmlUltraDense).toContain('height:54px');
+    expect(htmlUltraDense).toContain('text-overflow:ellipsis');
+
+    // Case 4 (H2 회귀 가드): KioskBottomBar는 FACE_SELF_ENROLL 단계에서 자체 은닉하여 ENROLLING 이탈 차단
+    const bottomBarHtml = renderToStaticMarkup(
+      React.createElement(KioskBottomBar, {
+        lang: 'KO',
+        step: 'FACE_SELF_ENROLL',
+        onGoHome: () => {},
+        onGoBack: () => {},
+      })
+    );
+    expect(bottomBarHtml).toBe('');
   });
 });

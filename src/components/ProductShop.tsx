@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, Clock, Compass, Layers, ShieldAlert, ShoppingBag, UserCheck, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Clock, Coffee, Compass, Layers, Minus, Plus, ShieldAlert, ShoppingBag, ShoppingCart, Trash2, UserCheck, X } from 'lucide-react';
 import { api, Bay, Product } from '../services/api';
 import {
   buildKioskProductSpecSummary,
@@ -8,7 +8,22 @@ import {
   normalizeTargetGenderLabel,
   resolveKioskProductDurationMin,
 } from '../utils/kioskProductSpecSummary';
-import { isKioskChannelProduct } from '../utils/kioskPurchaseEligibility';
+import {
+  buildAutoFallbackKioskDisplayCategories,
+  canAddProductToKioskCart,
+  clampKioskProductOrderQty,
+  isKioskChannelProduct,
+  isKioskGuestPurchasableProduct,
+  isKioskRetailStoreProduct,
+  reconcileKioskCartWithProducts,
+  requiresMemberAuthForKioskProduct,
+  resolveKioskProductImageUrl,
+  resolveKioskProductMaxOrderQty,
+  resolveKioskProductUnitPrice,
+  resolveKioskRetailSubCategoryLabel,
+  summarizeKioskCart,
+  type KioskCartLine,
+} from '../utils/kioskPurchaseEligibility';
 import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
 
@@ -55,17 +70,59 @@ interface ProductShopProps {
   isStore24h?: boolean;
   nowOverride?: Date;
   initialProducts?: Product[];
+  initialCartItems?: KioskCartLine<Product>[];
+  onCartChange?: (items: KioskCartLine<Product>[]) => void;
+  initialActiveTabId?: number | null;
+  onActiveTabChange?: (tabId: number) => void;
   onMemberAuthClick?: () => void;
+  onRequireMemberAuthForProduct?: (product: Product, quantity?: number) => void;
+  onCartCheckout?: (items: KioskCartLine<Product>[]) => void;
   onReauthenticate?: () => void;
-  onProductSelected: (product: Product) => void;
+  onProductSelected: (product: Product, quantity?: number) => void;
   onCancel: () => void;
 }
 
-interface DisplayCategoryItem {
+export interface DisplayCategoryItem {
   category_id: number;
   name: string;
   sort_order: number;
   items: Array<Partial<Product> & { prod_cd?: string; prod_nm?: string }>;
+}
+
+/**
+ * 실매장 POS 판매 탭(categories) 유무와 데모/미설정 폴백을 결정론적으로 해석한다.
+ * - Why(H2): 실매장에 POS 판매 탭이 1개 이상 설정되어 있으나 비일일권 유효 탭이 0건(예: 일일타석 탭만 KIOSK ON)인 경우
+ *            hasServerDisplayCategories=true를 유지해 미배치 상품이 매대에 무단 노출되지 않도록 차단한다.
+ */
+export function resolveProductShopDisplayCatalog(params: {
+  categories: ReadonlyArray<DisplayCategoryItem>;
+  products: ReadonlyArray<Product>;
+  isDailyMode: boolean;
+  nonDailyFilter: (p: Product) => boolean;
+}): {
+  hasServerDisplayCategories: boolean;
+  displayCategories: DisplayCategoryItem[];
+} {
+  const { categories, products, isDailyMode, nonDailyFilter } = params;
+  const hasServerDisplayCategories = categories.length > 0;
+  const filteredCategories = isDailyMode
+    ? [...categories]
+    : categories.filter((cat) => {
+        const items = Array.isArray(cat.items) ? cat.items : [];
+        return items.some((item) => {
+          const resolved =
+            products.find((p) => p.prod_cd === item.prod_cd) ||
+            (item?.prod_nm ? (item as Product) : undefined);
+          return Boolean(resolved && nonDailyFilter(resolved));
+        });
+      });
+
+  const displayCategories: DisplayCategoryItem[] =
+    !isDailyMode && !hasServerDisplayCategories
+      ? buildAutoFallbackKioskDisplayCategories(products.filter(nonDailyFilter))
+      : filteredCategories;
+
+  return { hasServerDisplayCategories, displayCategories };
 }
 
 export const ProductShop: React.FC<ProductShopProps> = ({
@@ -89,7 +146,13 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   isStore24h = false,
   nowOverride,
   initialProducts,
+  initialCartItems,
+  onCartChange,
+  initialActiveTabId = null,
+  onActiveTabChange,
   onMemberAuthClick,
+  onRequireMemberAuthForProduct,
+  onCartCheckout,
   onReauthenticate,
   onProductSelected,
   onCancel
@@ -98,13 +161,21 @@ export const ProductShop: React.FC<ProductShopProps> = ({
 
   // activeTab: number(동적 카테고리 ID) 또는 'DAILY_PASS'(일일 타석 배정 모드 전용 탭)
   const [activeTab, setActiveTab] = useState<number | 'DAILY_PASS'>(
-    isDailyPurpose ? 'DAILY_PASS' : 0
+    isDailyPurpose ? 'DAILY_PASS' : (typeof initialActiveTabId === 'number' ? initialActiveTabId : 0)
   );
   const [displayCategories, setDisplayCategories] = useState<DisplayCategoryItem[]>([]);
+  const [hasServerDisplayCategories, setHasServerDisplayCategories] = useState(false);
   const [allProducts, setAllProducts] = useState<Product[]>(initialProducts || []);
   const [loading, setLoading] = useState(false);
   const [warningTitle, setWarningTitle] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
+  const [cartItems, setCartItems] = useState<KioskCartLine<Product>[]>(initialCartItems || []);
+  const cartItemsRef = useRef<KioskCartLine<Product>[]>(cartItems);
+  cartItemsRef.current = cartItems;
+  const onCartChangeRef = useRef(onCartChange);
+  onCartChangeRef.current = onCartChange;
+  const [failedImageCodes, setFailedImageCodes] = useState<Record<string, boolean>>({});
+  const apiBaseUrl = typeof api.getBaseUrl === 'function' ? api.getBaseUrl() : '';
 
   // 일일 타석 배정권 여부 판별 헬퍼 (상품 DB 속성 + KIOSK 판매채널 허용 여부 직접 참조)
   const checkIfDaily = (prod: Product) => isKioskChannelProduct(prod) && checkIfKioskDailyProduct(prod);
@@ -131,30 +202,51 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         ]);
         if (!mounted) return;
         setAllProducts(products);
+        // Why: 결제창/회원인증 복귀 후 재마운트 시 최신 가격·재고·판매활성·사업자·과세구분으로 보존 장바구니를 재동기화한다.
+        if (cartItemsRef.current.length > 0) {
+          const reconciledCart = reconcileKioskCartWithProducts(cartItemsRef.current, products);
+          setCartItems(reconciledCart);
+          onCartChangeRef.current?.(reconciledCart);
+        }
 
-        // 🛡️ BUG-S06: PURCHASE_PRODUCT 모드에서는 일일권/라카만 들어있어 필터링 후 0개가 되는 빈 탭을 제외하고,
-        // 유효한 회원권/횟수권/레슨 상품이 1개 이상 존재하는 카테고리만 탭으로 구성 (모두 비어있으면 전체 폴백)
         const isDailyMode = purposeType === 'ALLOCATE_DAILY' || purposeType === 'SELECT_DAILY_PASS';
-        const filteredCategories = isDailyMode
-          ? categories
-          : categories.filter((cat: DisplayCategoryItem) => {
-              const items = Array.isArray(cat.items) ? cat.items : [];
-              return items.some((item) => {
-                const resolved = products.find(p => p.prod_cd === item.prod_cd) || (item?.prod_nm ? item as Product : undefined);
-                return Boolean(resolved && nonDailyFilter(resolved));
-              });
-            });
+        const {
+          hasServerDisplayCategories: hasServerCats,
+          displayCategories: resolvedCategories,
+        } = resolveProductShopDisplayCatalog({
+          categories,
+          products,
+          isDailyMode,
+          nonDailyFilter,
+        });
 
-        setDisplayCategories(filteredCategories);
+        setHasServerDisplayCategories(hasServerCats);
+        setDisplayCategories(resolvedCategories);
 
-        // 기본 활성 탭 설정
+        // 기본 활성 탭 설정 (결제창 이전 단계·회원 인증 복귀 시 직전 탭 또는 장바구니 상품 소속 탭 자동 복원)
         if (isDailyMode) {
           setActiveTab('DAILY_PASS');
-        } else if (filteredCategories.length > 0) {
-          // 회원권 구매 모드: 유효 상품이 존재하는 첫 번째 전시 카테고리 기본 선택
-          setActiveTab(filteredCategories[0].category_id);
+        } else if (resolvedCategories.length > 0) {
+          const cartAnchorCode = initialCartItems?.[0]?.product?.prod_cd;
+          const cartMatchedCat = cartAnchorCode
+            ? resolvedCategories.find((c) => c.items.some((it) => it.prod_cd === cartAnchorCode))
+            : undefined;
+          setActiveTab((prev) => {
+            if (typeof prev === 'number' && resolvedCategories.some((c) => c.category_id === prev)) {
+              return prev;
+            }
+            if (
+              typeof initialActiveTabId === 'number' &&
+              resolvedCategories.some((c) => c.category_id === initialActiveTabId)
+            ) {
+              return initialActiveTabId;
+            }
+            if (cartMatchedCat) {
+              return cartMatchedCat.category_id;
+            }
+            return resolvedCategories[0].category_id;
+          });
         } else {
-          // 전시 카테고리가 미설정되었거나 유효 카테고리가 없는 경우 0 유지 (전체 비일일권 상품 폴백)
           setActiveTab(0);
         }
       } catch (err) {
@@ -183,7 +275,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       // 동적 전시 카테고리 상품 매핑
       const matchedCat = displayCategories.find(c => c.category_id === activeTab);
       if (!matchedCat) {
-        if (displayCategories.length === 0) {
+        if (displayCategories.length === 0 && !hasServerDisplayCategories) {
           return allProducts.filter(nonDailyFilter);
         }
         return [];
@@ -197,15 +289,100 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   };
 
   const filteredProducts = getFilteredProducts();
+  const hasAnyRetailInFilteredTab =
+    !isDailyPurpose && filteredProducts.some((p) => isKioskRetailStoreProduct(p));
+  const cartQtyByCode = new Map(cartItems.map((line) => [line.product.prod_cd, line.quantity]));
+  const cartSummary = summarizeKioskCart(cartItems, discountRate);
 
-  // 비회원의 장기 회원권 탭 진입 차단 처리
-  const handleTabClick = (tabId: number | 'DAILY_PASS', tabName: string) => {
-    if (tabId !== 'DAILY_PASS' && !memberNo && (tabName.includes('회원') || tabName.includes('정기') || tabName.includes('라카'))) {
-      setWarningTitle('회원 인증 필요');
-      setWarningMessage('장기 정기권 및 지정 시설 상품 구매는 회원 인증이 필요합니다.\n처음 화면으로 돌아가 회원 조회를 먼저 완료해 주십시오.');
+  const updateCartItems = (updater: (prev: KioskCartLine<Product>[]) => KioskCartLine<Product>[]) => {
+    const next = updater(cartItems);
+    setCartItems(next);
+    onCartChange?.(next);
+  };
+
+  const handleAddRetailToCart = (prod: Product) => {
+    const check = canAddProductToKioskCart(cartItems, prod);
+    if (!check.allowed) {
+      setWarningTitle(
+        check.reason === 'MERCHANT_MISMATCH'
+          ? '결제 단말기 분리 안내'
+          : check.reason === 'VAT_MISMATCH'
+            ? '과세·면세 분리 안내'
+            : check.reason === 'SOLD_OUT'
+              ? '품절 안내'
+              : '재고 한도 안내'
+      );
+      setWarningMessage(check.message || '장바구니에 담을 수 없는 상품입니다.');
       return;
     }
+    const genderInfo = normalizeTargetGenderLabel(prod);
+    if (genderInfo.code === 'M' || genderInfo.code === 'F') {
+      const normMemGender = String(memberGender || '').toUpperCase();
+      const memG =
+        normMemGender === 'MALE' || normMemGender === '남'
+          ? 'M'
+          : normMemGender === 'FEMALE' || normMemGender === '여'
+            ? 'F'
+            : normMemGender;
+      if (memG && memG !== genderInfo.code) {
+        const reqLabel = genderInfo.code === 'F' ? '여성' : '남성';
+        setWarningTitle('상품 구매 제한 안내');
+        setWarningMessage(`선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다.\n다른 상품을 선택해 주세요.`);
+        return;
+      }
+    }
+    updateCartItems((prev) => {
+      const existing = prev.find((l) => l.product.prod_cd === prod.prod_cd);
+      if (existing) {
+        const nextQty = clampKioskProductOrderQty(prod, existing.quantity + 1);
+        return prev.map((l) =>
+          l.product.prod_cd === prod.prod_cd ? { ...l, product: prod, quantity: Math.max(1, nextQty) } : l
+        );
+      }
+      return [...prev, { product: prod, quantity: 1 }];
+    });
+  };
+
+  const handleAdjustCartItemQty = (prod: Product, nextQty: number) => {
+    if (nextQty <= 0) {
+      updateCartItems((prev) => prev.filter((l) => l.product.prod_cd !== prod.prod_cd));
+      return;
+    }
+    const clamped = clampKioskProductOrderQty(prod, nextQty);
+    if (clamped <= 0) {
+      updateCartItems((prev) => prev.filter((l) => l.product.prod_cd !== prod.prod_cd));
+      return;
+    }
+    updateCartItems((prev) =>
+      prev.map((l) => (l.product.prod_cd === prod.prod_cd ? { ...l, product: prod, quantity: clamped } : l))
+    );
+  };
+
+  const handleRemoveCartItem = (prodCd: string) => {
+    updateCartItems((prev) => prev.filter((l) => l.product.prod_cd !== prodCd));
+  };
+
+  const handleClearCart = () => {
+    updateCartItems(() => []);
+  };
+
+  const handleProceedCartCheckout = () => {
+    if (cartItems.length === 0) return;
+    if (onCartCheckout) {
+      onCartCheckout(cartItems);
+      return;
+    }
+    if (cartItems.length === 1) {
+      onProductSelected(cartItems[0].product, cartItems[0].quantity);
+    }
+  };
+
+  // 전 탭 구경은 비회원에게도 100% 개방 (회원 인증은 회원권/쿠폰 등 자산 귀속 상품 선택 시점에 1회만 수행)
+  const handleTabClick = (tabId: number | 'DAILY_PASS') => {
     setActiveTab(tabId);
+    if (typeof tabId === 'number') {
+      onActiveTabChange?.(tabId);
+    }
   };
 
   return (
@@ -213,16 +390,18 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       className={isDailyPurpose ? 'kiosk-ultra-scrollbar' : undefined}
       style={{
         width: '100%',
-        maxWidth: '980px',
-        maxHeight: isDailyPurpose ? 'calc(100vh - 170px)' : undefined,
-        overflowY: isDailyPurpose ? 'auto' : undefined,
-        margin: isDailyPurpose ? '0 auto 76px auto' : '0 auto 140px auto',
-        padding: '44px 48px',
+        maxWidth: isDailyPurpose ? '980px' : '1052px',
+        height: isDailyPurpose ? undefined : 'calc(100vh - 188px)',
+        minHeight: isDailyPurpose ? undefined : '640px',
+        maxHeight: isDailyPurpose ? 'calc(100vh - 170px)' : 'calc(100vh - 188px)',
+        overflowY: isDailyPurpose ? 'auto' : 'hidden',
+        margin: isDailyPurpose ? '0 auto 76px auto' : '0 auto',
+        padding: isDailyPurpose ? '44px 48px' : '24px 24px 20px 24px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
+        gap: isDailyPurpose ? '24px' : '16px',
         background: '#ffffff',
-        borderRadius: '40px',
+        borderRadius: isDailyPurpose ? '40px' : '34px',
         border: '1.5px solid #e5e5ea',
         boxShadow: '0 25px 70px rgba(0, 0, 0, 0.16), 0 4px 18px rgba(0, 0, 0, 0.04)',
         boxSizing: 'border-box',
@@ -264,7 +443,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           </div>
           <div>
             <h2 style={{ fontSize: '38px', fontWeight: 900, color: '#1d1d1f', margin: 0, letterSpacing: '-0.9px', lineHeight: 1.15 }}>
-              {isDailyPurpose ? '일일 타석권 선택 및 결제' : '회원권 및 정기 서비스 구매'}
+              {isDailyPurpose ? '일일 타석권 선택 및 결제' : '회원권 · 쿠폰 · 상품 구매'}
             </h2>
             {memberName ? (
               <p style={{ fontSize: '17px', color: '#4b5563', fontWeight: 700, margin: '6px 0 0 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -277,7 +456,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               <p style={{ fontSize: '18px', color: '#515154', fontWeight: 700, margin: '6px 0 0 0' }}>
                 {isDailyPurpose
                   ? '원하시는 이용 시간을 선택하시면 바로 결제로 이어집니다.'
-                  : '회원 전용 상품으로 정기 회원권 및 부가 서비스를 구매하실 수 있습니다.'}
+                  : '상품을 자유롭게 선택하세요. 회원권·쿠폰은 결제 시 1회 회원 인증이 진행됩니다.'}
               </p>
             )}
             {isDailyPurpose && typeof maxAssignableMin === 'number' && maxAssignableMin > 0 && (
@@ -455,32 +634,40 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         );
       })()}
 
-      {/* 동적 카테고리 탭 목록 (회원권 구매 전용 매대) */}
+      {/* 동적 카테고리 탭 목록 (회원권 · 쿠폰 · 기타 상품 매대) */}
       {!isDailyPurpose && displayCategories.length > 0 && (
-        <div 
-          style={{ 
-            display: 'flex', 
+        <div
+          data-testid="product-shop-category-tabs"
+          style={{
+            display: 'flex',
             overflowX: 'auto',
             gap: '8px',
             padding: '6px',
             background: '#f5f5f7',
             borderRadius: '20px',
-            border: '1px solid #e5e5ea'
+            border: '1px solid #e5e5ea',
           }}
         >
-          {/* 어드민에서 설정한 동적 카테고리 탭 렌더링 (회원권, 쿠폰, 라카, 파3 등) */}
-          {displayCategories.map(cat => {
+          {/* 어드민 POS 판매 탭(KIOSK 노출) 또는 데모/미설정 자동 유형별 탭 렌더링 */}
+          {displayCategories.map((cat) => {
             const isActive = activeTab === cat.category_id;
-            const isLocked = !memberNo && (cat.name.includes('회원') || cat.name.includes('라카'));
-            
+            const visibleCount = (Array.isArray(cat.items) ? cat.items : []).filter((item) => {
+              const resolved =
+                allProducts.find((p) => p.prod_cd === item.prod_cd) ||
+                (item?.prod_nm ? (item as Product) : undefined);
+              return Boolean(resolved && nonDailyFilter(resolved));
+            }).length;
+
             return (
               <button
                 key={cat.category_id}
-                onClick={() => handleTabClick(cat.category_id, cat.name)}
+                type="button"
+                data-testid={`product-shop-tab-${cat.category_id}`}
+                onClick={() => handleTabClick(cat.category_id)}
                 style={{
                   flex: displayCategories.length <= 4 ? '1' : '0 0 auto',
                   minWidth: '140px',
-                  padding: '15px 14px',
+                  padding: '15px 16px',
                   fontSize: '17px',
                   fontWeight: 800,
                   borderRadius: '14px',
@@ -491,21 +678,50 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   border: 'none',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
-                  opacity: isLocked ? 0.45 : 1,
-                  color: isActive ? '#ffffff' : '#86868b',
+                  color: isActive ? '#ffffff' : '#475569',
                   background: isActive ? '#1d1d1f' : 'transparent',
-                  boxShadow: isActive ? '0 4px 12px rgba(0, 0, 0, 0.14)' : 'none'
+                  boxShadow: isActive ? '0 4px 12px rgba(0, 0, 0, 0.14)' : 'none',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                <Layers size={18} style={{ color: isActive ? '#34d399' : '#86868b' }} />
-                {cat.name}
+                <Layers size={18} style={{ color: isActive ? '#34d399' : '#64748b', flexShrink: 0 }} />
+                <span>{cat.name}</span>
+                {visibleCount > 0 && (
+                  <span
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 900,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: isActive ? 'rgba(255, 255, 255, 0.16)' : '#e2e8f0',
+                      color: isActive ? '#a7f3d0' : '#475569',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {visibleCount}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       )}
 
-      {/* 💳 Apple HIG 통일 카드 그리드 (활성 2열 균일 높이 + 이용 불가 하단 1줄 분리) */}
+      {/* 💳 Apple HIG 통일 카드 그리드 (회원권·쿠폰 2열 스펙카드 / 일반 현물 4열 고정 스토어 카드 + 내부 스크롤) */}
+      <div
+        className={!isDailyPurpose ? 'kiosk-ultra-scrollbar' : undefined}
+        style={
+          !isDailyPurpose
+            ? {
+                flex: 1,
+                minHeight: 0,
+                overflowY: 'auto',
+                paddingRight: '4px',
+                paddingBottom: '6px',
+              }
+            : undefined
+        }
+      >
       {loading ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '260px', fontSize: '20px', color: '#86868b', fontWeight: 700 }}>
           상품 정보를 로딩하고 있습니다...
@@ -549,6 +765,19 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   isStore24h,
                 })
               : null;
+          const isRetailStoreItem = !isDailyPurpose && isKioskRetailStoreProduct(prod);
+          const maxOrderQty = resolveKioskProductMaxOrderQty(prod);
+          const isSoldOut = isRetailStoreItem && maxOrderQty <= 0;
+          const inCartQty = isRetailStoreItem ? (cartQtyByCode.get(prod.prod_cd) || 0) : 0;
+          const rawImageUrl = isRetailStoreItem ? resolveKioskProductImageUrl(prod, apiBaseUrl) : null;
+          const resolvedImageUrl =
+            rawImageUrl && !failedImageCodes[prod.prod_cd] ? rawImageUrl : null;
+          const retailSubCat = isRetailStoreItem ? resolveKioskRetailSubCategoryLabel(prod) : null;
+          const isLowStock =
+            isRetailStoreItem &&
+            prod.is_stock_managed === true &&
+            maxOrderQty > 0 &&
+            maxOrderQty <= 5;
           const isCardDisabled = Boolean(dailyEligibility && !dailyEligibility.eligible);
           const displayName = prod.meta_data?.display_nm || prod.prod_nm;
           const cardPreview =
@@ -576,6 +805,13 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             genderBadge,
             dailyEligibility,
             isCardDisabled,
+            isRetailStoreItem,
+            maxOrderQty,
+            isSoldOut,
+            inCartQty,
+            resolvedImageUrl,
+            retailSubCat,
+            isLowStock,
             displayName,
             cardPreview,
           };
@@ -583,18 +819,41 @@ export const ProductShop: React.FC<ProductShopProps> = ({
 
         const activeItems = preparedItems.filter((item) => !item.isCardDisabled);
         const disabledItems = preparedItems.filter((item) => item.isCardDisabled);
+        const allActiveAreRetail =
+          !isDailyPurpose &&
+          activeItems.length > 0 &&
+          activeItems.every((item) => item.isRetailStoreItem);
+        const tabHasAnyRetailImage = activeItems.some(
+          (item) => item.isRetailStoreItem && Boolean(item.resolvedImageUrl)
+        );
 
         const handleProductItemClick = (item: (typeof preparedItems)[number]) => {
-          const { prod, isCardDisabled, dailyEligibility, targetGenderNorm } = item;
+          const { prod, isCardDisabled, isSoldOut, isRetailStoreItem, dailyEligibility, targetGenderNorm } = item;
+          if (isSoldOut) {
+            setWarningTitle('품절 안내');
+            setWarningMessage('현재 품절(재고 소진)된 상품입니다.\n다른 상품을 선택해 주세요.');
+            return;
+          }
           if (isCardDisabled && dailyEligibility) {
             setWarningTitle(dailyEligibility.modalTitle || '이용 제한 안내');
             setWarningMessage(dailyEligibility.modalMessage || '현재 선택하실 수 없는 상품입니다.');
             return;
           }
-          if (!memberNo && (prod.logic_type || '').toUpperCase() !== 'DAILY' && !checkIfDaily(prod)) {
-            setWarningTitle('회원 인증 필요');
-            setWarningMessage('회원 전용 상품입니다. 먼저 회원 인증을 진행해 주세요.');
+          // 🛒 일반 현물/음료 상품은 터치 시 하단 장바구니에 즉시 +1 담기 (회원권/쿠폰은 1-Tap 즉시 결제 유지)
+          if (isRetailStoreItem) {
+            handleAddRetailToCart(prod);
             return;
+          }
+          if (!memberNo && (prod.logic_type || '').toUpperCase() !== 'DAILY' && !checkIfDaily(prod)) {
+            if (requiresMemberAuthForKioskProduct(prod)) {
+              if (onRequireMemberAuthForProduct) {
+                onRequireMemberAuthForProduct(prod, 1);
+                return;
+              }
+              setWarningTitle('회원 인증 필요');
+              setWarningMessage('회원 전용 상품입니다. 먼저 회원 인증을 진행해 주세요.');
+              return;
+            }
           }
           if (targetGenderNorm === 'M' || targetGenderNorm === 'F') {
             const normMemGender = String(memberGender || '').toUpperCase();
@@ -606,18 +865,23 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               return;
             }
           }
-          onProductSelected(prod);
+          onProductSelected(prod, 1);
         };
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {activeItems.length > 0 && (
               <div
+                data-testid={allActiveAreRetail ? 'retail-store-4col-grid' : 'product-standard-grid'}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: activeItems.length === 1 ? 'minmax(0, 480px)' : 'repeat(2, 1fr)',
-                  justifyContent: activeItems.length === 1 ? 'center' : 'stretch',
-                  gap: '20px',
+                  gridTemplateColumns: allActiveAreRetail
+                    ? 'repeat(4, minmax(0, 1fr))'
+                    : activeItems.length === 1
+                      ? 'minmax(0, 480px)'
+                      : 'repeat(2, minmax(0, 1fr))',
+                  justifyContent: !allActiveAreRetail && activeItems.length === 1 ? 'center' : 'stretch',
+                  gap: allActiveAreRetail ? '12px' : '20px',
                 }}
               >
                 {activeItems.map((item, idx) => {
@@ -626,14 +890,564 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     durationMin,
                     specSummary,
                     hasGradeDiscount,
+                    finalPrice,
                     hasAnyDiscount,
                     priceFormatted,
                     customBadge,
                     targetGenderNorm,
                     genderBadge,
+                    isRetailStoreItem,
+                    maxOrderQty,
+                    isSoldOut,
+                    inCartQty,
+                    resolvedImageUrl,
+                    retailSubCat,
+                    isLowStock,
                     displayName,
                     cardPreview,
                   } = item;
+
+                  // 🛍️ 일반 현물 상품(RETAIL/GOODS/F&B) 전용 4열 고정 비주얼 스토어 카드 (터치=장바구니 +1)
+                  if (isRetailStoreItem) {
+                    const isGuestAllowed = isKioskGuestPurchasableProduct(prod);
+                    const isFnb = retailSubCat?.kind === 'FNB';
+                    const showPhotoStage = tabHasAnyRetailImage;
+                    const isInCart = inCartQty > 0;
+
+                    return (
+                      <div
+                        key={prod.prod_cd}
+                        data-testid={`product-card-${prod.prod_cd}`}
+                        data-card-variant="retail-store"
+                        data-in-cart-qty={inCartQty}
+                        data-duration={0}
+                        data-disabled={isSoldOut ? 'true' : 'false'}
+                        className={isSoldOut ? undefined : 'shop-tactile-card'}
+                        onClick={() => handleProductItemClick(item)}
+                        style={{
+                          borderRadius: '20px',
+                          border: isSoldOut
+                            ? '1.5px solid #cbd5e1'
+                            : isInCart
+                              ? '2.5px solid #059669'
+                              : '1.5px solid #e2e8f0',
+                          background: isInCart ? '#f8fffc' : '#ffffff',
+                          cursor: isSoldOut ? 'not-allowed' : 'pointer',
+                          opacity: isSoldOut ? 0.72 : 1,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          boxShadow: isSoldOut
+                            ? 'none'
+                            : isInCart
+                              ? '0 10px 24px rgba(5, 150, 105, 0.16), inset 0 1px 0 #ffffff'
+                              : '0 6px 18px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff',
+                          position: 'relative',
+                          overflow: 'hidden',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        {/* 상단 비주얼 영역: 4열 고정 일정 비율(146px) 스튜디오 썸네일 / 미등록 시 미니멀 아이콘 */}
+                        {showPhotoStage ? (
+                          <div
+                            style={{
+                              position: 'relative',
+                              width: '100%',
+                              height: '146px',
+                              background: resolvedImageUrl
+                                ? '#f3f5f8'
+                                : isFnb
+                                  ? 'linear-gradient(145deg, #fff7ed 0%, #f8fafc 100%)'
+                                  : 'linear-gradient(145deg, #f0fdf4 0%, #f8fafc 100%)',
+                              borderBottom: '1px solid #eef2f6',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              overflow: 'hidden',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {resolvedImageUrl ? (
+                              <img
+                                src={resolvedImageUrl}
+                                alt={displayName}
+                                onError={() =>
+                                  setFailedImageCodes((prev) => ({ ...prev, [prod.prod_cd]: true }))
+                                }
+                                style={{
+                                  width: '100%',
+                                  height: '100%',
+                                  objectFit: 'cover',
+                                  display: 'block',
+                                }}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    width: '54px',
+                                    height: '54px',
+                                    borderRadius: '16px',
+                                    background: '#ffffff',
+                                    border: '1.5px solid #e2e8f0',
+                                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: isFnb ? '#ea580c' : '#059669',
+                                  }}
+                                >
+                                  {isFnb ? (
+                                    <Coffee size={26} strokeWidth={2.2} />
+                                  ) : (
+                                    <ShoppingBag size={26} strokeWidth={2.2} />
+                                  )}
+                                </div>
+                                <span
+                                  style={{
+                                    fontSize: '11.5px',
+                                    fontWeight: 800,
+                                    color: '#64748b',
+                                    letterSpacing: '-0.2px',
+                                  }}
+                                >
+                                  {retailSubCat?.label || '프로샵 용품'}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* 좌상단: 배지 또는 서브카테고리 */}
+                            <div
+                              style={{
+                                position: 'absolute',
+                                top: '8px',
+                                left: '8px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                              }}
+                            >
+                              {customBadge ? (
+                                <span
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: 900,
+                                    padding: '3px 8px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(15, 23, 42, 0.86)',
+                                    color: '#ffffff',
+                                  }}
+                                >
+                                  {customBadge}
+                                </span>
+                              ) : (
+                                <span
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: 800,
+                                    padding: '3px 8px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(255, 255, 255, 0.92)',
+                                    color: isFnb ? '#c2410c' : '#334155',
+                                    border: '1px solid rgba(203, 213, 225, 0.8)',
+                                  }}
+                                >
+                                  {retailSubCat?.label || '프로샵 용품'}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* 우상단: 장바구니 수량 뱃지(우선) / 품절 임박 / 비회원 가능 */}
+                            <div
+                              style={{
+                                position: 'absolute',
+                                top: '8px',
+                                right: '8px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                              }}
+                            >
+                              {isInCart ? (
+                                <span
+                                  data-testid={`cart-badge-${prod.prod_cd}`}
+                                  style={{
+                                    minWidth: '28px',
+                                    height: '28px',
+                                    padding: '0 8px',
+                                    borderRadius: '999px',
+                                    background: '#059669',
+                                    color: '#ffffff',
+                                    fontSize: '14px',
+                                    fontWeight: 950,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    boxShadow: '0 4px 12px rgba(5, 150, 105, 0.35)',
+                                    fontVariantNumeric: 'tabular-nums',
+                                  }}
+                                >
+                                  {inCartQty}
+                                </span>
+                              ) : isLowStock ? (
+                                <span
+                                  data-testid={`stock-low-badge-${prod.prod_cd}`}
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: 900,
+                                    padding: '3px 7px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(255, 251, 235, 0.96)',
+                                    color: '#b45309',
+                                    border: '1px solid #fcd34d',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  품절 임박 · {maxOrderQty}개
+                                </span>
+                              ) : !memberNo ? (
+                                <span
+                                  style={{
+                                    fontSize: '10px',
+                                    fontWeight: 800,
+                                    padding: '3px 7px',
+                                    borderRadius: '999px',
+                                    background: isGuestAllowed
+                                      ? 'rgba(236, 253, 245, 0.95)'
+                                      : 'rgba(239, 246, 255, 0.95)',
+                                    color: isGuestAllowed ? '#047857' : '#1d4ed8',
+                                    border: isGuestAllowed
+                                      ? '1px solid #a7f3d0'
+                                      : '1px solid #bfdbfe',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {isGuestAllowed ? '비회원 구매 가능' : '회원 인증 필요'}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            {isSoldOut && (
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  inset: 0,
+                                  background: 'rgba(15, 23, 42, 0.54)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    padding: '6px 16px',
+                                    borderRadius: '999px',
+                                    background: '#0f172a',
+                                    color: '#ffffff',
+                                    fontSize: '14px',
+                                    fontWeight: 900,
+                                  }}
+                                >
+                                  품절
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+
+                        {/* 카드 본문: 상품명 + 판매가 + 슬림 담기/수량 컨트롤 */}
+                        <div
+                          style={{
+                            padding: '12px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                            flex: 1,
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                            {!showPhotoStage && (
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '4px',
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 800,
+                                    color: isFnb ? '#c2410c' : '#475569',
+                                  }}
+                                >
+                                  {isFnb ? <Coffee size={13} strokeWidth={2.4} /> : <ShoppingBag size={13} strokeWidth={2.4} />}
+                                  <span>{retailSubCat?.label || '프로샵 용품'}</span>
+                                </span>
+                                {isInCart ? (
+                                  <span
+                                    data-testid={`cart-badge-${prod.prod_cd}`}
+                                    style={{
+                                      minWidth: '24px',
+                                      height: '24px',
+                                      padding: '0 7px',
+                                      borderRadius: '999px',
+                                      background: '#059669',
+                                      color: '#ffffff',
+                                      fontSize: '12.5px',
+                                      fontWeight: 950,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    {inCartQty}
+                                  </span>
+                                ) : isLowStock ? (
+                                  <span
+                                    data-testid={`stock-low-badge-${prod.prod_cd}`}
+                                    style={{
+                                      fontSize: '10.5px',
+                                      fontWeight: 900,
+                                      padding: '2px 7px',
+                                      borderRadius: '999px',
+                                      background: '#fffbeb',
+                                      color: '#b45309',
+                                      border: '1px solid #fcd34d',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    품절 임박 · {maxOrderQty}개
+                                  </span>
+                                ) : !memberNo ? (
+                                  <span
+                                    style={{
+                                      fontSize: '10px',
+                                      fontWeight: 800,
+                                      padding: '2px 7px',
+                                      borderRadius: '999px',
+                                      background: isGuestAllowed ? '#ecfdf5' : '#eff6ff',
+                                      color: isGuestAllowed ? '#047857' : '#1d4ed8',
+                                      border: isGuestAllowed ? '1px solid #a7f3d0' : '1px solid #bfdbfe',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {isGuestAllowed ? '비회원 구매 가능' : '회원 인증 필요'}
+                                  </span>
+                                ) : null}
+                              </div>
+                            )}
+
+                            <h3
+                              style={{
+                                fontSize: '16.5px',
+                                fontWeight: 900,
+                                color: '#0f172a',
+                                letterSpacing: '-0.4px',
+                                margin: 0,
+                                lineHeight: 1.28,
+                                wordBreak: 'keep-all',
+                                minHeight: '42px',
+                              }}
+                            >
+                              {displayName}
+                            </h3>
+
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'baseline',
+                                justifyContent: 'space-between',
+                                gap: '4px',
+                                flexWrap: 'wrap',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#64748b' }}>
+                                  판매가
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: '20px',
+                                    fontWeight: 950,
+                                    color: hasAnyDiscount ? '#059669' : '#0f172a',
+                                    letterSpacing: '-0.5px',
+                                    fontVariantNumeric: 'tabular-nums',
+                                  }}
+                                >
+                                  {priceFormatted}원
+                                </span>
+                                {hasAnyDiscount && (
+                                  <span
+                                    style={{
+                                      fontSize: '11.5px',
+                                      color: '#94a3b8',
+                                      textDecoration: 'line-through',
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    {prod.standard_price.toLocaleString()}원
+                                  </span>
+                                )}
+                              </div>
+                              {genderBadge && (
+                                <span
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: 800,
+                                    padding: '2px 7px',
+                                    borderRadius: '999px',
+                                    background: targetGenderNorm === 'F' ? '#fdf2f8' : '#eff6ff',
+                                    color: targetGenderNorm === 'F' ? '#db2777' : '#1d4ed8',
+                                    border:
+                                      targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe',
+                                  }}
+                                >
+                                  {genderBadge}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* 하단 슬림 액션: 미담김 시 [+ 담기], 담긴 후 [- N개 +] 콤팩트 스테퍼 */}
+                          {isSoldOut ? (
+                            <div
+                              style={{
+                                height: '38px',
+                                borderRadius: '11px',
+                                background: '#e2e8f0',
+                                color: '#64748b',
+                                fontSize: '13.5px',
+                                fontWeight: 900,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              품절
+                            </div>
+                          ) : isInCart ? (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                height: '38px',
+                                borderRadius: '11px',
+                                background: '#ecfdf5',
+                                border: '1.5px solid #6ee7b7',
+                                padding: '0 4px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '4px',
+                              }}
+                            >
+                              <button
+                                type="button"
+                                aria-label="수량 감소"
+                                data-testid={`qty-dec-${prod.prod_cd}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAdjustCartItemQty(prod, inCartQty - 1);
+                                }}
+                                style={{
+                                  width: '30px',
+                                  height: '30px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #a7f3d0',
+                                  background: '#ffffff',
+                                  color: '#047857',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  cursor: 'pointer',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <Minus size={15} strokeWidth={3} />
+                              </button>
+                              <span
+                                data-testid={`qty-value-${prod.prod_cd}`}
+                                style={{
+                                  fontSize: '14.5px',
+                                  fontWeight: 950,
+                                  color: '#047857',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
+                                {inCartQty}개 담김
+                              </span>
+                              <button
+                                type="button"
+                                aria-label="수량 증가"
+                                data-testid={`qty-inc-${prod.prod_cd}`}
+                                disabled={inCartQty >= maxOrderQty}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAddRetailToCart(prod);
+                                }}
+                                style={{
+                                  width: '30px',
+                                  height: '30px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #a7f3d0',
+                                  background: inCartQty >= maxOrderQty ? '#f1f5f9' : '#059669',
+                                  color: inCartQty >= maxOrderQty ? '#94a3b8' : '#ffffff',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  cursor: inCartQty >= maxOrderQty ? 'not-allowed' : 'pointer',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <Plus size={15} strokeWidth={3} />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid={`qty-inc-${prod.prod_cd}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAddRetailToCart(prod);
+                              }}
+                              style={{
+                                width: '100%',
+                                height: '38px',
+                                borderRadius: '11px',
+                                border: '1px solid #a7f3d0',
+                                background: '#f0fdf4',
+                                color: '#047857',
+                                fontSize: '13.5px',
+                                fontWeight: 900,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '5px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <Plus size={15} strokeWidth={3} />
+                              <span>장바구니 담기</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   const isWaitlistCard = Boolean(cardPreview?.isWaitlist);
                   const typeMeta = resolveProductTypeMeta(specSummary.resolvedLogicType, isWaitlistCard);
                   const ctaColorClass =
@@ -706,6 +1520,24 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {!isDailyPurpose && !memberNo && (
+                            <span
+                              style={{
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                padding: '4px 10px',
+                                borderRadius: '999px',
+                                background: isKioskGuestPurchasableProduct(prod) ? '#ecfdf5' : '#eff6ff',
+                                color: isKioskGuestPurchasableProduct(prod) ? '#047857' : '#1d4ed8',
+                                border: isKioskGuestPurchasableProduct(prod)
+                                  ? '1px solid #a7f3d0'
+                                  : '1px solid #bfdbfe',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {isKioskGuestPurchasableProduct(prod) ? '비회원 구매 가능' : '회원 인증 필요'}
+                            </span>
+                          )}
                           {genderBadge && (
                             <span style={{
                               fontSize: '12.5px',
@@ -1007,22 +1839,340 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           </span>
         </div>
       )}
-
-      {/* 하단 구매 안내 문구 */}
-      <div 
-        style={{
-          background: '#f5f5f7',
-          border: '1px solid #e5e5ea',
-          borderRadius: '20px',
-          padding: '18px 24px',
-          fontSize: '14px',
-          color: '#515154',
-          lineHeight: '1.6'
-        }}
-      >
-        <strong style={{ color: '#1d1d1f', display: 'block', marginBottom: '4px', fontSize: '15px', fontWeight: 800 }}>[무인 키오스크 구매 안내]</strong>
-        • 일일 타석권은 결제 즉시 타석 배정이 완료되며, 모든 결제는 신용카드만 가능합니다 (현금 결제/환불은 안내 데스크 문의).
       </div>
+
+      {/* 하단 고정 영역: 일반 현물 탭은 장바구니 도크 / 회원권·쿠폰·일일권 탭은 구매 안내 바 */}
+      {hasAnyRetailInFilteredTab ? (
+        <div
+          data-testid="retail-cart-dock"
+          style={{
+            flexShrink: 0,
+            background: cartItems.length > 0 ? '#0f172a' : '#f8fafc',
+            border: cartItems.length > 0 ? '1.5px solid #1e293b' : '1.5px solid #e2e8f0',
+            borderRadius: '24px',
+            padding: cartItems.length > 0 ? '16px 20px' : '14px 20px',
+            color: cartItems.length > 0 ? '#ffffff' : '#0f172a',
+            boxShadow:
+              cartItems.length > 0
+                ? '0 16px 36px rgba(15, 23, 42, 0.24)'
+                : '0 4px 12px rgba(15, 23, 42, 0.04)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          {cartItems.length === 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                <div
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '14px',
+                    background: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    color: '#059669',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ShoppingCart size={22} strokeWidth={2.4} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                  <span style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
+                    장바구니가 비어 있습니다
+                  </span>
+                  <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#64748b' }}>
+                    위 상품을 터치해 담아주세요 · 결제 후 영수증을 지참해 카운터에서 수령합니다
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled
+                data-testid="retail-cart-checkout-btn"
+                style={{
+                  height: '52px',
+                  padding: '0 24px',
+                  borderRadius: '16px',
+                  border: '1px solid #cbd5e1',
+                  background: '#e2e8f0',
+                  color: '#94a3b8',
+                  fontSize: '16px',
+                  fontWeight: 900,
+                  whiteSpace: 'nowrap',
+                  cursor: 'not-allowed',
+                  flexShrink: 0,
+                }}
+              >
+                0원 결제하기
+              </button>
+            </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <ShoppingCart size={20} style={{ color: '#34d399', flexShrink: 0 }} strokeWidth={2.5} />
+                  <span style={{ fontSize: '17px', fontWeight: 900, color: '#ffffff' }}>장바구니</span>
+                  <span
+                    data-testid="retail-cart-total-qty"
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 900,
+                      padding: '3px 10px',
+                      borderRadius: '999px',
+                      background: 'rgba(16, 185, 129, 0.22)',
+                      color: '#6ee7b7',
+                      border: '1px solid rgba(52, 211, 153, 0.35)',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    총 {cartSummary.totalQty}개
+                  </span>
+                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#94a3b8' }}>
+                    결제 후 영수증 지참 · 카운터에서 수령
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="retail-cart-clear-btn"
+                  onClick={handleClearCart}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    color: '#cbd5e1',
+                    fontSize: '13px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Trash2 size={14} strokeWidth={2.4} />
+                  <span>전체 비우기</span>
+                </button>
+              </div>
+
+              {/* 담긴 품목 리스트 (최대 2줄 스크롤) */}
+              <div
+                className="kiosk-ultra-scrollbar"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  maxHeight: '108px',
+                  overflowY: 'auto',
+                  paddingRight: '4px',
+                }}
+              >
+                {cartItems.map((line) => {
+                  const unitP = resolveKioskProductUnitPrice(line.product);
+                  const lineTotal = unitP * line.quantity;
+                  const maxQ = resolveKioskProductMaxOrderQty(line.product);
+                  const nm = line.product.meta_data?.display_nm || line.product.prod_nm;
+                  return (
+                    <div
+                      key={line.product.prod_cd}
+                      data-testid={`cart-line-${line.product.prod_cd}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '6px 10px',
+                        borderRadius: '12px',
+                        background: 'rgba(255, 255, 255, 0.09)',
+                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: 800,
+                          color: '#f8fafc',
+                          maxWidth: '180px',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {nm}
+                      </span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <button
+                          type="button"
+                          aria-label={`${nm} 수량 감소`}
+                          onClick={() => handleAdjustCartItemQty(line.product, line.quantity - 1)}
+                          style={{
+                            width: '26px',
+                            height: '26px',
+                            borderRadius: '7px',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            background: 'rgba(255,255,255,0.1)',
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Minus size={13} strokeWidth={3} />
+                        </button>
+                        <span
+                          style={{
+                            minWidth: '22px',
+                            textAlign: 'center',
+                            fontSize: '14px',
+                            fontWeight: 900,
+                            color: '#6ee7b7',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {line.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`${nm} 수량 증가`}
+                          disabled={line.quantity >= maxQ}
+                          onClick={() => handleAddRetailToCart(line.product)}
+                          style={{
+                            width: '26px',
+                            height: '26px',
+                            borderRadius: '7px',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            background: line.quantity >= maxQ ? 'rgba(255,255,255,0.04)' : 'rgba(16,185,129,0.3)',
+                            color: line.quantity >= maxQ ? '#64748b' : '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: line.quantity >= maxQ ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          <Plus size={13} strokeWidth={3} />
+                        </button>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {lineTotal.toLocaleString()}원
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`${nm} 삭제`}
+                        onClick={() => handleRemoveCartItem(line.product.prod_cd)}
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '999px',
+                          border: 'none',
+                          background: 'rgba(255,255,255,0.12)',
+                          color: '#cbd5e1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <X size={13} strokeWidth={2.8} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 결제 요약 + 대형 결제 버튼 */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '16px',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.12)',
+                  paddingTop: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#94a3b8' }}>
+                    {discountRate && discountRate > 0 ? `회원 등급 할인(${discountRate}%) 예상 합계` : '장바구니 총 결제 금액'}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+                    <span
+                      style={{
+                        fontSize: '30px',
+                        fontWeight: 950,
+                        color: '#ffffff',
+                        letterSpacing: '-0.8px',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {cartSummary.totalDiscountedAmount.toLocaleString()}원
+                    </span>
+                    {cartSummary.totalBaseAmount > cartSummary.totalDiscountedAmount && (
+                      <span style={{ fontSize: '14px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
+                        {cartSummary.totalBaseAmount.toLocaleString()}원
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-testid="retail-cart-checkout-btn"
+                  onClick={handleProceedCartCheckout}
+                  className="decision-tactile-btn shop-tactile-btn decision-btn-emerald"
+                  style={{
+                    width: 'auto',
+                    minWidth: '300px',
+                    height: '58px',
+                    padding: '0 28px',
+                    borderRadius: '16px',
+                    fontSize: '19px',
+                  }}
+                >
+                  <span style={{ position: 'relative', zIndex: 2, whiteSpace: 'nowrap' }}>
+                    총 {cartSummary.totalQty}개 · {cartSummary.totalDiscountedAmount.toLocaleString()}원 결제하기
+                  </span>
+                  <ArrowRight
+                    size={22}
+                    strokeWidth={3}
+                    className="decision-btn-arrow"
+                    aria-hidden="true"
+                    style={{ position: 'relative', zIndex: 2, flexShrink: 0 }}
+                  />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div
+          style={{
+            flexShrink: 0,
+            background: '#f5f5f7',
+            border: '1px solid #e5e5ea',
+            borderRadius: '20px',
+            padding: '16px 22px',
+            fontSize: '14px',
+            color: '#515154',
+            lineHeight: '1.6',
+          }}
+        >
+          <strong style={{ color: '#1d1d1f', display: 'block', marginBottom: '4px', fontSize: '15px', fontWeight: 800 }}>[무인 키오스크 구매 안내]</strong>
+          {isDailyPurpose
+            ? '• 일일 타석권은 결제 즉시 타석 배정이 완료되며, 모든 결제는 신용카드만 가능합니다 (현금 결제/환불은 안내 데스크 문의).'
+            : '• 회원권·쿠폰은 결제 즉시 회원 계정에 자동 적립되며, 일반 상품은 결제 후 영수증을 지참해 카운터에서 수령해 주세요 (신용카드 전용 · 현금/환불은 안내 데스크 문의).'}
+        </div>
+      )}
 
       {/* 회원 전용 상품 인증 및 이용 제한 안내 모달 (동기식 alert 대체) */}
       {warningMessage && (

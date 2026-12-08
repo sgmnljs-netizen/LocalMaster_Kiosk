@@ -476,51 +476,57 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
             animation: 'slideUp 0.3s ease-in-out'
           }}
         >
-          {autoPrintReceipt && receiptData.totalAmount > 0 && receiptPrintMode !== 'OFF' && (
-            <button
-              type="button"
-              data-testid="par3-print-receipt-btn"
-              disabled={receiptPrintMode === 'ASK' && cardReceiptPrinted}
-              onClick={() =>
-                void handlePrint({
-                  includeCardReceipt: true,
-                  includeSlip: !slipDoneRef.current,
-                })
-              }
-              className="kiosk-btn"
-              style={{
-                height: '72px',
-                fontSize: '20px',
-                fontWeight: 800,
-                padding: '0 36px',
-                borderRadius: '999px',
-                background: receiptPrintMode === 'ASK' && cardReceiptPrinted ? '#ecfdf5' : '#f5f5f7',
-                color: receiptPrintMode === 'ASK' && cardReceiptPrinted ? '#047857' : '#1d1d1f',
-                border:
-                  receiptPrintMode === 'ASK' && cardReceiptPrinted
-                    ? '1.5px solid #6ee7b7'
-                    : '1px solid #d2d2d7',
-                boxShadow: '0 14px 32px rgba(0, 0, 0, 0.25)',
-                cursor: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'default' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-              }}
-            >
-              {receiptPrintMode === 'ASK' && cardReceiptPrinted ? (
-                <Check size={22} style={{ color: '#059669' }} />
-              ) : (
-                <Printer size={22} style={{ color: '#0071e3' }} />
-              )}
-              <span>
-                {receiptPrintMode === 'ASK'
-                  ? cardReceiptPrinted
-                    ? '영수증 출력 완료'
-                    : '영수증 출력'
-                  : '영수증 재출력'}
-              </span>
-            </button>
-          )}
+          {autoPrintReceipt && receiptData.totalAmount > 0 && receiptPrintMode !== 'OFF' && (() => {
+            const isAskReceiptPending = receiptPrintMode === 'ASK' && !cardReceiptPrinted;
+            return (
+              <button
+                type="button"
+                data-testid="par3-print-receipt-btn"
+                disabled={receiptPrintMode === 'ASK' && cardReceiptPrinted}
+                onClick={() =>
+                  void handlePrint({
+                    includeCardReceipt: true,
+                    includeSlip: !slipDoneRef.current,
+                  })
+                }
+                className={isAskReceiptPending ? 'kiosk-btn kiosk-receipt-ask-pulse-btn' : 'kiosk-btn'}
+                style={{
+                  height: isAskReceiptPending ? '80px' : '72px',
+                  fontSize: isAskReceiptPending ? '23px' : '20px',
+                  fontWeight: 900,
+                  padding: isAskReceiptPending ? '0 44px' : '0 36px',
+                  borderRadius: '999px',
+                  background: receiptPrintMode === 'ASK' && cardReceiptPrinted ? '#ecfdf5' : '#f5f5f7',
+                  color: receiptPrintMode === 'ASK' && cardReceiptPrinted ? '#047857' : '#1d1d1f',
+                  border:
+                    receiptPrintMode === 'ASK' && cardReceiptPrinted
+                      ? '1.5px solid #6ee7b7'
+                      : '1px solid #d2d2d7',
+                  boxShadow: '0 14px 32px rgba(0, 0, 0, 0.25)',
+                  cursor: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'default' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                }}
+              >
+                {receiptPrintMode === 'ASK' && cardReceiptPrinted ? (
+                  <Check size={22} style={{ color: '#059669' }} />
+                ) : (
+                  <Printer
+                    size={isAskReceiptPending ? 24 : 22}
+                    style={{ color: isAskReceiptPending ? '#ffffff' : '#0071e3' }}
+                  />
+                )}
+                <span>
+                  {receiptPrintMode === 'ASK'
+                    ? cardReceiptPrinted
+                      ? '영수증 출력 완료'
+                      : '영수증 출력'
+                    : '영수증 재출력'}
+                </span>
+              </button>
+            );
+          })()}
 
           {shouldShowPar3SlipRetryButton({
             autoPrintReceipt,

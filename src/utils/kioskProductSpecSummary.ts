@@ -1,4 +1,5 @@
 import type { Bay, Product } from '../services/api';
+import { resolveProductRestrictedGender } from './kioskPurchaseEligibility';
 import { normalizeFloorZoneToken } from './floorUtils';
 import { TimeMaster } from './timeMaster';
 
@@ -204,18 +205,11 @@ export function resolveKioskProductDurationMin(prod: Product): number {
 }
 
 export function normalizeTargetGenderLabel(prod: Product): { code: 'M' | 'F' | 'ALL'; label: string | null } {
-  const rules = parseRecord(prod.access_rules);
-  const detail = parseRecord(prod.rules_detail);
-  const raw = String(
-    prod.target_gender || rules.restricted_gender || rules.target_gender || detail.restricted_gender || 'ALL'
-  )
-    .trim()
-    .toUpperCase();
-
-  if (raw === 'F' || raw === 'FEMALE' || raw === '여' || raw === '여성' || raw === '여자') {
+  const code = resolveProductRestrictedGender(prod);
+  if (code === 'F') {
     return { code: 'F', label: '여성 전용' };
   }
-  if (raw === 'M' || raw === 'MALE' || raw === '남' || raw === '남성' || raw === '남자') {
+  if (code === 'M') {
     return { code: 'M', label: '남성 전용' };
   }
   return { code: 'ALL', label: null };

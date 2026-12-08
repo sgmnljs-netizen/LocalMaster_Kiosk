@@ -425,3 +425,513 @@ export function evaluateLockerRenewalWindow(
   };
 }
 
+/**
+ * 키오스크 상품 매대(PURCHASE_PRODUCT)에서 비회원(GUEST) 바로 결제가 허용되는 현물·일반 상품 판별.
+ * - 백엔드 `GUEST_ALLOWED_KIOSK_PURCHASE_LOGIC_TYPES`와 1:1 대칭:
+ *   RETAIL / GOODS / FNB / F&B / ITEM / GENERAL(비번들 · 비성별제한)만 비회원 구매 허용.
+ * - 회원권(PERIOD/MEMBERSHIP)·쿠폰(COUNT/COUPON/TICKET)·시간권(TIME)·레슨(LESSON)·복합권(COMPLEX)·
+ *   일일권(DAILY)·라카(RENTAL) 및 성별 제한·번들·미분류 상품은 Fail-Closed로 회원 인증을 강제한다.
+ */
+const GUEST_PURCHASABLE_PRODUCT_LOGIC_TYPES = new Set([
+  'RETAIL',
+  'GOODS',
+  'FNB',
+  'F&B',
+  'ITEM',
+  'GENERAL',
+]);
+
+export function resolveProductRestrictedGender(
+  prod?: {
+    target_gender?: string | null;
+    access_rules?: Record<string, unknown> | string | null;
+    rules_detail?: Record<string, unknown> | string | null;
+  } | null
+): 'M' | 'F' | 'ALL' {
+  if (!prod) return 'ALL';
+  const rules = parseJsonObjectSafe(prod.access_rules);
+  const rulesDetail = parseJsonObjectSafe(prod.rules_detail);
+  // Why(H1): 백엔드 DB Product.target_gender 기본값이 truthy 문자열 'ALL'이므로
+  //          '||' 단락 대신 target_gender와 access_rules/rules_detail.restricted_gender를 각각 독립 검사한다.
+  const candidates = [
+    prod.target_gender,
+    rules.restricted_gender,
+    rules.target_gender,
+    rulesDetail.restricted_gender,
+    rulesDetail.target_gender,
+  ];
+  for (const rawCandidate of candidates) {
+    const token = String(rawCandidate || '').trim().toUpperCase();
+    if (!token || token === 'ALL') continue;
+    if (token === 'F' || token === 'FEMALE' || token === '여' || token === '여성' || token === '여자') {
+      return 'F';
+    }
+    if (token === 'M' || token === 'MALE' || token === '남' || token === '남성' || token === '남자') {
+      return 'M';
+    }
+  }
+  return 'ALL';
+}
+
+export function isKioskRetailStoreProduct(
+  prod?: {
+    logic_type?: string | null;
+    is_bundle?: boolean | null;
+    bundle_summary?: unknown[] | null;
+  } | null
+): boolean {
+  if (!prod) return false;
+  const logicUpper = String(prod.logic_type || '').trim().toUpperCase();
+  if (!GUEST_PURCHASABLE_PRODUCT_LOGIC_TYPES.has(logicUpper)) {
+    return false;
+  }
+  if (prod.is_bundle === true) {
+    return false;
+  }
+  if (Array.isArray(prod.bundle_summary) && prod.bundle_summary.length > 0) {
+    return false;
+  }
+  return true;
+}
+
+export function isKioskGuestPurchasableProduct(
+  prod?: {
+    logic_type?: string | null;
+    is_bundle?: boolean | null;
+    bundle_summary?: unknown[] | null;
+    target_gender?: string | null;
+    access_rules?: Record<string, unknown> | string | null;
+    rules_detail?: Record<string, unknown> | string | null;
+  } | null
+): boolean {
+  if (!isKioskRetailStoreProduct(prod)) {
+    return false;
+  }
+  if (resolveProductRestrictedGender(prod) !== 'ALL') {
+    return false;
+  }
+  return true;
+}
+
+export function resolveKioskProductMaxOrderQty(
+  prod?: {
+    logic_type?: string | null;
+    is_bundle?: boolean | null;
+    bundle_summary?: unknown[] | null;
+    is_stock_managed?: boolean | null;
+    current_stock?: number | null;
+  } | null
+): number {
+  if (!prod) return 1;
+  if (!isKioskRetailStoreProduct(prod)) {
+    return 1;
+  }
+  if (prod.is_stock_managed === true) {
+    const stock =
+      typeof prod.current_stock === 'number' && Number.isFinite(prod.current_stock)
+        ? Math.floor(prod.current_stock)
+        : 0;
+    return Math.max(0, Math.min(99, stock));
+  }
+  return 99;
+}
+
+export function clampKioskProductOrderQty(
+  prod?: Parameters<typeof resolveKioskProductMaxOrderQty>[0],
+  requestedQty: number = 1
+): number {
+  const maxQty = resolveKioskProductMaxOrderQty(prod);
+  if (maxQty <= 0) return 0;
+  const parsed = Math.floor(Number(requestedQty));
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(maxQty, parsed);
+}
+
+export function resolveKioskProductImageUrl(
+  prod?: {
+    image_url?: string | null;
+    meta_data?: Record<string, unknown> | null;
+  } | null,
+  apiBaseUrl?: string | null
+): string | null {
+  if (!prod) return null;
+  let raw = typeof prod.image_url === 'string' ? prod.image_url.trim() : '';
+  const meta = prod.meta_data && typeof prod.meta_data === 'object' ? prod.meta_data : null;
+  if (!raw && meta) {
+    const rawImages = meta.images;
+    if (Array.isArray(rawImages)) {
+      for (const candidate of rawImages) {
+        if (typeof candidate === 'string' && candidate.trim()) {
+          raw = candidate.trim();
+          break;
+        }
+      }
+    }
+    if (!raw && typeof meta.image_url === 'string' && meta.image_url.trim()) {
+      raw = meta.image_url.trim();
+    }
+    if (!raw && typeof meta.thumbnail_url === 'string' && meta.thumbnail_url.trim()) {
+      raw = meta.thumbnail_url.trim();
+    }
+  }
+  if (!raw) return null;
+  if (
+    raw.startsWith('http://') ||
+    raw.startsWith('https://') ||
+    raw.startsWith('data:') ||
+    raw.startsWith('./') ||
+    raw.startsWith('../') ||
+    raw.startsWith('/demo-products/')
+  ) {
+    return raw;
+  }
+  if (raw.startsWith('/static/') && apiBaseUrl) {
+    const cleanOrigin = apiBaseUrl.replace(/\/api\/?$/, '').replace(/\/+$/, '');
+    if (cleanOrigin) {
+      return `${cleanOrigin}${raw}`;
+    }
+  }
+  return raw;
+}
+
+export function resolveKioskRetailSubCategoryLabel(
+  prod?: {
+    logic_type?: string | null;
+    meta_data?: Record<string, unknown> | null;
+  } | null
+): { label: string; kind: 'FNB' | 'GOODS' } {
+  const lt = String(prod?.logic_type || '').trim().toUpperCase();
+  const sub = String(prod?.meta_data?.sub_type || '').trim().toUpperCase();
+  if (lt === 'FNB' || lt === 'F&B' || sub === 'FNB' || sub === 'F&B') {
+    return { label: '음료 · 간식', kind: 'FNB' };
+  }
+  return { label: '프로샵 용품', kind: 'GOODS' };
+}
+
+export function requiresMemberAuthForKioskProduct(
+  prod?: Parameters<typeof isKioskGuestPurchasableProduct>[0]
+): boolean {
+  return !isKioskGuestPurchasableProduct(prod);
+}
+
+export interface AutoFallbackDisplayCategory<T> {
+  category_id: number;
+  name: string;
+  sort_order: number;
+  items: T[];
+}
+
+/**
+ * 데모 모드 또는 어드민 POS 판매 탭(display_category)이 0건인 초기 미설정 매장에서만 사용하는
+ * `logic_type` 기반 자동 유형별 상단 탭 폴백 빌더.
+ * - Why: 실매장에 POS 판매 탭이 1개 이상 설정된 경우에는 점주가 의도적으로 미배치한 상품을
+ *        임의 노출하지 않기 위해 이 폴백을 호출하지 않는다.
+ */
+export function buildAutoFallbackKioskDisplayCategories<
+  T extends { prod_cd?: string; logic_type?: string | null }
+>(products: ReadonlyArray<T>): Array<AutoFallbackDisplayCategory<T>> {
+  const buckets: Array<{ id: number; name: string; order: number; items: T[] }> = [
+    { id: -101, name: '회원권', order: 1, items: [] },
+    { id: -102, name: '쿠폰 · 횟수권', order: 2, items: [] },
+    { id: -103, name: '레슨권', order: 3, items: [] },
+    { id: -104, name: '기타 상품', order: 4, items: [] },
+  ];
+
+  for (const prod of products) {
+    const lt = String(prod.logic_type || '').trim().toUpperCase();
+    if (lt === 'COUNT' || lt === 'COUPON' || lt === 'TICKET' || lt === 'TIME') {
+      buckets[1].items.push(prod);
+    } else if (lt === 'LESSON') {
+      buckets[2].items.push(prod);
+    } else if (
+      GUEST_PURCHASABLE_PRODUCT_LOGIC_TYPES.has(lt) ||
+      lt === 'SERVICE' ||
+      lt === 'PRODUCT'
+    ) {
+      buckets[3].items.push(prod);
+    } else {
+      buckets[0].items.push(prod);
+    }
+  }
+
+  return buckets
+    .filter((b) => b.items.length > 0)
+    .map((b) => ({
+      category_id: b.id,
+      name: b.name,
+      sort_order: b.order,
+      items: b.items,
+    }));
+}
+
+export interface KioskCartProductLike {
+  prod_cd: string;
+  prod_nm: string;
+  standard_price: number;
+  sale_price?: number;
+  logic_type?: string | null;
+  is_bundle?: boolean | null;
+  bundle_summary?: unknown[] | null;
+  target_gender?: string | null;
+  access_rules?: Record<string, unknown> | string | null;
+  rules_detail?: Record<string, unknown> | string | null;
+  is_stock_managed?: boolean | null;
+  current_stock?: number | null;
+  vat_yn?: string | null;
+  business_unit_type?: string | null;
+  business_merchant_id?: string | null;
+  pro_id?: string | number | null;
+  meta_data?: Record<string, unknown> | null;
+}
+
+export interface KioskCartLine<T extends KioskCartProductLike = KioskCartProductLike> {
+  product: T;
+  quantity: number;
+}
+
+export function getKioskProductMerchantKey(
+  prod?: {
+    business_unit_type?: string | null;
+    business_merchant_id?: string | null;
+    pro_id?: string | number | null;
+  } | null
+): string {
+  const unit = String(prod?.business_unit_type || 'MAIN').trim().toUpperCase() || 'MAIN';
+  const merchant = String(prod?.business_merchant_id || 'MAIN').trim().toUpperCase() || 'MAIN';
+  const pro =
+    prod?.pro_id !== undefined && prod?.pro_id !== null && String(prod.pro_id).trim() !== ''
+      ? String(prod.pro_id).trim()
+      : '';
+  return `${unit}::${merchant}::${pro}`;
+}
+
+export function getKioskProductVatKey(
+  prod?: {
+    vat_yn?: string | null;
+  } | null
+): 'Y' | 'N' {
+  return String(prod?.vat_yn || 'Y').trim().toUpperCase() === 'N' ? 'N' : 'Y';
+}
+
+export function resolveKioskProductUnitPrice(prod: {
+  standard_price: number;
+  sale_price?: number;
+}): number {
+  return prod.sale_price !== undefined && prod.sale_price !== null && prod.sale_price > 0
+    ? prod.sale_price
+    : prod.standard_price;
+}
+
+export function canAddProductToKioskCart<T extends KioskCartProductLike>(
+  cart: ReadonlyArray<KioskCartLine<T>>,
+  prod: T
+): {
+  allowed: boolean;
+  reason?: 'NOT_RETAIL' | 'SOLD_OUT' | 'MAX_STOCK' | 'MERCHANT_MISMATCH' | 'VAT_MISMATCH';
+  message?: string;
+} {
+  if (!isKioskRetailStoreProduct(prod)) {
+    return {
+      allowed: false,
+      reason: 'NOT_RETAIL',
+      message: '장바구니에는 일반 현물·음료 상품만 담을 수 있습니다.',
+    };
+  }
+  const maxQty = resolveKioskProductMaxOrderQty(prod);
+  if (maxQty <= 0) {
+    return {
+      allowed: false,
+      reason: 'SOLD_OUT',
+      message: '현재 품절(재고 소진)된 상품입니다.',
+    };
+  }
+  const existing = cart.find((line) => line.product.prod_cd === prod.prod_cd);
+  const nextQty = (existing?.quantity || 0) + 1;
+  if (nextQty > maxQty) {
+    return {
+      allowed: false,
+      reason: 'MAX_STOCK',
+      message: `현재 재고 한도(최대 ${maxQty}개)까지 이미 담겨 있습니다.`,
+    };
+  }
+  if (cart.length > 0) {
+    const anchorKey = getKioskProductMerchantKey(cart[0].product);
+    const candidateKey = getKioskProductMerchantKey(prod);
+    if (anchorKey !== candidateKey) {
+      return {
+        allowed: false,
+        reason: 'MERCHANT_MISMATCH',
+        message: '결제 단말기(사업자)가 다른 상품은 장바구니에 함께 담을 수 없습니다.\n별도로 결제해 주세요.',
+      };
+    }
+    // Why: VAN 승인·자동 망취소 전문이 단일 isTaxFree/vat 기준이므로 과세·면세 혼입을 원천 차단한다.
+    const anchorVat = getKioskProductVatKey(cart[0].product);
+    const candidateVat = getKioskProductVatKey(prod);
+    if (anchorVat !== candidateVat) {
+      return {
+        allowed: false,
+        reason: 'VAT_MISMATCH',
+        message: '과세 상품과 면세 상품은 장바구니에 함께 담을 수 없습니다.\n별도로 결제해 주세요.',
+      };
+    }
+  }
+  return { allowed: true };
+}
+
+/**
+ * 품목별 할인 정밀 안분 (불변식: ∀i, 0 <= disc[i] <= gross[i] && Σ disc[i] == min(totalDiscount, Σ gross))
+ */
+export function allocateKioskCartDiscounts(
+  grossAmounts: ReadonlyArray<number>,
+  totalDiscount: number
+): number[] {
+  const safeGross = grossAmounts.map((g) => Math.max(0, Math.floor(Number(g) || 0)));
+  const origTotal = safeGross.reduce((acc, v) => acc + v, 0);
+  const targetDisc = Math.min(Math.max(0, Math.floor(Number(totalDiscount) || 0)), origTotal);
+  if (safeGross.length === 0 || targetDisc <= 0 || origTotal <= 0) {
+    return safeGross.map(() => 0);
+  }
+  const discs = safeGross.map((gross) =>
+    Math.min(gross, Math.round(targetDisc * (gross / origTotal)))
+  );
+  let residual = targetDisc - discs.reduce((acc, v) => acc + v, 0);
+  if (residual > 0) {
+    for (let i = discs.length - 1; i >= 0 && residual > 0; i -= 1) {
+      const room = safeGross[i] - discs[i];
+      if (room <= 0) continue;
+      const add = Math.min(residual, room);
+      discs[i] += add;
+      residual -= add;
+    }
+  } else if (residual < 0) {
+    let excess = -residual;
+    for (let i = discs.length - 1; i >= 0 && excess > 0; i -= 1) {
+      if (discs[i] <= 0) continue;
+      const sub = Math.min(excess, discs[i]);
+      discs[i] -= sub;
+      excess -= sub;
+    }
+  }
+  return discs;
+}
+
+/**
+ * 결제창/회원인증에서 상점으로 복귀해 최신 카탈로그가 재조회되었을 때
+ * 보존된 장바구니 품목의 가격·재고·채널·판매활성·사업자·과세구분을 최신 스냅샷으로 재동기화한다.
+ */
+export function reconcileKioskCartWithProducts<
+  T extends KioskCartProductLike & {
+    use_yn?: string | null;
+    access_rules?: Record<string, unknown> | null;
+    sales_channels?: string[] | null;
+  },
+>(
+  cart: ReadonlyArray<KioskCartLine<T>>,
+  latestProducts: ReadonlyArray<T>
+): KioskCartLine<T>[] {
+  if (cart.length === 0) return [];
+  const latestByCode = new Map<string, T>();
+  for (const prod of latestProducts) {
+    if (prod?.prod_cd) latestByCode.set(prod.prod_cd, prod);
+  }
+  const reconciled: KioskCartLine<T>[] = [];
+  let anchorMerchant: string | null = null;
+  let anchorVat: 'Y' | 'N' | null = null;
+
+  for (const line of cart) {
+    const fresh = latestByCode.get(line.product.prod_cd);
+    if (!fresh) continue;
+    if (String(fresh.use_yn ?? 'Y').trim().toUpperCase() === 'N') continue;
+    if (!isKioskChannelProduct(fresh)) continue;
+    if (!isKioskRetailStoreProduct(fresh)) continue;
+    if (fresh.meta_data && fresh.meta_data.is_price_open === true) continue;
+    const maxQty = resolveKioskProductMaxOrderQty(fresh);
+    if (maxQty <= 0) continue;
+    const merchantKey = getKioskProductMerchantKey(fresh);
+    const vatKey = getKioskProductVatKey(fresh);
+    if (anchorMerchant === null) {
+      anchorMerchant = merchantKey;
+      anchorVat = vatKey;
+    } else if (merchantKey !== anchorMerchant || vatKey !== anchorVat) {
+      continue;
+    }
+    const safeQty = Math.max(1, Math.min(maxQty, Math.floor(Number(line.quantity) || 1)));
+    reconciled.push({ product: fresh, quantity: safeQty });
+  }
+  return reconciled;
+}
+
+export function summarizeKioskCart<T extends KioskCartProductLike>(
+  cart: ReadonlyArray<KioskCartLine<T>>,
+  discountRate: number = 0
+): {
+  totalQty: number;
+  totalBaseAmount: number;
+  totalDiscountedAmount: number;
+  requiresMemberAuth: boolean;
+  summaryProductName: string;
+  vatYn: 'Y' | 'N';
+  specSummaryLine: string;
+} {
+  if (cart.length === 0) {
+    return {
+      totalQty: 0,
+      totalBaseAmount: 0,
+      totalDiscountedAmount: 0,
+      requiresMemberAuth: false,
+      summaryProductName: '',
+      vatYn: 'Y',
+      specSummaryLine: '',
+    };
+  }
+  let totalQty = 0;
+  let totalBaseAmount = 0;
+  let requiresMemberAuth = false;
+  let allTaxFree = true;
+  const parts: string[] = [];
+
+  for (const line of cart) {
+    const qty = Math.max(1, Math.min(99, Math.floor(Number(line.quantity) || 1)));
+    const unit = resolveKioskProductUnitPrice(line.product);
+    totalQty += qty;
+    totalBaseAmount += unit * qty;
+    if (requiresMemberAuthForKioskProduct(line.product)) {
+      requiresMemberAuth = true;
+    }
+    if (String(line.product.vat_yn || 'Y').trim().toUpperCase() !== 'N') {
+      allTaxFree = false;
+    }
+    const nm =
+      (line.product.meta_data && typeof line.product.meta_data.display_nm === 'string'
+        ? line.product.meta_data.display_nm
+        : '') || line.product.prod_nm;
+    parts.push(`${nm} ×${qty}`);
+  }
+
+  const safeRate =
+    typeof discountRate === 'number' && Number.isFinite(discountRate)
+      ? Math.min(100, Math.max(0, discountRate))
+      : 0;
+  const gradeDisc = safeRate > 0 ? Math.round(totalBaseAmount * (safeRate / 100)) : 0;
+  const totalDiscountedAmount = Math.max(0, totalBaseAmount - gradeDisc);
+
+  const first = cart[0].product;
+  const firstNm =
+    (first.meta_data && typeof first.meta_data.display_nm === 'string'
+      ? first.meta_data.display_nm
+      : '') || first.prod_nm;
+  const summaryProductName =
+    cart.length === 1 ? firstNm : `${firstNm} 외 ${cart.length - 1}건`;
+
+  return {
+    totalQty,
+    totalBaseAmount,
+    totalDiscountedAmount,
+    requiresMemberAuth,
+    summaryProductName,
+    vatYn: allTaxFree ? 'N' : 'Y',
+    specSummaryLine: `${parts.join(' · ')} · 결제 후 카운터 수령`,
+  };
+}
+
+
