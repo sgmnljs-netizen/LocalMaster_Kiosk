@@ -10,7 +10,7 @@ export type KioskAuthModeKey = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE'
 export type KioskTopDashboardMode = 'AUTO' | 'COMPACT_1ROW' | 'HIDDEN';
 export type KioskIntroScreenMode = 'BANNER' | 'SKIP';
 export type KioskReceiptPrintMode = 'ASK' | 'AUTO' | 'OFF';
-export type KioskFaceSelfEnrollPlacement = 'MAIN_GRID' | 'BOTTOM_ROW';
+export type KioskFaceSelfEnrollPlacement = 'TOP_BANNER' | 'MAIN_GRID' | 'BOTTOM_ROW';
 
 export interface KioskAuthMethodsConfig {
   SMART_TAG: boolean;
@@ -204,6 +204,7 @@ const VALID_RECEIPT_PRINT_MODES: readonly KioskReceiptPrintMode[] = [
 ];
 
 const VALID_FACE_SELF_ENROLL_PLACEMENTS: readonly KioskFaceSelfEnrollPlacement[] = [
+  'TOP_BANNER',
   'MAIN_GRID',
   'BOTTOM_ROW',
 ];

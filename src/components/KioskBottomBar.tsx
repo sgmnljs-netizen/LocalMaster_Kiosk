@@ -65,41 +65,40 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
   const showBackButton = Boolean(onGoBack);
 
   const content = (
-    <div
+    <nav
+      data-testid="kiosk-bottom-bar"
+      data-variant="docked-dark"
+      aria-label={lang === 'KO' ? '하단 내비게이션' : 'Bottom Navigation'}
       style={{
         position: 'fixed',
-        bottom: '24px',
-        left: '50%',
-        transform: 'translateX(-50%)',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: '100%',
         zoom: zoomScale,
         zIndex: 99999,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: '16px',
-        padding: '12px 20px',
-        borderRadius: '999px',
-        background: 'rgba(255, 255, 255, 0.96)',
-        backdropFilter: 'blur(25px)',
-        WebkitBackdropFilter: 'blur(25px)',
-        border: '1.5px solid rgba(0, 0, 0, 0.08)',
-        boxShadow:
-          '0 20px 50px rgba(0, 0, 0, 0.22), 0 4px 14px rgba(0, 0, 0, 0.08), inset 0 1px 2px rgba(255, 255, 255, 0.95)',
-        width: 'calc(100% - 48px)',
-        maxWidth: '860px',
+        padding: '15px 20px 17px 20px',
+        background: 'rgba(20, 25, 32, 0.96)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+        boxShadow: '0 -10px 30px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
         boxSizing: 'border-box',
-        animation: 'kioskBottomBarSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+        animation: 'kioskBottomBarSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
         pointerEvents: 'auto',
       }}
     >
       <style>{`
         @keyframes kioskBottomBarSlideUp {
           from {
-            transform: translate(-50%, 60px);
+            transform: translateY(36px);
             opacity: 0;
           }
           to {
-            transform: translate(-50%, 0);
+            transform: translateY(0);
             opacity: 1;
           }
         }
@@ -108,66 +107,82 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
           -webkit-tap-highlight-color: transparent;
         }
         .kiosk-nav-btn:active {
-          transform: scale(0.97) !important;
+          transform: scale(0.98) !important;
         }
       `}</style>
 
-      {/* 🏠 처음으로 (Home) 버튼 - 퓨어 라이트 캡슐 */}
-      <button
-        type="button"
-        onClick={onGoHome}
+      <div
         style={{
-          flex: 1,
-          height: '60px',
-          borderRadius: '999px',
-          background: '#f2f2f7',
-          border: '1px solid rgba(0, 0, 0, 0.06)',
-          color: '#1d1d1f',
-          fontSize: '18px',
-          fontWeight: 800,
+          width: '100%',
+          maxWidth: showBackButton ? '1040px' : '520px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '10px',
-          cursor: 'pointer',
-          boxShadow: '0 2px 6px rgba(0, 0, 0, 0.04)',
-          userSelect: 'none',
+          gap: '14px',
         }}
-        className="kiosk-nav-btn"
       >
-        <Home size={22} strokeWidth={2.4} style={{ color: '#1d1d1f' }} />
-        <span>{lang === 'KO' ? '처음으로' : 'Home'}</span>
-      </button>
+        {/* ‹ 이전 단계 (Back) 버튼 — 좌측 고정 · 다크 독 위 고대비 크리스탈 화이트 입체 버튼 */}
+        {showBackButton && (
+          <button
+            type="button"
+            data-testid="kiosk-bottom-back-btn"
+            onClick={onGoBack}
+            style={{
+              flex: 1.15,
+              height: '62px',
+              borderRadius: '18px',
+              background: 'linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.9)',
+              color: '#0f172a',
+              fontSize: '20px',
+              fontWeight: 900,
+              letterSpacing: '-0.35px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              boxShadow:
+                'inset 0 1.5px 0 #ffffff, inset 0 -3px 0 rgba(15, 23, 42, 0.12), 0 6px 16px rgba(0, 0, 0, 0.28)',
+              userSelect: 'none',
+            }}
+            className="kiosk-nav-btn"
+          >
+            <ChevronLeft size={24} strokeWidth={2.8} style={{ color: '#0f172a', marginLeft: '-4px' }} />
+            <span>{lang === 'KO' ? '이전 단계' : 'Back'}</span>
+          </button>
+        )}
 
-      {/* ‹ 이전 단계 (Back) 버튼 - 애플 딥 차콜 블랙 캡슐 */}
-      {showBackButton && (
+        {/* ⌂ 처음으로 (Home) 버튼 — 우측 배치 · 다크 글래스 + 에메랄드 홈 아이콘 */}
         <button
           type="button"
-          onClick={onGoBack}
+          data-testid="kiosk-bottom-home-btn"
+          onClick={onGoHome}
           style={{
-            flex: 1.25,
-            height: '60px',
-            borderRadius: '999px',
-            background: '#1d1d1f',
-            border: '1.5px solid rgba(255, 255, 255, 0.2)',
-            color: '#ffffff',
-            fontSize: '18px',
-            fontWeight: 950,
+            flex: 1,
+            height: '62px',
+            borderRadius: '18px',
+            background: 'rgba(255, 255, 255, 0.11)',
+            border: '1.5px solid rgba(255, 255, 255, 0.22)',
+            color: '#f8fafc',
+            fontSize: '20px',
+            fontWeight: 800,
+            letterSpacing: '-0.35px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '8px',
+            gap: '10px',
             cursor: 'pointer',
-            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.18)',
             userSelect: 'none',
           }}
           className="kiosk-nav-btn"
         >
-          <ChevronLeft size={24} strokeWidth={3} style={{ color: '#ffffff', marginLeft: '-4px' }} />
-          <span>{lang === 'KO' ? '이전 단계' : 'Back'}</span>
+          <Home size={21} strokeWidth={2.4} style={{ color: '#34d399' }} />
+          <span>{lang === 'KO' ? '처음으로' : 'Home'}</span>
         </button>
-      )}
-    </div>
+      </div>
+    </nav>
   );
 
   return createPortal(content, document.body);

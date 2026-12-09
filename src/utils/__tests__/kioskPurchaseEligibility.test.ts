@@ -392,6 +392,11 @@ describe('P1-3 Kiosk Locker Extension Eligibility & Early Renewal Window', () =>
     expect(shopHtml).toContain('비회원 구매 가능');
     expect(shopHtml).toContain('회원 인증 필요');
     expect(shopHtml).toContain('선택 및 결제');
+    // 2열 슬림 카드 검증: 영문 장식 제거, data-card-variant="pass-slim", 버튼 내 가격 중복 제거
+    expect(shopHtml).toContain('data-card-variant="pass-slim"');
+    expect(shopHtml).not.toContain('VIP MEMBERSHIP');
+    expect(shopHtml).not.toContain('180,000원 선택 및 결제');
+    expect(shopHtml).toContain('180,000원');
 
     const completeHtml = renderToStaticMarkup(
       React.createElement(PurchaseCompleteModal, {

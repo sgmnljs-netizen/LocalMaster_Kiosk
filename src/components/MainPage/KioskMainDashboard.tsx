@@ -31,6 +31,7 @@ import {
 } from '../../stores/kioskSettings';
 import type { Bay, KioskMenuConfig } from '../../services/api';
 import { isBayTrulyAvailableForKiosk } from '../../utils/bayStatusGuard';
+import { KioskLiveClock } from '../KioskLiveClock';
 
 const TRANSLATIONS = {
   KO: {
@@ -42,7 +43,7 @@ const TRANSLATIONS = {
     par3Course: '파3 코스 배정',
     par3CourseSub: '천연 잔디 파3 연습 라운딩 코스를 간편하게 예약하고 배정받습니다.',
     purchaseMembership: '회원권/상품 구매',
-    purchaseMembershipSub: '정기 회원권 및 횟수권 상품을 신규 구매합니다.',
+    purchaseMembershipSub: '회원권·횟수권 및 매장 상품을 간편하게 구매합니다.',
     moveBay: '타석 이동',
     moveBaySub: '이용 중인 타석을 다른 빈 타석으로 이동 변경합니다.',
     lockerExtend: '라카 연장',
@@ -58,8 +59,8 @@ const TRANSLATIONS = {
     practiceTeeboxSub: 'Assign your teebox instantly using active membership pass or daily ticket.',
     par3Course: 'Par-3 Course Booking',
     par3CourseSub: 'Quickly reserve and get assigned for natural grass Par-3 practice roundings.',
-    purchaseMembership: 'Purchase Pass',
-    purchaseMembershipSub: 'Purchase 1-month or 3-month full-day club memberships.',
+    purchaseMembership: 'Passes & Store',
+    purchaseMembershipSub: 'Purchase memberships, passes, and store items.',
     moveBay: 'Change Teebox',
     moveBaySub: 'Move your current active teebox to another vacant teebox space.',
     lockerExtend: 'Locker Extend',
@@ -96,8 +97,8 @@ export function insertFaceSelfEnrollIntoSubMenus(
     menu_name: lang === 'KO' ? '안면 등록' : 'Face Register',
     description:
       lang === 'KO'
-        ? '안면 미등록 회원이 휴대폰 조회로 최초 1회 셀프 등록합니다.'
-        : 'First-time self face registration for unregistered members.',
+        ? '휴대폰 번호 조회로 최초 1회 셀프 등록합니다.'
+        : 'Look up your phone number to register your face once.',
     zone_ids: [],
     is_active: true,
     sort_order: 2.5,
@@ -140,7 +141,356 @@ interface KioskMainDashboardProps {
   faceSelfEnrollPlacement?: KioskFaceSelfEnrollPlacement;
   onOpenFaceSelfEnroll?: () => void;
   onMenuClick?: (menuId: string, zoneIds: (string | number)[]) => void;
+  /** true: 상단 타석 현황판이 비표시(HIDDEN)되어 전체 가용 높이(~1,816px)를 여유 중앙 배치로 활용할 수 있는 상태 */
+  topDashboardHidden?: boolean;
+  /** true: KioskApp 최상단(y=0) 도킹 슬롯에 FaceSelfEnrollTopNoticeBoard가 이미 렌더링되어 내부 중복 렌더를 생략 */
+  topNoticeDockedInShell?: boolean;
 }
+
+export interface FaceSelfEnrollTopNoticeBoardProps {
+  lang: 'KO' | 'EN';
+  docked?: boolean;
+  storeLabel?: string;
+  onReturnToIntro?: () => void;
+  compact?: boolean;
+  onStartEnroll: () => void;
+}
+
+/**
+ * 골프 클럽 포레스트 그린·차콜 세계관과 조화되는 웜 샴페인 골드 최상단 도킹 공지 보드
+ * (오픈·도입 초기 2주 집중형 — 기존 미등록 회원 안내 문구 52px 초대형 강조 + Zero-Emoji)
+ */
+export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoardProps> = ({
+  lang,
+  docked = false,
+  storeLabel,
+  onReturnToIntro,
+  compact = false,
+  onStartEnroll,
+}) => {
+  const cleanLabel = (storeLabel || '')
+    .replace(/^골포스\s*/, '')
+    .replace(/^로컬마스터\s*/, '')
+    .trim();
+
+  return (
+    <section
+      data-testid="kiosk-face-self-enroll-btn"
+      data-placement="TOP_BANNER"
+      data-docked={docked ? 'true' : 'false'}
+      aria-label={lang === 'KO' ? '기존 회원 안면인식 등록 공지' : 'Face Recognition Registration Notice'}
+      className={docked ? undefined : 'animate-fade-up apple-card-hover shop-tactile-card'}
+      onClick={onStartEnroll}
+      style={{
+        width: '100%',
+        ...(docked
+          ? {
+              borderRadius: '0 0 42px 42px',
+              padding: compact ? '22px 36px 28px 36px' : '28px 42px 38px 42px',
+              borderBottom: '2.5px solid #d97706',
+            }
+          : {
+              maxWidth: '1040px',
+              borderRadius: '32px',
+              padding: compact ? '24px 30px 22px 30px' : '32px 38px 30px 38px',
+              border: '2px solid #d97706',
+              animationDelay: '0.05s',
+            }),
+        background:
+          'radial-gradient(circle at 90% 10%, rgba(217, 119, 6, 0.14) 0%, rgba(251, 191, 36, 0.06) 44%, transparent 72%), linear-gradient(180deg, #fffdf7 0%, #fef7e0 60%, #fdecc2 100%)',
+        boxShadow: '0 18px 40px rgba(180, 83, 9, 0.13), inset 0 -1px 0 rgba(255, 255, 255, 0.72)',
+        cursor: 'pointer',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: compact ? '18px' : '26px',
+        flexShrink: 0,
+        boxSizing: 'border-box',
+        userSelect: 'none',
+      }}
+    >
+      {/* 도킹 모드 전용 1단 유틸리티 바: 지점 배지 + 공지 태그 + 실시간 시계 통합 */}
+      {docked && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            paddingBottom: compact ? '14px' : '20px',
+            borderBottom: '1px solid rgba(180, 83, 9, 0.16)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+            <div
+              onClick={(e) => {
+                if (!onReturnToIntro) return;
+                e.stopPropagation();
+                onReturnToIntro();
+              }}
+              title={onReturnToIntro ? (lang === 'KO' ? '대기화면으로 돌아가기' : 'Return to Intro') : undefined}
+              style={{
+                cursor: onReturnToIntro ? 'pointer' : 'default',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 20px',
+                borderRadius: '999px',
+                background: '#ffffff',
+                border: '1px solid rgba(180, 83, 9, 0.22)',
+                boxShadow: '0 2px 8px rgba(180, 83, 9, 0.08)',
+                flexShrink: 0,
+              }}
+            >
+              <MapPin size={17} strokeWidth={2.5} style={{ color: '#059669' }} />
+              <span style={{ fontSize: '18px', fontWeight: 800, color: '#1c1917', letterSpacing: '-0.3px' }}>
+                {cleanLabel || 'GOLF CLUB'}
+              </span>
+            </div>
+            <span
+              aria-hidden="true"
+              style={{
+                width: '1px',
+                height: '18px',
+                background: 'rgba(180, 83, 9, 0.24)',
+                flexShrink: 0,
+              }}
+            />
+            <span
+              style={{
+                fontSize: '17.5px',
+                fontWeight: 800,
+                color: '#92400e',
+                letterSpacing: '-0.2px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {lang === 'KO' ? '안면인식 도입 집중 안내' : 'FACE RECOGNITION NOTICE'}
+            </span>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ flexShrink: 0 }}
+          >
+            <KioskLiveClock lang={lang} variant="compact" />
+          </div>
+        </div>
+      )}
+
+      {/* 2단: 초대형 58px 핵심 안내 문구 + 우측 브론즈 골드 Face ID 심볼 */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '24px',
+          minWidth: 0,
+          padding: compact ? '2px 0' : '6px 0',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: compact ? '10px' : '14px' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: compact ? '6px 16px' : '8px 20px',
+                borderRadius: '999px',
+                background: '#b45309',
+                color: '#ffffff',
+                fontSize: compact ? '16px' : '18px',
+                fontWeight: 900,
+                letterSpacing: '-0.2px',
+                boxShadow: '0 4px 12px rgba(180, 83, 9, 0.24)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {lang === 'KO' ? '기존 미등록 회원 필독' : 'EXISTING MEMBERS'}
+            </span>
+            <span
+              style={{
+                fontSize: compact ? '17px' : '19px',
+                fontWeight: 800,
+                color: '#92400e',
+                letterSpacing: '-0.2px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {lang === 'KO' ? '최초 1회 · 3초 간편 등록' : 'FIRST-TIME ONLY · 3 SEC'}
+            </span>
+          </div>
+
+          <div
+            style={{
+              fontSize: compact ? '27px' : '34px',
+              fontWeight: 800,
+              color: '#44403c',
+              letterSpacing: '-0.9px',
+              lineHeight: 1.24,
+              wordBreak: 'keep-all',
+            }}
+          >
+            {lang === 'KO' ? '기존 회원님은 이용 전 먼저' : 'Existing Members: Before Playing,'}
+          </div>
+
+          <h3
+            style={{
+              fontSize: compact ? '48px' : '58px',
+              fontWeight: 900,
+              color: '#1c1917',
+              margin: '6px 0 0 0',
+              letterSpacing: '-2px',
+              lineHeight: 1.12,
+              wordBreak: 'keep-all',
+            }}
+          >
+            {lang === 'KO' ? (
+              <>
+                <span style={{ color: '#b45309' }}>안면인식 등록</span>
+                <span>을 진행해 주세요</span>
+              </>
+            ) : (
+              <>
+                <span style={{ color: '#b45309' }}>Register Your Face</span>
+                <span> First</span>
+              </>
+            )}
+          </h3>
+
+          <p
+            style={{
+              fontSize: compact ? '18.5px' : '21.5px',
+              fontWeight: 600,
+              color: '#57534e',
+              margin: compact ? '10px 0 0 0' : '14px 0 0 0',
+              letterSpacing: '-0.35px',
+              lineHeight: 1.42,
+              wordBreak: 'keep-all',
+            }}
+          >
+            {lang === 'KO'
+              ? '휴대폰 번호 조회 후 카메라 정면 3초 촬영이면 완료! 다음부터 얼굴로 바로 배정됩니다.'
+              : 'Look up your phone number and scan your face in 3 seconds for instant check-ins.'}
+          </p>
+        </div>
+
+        <div
+          style={{
+            width: compact ? '84px' : '104px',
+            height: compact ? '84px' : '104px',
+            borderRadius: '28px',
+            background: '#ffffff',
+            border: '2px solid rgba(217, 119, 6, 0.36)',
+            boxShadow: '0 12px 28px rgba(180, 83, 9, 0.14), inset 0 1px 0 #ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <ScanFace size={compact ? 44 : 56} strokeWidth={2.05} style={{ color: '#b45309' }} />
+        </div>
+      </div>
+
+      {/* 3단: 박스 없는 1px 브론즈 헤어라인 3단계 요약 */}
+      <div
+        style={{
+          paddingTop: compact ? '14px' : '20px',
+          paddingBottom: compact ? '0px' : '4px',
+          borderTop: '1px solid rgba(180, 83, 9, 0.18)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '16px',
+        }}
+      >
+        {(lang === 'KO'
+          ? [
+              { no: '01', label: '휴대폰 번호 조회' },
+              { no: '02', label: '카메라 정면 3초 촬영' },
+              { no: '03', label: '등록 완료 · 얼굴로 바로 이용' },
+            ]
+          : [
+              { no: '01', label: 'Phone Lookup' },
+              { no: '02', label: '3-Sec Face Scan' },
+              { no: '03', label: 'Done · Instant Face Auth' },
+            ]
+        ).map((item, idx, arr) => (
+          <React.Fragment key={item.no}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 }}>
+              <span
+                style={{
+                  fontSize: compact ? '16px' : '18px',
+                  fontWeight: 900,
+                  color: '#b45309',
+                  fontVariantNumeric: 'tabular-nums',
+                  letterSpacing: '0.02em',
+                  flexShrink: 0,
+                }}
+              >
+                {item.no}
+              </span>
+              <span
+                style={{
+                  fontSize: compact ? '17.5px' : '20px',
+                  fontWeight: 700,
+                  color: '#292524',
+                  letterSpacing: '-0.35px',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {item.label}
+              </span>
+            </div>
+            {idx < arr.length - 1 && (
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '1px',
+                  height: '20px',
+                  background: 'rgba(180, 83, 9, 0.22)',
+                  flexShrink: 0,
+                }}
+              />
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* 4단: 딥 옵시디언 차콜 + 샴페인 골드 포인트 풀폭 92px CTA */}
+      <div
+        style={{
+          width: '100%',
+          height: compact ? '76px' : '92px',
+          padding: '0 32px',
+          borderRadius: '999px',
+          background: 'linear-gradient(180deg, #27272a 0%, #18181b 100%)',
+          color: '#ffffff',
+          border: '1.5px solid #3f3f46',
+          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 26px rgba(28, 25, 23, 0.24)',
+          fontSize: compact ? '24px' : '28px',
+          fontWeight: 800,
+          letterSpacing: '-0.6px',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '14px',
+        }}
+      >
+        <span>{lang === 'KO' ? '지금 안면 등록하기' : 'Register Your Face Now'}</span>
+        <ArrowRight
+          size={compact ? 25 : 29}
+          strokeWidth={2.8}
+          className="decision-btn-arrow"
+          aria-hidden="true"
+          style={{ color: '#fcd34d', flexShrink: 0 }}
+        />
+      </div>
+    </section>
+  );
+};
 
 export function sortKioskDashboardMenus(menus: ReadonlyArray<KioskMenuConfig>): KioskMenuConfig[] {
   return [...menus].sort((a, b) => {
@@ -162,8 +512,10 @@ export function shouldAllowDashboardCardTap(
 export interface KioskDashboardLayoutMetrics {
   isDenseSubGrid: boolean;
   isUltraDenseLayout: boolean;
+  isSpaciousCentered: boolean;
   outerGapPx: number;
   bentoGapPx: number;
+  subGridGapPx: number;
   heroMinHeightPx: number;
   wideCardMinHeightPx: number;
   subCardMinHeightPx: number;
@@ -172,28 +524,53 @@ export interface KioskDashboardLayoutMetrics {
 }
 
 /**
- * Why(BUG-07): 1080×1920 세로 고정(overflow:hidden) 3층 전광판 하단 가용 높이(~1,254px) 안에서
- * 주차할인 배너 ON 또는 5개+ 서브메뉴 구성 시 하단 회원가입/주차 배너가 화면 밖으로 잘리는 결함을 차단한다.
+ * Why(BUG-07 & HIDDEN 중앙 여유화):
+ * - 상단 타석 현황판 표시 시(가용 ~1,254px)에는 주차 배너 ON 또는 5개+ 서브메뉴 시 밀집 압축으로 하단 잘림을 차단한다.
+ * - 상단 타석 현황판 없음(HIDDEN) + 일반(STANDARD) 모드(가용 ~1,816px)에서는 불필요한 UltraDense 압축을 풀고
+ *   상하 간격을 넓혀 27인치 세로 키오스크의 터치 골든 존(화면 중앙~중하단)에 균형 배치한다(BALL_DISPENSER 모드는 원형 유지).
  */
+export function resolveEffectiveFaceSelfEnrollPlacement(
+  placement: KioskFaceSelfEnrollPlacement,
+  topDashboardHidden: boolean,
+  isDispenserMode: boolean
+): KioskFaceSelfEnrollPlacement {
+  // Why: 최상단 공지 강조(TOP_BANNER)는 상단 타석 현황판·볼배급 상단 안내와 수직 공간을 공유하므로
+  //      현황판이 숨겨진 일반(STANDARD) 모드에서만 최상단 공지로 노출하고, 그 외에는 MAIN_GRID로 안전 폴백한다.
+  if (placement === 'TOP_BANNER' && (!topDashboardHidden || isDispenserMode)) {
+    return 'MAIN_GRID';
+  }
+  return placement;
+}
+
 export function resolveKioskDashboardLayoutMetrics(params: {
   subMenuCount: number;
   hasParkingBanner: boolean;
   isDispenserMode: boolean;
+  topDashboardHidden?: boolean;
+  hasTopNoticeBanner?: boolean;
 }): KioskDashboardLayoutMetrics {
-  const { subMenuCount, hasParkingBanner, isDispenserMode } = params;
-  const isUltraDenseLayout =
-    subMenuCount >= 5 || (subMenuCount >= 4 && hasParkingBanner);
-  const isDenseSubGrid =
-    isUltraDenseLayout ||
-    subMenuCount >= 4 ||
-    (subMenuCount >= 3 && hasParkingBanner);
+  const {
+    subMenuCount,
+    hasParkingBanner,
+    isDispenserMode,
+    topDashboardHidden = false,
+    hasTopNoticeBanner = false,
+  } = params;
 
   if (isDispenserMode) {
+    const isUltraDenseLayout =
+      subMenuCount >= 5 || (subMenuCount >= 4 && hasParkingBanner);
+    const isDenseSubGrid =
+      isUltraDenseLayout ||
+      subMenuCount >= 4 ||
+      (subMenuCount >= 3 && hasParkingBanner);
     return {
       isDenseSubGrid,
       isUltraDenseLayout,
+      isSpaciousCentered: false,
       outerGapPx: hasParkingBanner ? 16 : 26,
       bentoGapPx: hasParkingBanner ? 16 : 24,
+      subGridGapPx: hasParkingBanner && isDenseSubGrid ? 14 : 20,
       heroMinHeightPx: hasParkingBanner ? 276 : 320,
       wideCardMinHeightPx: hasParkingBanner ? 184 : 220,
       subCardMinHeightPx: hasParkingBanner ? 240 : 292,
@@ -202,12 +579,85 @@ export function resolveKioskDashboardLayoutMetrics(params: {
     };
   }
 
+  if (topDashboardHidden) {
+    if (hasTopNoticeBanner) {
+      const isCompactNoticeStack = hasParkingBanner || subMenuCount >= 5;
+      return {
+        isDenseSubGrid: false,
+        isUltraDenseLayout: false,
+        isSpaciousCentered: true,
+        outerGapPx: isCompactNoticeStack ? 16 : 22,
+        bentoGapPx: isCompactNoticeStack ? 14 : 18,
+        subGridGapPx: isCompactNoticeStack ? 14 : 20,
+        heroMinHeightPx: isCompactNoticeStack ? 256 : 282,
+        wideCardMinHeightPx: isCompactNoticeStack ? 170 : 186,
+        subCardMinHeightPx: isCompactNoticeStack ? 204 : 228,
+        signupMinHeightPx: isCompactNoticeStack ? 102 : 112,
+        parkingMinHeightPx: 94,
+      };
+    }
+    const isMaxStack = subMenuCount >= 5 && hasParkingBanner;
+    const isFiveSubs = subMenuCount >= 5;
+    if (isMaxStack) {
+      return {
+        isDenseSubGrid: false,
+        isUltraDenseLayout: false,
+        isSpaciousCentered: true,
+        outerGapPx: 28,
+        bentoGapPx: 22,
+        subGridGapPx: 22,
+        heroMinHeightPx: 304,
+        wideCardMinHeightPx: 196,
+        subCardMinHeightPx: 238,
+        signupMinHeightPx: 118,
+        parkingMinHeightPx: 108,
+      };
+    }
+    if (isFiveSubs) {
+      return {
+        isDenseSubGrid: false,
+        isUltraDenseLayout: false,
+        isSpaciousCentered: true,
+        outerGapPx: 36,
+        bentoGapPx: 26,
+        subGridGapPx: 24,
+        heroMinHeightPx: 320,
+        wideCardMinHeightPx: 206,
+        subCardMinHeightPx: 256,
+        signupMinHeightPx: 122,
+        parkingMinHeightPx: 108,
+      };
+    }
+    return {
+      isDenseSubGrid: false,
+      isUltraDenseLayout: false,
+      isSpaciousCentered: true,
+      outerGapPx: hasParkingBanner ? 34 : 40,
+      bentoGapPx: hasParkingBanner ? 24 : 28,
+      subGridGapPx: hasParkingBanner ? 22 : 26,
+      heroMinHeightPx: hasParkingBanner ? 320 : 336,
+      wideCardMinHeightPx: hasParkingBanner ? 204 : 214,
+      subCardMinHeightPx: hasParkingBanner ? 256 : 272,
+      signupMinHeightPx: hasParkingBanner ? 118 : 124,
+      parkingMinHeightPx: 112,
+    };
+  }
+
+  const isUltraDenseLayout =
+    subMenuCount >= 5 || (subMenuCount >= 4 && hasParkingBanner);
+  const isDenseSubGrid =
+    isUltraDenseLayout ||
+    subMenuCount >= 4 ||
+    (subMenuCount >= 3 && hasParkingBanner);
+
   if (isUltraDenseLayout) {
     return {
       isDenseSubGrid: true,
       isUltraDenseLayout: true,
+      isSpaciousCentered: false,
       outerGapPx: 12,
       bentoGapPx: 12,
+      subGridGapPx: 12,
       heroMinHeightPx: 236,
       wideCardMinHeightPx: 156,
       subCardMinHeightPx: subMenuCount >= 5 ? 184 : 202,
@@ -220,8 +670,10 @@ export function resolveKioskDashboardLayoutMetrics(params: {
     return {
       isDenseSubGrid: true,
       isUltraDenseLayout: false,
+      isSpaciousCentered: false,
       outerGapPx: hasParkingBanner ? 14 : 20,
       bentoGapPx: hasParkingBanner ? 14 : 20,
+      subGridGapPx: hasParkingBanner ? 14 : 20,
       heroMinHeightPx: hasParkingBanner ? 256 : 292,
       wideCardMinHeightPx: hasParkingBanner ? 172 : 202,
       subCardMinHeightPx: hasParkingBanner ? 216 : 244,
@@ -233,8 +685,10 @@ export function resolveKioskDashboardLayoutMetrics(params: {
   return {
     isDenseSubGrid: false,
     isUltraDenseLayout: false,
+    isSpaciousCentered: false,
     outerGapPx: 22,
     bentoGapPx: 22,
+    subGridGapPx: 20,
     heroMinHeightPx: 324,
     wideCardMinHeightPx: 202,
     subCardMinHeightPx: 272,
@@ -265,6 +719,8 @@ export default function KioskMainDashboard({
   faceSelfEnrollPlacement,
   onOpenFaceSelfEnroll,
   onMenuClick,
+  topDashboardHidden = false,
+  topNoticeDockedInShell = false,
 }: KioskMainDashboardProps) {
   const t = TRANSLATIONS[lang];
   const { settings } = useKioskSettings();
@@ -333,13 +789,21 @@ export default function KioskMainDashboard({
   };
 
   // 연습타석(ALLOCATE_DAILY) 및 회원가입(SIGNUP) 메뉴 분리 (별칭 정규화 + CHECKIN 중복 렌더링 방어 포함)
+  const isDispenserMode = operationMode === 'BALL_DISPENSER';
   const heroMenu = activeMenus.find((m) => canonicalizeKioskMenuId(m.menu_id) === 'ALLOCATE_DAILY');
   const signupMenu = activeMenus.find((m) => canonicalizeKioskMenuId(m.menu_id) === 'SIGNUP');
-  const effectiveFaceSelfEnrollPlacement = normalizeFaceSelfEnrollPlacement(
+  const requestedFaceSelfEnrollPlacement = normalizeFaceSelfEnrollPlacement(
     faceSelfEnrollPlacement ?? settings.faceSelfEnrollPlacement,
     'MAIN_GRID'
   );
+  const effectiveFaceSelfEnrollPlacement = resolveEffectiveFaceSelfEnrollPlacement(
+    requestedFaceSelfEnrollPlacement,
+    topDashboardHidden,
+    isDispenserMode
+  );
   const hasFaceSelfEnroll = Boolean(faceSelfEnrollEnabled && onOpenFaceSelfEnroll);
+  const showFaceSelfEnrollInTopBanner =
+    hasFaceSelfEnroll && effectiveFaceSelfEnrollPlacement === 'TOP_BANNER';
   const showFaceSelfEnrollInMainGrid =
     hasFaceSelfEnroll && effectiveFaceSelfEnrollPlacement === 'MAIN_GRID';
   const showFaceSelfEnrollInBottomRow =
@@ -417,13 +881,19 @@ export default function KioskMainDashboard({
           border: '1px solid rgba(0, 113, 227, 0.24)',
           wideBg: 'radial-gradient(circle at 92% 24%, rgba(0, 113, 227, 0.08) 0%, rgba(0, 113, 227, 0.015) 45%, transparent 70%), #ffffff',
           wideBorder: '1.5px solid #dbe4f0',
-          ...memberOnlyBadge,
+          // Why: 비회원도 인증 없이 바로 매대에 진입해 음료·용품(RETAIL)을 즉시 결제하고,
+          //      회원권·횟수권·레슨권 등 회원 귀속 상품만 선택 시 1회 인증하므로 '회원전용' 오표기를 제거한다.
+          BadgeIcon: ShoppingBag,
+          badgeText: lang === 'KO' ? '회원 · 비회원' : 'MEMBER & GUEST',
+          badgeColor: '#0058b9',
+          badgeBg: '#eff6ff',
+          badgeBorder: '1px solid #bfdbfe',
           ctaBg: 'linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%)',
           ctaBorder: '1.5px solid #93c5fd',
           ctaColor: '#0058b9',
           ctaShadow:
             'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(0, 113, 227, 0.18), 0 4px 10px rgba(0, 113, 227, 0.08)',
-          actionLabel: lang === 'KO' ? '상품 구매하기' : 'Purchase Pass',
+          actionLabel: lang === 'KO' ? '상품 구매하기' : 'Shop & Passes',
         };
       case 'LOCKER':
         return {
@@ -478,7 +948,6 @@ export default function KioskMainDashboard({
     }
   };
 
-  const isDispenserMode = operationMode === 'BALL_DISPENSER';
   const hasParkingBanner = Boolean(
     onOpenParking && parkingConfig?.enabled && isSafeParkingHttpUrl(parkingConfig.url)
   );
@@ -486,8 +955,10 @@ export default function KioskMainDashboard({
     subMenuCount: gridSubMenus.length,
     hasParkingBanner,
     isDispenserMode,
+    topDashboardHidden,
+    hasTopNoticeBanner: showFaceSelfEnrollInTopBanner,
   });
-  const { isDenseSubGrid, isUltraDenseLayout } = layoutMetrics;
+  const { isDenseSubGrid, isUltraDenseLayout, isSpaciousCentered } = layoutMetrics;
   const hasPar3SubMenu = gridSubMenus.some((m) => canonicalizeKioskMenuId(m.menu_id) === 'PAR3');
   const showSubSectionDivider = Boolean((effectiveOnCheckin || heroMenu) && !hasPar3SubMenu);
   const subWelcomeText = isDispenserMode
@@ -527,23 +998,50 @@ export default function KioskMainDashboard({
 
   return (
     <div
+      data-layout-mode={
+        isSpaciousCentered
+          ? 'spacious-centered'
+          : isUltraDenseLayout
+            ? 'ultra-dense'
+            : isDenseSubGrid
+              ? 'dense'
+              : 'standard'
+      }
       style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         gap: `${layoutMetrics.outerGapPx}px`,
-        justifyContent: 'flex-start',
+        justifyContent: isSpaciousCentered ? 'center' : 'flex-start',
         width: '100%',
         flex: 1,
-        padding: isUltraDenseLayout
-          ? '10px 10px 8px 10px'
-          : isDispenserMode
-            ? '24px 10px 14px 10px'
-            : hasParkingBanner
-              ? '12px 10px 10px 10px'
-              : '18px 10px 12px 10px',
+        padding: isSpaciousCentered
+          ? showFaceSelfEnrollInTopBanner
+            ? '12px 10px 20px 10px'
+            : gridSubMenus.length >= 5 && hasParkingBanner
+              ? '24px 10px 18px 10px'
+              : '56px 10px 28px 10px'
+          : isUltraDenseLayout
+            ? '10px 10px 8px 10px'
+            : isDispenserMode
+              ? '24px 10px 14px 10px'
+              : hasParkingBanner
+                ? '12px 10px 10px 10px'
+                : '18px 10px 12px 10px',
       }}
     >
+      {/* 📣 오픈 초기 집중형 최상단 웜 샴페인 골드 공지 보드 (KioskApp 상단 도킹 미적용 단독 렌더 시 표시) */}
+      {showFaceSelfEnrollInTopBanner && !topNoticeDockedInShell && (
+        <FaceSelfEnrollTopNoticeBoard
+          lang={lang}
+          docked={false}
+          storeLabel={storeName}
+          onReturnToIntro={onReturnToIntro}
+          compact={hasParkingBanner}
+          onStartEnroll={() => handleCardClick('FACE_SELF_ENROLL')}
+        />
+      )}
+
       {/* 헤더 섹션: 지점 Eyebrow 중앙 통합(전광판 노출 시) + ClearType 대형 타이틀 */}
       <div
         className="animate-fade-up"
@@ -620,7 +1118,7 @@ export default function KioskMainDashboard({
           gap: `${layoutMetrics.bentoGapPx}px`,
           width: '100%',
           maxWidth: '1040px',
-          flex: 1,
+          flex: isSpaciousCentered ? '0 0 auto' : 1,
           justifyContent: 'flex-start',
         }}
       >
@@ -633,7 +1131,7 @@ export default function KioskMainDashboard({
               animationDelay: '0.2s',
               display: 'grid',
               gridTemplateColumns: (effectiveOnCheckin && heroMenu) ? '1fr 1fr' : '1fr',
-              gap: '20px',
+              gap: `${layoutMetrics.subGridGapPx}px`,
             }}
           >
             {/* 📌 좌측: 예약 타석 체크인 (딥 포레스트 에메랄드 글래스 + 크리스탈 화이트 3D CTA) */}
@@ -906,18 +1404,22 @@ export default function KioskMainDashboard({
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: isUltraDenseLayout ? '10px' : isDenseSubGrid ? '14px' : '18px',
+              gap: isSpaciousCentered ? `${layoutMetrics.subGridGapPx}px` : isUltraDenseLayout ? '10px' : isDenseSubGrid ? '14px' : '18px',
               marginTop: isDispenserMode
                 ? '12px'
-                : showSubSectionDivider
-                  ? isUltraDenseLayout
-                    ? '6px'
-                    : isDenseSubGrid
-                      ? '10px'
-                      : '34px'
-                  : isUltraDenseLayout
-                    ? '4px'
-                    : '12px',
+                : isSpaciousCentered
+                  ? showSubSectionDivider
+                    ? '12px'
+                    : '0px'
+                  : showSubSectionDivider
+                    ? isUltraDenseLayout
+                      ? '6px'
+                      : isDenseSubGrid
+                        ? '10px'
+                        : '34px'
+                    : isUltraDenseLayout
+                      ? '4px'
+                      : '12px',
               animationDelay: '0.3s',
             }}
           >
@@ -951,7 +1453,7 @@ export default function KioskMainDashboard({
               style={{
                 display: 'grid',
                 gridTemplateColumns: gridSubMenus.length === 1 ? '1fr' : '1fr 1fr',
-                gap: isUltraDenseLayout ? '12px' : hasParkingBanner && isDenseSubGrid ? '14px' : '20px',
+                gap: `${layoutMetrics.subGridGapPx}px`,
               }}
             >
             {gridSubMenus.map((menu, index: number) => {
@@ -1027,9 +1529,25 @@ export default function KioskMainDashboard({
                               letterSpacing: '-0.8px',
                               lineHeight: 1.18,
                               wordBreak: 'keep-all',
+                              ...(isFaceSelfEnrollCard
+                                ? { display: 'inline-flex', alignItems: 'baseline', flexWrap: 'wrap', gap: isUltraDenseLayout ? '6px' : '10px' }
+                                : {}),
                             }}
                           >
-                            {menu.menu_name}
+                            <span>{menu.menu_name}</span>
+                            {isFaceSelfEnrollCard && (
+                              <span
+                                style={{
+                                  fontSize: isUltraDenseLayout ? '15px' : '19px',
+                                  fontWeight: 700,
+                                  color: '#047857',
+                                  letterSpacing: '-0.4px',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {lang === 'KO' ? '(기존 미등록 회원)' : '(Existing Members)'}
+                              </span>
+                            )}
                           </h3>
                           {theme.badgeText && (
                             <span
@@ -1179,9 +1697,25 @@ export default function KioskMainDashboard({
                         letterSpacing: '-0.7px',
                         lineHeight: 1.18,
                         wordBreak: 'keep-all',
+                        ...(isFaceSelfEnrollCard
+                          ? { display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: isUltraDenseLayout ? '5px' : '8px' }
+                          : {}),
                       }}
                     >
-                      {menu.menu_name}
+                      <span>{menu.menu_name}</span>
+                      {isFaceSelfEnrollCard && (
+                        <span
+                          style={{
+                            fontSize: isUltraDenseLayout ? '14.5px' : isDenseSubGrid ? '16.5px' : '18.5px',
+                            fontWeight: 700,
+                            color: '#047857',
+                            letterSpacing: '-0.4px',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {lang === 'KO' ? '(기존 미등록 회원)' : '(Existing Members)'}
+                        </span>
+                      )}
                     </h3>
                     <p
                       style={{
@@ -1245,7 +1779,7 @@ export default function KioskMainDashboard({
               onClick={handleFaceSelfEnrollTap}
               style={{
                 animationDelay: '0.42s',
-                marginTop: isSplitRow3 ? 0 : 'auto',
+                marginTop: isSplitRow3 ? 0 : (isSpaciousCentered ? '6px' : 'auto'),
                 minHeight: `${layoutMetrics.signupMinHeightPx}px`,
                 display: 'flex',
                 alignItems: 'center',
@@ -1297,6 +1831,20 @@ export default function KioskMainDashboard({
                     >
                       {lang === 'KO' ? '안면 등록' : 'Face Register'}
                     </span>
+                    {!isSplitRow3 && (
+                      <span
+                        style={{
+                          fontSize: '16.5px',
+                          fontWeight: 700,
+                          color: '#047857',
+                          letterSpacing: '-0.4px',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {lang === 'KO' ? '(기존 미등록 회원)' : '(Existing Members)'}
+                      </span>
+                    )}
                     <span
                       style={{
                         display: 'inline-flex',
@@ -1327,8 +1875,8 @@ export default function KioskMainDashboard({
                   >
                     {lang === 'KO'
                       ? isSplitRow3
-                        ? '미등록 회원 셀프 촬영'
-                        : '안면 미등록 기존 회원이 휴대폰 번호 조회 후 최초 1회 셀프 등록합니다.'
+                        ? '(기존 미등록 회원) 셀프 촬영'
+                        : '휴대폰 번호 조회로 최초 1회 셀프 등록합니다.'
                       : 'First-time self face registration for existing members.'}
                   </p>
                 </div>
@@ -1361,7 +1909,7 @@ export default function KioskMainDashboard({
               onClick={() => handleCardClick(signupMenu.menu_id, signupMenu.zone_ids || [])}
               style={{
                 animationDelay: '0.4s',
-                marginTop: isSplitRow3 ? 0 : 'auto',
+                marginTop: isSplitRow3 ? 0 : (isSpaciousCentered ? '6px' : 'auto'),
                 minHeight: `${layoutMetrics.signupMinHeightPx}px`,
                 display: 'flex',
                 alignItems: 'center',
@@ -1479,10 +2027,10 @@ export default function KioskMainDashboard({
               <div
                 data-testid="kiosk-row3-split-grid"
                 style={{
-                  marginTop: 'auto',
+                  marginTop: isSpaciousCentered ? '6px' : 'auto',
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
-                  gap: '18px',
+                  gap: isSpaciousCentered ? `${layoutMetrics.subGridGapPx}px` : '18px',
                 }}
               >
                 {signupCard}

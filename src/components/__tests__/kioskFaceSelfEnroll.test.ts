@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  FaceSelfEnrollModal,
   canStartSelfEnrollCapture,
   evaluateMemberFaceSelfEnrollEligibility,
   formatSelfEnrollPhoneDisplay,
@@ -53,6 +56,14 @@ describe('키오스크 안면 미등록 회원 1회 한정 셀프 안면등록 �
     expect(getKioskSettings().faceSelfEnrollPlacement).toBe('MAIN_GRID');
     expect(normalizeFaceSelfEnrollPlacement('invalid_val')).toBe('MAIN_GRID');
     expect(normalizeFaceSelfEnrollPlacement('bottom_row')).toBe('BOTTOM_ROW');
+    expect(normalizeFaceSelfEnrollPlacement('top_banner')).toBe('TOP_BANNER');
+
+    saveKioskSettings(
+      { faceSelfEnrollEnabled: true, faceSelfEnrollPlacement: 'TOP_BANNER' },
+      { syncRemote: false }
+    );
+    expect(getKioskSettings().faceSelfEnrollEnabled).toBe(true);
+    expect(getKioskSettings().faceSelfEnrollPlacement).toBe('TOP_BANNER');
 
     saveKioskSettings(
       { faceSelfEnrollEnabled: true, faceSelfEnrollPlacement: 'BOTTOM_ROW' },
@@ -263,5 +274,25 @@ describe('키오스크 안면 미등록 회원 1회 한정 셀프 안면등록 �
     const errRes = await api.detectFaceCamera('192.168.0.20');
     expect(errRes.detected).toBe(false);
     expect(errRes.networkError).toBe(true);
+  });
+
+  it('FSE-07: PHONE_INPUT 모달은 780px 세로형 황금 비율·3단계 진행 표시줄·116px Zero-Wobble 키패드 트레이를 렌더링한다', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(FaceSelfEnrollModal, {
+        lang: 'KO',
+        onComplete: () => {},
+        onCancel: () => {},
+      })
+    );
+    expect(html).toContain('data-stage="PHONE_INPUT"');
+    expect(html).toContain('max-width:780px');
+    expect(html).toContain('data-testid="face-self-enroll-step-rail"');
+    expect(html).toContain('번호 조회');
+    expect(html).toContain('본인 확인');
+    expect(html).toContain('안면 촬영');
+    expect(html).toContain('data-testid="face-self-enroll-keypad-tray"');
+    expect(html).toContain('height:116px');
+    expect(html).toContain('0 / 8');
+    expect(html).toContain('뒷 8자리를 입력하면 자동 조회됩니다');
   });
 });

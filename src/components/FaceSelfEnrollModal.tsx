@@ -536,46 +536,59 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
     ['7', '8', '9'],
   ];
 
+  const isPhoneInputStage = stage === 'PHONE_INPUT';
+  const activeWizardStep =
+    stage === 'PHONE_INPUT'
+      ? 1
+      : stage === 'CONFIRM_CONSENT'
+        ? 2
+        : stage === 'CAPTURING'
+          ? 3
+          : 0;
+  const isPhoneComplete = phoneDigits.length === 8;
+
   return (
     <div
       data-testid="face-self-enroll-modal"
+      data-stage={stage}
       style={{
         width: '100%',
-        maxWidth: '960px',
+        maxWidth: isPhoneInputStage ? '780px' : '920px',
         backgroundColor: '#ffffff',
-        borderRadius: '40px',
-        padding: '44px 48px',
-        boxShadow: '0 28px 80px rgba(15, 23, 42, 0.28)',
-        border: '1.5px solid #e2e8f0',
+        borderRadius: '38px',
+        padding: isPhoneInputStage ? '38px 40px 36px 40px' : '44px 48px',
+        boxShadow: '0 32px 88px rgba(15, 23, 42, 0.30), inset 0 1px 0 #ffffff',
+        border: '1.5px solid rgba(226, 232, 240, 0.92)',
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
+        gap: isPhoneInputStage ? '22px' : '24px',
         position: 'relative',
       }}
     >
       {/* 헤더 */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
           <div
             style={{
-              width: '62px',
-              height: '62px',
+              width: '60px',
+              height: '60px',
               borderRadius: '20px',
-              background: 'linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%)',
-              border: '1.5px solid rgba(5, 150, 105, 0.28)',
+              background: 'linear-gradient(145deg, #065f46 0%, #064e3b 100%)',
+              border: '1.5px solid rgba(16, 185, 129, 0.35)',
+              boxShadow: '0 8px 20px rgba(6, 78, 59, 0.22)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <ScanFace size={32} strokeWidth={2.4} style={{ color: '#059669' }} />
+            <ScanFace size={31} strokeWidth={2.2} style={{ color: '#fde68a' }} />
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <h2
                 style={{
-                  fontSize: '34px',
+                  fontSize: '32px',
                   fontWeight: 900,
                   color: '#0f172a',
                   margin: 0,
@@ -586,19 +599,20 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               </h2>
               <span
                 style={{
-                  fontSize: '15px',
+                  fontSize: '14.5px',
                   fontWeight: 800,
-                  color: '#047857',
-                  background: 'rgba(16, 185, 129, 0.1)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  padding: '5px 14px',
+                  color: '#92400e',
+                  background: '#fef3c7',
+                  border: '1px solid #fcd34d',
+                  padding: '4px 12px',
                   borderRadius: '999px',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {lang === 'EN' ? 'First-time Only' : '미등록 회원 최초 1회'}
+                {lang === 'EN' ? 'Existing Members · 1st Time' : '기존 미등록 회원 · 최초 1회'}
               </span>
             </div>
-            <p style={{ fontSize: '18px', color: '#475569', fontWeight: 600, margin: '4px 0 0 0' }}>
+            <p style={{ fontSize: '17px', color: '#475569', fontWeight: 600, margin: '4px 0 0 0' }}>
               {lang === 'EN'
                 ? 'Look up your phone number to register your face once.'
                 : '휴대폰 번호로 본인을 확인하고 안면을 최초 1회 등록합니다.'}
@@ -613,11 +627,11 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           onClick={handleCloseAction}
           aria-label="닫기"
           style={{
-            width: '56px',
-            height: '56px',
+            width: '54px',
+            height: '54px',
             borderRadius: '999px',
-            background: '#f1f5f9',
-            border: '1.5px solid #cbd5e1',
+            background: '#f8fafc',
+            border: '1.5px solid #e2e8f0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -627,51 +641,166 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             flexShrink: 0,
           }}
         >
-          <X size={28} strokeWidth={2.6} />
+          <X size={26} strokeWidth={2.6} />
         </button>
       </div>
+
+      {/* 미니멀 3단계 진행 표시줄 (번호 조회 · 본인 확인 · 안면 촬영) */}
+      {activeWizardStep > 0 && (
+        <div
+          data-testid="face-self-enroll-step-rail"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '8px',
+            padding: '8px',
+            borderRadius: '18px',
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+          }}
+        >
+          {(lang === 'EN'
+            ? [
+                { step: 1, no: '01', label: 'Phone Lookup' },
+                { step: 2, no: '02', label: 'Verify & Consent' },
+                { step: 3, no: '03', label: 'Face Scan' },
+              ]
+            : [
+                { step: 1, no: '01', label: '번호 조회' },
+                { step: 2, no: '02', label: '본인 확인' },
+                { step: 3, no: '03', label: '안면 촬영' },
+              ]
+          ).map((item) => {
+            const isCurrent = activeWizardStep === item.step;
+            const isDone = activeWizardStep > item.step;
+            return (
+              <div
+                key={item.no}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '9px 12px',
+                  borderRadius: '12px',
+                  background: isCurrent ? '#ffffff' : 'transparent',
+                  border: isCurrent ? '1px solid #cbd5e1' : '1px solid transparent',
+                  boxShadow: isCurrent ? '0 3px 8px rgba(15, 23, 42, 0.06)' : 'none',
+                }}
+              >
+                <span
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '999px',
+                    background: isCurrent ? '#064e3b' : isDone ? '#059669' : '#e2e8f0',
+                    color: isCurrent || isDone ? '#ffffff' : '#64748b',
+                    fontSize: '12px',
+                    fontWeight: 900,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontVariantNumeric: 'tabular-nums',
+                    flexShrink: 0,
+                  }}
+                >
+                  {isDone ? <Check size={14} strokeWidth={3} /> : item.no}
+                </span>
+                <span
+                  style={{
+                    fontSize: '15.5px',
+                    fontWeight: isCurrent ? 800 : 700,
+                    color: isCurrent ? '#0f172a' : isDone ? '#047857' : '#94a3b8',
+                    letterSpacing: '-0.2px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {item.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Stage 1: 휴대폰 번호 뒷 8자리 조회 */}
       {stage === 'PHONE_INPUT' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* 010- 고정 표시창 */}
+          {/* 010- 고정 대형 디스플레이 (높이 124px · 52px 등폭 숫자 + 자릿수 카운터) */}
           <div
             style={{
-              height: '100px',
-              borderRadius: '24px',
-              background: '#f8fafc',
-              border: '2px solid #cbd5e1',
+              height: '124px',
+              borderRadius: '26px',
+              background: isPhoneComplete
+                ? 'linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%)'
+                : '#ffffff',
+              border: isPhoneComplete
+                ? '2.5px solid #059669'
+                : phoneDigits.length > 0
+                  ? '2.5px solid #1e293b'
+                  : '2px solid #cbd5e1',
+              boxShadow:
+                phoneDigits.length > 0
+                  ? '0 8px 24px rgba(15, 23, 42, 0.06), inset 0 2px 4px rgba(15, 23, 42, 0.02)'
+                  : 'inset 0 2px 6px rgba(15, 23, 42, 0.03)',
               display: 'flex',
-              alignItems: 'center',
+              flexDirection: 'column',
               justifyContent: 'center',
-              gap: '8px',
-              padding: '0 28px',
+              padding: '14px 26px 16px 26px',
+              gap: '6px',
+              boxSizing: 'border-box',
             }}
           >
-            <span
-              style={{
-                fontSize: '42px',
-                fontWeight: 900,
-                color: '#64748b',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              010 -
-            </span>
-            <span
-              data-testid="face-self-enroll-phone-display"
-              style={{
-                fontSize: '42px',
-                fontWeight: 900,
-                color: phoneDigits.length > 0 ? '#0f172a' : '#94a3b8',
-                fontVariantNumeric: 'tabular-nums',
-                letterSpacing: '2px',
-                minWidth: '240px',
-                textAlign: 'left',
-              }}
-            >
-              {phoneDigits.length > 0 ? formatSelfEnrollPhoneDisplay(phoneDigits) : '0000-0000'}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
+                {lang === 'EN' ? 'Mobile Number (Last 8 Digits)' : '휴대폰 번호 (010 제외 뒷 8자리)'}
+              </span>
+              <span
+                style={{
+                  fontSize: '13.5px',
+                  fontWeight: 800,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: isPhoneComplete ? '#047857' : '#64748b',
+                  background: isPhoneComplete ? '#d1fae5' : '#f1f5f9',
+                  padding: '3px 11px',
+                  borderRadius: '999px',
+                }}
+              >
+                {isPhoneComplete
+                  ? lang === 'EN'
+                    ? 'Ready (8/8)'
+                    : '입력 완료 · 8/8'
+                  : `${phoneDigits.length} / 8`}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+              <span
+                style={{
+                  fontSize: '46px',
+                  fontWeight: 800,
+                  color: '#64748b',
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1,
+                }}
+              >
+                010 -
+              </span>
+              <span
+                data-testid="face-self-enroll-phone-display"
+                style={{
+                  fontSize: '50px',
+                  fontWeight: 900,
+                  color: phoneDigits.length > 0 ? '#0f172a' : '#cbd5e1',
+                  fontVariantNumeric: 'tabular-nums',
+                  letterSpacing: '2.5px',
+                  minWidth: '286px',
+                  textAlign: 'left',
+                  lineHeight: 1,
+                }}
+              >
+                {phoneDigits.length > 0 ? formatSelfEnrollPhoneDisplay(phoneDigits) : '0000-0000'}
+              </span>
+            </div>
           </div>
 
           {errorMsg && (
@@ -723,8 +852,19 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             </div>
           )}
 
-          {/* Zero-Wobble 3×4 대형 키패드 */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
+          {/* 리세스드 트레이 + 황금 비율(1.8:1) Zero-Wobble 3×4 택타일 키패드 */}
+          <div
+            data-testid="face-self-enroll-keypad-tray"
+            style={{
+              padding: '16px',
+              borderRadius: '28px',
+              background: '#f1f5f9',
+              border: '1px solid #e2e8f0',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '14px',
+            }}
+          >
             {keypadRows.flat().map((d) => (
               <button
                 key={d}
@@ -733,17 +873,18 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 disabled={isSearching}
                 onClick={() => handleDigitPress(d)}
                 style={{
-                  height: '92px',
-                  borderRadius: '20px',
-                  background: '#ffffff',
-                  border: '1.5px solid #cbd5e1',
-                  fontSize: '36px',
-                  fontWeight: 900,
+                  height: '116px',
+                  borderRadius: '22px',
+                  background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+                  border: '1px solid rgba(203, 213, 225, 0.92)',
+                  fontSize: '44px',
+                  fontWeight: 800,
                   color: '#0f172a',
                   cursor: 'pointer',
                   fontVariantNumeric: 'tabular-nums',
                   transform: 'none',
-                  boxShadow: '0 4px 10px rgba(15, 23, 42, 0.05)',
+                  boxShadow:
+                    'inset 0 1.5px 0 #ffffff, inset 0 -3.5px 0 rgba(15, 23, 42, 0.06), 0 4px 10px rgba(15, 23, 42, 0.05)',
                 }}
               >
                 {d}
@@ -754,15 +895,17 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               disabled={isSearching}
               onClick={handleClearDigits}
               style={{
-                height: '92px',
-                borderRadius: '20px',
-                background: '#f1f5f9',
-                border: '1.5px solid #cbd5e1',
-                fontSize: '22px',
+                height: '116px',
+                borderRadius: '22px',
+                background: '#fff1f2',
+                border: '1px solid #fecdd3',
+                fontSize: '23px',
                 fontWeight: 800,
-                color: '#475569',
+                color: '#be123c',
                 cursor: 'pointer',
                 transform: 'none',
+                boxShadow:
+                  'inset 0 1.5px 0 rgba(255, 255, 255, 0.8), inset 0 -3px 0 rgba(190, 18, 60, 0.08), 0 3px 8px rgba(190, 18, 60, 0.04)',
               }}
             >
               전체삭제
@@ -773,17 +916,18 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               disabled={isSearching}
               onClick={() => handleDigitPress('0')}
               style={{
-                height: '92px',
-                borderRadius: '20px',
-                background: '#ffffff',
-                border: '1.5px solid #cbd5e1',
-                fontSize: '36px',
-                fontWeight: 900,
+                height: '116px',
+                borderRadius: '22px',
+                background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+                border: '1px solid rgba(203, 213, 225, 0.92)',
+                fontSize: '44px',
+                fontWeight: 800,
                 color: '#0f172a',
                 cursor: 'pointer',
                 fontVariantNumeric: 'tabular-nums',
                 transform: 'none',
-                boxShadow: '0 4px 10px rgba(15, 23, 42, 0.05)',
+                boxShadow:
+                  'inset 0 1.5px 0 #ffffff, inset 0 -3.5px 0 rgba(15, 23, 42, 0.06), 0 4px 10px rgba(15, 23, 42, 0.05)',
               }}
             >
               0
@@ -794,51 +938,64 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               onClick={handleBackspace}
               aria-label="한 글자 지우기"
               style={{
-                height: '92px',
-                borderRadius: '20px',
-                background: '#f1f5f9',
-                border: '1.5px solid #cbd5e1',
+                height: '116px',
+                borderRadius: '22px',
+                background: '#e2e8f0',
+                border: '1px solid #cbd5e1',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#334155',
+                color: '#1e293b',
                 cursor: 'pointer',
                 transform: 'none',
+                boxShadow:
+                  'inset 0 1.5px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(15, 23, 42, 0.08), 0 3px 8px rgba(15, 23, 42, 0.04)',
               }}
             >
-              <Delete size={32} strokeWidth={2.4} />
+              <Delete size={36} strokeWidth={2.4} />
             </button>
           </div>
 
           <button
             type="button"
             data-testid="face-self-enroll-lookup-btn"
-            disabled={isSearching || phoneDigits.length < 8}
+            disabled={isSearching || !isPhoneComplete}
             onClick={handleManualLookup}
             style={{
-              height: '84px',
+              height: '88px',
               borderRadius: '999px',
-              border: 'none',
+              border: isPhoneComplete && !isSearching ? '1px solid #047857' : '1px solid #cbd5e1',
               background:
-                phoneDigits.length === 8 && !isSearching
-                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                  : '#cbd5e1',
-              color: '#ffffff',
-              fontSize: '26px',
-              fontWeight: 900,
-              cursor: phoneDigits.length === 8 && !isSearching ? 'pointer' : 'not-allowed',
+                isPhoneComplete && !isSearching
+                  ? 'linear-gradient(180deg, #065f46 0%, #064e3b 100%)'
+                  : '#e2e8f0',
+              color: isPhoneComplete && !isSearching ? '#ffffff' : '#64748b',
+              fontSize: isPhoneComplete || isSearching ? '26px' : '21px',
+              fontWeight: 800,
+              cursor: isPhoneComplete && !isSearching ? 'pointer' : 'not-allowed',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '10px',
+              gap: '12px',
+              letterSpacing: '-0.4px',
               boxShadow:
-                phoneDigits.length === 8 && !isSearching
-                  ? '0 12px 28px rgba(5, 150, 105, 0.28)'
+                isPhoneComplete && !isSearching
+                  ? 'inset 0 1.5px 0 rgba(255, 255, 255, 0.2), 0 14px 30px rgba(6, 78, 59, 0.30)'
                   : 'none',
             }}
           >
-            <span>{isSearching ? '회원 조회 중...' : '회원 조회하기'}</span>
-            {!isSearching && <ArrowRight size={24} strokeWidth={2.8} />}
+            <span>
+              {isSearching
+                ? '회원 조회 중...'
+                : isPhoneComplete
+                  ? '회원 조회하기'
+                  : phoneDigits.length === 0
+                    ? '뒷 8자리를 입력하면 자동 조회됩니다'
+                    : `남은 ${8 - phoneDigits.length}자리를 입력해 주세요`}
+            </span>
+            {isPhoneComplete && !isSearching && (
+              <ArrowRight size={25} strokeWidth={2.8} style={{ color: '#fcd34d' }} />
+            )}
           </button>
 
           {/* 가족 공용 번호 다중 후보 선택 오버레이 */}

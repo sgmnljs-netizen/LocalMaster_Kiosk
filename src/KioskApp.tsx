@@ -29,7 +29,7 @@ import type { CardApprovalResult } from './services/van/van_types';
 import { kioskVanClient } from './services/van/van_client';
 import { executeKioskAutoReversal } from './services/van/kioskPaymentReversal';
 import { runKioskPowerNetworkCheckin } from './services/hardware/kioskPowerCheckin';
-import KioskMainDashboard from './components/MainPage/KioskMainDashboard';
+import KioskMainDashboard, { FaceSelfEnrollTopNoticeBoard } from './components/MainPage/KioskMainDashboard';
 import { KioskBottomBar } from './components/KioskBottomBar';
 import {
   useKioskSettings,
@@ -42,6 +42,7 @@ import {
   isQrDisallowedForPurpose,
   resolveEnabledAuthModesForPurpose,
   resolveEffectiveParkingConfig,
+  normalizeFaceSelfEnrollPlacement,
   DEFAULT_PARKING_CONFIG,
   type KioskParkingConfig,
 } from './stores/kioskSettings';
@@ -3313,6 +3314,19 @@ export default function KioskApp() {
     }
   };
 
+  const effectiveParkingForTopBanner = isDemoRuntime
+    ? DEFAULT_PARKING_CONFIG
+    : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
+  const showDockedFaceTopBanner = Boolean(
+    step === 'MAIN_DASHBOARD' &&
+      completedAllocationInfo === null &&
+      feedbackCountdown === null &&
+      storeOperationMode !== 'BALL_DISPENSER' &&
+      settings.topDashboardMode === 'HIDDEN' &&
+      isFaceSelfEnrollAvailable &&
+      normalizeFaceSelfEnrollPlacement(settings.faceSelfEnrollPlacement, 'MAIN_GRID') === 'TOP_BANNER'
+  );
+
   return (
     <div className="kiosk-container" style={{ zoom: zoomScale }}>
       {/* 전역 상단 Dynamic Island 토스트 팝업 (하단 내비게이션 바 충돌 차단 + 터치 통과) */}
@@ -3504,7 +3518,7 @@ export default function KioskApp() {
       {/* B. 본격 조작 화면 템플릿 */}
       {step !== 'INTRO' && (
         <>
-          {/* step === 'MAIN_DASHBOARD' 일 때만 상단 종합 현황판 노출 (BALL_DISPENSER는 3-Step 이용 가이드 + 1·2층 배급기 상태 배너) */}
+          {/* step === 'MAIN_DASHBOARD' 일 때만 상단 종합 현황판 노출 (BALL_DISPENSER는 배급기 배너, TOP_BANNER는 최상단 도킹 안면등록 공지 보드) */}
           {step === 'MAIN_DASHBOARD' && (
             storeOperationMode === 'BALL_DISPENSER' ? (
               <Suspense fallback={null}>
@@ -3515,6 +3529,19 @@ export default function KioskApp() {
                   is24h={isStore24h}
                 />
               </Suspense>
+            ) : showDockedFaceTopBanner ? (
+              <FaceSelfEnrollTopNoticeBoard
+                lang={lang}
+                docked={true}
+                storeLabel={storeName}
+                onReturnToIntro={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
+                compact={Boolean(effectiveParkingForTopBanner?.enabled && effectiveParkingForTopBanner?.url)}
+                onStartEnroll={() => {
+                  setPurpose(null);
+                  setAuthMember(null);
+                  setStep('FACE_SELF_ENROLL');
+                }}
+              />
             ) : (
               <TopTeeboxDashboard bays={bays} onBayClick={handleMiniBayClick} lang={lang} bayNumberOrder={bayNumberOrder} />
             )
@@ -3527,7 +3554,9 @@ export default function KioskApp() {
               flex: step === 'MAIN_DASHBOARD' ? 1 : undefined,
               height: step === 'MAIN_DASHBOARD' ? 'auto' : '1920px', 
               padding: step === 'MAIN_DASHBOARD'
-                ? '22px 30px 26px 30px'
+                ? showDockedFaceTopBanner
+                  ? '14px 30px 26px 30px'
+                  : '22px 30px 26px 30px'
                 : step === 'PAYMENT'
                   ? '22px 30px 120px 30px'
                   : (step === 'PRACTICE_SELECT' || step === 'TEEBOX_MAP' || (step === 'PRODUCT_SHOP' && purpose !== 'ALLOCATE_DAILY'))
@@ -3537,8 +3566,8 @@ export default function KioskApp() {
             }}
           >
             
-            {/* 최상단 지점 및 세션 네비게이션 헤더 (메인 대시보드 전광판 노출 시 지점 배지는 KioskMainDashboard 중앙 Eyebrow로 통합) */}
-            {step !== 'PRACTICE_SELECT' && (step !== 'MAIN_DASHBOARD' || settings.topDashboardMode === 'HIDDEN') && (
+            {/* 최상단 지점 및 세션 네비게이션 헤더 (메인 대시보드 전광판·도킹 공지 보드 노출 시 지점·시계는 상단 보드에 통합) */}
+            {step !== 'PRACTICE_SELECT' && (step !== 'MAIN_DASHBOARD' || (settings.topDashboardMode === 'HIDDEN' && !showDockedFaceTopBanner)) && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 {step === 'MAIN_DASHBOARD' ? (
                   <div
@@ -3643,6 +3672,8 @@ export default function KioskApp() {
                 bays={bays}
                 storeName={storeName}
                 showStoreBadge={settings.topDashboardMode !== 'HIDDEN'}
+                topDashboardHidden={settings.topDashboardMode === 'HIDDEN'}
+                topNoticeDockedInShell={showDockedFaceTopBanner}
                 onReturnToIntro={
                   settings.topDashboardMode !== 'HIDDEN' && tapPolicy.introScreenMode !== 'SKIP'
                     ? () => handleLogout()

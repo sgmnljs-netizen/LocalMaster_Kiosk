@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import KioskMainDashboard, {
+  FaceSelfEnrollTopNoticeBoard,
   insertFaceSelfEnrollIntoSubMenus,
+  resolveEffectiveFaceSelfEnrollPlacement,
   resolveKioskDashboardLayoutMetrics,
   shouldAllowDashboardCardTap,
   sortKioskDashboardMenus,
@@ -300,6 +302,7 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
       htmlMainGrid.indexOf('회원권/상품 구매')
     );
     expect(htmlMainGrid).toContain('안면 등록하기');
+    expect(htmlMainGrid).toContain('(기존 미등록 회원)');
     expect(htmlMainGrid).toContain('최초 1회');
     expect(htmlMainGrid).toContain('dashboard-signup-cta');
     expect(htmlMainGrid).not.toContain('👤');
@@ -319,6 +322,7 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(htmlBottom).toContain('kiosk-face-self-enroll-btn');
     expect(htmlBottom.match(/kiosk-face-self-enroll-btn/g)?.length).toBe(1);
     expect(htmlBottom).toContain('안면 등록');
+    expect(htmlBottom).toContain('(기존 미등록 회원)');
     expect(htmlBottom).toContain('최초 1회');
     expect(htmlBottom).toContain('dashboard-signup-cta');
     // B2/M3 가드: 가로 flex 카드 내 .dashboard-sub-cta의 width:100% 붕괴 방지(width:auto) 및 2열 래핑 차단(flex-wrap:nowrap)
@@ -340,6 +344,7 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(htmlOnlyFaceBottom).not.toContain('kiosk-row3-split-grid');
     expect(htmlOnlyFaceBottom).toContain('kiosk-face-self-enroll-btn');
     expect(htmlOnlyFaceBottom).toContain('안면 등록하기');
+    expect(htmlOnlyFaceBottom).toContain('(기존 미등록 회원)');
 
     // Case 3 (H1 회귀 가드): 파3 매장(4->5개) + MAIN_GRID + 주차배너 ON 시 UltraDense 내부 치수(44px 아이콘·46px CTA·54px Hero CTA·1줄 말줄임) 실질 압축 보장
     const htmlUltraDense = renderToStaticMarkup(
@@ -377,5 +382,207 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
       })
     );
     expect(bottomBarHtml).toBe('');
+  });
+
+  it('MD-09: 회원권/상품 구매 카드는 비회원 일반상품 구매 지원에 맞춰 회원·비회원 배지를 표출하고 라카 연장·타석 이동만 회원전용 배지를 유지한다', () => {
+    const htmlKo = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+      })
+    );
+    expect(htmlKo).toContain('회원 · 비회원');
+    expect(htmlKo).toContain('회원권·횟수권 및 매장 상품을 간편하게 구매합니다.');
+    // 라카 연장 + 타석 이동 2개 카드만 회원전용 배지 유지 (회원권/상품 구매는 제외)
+    expect(htmlKo.match(/회원전용/g)?.length).toBe(2);
+
+    const htmlOnlyPurchase = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        menuOverrides: { PAR3: false, LOCKER: false, MOVE_BAY: false },
+      })
+    );
+    expect(htmlOnlyPurchase).toContain('회원 · 비회원');
+    expect(htmlOnlyPurchase).not.toContain('회원전용');
+
+    const htmlEn = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        lang: 'EN',
+        menuOverrides: { PAR3: false, LOCKER: false, MOVE_BAY: false },
+      })
+    );
+    expect(htmlEn).toContain('MEMBER &amp; GUEST');
+    expect(htmlEn).not.toContain('MEMBER ONLY');
+  });
+
+  it('MD-10: 타석 현황판 없음(HIDDEN)+일반 모드에서는 UltraDense 압축을 해제하고 화면 중앙·여유 간격으로 배치하며 볼배급 모드는 원형 유지한다', () => {
+    // 1) HIDDEN + STANDARD + 5서브(주차 OFF): 여유 중앙 레이아웃 + 충분한 상하 간격 + 1,816px 예산 준수
+    const mHidden5 = resolveKioskDashboardLayoutMetrics({
+      subMenuCount: 5,
+      hasParkingBanner: false,
+      isDispenserMode: false,
+      topDashboardHidden: true,
+    });
+    expect(mHidden5.isSpaciousCentered).toBe(true);
+    expect(mHidden5.isUltraDenseLayout).toBe(false);
+    expect(mHidden5.isDenseSubGrid).toBe(false);
+    expect(mHidden5.outerGapPx).toBeGreaterThanOrEqual(32);
+    expect(mHidden5.bentoGapPx).toBeGreaterThanOrEqual(24);
+    expect(mHidden5.heroMinHeightPx).toBeGreaterThanOrEqual(320);
+    expect(mHidden5.subCardMinHeightPx).toBeGreaterThanOrEqual(250);
+
+    // 2) HIDDEN + STANDARD + 5서브 + 주차 배너 ON(최악 스택): 1,816px 가용 높이 내 무클리핑 보장
+    const mHidden5Parking = resolveKioskDashboardLayoutMetrics({
+      subMenuCount: 5,
+      hasParkingBanner: true,
+      isDispenserMode: false,
+      topDashboardHidden: true,
+    });
+    expect(mHidden5Parking.isSpaciousCentered).toBe(true);
+    expect(mHidden5Parking.isUltraDenseLayout).toBe(false);
+    const totalHidden5Parking =
+      42 + 92 + mHidden5Parking.outerGapPx + mHidden5Parking.heroMinHeightPx +
+      mHidden5Parking.bentoGapPx +
+      (mHidden5Parking.wideCardMinHeightPx + 2 * mHidden5Parking.subCardMinHeightPx + 2 * mHidden5Parking.subGridGapPx) +
+      mHidden5Parking.bentoGapPx + mHidden5Parking.signupMinHeightPx +
+      mHidden5Parking.bentoGapPx + mHidden5Parking.parkingMinHeightPx;
+    expect(totalHidden5Parking).toBeLessThanOrEqual(1816);
+
+    // 3) BALL_DISPENSER 모드는 topDashboardHidden=true여도 볼배급 전용 치수·정렬 원형 100% 보존
+    const mDispenserHidden = resolveKioskDashboardLayoutMetrics({
+      subMenuCount: 3,
+      hasParkingBanner: false,
+      isDispenserMode: true,
+      topDashboardHidden: true,
+    });
+    expect(mDispenserHidden.isSpaciousCentered).toBe(false);
+    expect(mDispenserHidden.heroMinHeightPx).toBe(320);
+    expect(mDispenserHidden.subCardMinHeightPx).toBe(292);
+
+    // 4) SSR HTML 검증: HIDDEN + 5서브에서 중앙 정렬·spacious-centered·회원가입 바닥 뚝떨어짐 제거
+    const htmlHidden = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'MAIN_GRID',
+        onOpenFaceSelfEnroll: () => {},
+        topDashboardHidden: true,
+      })
+    );
+    expect(htmlHidden).toContain('data-layout-mode="spacious-centered"');
+    expect(htmlHidden).toContain('justify-content:center');
+    expect(htmlHidden).toContain('flex:0 0 auto');
+    expect(htmlHidden).toContain('animation-delay:0.4s;margin-top:6px');
+    expect(htmlHidden).not.toContain('animation-delay:0.4s;margin-top:auto');
+
+    // 5) BALL_DISPENSER HTML 검증: spacious-centered 미적용 & flex-start 유지
+    const htmlDispenser = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        operationMode: 'BALL_DISPENSER',
+        topDashboardHidden: true,
+      })
+    );
+    expect(htmlDispenser).not.toContain('data-layout-mode="spacious-centered"');
+    expect(htmlDispenser).toContain('justify-content:flex-start');
+  });
+
+  it('MD-11: 안면 등록 TOP_BANNER(최상단 공지 강조)는 현황판 숨김 시 최상단에 배치되어 2x2 대칭을 복원하고, 현황판 표시·볼배급 모드에서는 MAIN_GRID로 안전 폴백한다', () => {
+    // 1) 순수 판정기 검증
+    expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', true, false)).toBe('TOP_BANNER');
+    expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', false, false)).toBe('MAIN_GRID');
+    expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', true, true)).toBe('MAIN_GRID');
+    expect(resolveEffectiveFaceSelfEnrollPlacement('BOTTOM_ROW', false, false)).toBe('BOTTOM_ROW');
+
+    // 2) HIDDEN + STANDARD + TOP_BANNER + 파3 매장(서브 4개): 최상단 공지 노출 + 본문 2x2 대칭(grid-column:1 / -1 와이드 없음) + Zero-Emoji
+    const htmlTopBanner = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'TOP_BANNER',
+        onOpenFaceSelfEnroll: () => {},
+        topDashboardHidden: true,
+      })
+    );
+    expect(htmlTopBanner).toContain('data-testid="kiosk-face-self-enroll-btn"');
+    expect(htmlTopBanner).toContain('data-placement="TOP_BANNER"');
+    expect(htmlTopBanner.match(/kiosk-face-self-enroll-btn/g)?.length).toBe(1);
+    expect(htmlTopBanner.indexOf('data-placement="TOP_BANNER"')).toBeLessThan(
+      htmlTopBanner.indexOf('원하시는 서비스를 선택해 주세요')
+    );
+    expect(htmlTopBanner).toContain('기존 미등록 회원 필독');
+    expect(htmlTopBanner).toContain('기존 회원님은 이용 전 먼저');
+    expect(htmlTopBanner).toContain('안면인식 등록');
+    expect(htmlTopBanner).toContain('지금 안면 등록하기');
+    expect(htmlTopBanner).toContain('#fef7e0');
+    expect(htmlTopBanner).toContain('#b45309');
+    expect(htmlTopBanner).toContain('휴대폰 번호 조회');
+    expect(htmlTopBanner).toContain('카메라 정면 3초 촬영');
+    // 파3 포함 4개 서브메뉴가 2x2 대칭 복원되어 풀폭 와이드 카드가 사라져야 함
+    expect(htmlTopBanner).not.toContain('grid-column:1 / -1');
+    expect(htmlTopBanner).not.toContain('→');
+    expect(htmlTopBanner).not.toContain('📣');
+
+    // 2-2) KioskApp y=0 도킹 모드 검증: docked=true 상단 보드(지점명+시계 통합) + topNoticeDockedInShell=true 시 내부 중복 렌더 생략
+    const htmlDockedBoard = renderToStaticMarkup(
+      React.createElement(FaceSelfEnrollTopNoticeBoard, {
+        lang: 'KO',
+        docked: true,
+        storeLabel: 'GOLF CLUB',
+        onStartEnroll: () => {},
+      })
+    );
+    expect(htmlDockedBoard).toContain('data-docked="true"');
+    expect(htmlDockedBoard).toContain('GOLF CLUB');
+    expect(htmlDockedBoard).toContain('안면인식 도입 집중 안내');
+    expect(htmlDockedBoard).toContain('font-size:58px');
+
+    const htmlDockedShellDashboard = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'TOP_BANNER',
+        onOpenFaceSelfEnroll: () => {},
+        topDashboardHidden: true,
+        topNoticeDockedInShell: true,
+      })
+    );
+    expect(htmlDockedShellDashboard).not.toContain('kiosk-face-self-enroll-btn');
+    expect(htmlDockedShellDashboard).not.toContain('grid-column:1 / -1');
+
+    // 3) 현황판 표시(topDashboardHidden=false) 시 TOP_BANNER -> MAIN_GRID 자동 안전 폴백
+    const htmlFallbackVisible = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        onCheckin: () => {},
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'TOP_BANNER',
+        onOpenFaceSelfEnroll: () => {},
+        topDashboardHidden: false,
+      })
+    );
+    expect(htmlFallbackVisible).toContain('data-testid="kiosk-face-self-enroll-btn"');
+    expect(htmlFallbackVisible).not.toContain('data-placement="TOP_BANNER"');
+    expect(htmlFallbackVisible.indexOf('원하시는 서비스를 선택해 주세요')).toBeLessThan(
+      htmlFallbackVisible.indexOf('kiosk-face-self-enroll-btn')
+    );
+
+    // 4) BALL_DISPENSER 모드에서 TOP_BANNER 선택 시에도 DispenserTopBanner 충돌 방지를 위해 MAIN_GRID 폴백
+    const htmlFallbackDispenser = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        ...baseProps,
+        operationMode: 'BALL_DISPENSER',
+        faceSelfEnrollEnabled: true,
+        faceSelfEnrollPlacement: 'TOP_BANNER',
+        onOpenFaceSelfEnroll: () => {},
+        topDashboardHidden: true,
+      })
+    );
+    expect(htmlFallbackDispenser).toContain('data-testid="kiosk-face-self-enroll-btn"');
+    expect(htmlFallbackDispenser).not.toContain('data-placement="TOP_BANNER"');
   });
 });

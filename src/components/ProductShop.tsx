@@ -632,18 +632,19 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         );
       })()}
 
-      {/* 동적 카테고리 탭 목록 (회원권 · 쿠폰 · 기타 상품 매대) */}
+      {/* 동적 카테고리 탭 목록 (회원권 · 쿠폰 · 기타 상품 매대 — 27인치 원거리 시인성 대형 탭) */}
       {!isDailyPurpose && displayCategories.length > 0 && (
         <div
           data-testid="product-shop-category-tabs"
           style={{
             display: 'flex',
             overflowX: 'auto',
-            gap: '8px',
-            padding: '6px',
-            background: '#f5f5f7',
-            borderRadius: '20px',
-            border: '1px solid #e5e5ea',
+            gap: '10px',
+            padding: '8px',
+            background: '#f1f5f9',
+            borderRadius: '22px',
+            border: '1.5px solid #e2e8f0',
+            flexShrink: 0,
           }}
         >
           {/* 어드민 POS 판매 탭(KIOSK 노출) 또는 데모/미설정 자동 유형별 탭 렌더링 */}
@@ -664,34 +665,38 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 onClick={() => handleTabClick(cat.category_id)}
                 style={{
                   flex: displayCategories.length <= 4 ? '1' : '0 0 auto',
-                  minWidth: '140px',
-                  padding: '15px 16px',
-                  fontSize: '17px',
-                  fontWeight: 800,
-                  borderRadius: '14px',
+                  minWidth: '172px',
+                  minHeight: '68px',
+                  padding: '16px 22px',
+                  fontSize: '23px',
+                  fontWeight: 900,
+                  letterSpacing: '-0.5px',
+                  borderRadius: '16px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '8px',
-                  border: 'none',
+                  gap: '10px',
+                  border: isActive ? '1.5px solid #0f172a' : '1px solid #e2e8f0',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
-                  color: isActive ? '#ffffff' : '#475569',
-                  background: isActive ? '#1d1d1f' : 'transparent',
-                  boxShadow: isActive ? '0 4px 12px rgba(0, 0, 0, 0.14)' : 'none',
+                  color: isActive ? '#ffffff' : '#334155',
+                  background: isActive ? '#0f172a' : '#ffffff',
+                  boxShadow: isActive
+                    ? '0 6px 16px rgba(15, 23, 42, 0.22)'
+                    : '0 2px 6px rgba(15, 23, 42, 0.04)',
                   whiteSpace: 'nowrap',
                 }}
               >
-                <Layers size={18} style={{ color: isActive ? '#34d399' : '#64748b', flexShrink: 0 }} />
+                <Layers size={22} strokeWidth={2.5} style={{ color: isActive ? '#34d399' : '#64748b', flexShrink: 0 }} />
                 <span>{cat.name}</span>
                 {visibleCount > 0 && (
                   <span
                     style={{
-                      fontSize: '13px',
+                      fontSize: '15.5px',
                       fontWeight: 900,
-                      padding: '2px 8px',
+                      padding: '3px 10px',
                       borderRadius: '999px',
-                      background: isActive ? 'rgba(255, 255, 255, 0.16)' : '#e2e8f0',
+                      background: isActive ? 'rgba(255, 255, 255, 0.16)' : '#f1f5f9',
                       color: isActive ? '#a7f3d0' : '#475569',
                       fontVariantNumeric: 'tabular-nums',
                     }}
@@ -882,7 +887,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                       ? 'minmax(0, 480px)'
                       : 'repeat(2, minmax(0, 1fr))',
                   justifyContent: !allActiveAreRetail && activeItems.length === 1 ? 'center' : 'stretch',
-                  gap: allActiveAreRetail ? '12px' : '20px',
+                  gap: allActiveAreRetail ? '12px' : isDailyPurpose ? '20px' : '14px',
                 }}
               >
                 {activeItems.map((item, idx) => {
@@ -1463,6 +1468,248 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     const combined = `${tok.label}${tok.highlight ?? ''}${tok.suffix ?? ''}`;
                     return !(durationMin > 0 && combined.includes(`${durationMin}분`));
                   });
+
+                  // 🎫 회원권·쿠폰·레슨·복합권 매대(PURCHASE_PRODUCT) 전용 2열 슬림 카드 (~195px, 한 화면 10~12개 노출)
+                  // Why: 일일권 배정(ALLOCATE_DAILY)의 대형 예상시간/가격 박스를 재사용하면 회원권 10개+ 매장에서
+                  //      스크롤 과다·가격 이중 표기·중복 라벨 노이즈가 발생하므로 단일 푸터 2열 슬림 카드로 분리한다.
+                  if (!isDailyPurpose) {
+                    return (
+                      <div
+                        key={prod.prod_cd}
+                        data-testid={`product-card-${prod.prod_cd}`}
+                        data-duration={durationMin}
+                        data-disabled="false"
+                        data-card-variant="pass-slim"
+                        className="shop-tactile-card"
+                        onClick={() => handleProductItemClick(item)}
+                        style={{
+                          padding: '16px 18px 14px 18px',
+                          borderRadius: '20px',
+                          border: '1.5px solid #cbd5e1',
+                          background: 'linear-gradient(180deg, #f8fffc 0%, #ffffff 34%)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
+                          position: 'relative',
+                          overflow: 'hidden',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        {/* [1단: 초슬림 유형 라벨 & 우측 변별 배지] */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '8px' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+                            <span
+                              style={{
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                background: typeMeta.dotColor,
+                                flexShrink: 0,
+                              }}
+                            />
+                            <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#64748b', letterSpacing: '-0.2px', whiteSpace: 'nowrap' }}>
+                              {typeMeta.label}
+                            </span>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                            {!memberNo && (
+                              <span
+                                style={{
+                                  fontSize: '11.5px',
+                                  fontWeight: 800,
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  background: isKioskGuestPurchasableProduct(prod) ? '#ecfdf5' : '#f1f5f9',
+                                  color: isKioskGuestPurchasableProduct(prod) ? '#047857' : '#475569',
+                                  border: isKioskGuestPurchasableProduct(prod)
+                                    ? '1px solid #a7f3d0'
+                                    : '1px solid #e2e8f0',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {isKioskGuestPurchasableProduct(prod) ? '비회원 구매 가능' : '회원 인증 필요'}
+                              </span>
+                            )}
+                            {genderBadge && (
+                              <span style={{
+                                fontSize: '11.5px',
+                                fontWeight: 800,
+                                padding: '2px 9px',
+                                borderRadius: '999px',
+                                background: targetGenderNorm === 'F' ? '#fdf2f8' : '#eff6ff',
+                                color: targetGenderNorm === 'F' ? '#db2777' : '#1d4ed8',
+                                border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe',
+                                whiteSpace: 'nowrap',
+                              }}>
+                                {genderBadge}
+                              </span>
+                            )}
+                            {customBadge && (
+                              <span style={{
+                                fontSize: '11.5px',
+                                fontWeight: 900,
+                                padding: '2px 9px',
+                                borderRadius: '999px',
+                                background: '#ecfdf5',
+                                color: '#047857',
+                                border: '1px solid #a7f3d0',
+                                whiteSpace: 'nowrap',
+                              }}>
+                                {customBadge}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* [2단: 상품명 + 핵심 스펙 1줄 + Exception-Only 제한 칩] */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
+                          <h3 style={{ fontSize: '23px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.6px', margin: 0, lineHeight: 1.22, wordBreak: 'keep-all' }}>
+                            {displayName}
+                          </h3>
+
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
+                            {hasTimeBenefit && (
+                              <span
+                                style={{
+                                  fontSize: '17.5px',
+                                  fontWeight: 900,
+                                  color: '#059669',
+                                  fontVariantNumeric: 'tabular-nums',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                1회 {durationMin}분
+                              </span>
+                            )}
+                            {nonTimeTokens.map((tok, tokIdx) => (
+                              <React.Fragment key={tokIdx}>
+                                {(hasTimeBenefit || tokIdx > 0) && (
+                                  <span style={{ fontSize: '15px', color: '#cbd5e1', fontWeight: 700 }}>·</span>
+                                )}
+                                <span style={{ fontSize: '15px', color: '#475569', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                  {tok.label}
+                                  {tok.highlight ? <strong style={{ color: '#047857', fontWeight: 900 }}>{tok.highlight}</strong> : null}
+                                  {tok.suffix || ''}
+                                </span>
+                              </React.Fragment>
+                            ))}
+                          </div>
+
+                          {specSummary.restrictionChips.length > 0 && (
+                            <div
+                              data-testid={`product-restriction-chips-${prod.prod_cd}`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                flexWrap: 'wrap',
+                                marginTop: '2px',
+                              }}
+                            >
+                              {specSummary.restrictionChips.map((chip) => {
+                                const chipStyle =
+                                  chip.tone === 'amber'
+                                    ? { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }
+                                    : chip.tone === 'emerald'
+                                      ? { background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }
+                                      : { background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
+                                return (
+                                  <span
+                                    key={chip.key}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      padding: '3px 9px',
+                                      borderRadius: '999px',
+                                      fontSize: '12px',
+                                      fontWeight: 800,
+                                      lineHeight: 1.2,
+                                      whiteSpace: 'nowrap',
+                                      ...chipStyle,
+                                    }}
+                                  >
+                                    {chip.label}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* [3단: 단일 통합 푸터 — 좌 최종가(할인 시 원가 병기) · 우 슬림 선택 및 결제 CTA] */}
+                        <div
+                          style={{
+                            borderTop: '1px solid #eef2f6',
+                            paddingTop: '12px',
+                            marginTop: 'auto',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                            {hasAnyDiscount && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '12px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
+                                  {prod.standard_price.toLocaleString()}원
+                                </span>
+                                <span style={{ fontSize: '11px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '1px 6px', borderRadius: '6px' }}>
+                                  {hasGradeDiscount ? `${gradeName || 'VIP'} ${discountRate}%` : '할인가'}
+                                </span>
+                              </div>
+                            )}
+                            <span
+                              style={{
+                                fontSize: '26px',
+                                fontWeight: 950,
+                                color: hasAnyDiscount ? '#059669' : '#0f172a',
+                                letterSpacing: '-0.7px',
+                                lineHeight: 1.08,
+                                fontVariantNumeric: 'tabular-nums',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {priceFormatted}원
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            className={`decision-tactile-btn ${ctaColorClass}`}
+                            style={{
+                              '--decision-sheen-delay': `${(idx % 4) * 0.6}s`,
+                              width: 'auto',
+                              height: '46px',
+                              minHeight: '46px',
+                              padding: '0 18px',
+                              borderRadius: '13px',
+                              fontSize: '16px',
+                              fontWeight: 900,
+                              gap: '6px',
+                              flexShrink: 0,
+                              whiteSpace: 'nowrap',
+                            } as React.CSSProperties}
+                          >
+                            <span style={{ position: 'relative', zIndex: 2 }}>
+                              선택 및 결제
+                            </span>
+                            <ArrowRight
+                              size={17}
+                              strokeWidth={3}
+                              className="decision-btn-arrow"
+                              aria-hidden="true"
+                              style={{ position: 'relative', zIndex: 2, flexShrink: 0 }}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
 
                   return (
                     <div

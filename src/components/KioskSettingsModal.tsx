@@ -1203,7 +1203,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     </button>
                   </div>
 
-                  {/* 노출 위치 선택: 오픈 초기 집중형(상단 메인 · 회원권 구매 좌측, 기본) vs 안정기(하단 회원가입 옆) */}
+                  {/* 노출 위치 선택: 최상단 공지 강조(오픈 초기 2주용) vs 중단 메뉴 카드(기본) vs 하단 배너(안정기) */}
                   <div
                     style={{
                       paddingTop: '10px',
@@ -1217,18 +1217,24 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155' }}>
                       메인 화면 [안면 등록] 버튼 노출 위치
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                       {([
                         {
+                          mode: 'TOP_BANNER' as KioskFaceSelfEnrollPlacement,
+                          title: '최상단 공지 강조',
+                          desc: '오픈 초기 2주 집중형 · 현황판 없음 전용',
+                          testId: 'placement-face-self-enroll-top',
+                        },
+                        {
                           mode: 'MAIN_GRID' as KioskFaceSelfEnrollPlacement,
-                          title: '상단 메인 (회원권 구매 좌측 · 기본)',
-                          desc: '오픈·도입 초기 집중 등록용 대형 카드 배치',
+                          title: '중단 메뉴 카드 (기본)',
+                          desc: '회원권 구매 좌측 대형 카드로 배치',
                           testId: 'placement-face-self-enroll-main',
                         },
                         {
                           mode: 'BOTTOM_ROW' as KioskFaceSelfEnrollPlacement,
-                          title: '하단 배너 (신규 회원가입 옆)',
-                          desc: '등록 안정기 이후 하단 보조 배너로 축소 배치',
+                          title: '하단 배너 (안정기)',
+                          desc: '신규 회원가입 옆 보조 배너로 축소',
                           testId: 'placement-face-self-enroll-bottom',
                         },
                       ]).map((opt) => {
@@ -1240,7 +1246,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                             data-testid={opt.testId}
                             onClick={() => setFormFaceSelfEnrollPlacement(opt.mode)}
                             style={{
-                              padding: '9px 11px',
+                              padding: '9px 10px',
                               borderRadius: '10px',
                               textAlign: 'left',
                               background: isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
@@ -1252,7 +1258,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               gap: '2px',
                             }}
                           >
-                            <span style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#047857' : '#334155' }}>
+                            <span style={{ fontSize: '11.5px', fontWeight: 800, color: isSelected ? '#047857' : '#334155' }}>
                               {opt.title}
                             </span>
                             <span style={{ fontSize: '10.5px', fontWeight: 500, color: '#64748b', lineHeight: 1.35 }}>
@@ -1262,6 +1268,44 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         );
                       })}
                     </div>
+                    {formFaceSelfEnrollPlacement === 'TOP_BANNER' && formTopDashboardMode !== 'HIDDEN' && (
+                      <div
+                        data-testid="face-self-enroll-top-conflict-hint"
+                        style={{
+                          marginTop: '4px',
+                          padding: '8px 10px',
+                          borderRadius: '9px',
+                          background: '#fffbeb',
+                          border: '1px solid #fcd34d',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                        }}
+                      >
+                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#92400e', lineHeight: 1.35 }}>
+                          상단 타석 현황판이 표시 중이면 [중단 메뉴 카드]로 자동 대체됩니다. 최상단 공지를 띄우려면 현황판을 &apos;표시 안 함&apos;으로 전환하세요.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setFormTopDashboardMode('HIDDEN')}
+                          style={{
+                            padding: '5px 9px',
+                            borderRadius: '7px',
+                            border: '1px solid #d97706',
+                            background: '#ffffff',
+                            color: '#b45309',
+                            fontSize: '10.5px',
+                            fontWeight: 800,
+                            whiteSpace: 'nowrap',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          현황판 숨기기
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
