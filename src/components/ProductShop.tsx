@@ -12,6 +12,7 @@ import {
   buildAutoFallbackKioskDisplayCategories,
   canAddProductToKioskCart,
   clampKioskProductOrderQty,
+  evaluateKioskGenderEligibility,
   isKioskChannelProduct,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
@@ -315,21 +316,18 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       setWarningMessage(check.message || '장바구니에 담을 수 없는 상품입니다.');
       return;
     }
-    const genderInfo = normalizeTargetGenderLabel(prod);
-    if (genderInfo.code === 'M' || genderInfo.code === 'F') {
-      const normMemGender = String(memberGender || '').toUpperCase();
-      const memG =
-        normMemGender === 'MALE' || normMemGender === '남'
-          ? 'M'
-          : normMemGender === 'FEMALE' || normMemGender === '여'
-            ? 'F'
-            : normMemGender;
-      if (memG && memG !== genderInfo.code) {
-        const reqLabel = genderInfo.code === 'F' ? '여성' : '남성';
-        setWarningTitle('상품 구매 제한 안내');
-        setWarningMessage(`선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다.\n다른 상품을 선택해 주세요.`);
+    const genderCheck = evaluateKioskGenderEligibility(prod, {
+      isAuthenticated: Boolean(memberNo),
+      memberGender,
+    });
+    if (!genderCheck.allowed) {
+      if (genderCheck.reason === 'AUTH_REQUIRED' && onRequireMemberAuthForProduct) {
+        onRequireMemberAuthForProduct(prod, 1);
         return;
       }
+      setWarningTitle(genderCheck.reason === 'AUTH_REQUIRED' ? '회원 인증 필요' : '상품 구매 제한 안내');
+      setWarningMessage(genderCheck.message || '선택하신 상품은 성별 제한 상품입니다.');
+      return;
     }
     updateCartItems((prev) => {
       const existing = prev.find((l) => l.product.prod_cd === prod.prod_cd);
@@ -855,15 +853,18 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               return;
             }
           }
-          if (targetGenderNorm === 'M' || targetGenderNorm === 'F') {
-            const normMemGender = String(memberGender || '').toUpperCase();
-            const memG = normMemGender === 'MALE' || normMemGender === '남' ? 'M' : normMemGender === 'FEMALE' || normMemGender === '여' ? 'F' : normMemGender;
-            if (memG && memG !== targetGenderNorm) {
-              const reqLabel = targetGenderNorm === 'F' ? '여성' : '남성';
-              setWarningTitle('상품 구매 제한 안내');
-              setWarningMessage(`선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다.\n다른 상품을 선택해 주세요.`);
+          const genderCheck = evaluateKioskGenderEligibility(prod, {
+            isAuthenticated: Boolean(memberNo),
+            memberGender,
+          });
+          if (!genderCheck.allowed) {
+            if (genderCheck.reason === 'AUTH_REQUIRED' && onRequireMemberAuthForProduct) {
+              onRequireMemberAuthForProduct(prod, 1);
               return;
             }
+            setWarningTitle(genderCheck.reason === 'AUTH_REQUIRED' ? '회원 인증 필요' : '상품 구매 제한 안내');
+            setWarningMessage(genderCheck.message || '선택하신 상품은 성별 제한 상품입니다.');
+            return;
           }
           onProductSelected(prod, 1);
         };

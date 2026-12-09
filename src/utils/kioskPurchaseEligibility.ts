@@ -473,6 +473,63 @@ export function resolveProductRestrictedGender(
   return 'ALL';
 }
 
+export interface KioskGenderEligibilityResult {
+  allowed: boolean;
+  requiredGender: 'M' | 'F' | 'ALL';
+  reason?: 'AUTH_REQUIRED' | 'GENDER_MISSING' | 'GENDER_MISMATCH';
+  message?: string;
+}
+
+/**
+ * [H-08] 성별 전용 상품(target_gender='M'/'F') 구매 자격 Fail-Closed 판정.
+ * - 비회원(isAuthenticated=false) 및 성별 미등록 회원이 성별 전용 일일권·현물·회원권을 우회 구매하지 못하도록 차단한다.
+ */
+export function evaluateKioskGenderEligibility(
+  prod?: Parameters<typeof resolveProductRestrictedGender>[0],
+  opts?: {
+    isAuthenticated: boolean;
+    memberGender?: string | null;
+  }
+): KioskGenderEligibilityResult {
+  const requiredGender = resolveProductRestrictedGender(prod);
+  if (requiredGender !== 'M' && requiredGender !== 'F') {
+    return { allowed: true, requiredGender: 'ALL' };
+  }
+  const reqLabel = requiredGender === 'F' ? '여성' : '남성';
+  if (!opts?.isAuthenticated) {
+    return {
+      allowed: false,
+      requiredGender,
+      reason: 'AUTH_REQUIRED',
+      message: `선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다.\n회원 인증 후 이용해 주세요.`,
+    };
+  }
+  const rawMemGender = String(opts.memberGender || '').trim().toUpperCase();
+  const normalizedMemGender =
+    rawMemGender === 'MALE' || rawMemGender === '남' || rawMemGender === '남성' || rawMemGender === '남자'
+      ? 'M'
+      : rawMemGender === 'FEMALE' || rawMemGender === '여' || rawMemGender === '여성' || rawMemGender === '여자'
+        ? 'F'
+        : rawMemGender;
+  if (normalizedMemGender !== 'M' && normalizedMemGender !== 'F') {
+    return {
+      allowed: false,
+      requiredGender,
+      reason: 'GENDER_MISSING',
+      message: `선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다.\n카운터에서 회원 성별 정보를 등록한 후 이용해 주세요.`,
+    };
+  }
+  if (normalizedMemGender !== requiredGender) {
+    return {
+      allowed: false,
+      requiredGender,
+      reason: 'GENDER_MISMATCH',
+      message: `선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다.\n다른 상품을 선택해 주세요.`,
+    };
+  }
+  return { allowed: true, requiredGender };
+}
+
 export function isKioskRetailStoreProduct(
   prod?: {
     logic_type?: string | null;

@@ -30,7 +30,7 @@ export class VanAdapterFactory {
       return adapter;
     }
 
-    const instanceKey = `${provider}_${mergedConfig.terminalId || 'DEFAULT'}`;
+    const instanceKey = `${provider}_${mergedConfig.terminalId || 'DEFAULT'}_${mergedConfig.vcatPort || 'DEFAULT'}`;
     if (!this.instances.has(instanceKey)) {
       let newAdapter: IVanTerminalAdapter;
       switch (provider) {

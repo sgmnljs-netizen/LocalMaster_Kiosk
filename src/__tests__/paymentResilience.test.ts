@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vite
 import {
   fetchWithPaymentRetry,
   PaymentOutboxManager,
+  PAYMENT_RESILIENCE_CONFIG,
   subscribePaymentRetryStatus,
   isRetryableHttpStatus,
 } from '../services/paymentResilience';
@@ -151,7 +152,7 @@ describe('🛡️ 5-Layer Payment Resilience Engine (순단·지연·장비 OFF 
     expect(blockedResult.message).toContain('통신이 원활하지 않아');
   });
 
-  it('6. 장비 OFF / 정전 복구 방어: 카드 승인 직후 미확정 상태로 60초 이상 방치된 WAL_IN_FLIGHT는 재기동 시 DLQ로 자동 복구 전송된다', async () => {
+  it('6. 장비 OFF / 정전 복구 방어: 카드 승인 직후 미확정 상태로 STALE_WAL_MS 이상 방치된 WAL_IN_FLIGHT는 재기동 시 DLQ로 자동 복구 전송된다', async () => {
     PaymentOutboxManager.recordWalInFlight({
       storeCd: '1000',
       terminalId: '7468917000',
@@ -166,9 +167,9 @@ describe('🛡️ 5-Layer Payment Resilience Engine (순단·지연·장비 OFF 
       },
     });
 
-    // 강제로 생성 시각을 2분 전으로 변경 (정전 후 재부팅 시뮬레이션)
+    // 강제로 생성 시각을 STALE_WAL_MS 초과 시점으로 변경 (정전 후 재부팅 시뮬레이션)
     const raw = JSON.parse(localStorage.getItem('LM_PAYMENT_OUTBOX') || '[]');
-    raw[0].createdAt = new Date(Date.now() - 120_000).toISOString();
+    raw[0].createdAt = new Date(Date.now() - PAYMENT_RESILIENCE_CONFIG.STALE_WAL_MS - 5_000).toISOString();
     localStorage.setItem('LM_PAYMENT_OUTBOX', JSON.stringify(raw));
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(

@@ -6,10 +6,12 @@ import { MemberAuth } from './MemberAuth';
 import { maskDisplayName, maskHp } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
 import { kioskVanClient } from '../services/van/van_client';
+import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
 import { normalizeVanProvider, type CardApprovalResult } from '../services/van/van_types';
-import { KIOSK_VAN_APPROVAL_TIMEOUT_SEC, extractKstYyyyMmDd } from '../services/van/adapters/BaseVanAdapter';
+import { KIOSK_VAN_APPROVAL_TIMEOUT_SEC } from '../services/van/adapters/BaseVanAdapter';
 import { PaymentOutboxManager } from '../services/paymentResilience';
-import { useKioskSettings, resolveEnabledAuthModesForPurpose } from '../stores/kioskSettings';
+import { useKioskSettings, resolveEnabledAuthModesForPurpose, resolveDefaultVanPort } from '../stores/kioskSettings';
+import { sanitizeVanPort } from '../hooks/useKioskVanPayment';
 import { isKioskChannelProduct } from '../utils/kioskPurchaseEligibility';
 
 interface Par3AllocationProps {
@@ -80,9 +82,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // 동기식 중복 터치(Double-Tap) 방어 Ref
+  // 동기식 중복 터치(Double-Tap) 방어 및 마운트 생존 추적 Ref
   const isSubmittingRef = useRef(false);
   const isPhoneSubmittingRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   // 스크롤 컨테이너 참조용 Ref
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -90,9 +93,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   // 0. 활성화된 구역(Zone) 목록 및 상품, 상점 정보 로드
   const [categoryUuid, setCategoryUuid] = useState<string>(''); // 실제 백엔드 카테고리 UUID 저장
 
-  // [BUG-P3-04 & 7순위] 자체 VAN 카드 결제 진행 중 및 완료 영수증(ReceiptPrinter) 표출 중 KioskApp 전역 Idle Timer 동작 차단
+  // [BUG-P3-04 & B-02 FIX] 예약 선점(loading) 및 자체 VAN 카드 결제 진행 중·완료 영수증 표출 중 KioskApp 전역 Idle Timer 동작 차단
   useEffect(() => {
     const isBusy =
+      loading ||
       paymentState === 'INSERT_WAIT' ||
       paymentState === 'READING' ||
       paymentState === 'DISPATCHING' ||
@@ -102,7 +106,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     return () => {
       onVanBusyChange?.(false);
     };
-  }, [paymentState, createdReceipt, onVanBusyChange]);
+  }, [loading, paymentState, createdReceipt, onVanBusyChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -222,17 +226,20 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   const currentHoldResIdRef = useRef<string | null>(null);
 
   const restoreDefaultVanConfig = useCallback(() => {
+    const defaultPort = sanitizeVanPort(resolveDefaultVanPort(settings.providerType), 9099);
     kioskVanClient.setConfig({
       provider: normalizeVanProvider(settings.providerType),
       providerType: settings.providerType || 'KCP',
       terminalId: settings.terminalId || '88010003',
-      vcatPort: parseInt(settings.vcatPort, 10) || 9099,
+      vcatPort: sanitizeVanPort(settings.vcatPort, defaultPort),
     });
   }, [settings.terminalId, settings.vcatPort, settings.providerType]);
 
   // 언마운트 시 미완료 보류(HOLD) 예약 해제, VAN 단말기 요청 취소 및 기본 단말기(TID) 설정 원복 클린업
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (currentHoldResIdRef.current) {
         api.cancelHoldReservation(currentHoldResIdRef.current).catch(() => {});
         currentHoldResIdRef.current = null;
@@ -668,15 +675,24 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       );
 
       if (res.success && res.res_id) {
+        // 🛡️ [B-02 FIX] bookPar3Course 응답 대기 중 화면이 언마운트되었으면 즉시 HOLD 예약을 해제하고 VAN 기동을 차단한다.
+        if (!isMountedRef.current) {
+          await api.cancelHoldReservation(res.res_id).catch((cancelErr) => {
+            console.warn('[Par3] Unmounted hold release failed:', cancelErr);
+          });
+          return;
+        }
         currentHoldResIdRef.current = res.res_id;
         // 예약 선점 성공 -> 서버가 확정 산출한 pay_amt(res.price)가 있으면 최우선 사용하여 실물 VAN 단말기 승인 진입
         const serverValidatedAmt = typeof res.price === 'number' && res.price >= 0 ? res.price : totalAmount;
         await runRealCardPayment(res.res_id, serverValidatedAmt);
       } else {
+        if (!isMountedRef.current) return;
         setErrorMsg(res.message);
         setLoading(false);
       }
     } catch {
+      if (!isMountedRef.current) return;
       setErrorMsg('예약 처리 중 오류가 발생했습니다.');
       setLoading(false);
     } finally {
@@ -714,6 +730,13 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       // [Layer 1 Pre-Flight Gate] VAN 리더기 활성화 전 백엔드 온라인 가용성 검증
       if (typeof api.verifyBackendReadyForPayment === 'function') {
         const preflight = await api.verifyBackendReadyForPayment();
+        if (!isMountedRef.current) {
+          await api.cancelHoldReservation(resId).catch((cancelErr) => {
+            console.warn('[Par3] Preflight unmount hold release failed:', cancelErr);
+          });
+          currentHoldResIdRef.current = null;
+          return;
+        }
         if (preflight && preflight.ready === false) {
           await api.cancelHoldReservation(resId).catch(() => {});
           currentHoldResIdRef.current = null;
@@ -741,6 +764,13 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           businessUnitType,
           proIdStr
         );
+        if (!isMountedRef.current) {
+          await api.cancelHoldReservation(resId).catch((cancelErr) => {
+            console.warn('[Par3] Route unmount hold release failed:', cancelErr);
+          });
+          currentHoldResIdRef.current = null;
+          return;
+        }
         if (
           !routeRes ||
           routeRes.error ||
@@ -758,10 +788,11 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         if (routeRes.terminal_id) {
           routedTerminalId = routeRes.terminal_id;
           const rawRouteProvider = String(routeRes.van_provider || routeRes.provider_type || settings.providerType || 'KCP');
+          const routeDefaultPort = sanitizeVanPort(resolveDefaultVanPort(rawRouteProvider), 9099);
           kioskVanClient.setConfig({
             provider: normalizeVanProvider(rawRouteProvider),
             providerType: rawRouteProvider,
-            vcatPort: Number(routeRes.vcat_port || settings.vcatPort) || 9099,
+            vcatPort: sanitizeVanPort(routeRes.vcat_port || settings.vcatPort, routeDefaultPort),
             terminalId: routeRes.terminal_id,
           });
         }
@@ -796,9 +827,47 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       if (!approval.success) {
         await api.cancelHoldReservation(resId).catch(() => {});
         currentHoldResIdRef.current = null;
+        if (!isMountedRef.current) return;
         fetchSlots();
         setErrorMsg(approval.error_message || '카드 결제가 거절되었습니다.');
         resetPaymentState();
+        return;
+      }
+
+      if (!isMountedRef.current) {
+        const lateAuthCode = String(approval.auth_code || approval.apprNo || '').trim();
+        if (lateAuthCode && amount > 0) {
+          PaymentOutboxManager.recordWalInFlight({
+            storeCd: api.getStoreCd(),
+            terminalId: approval.terminal_id || routedTerminalId || settings.terminalId || '',
+            authCode: lateAuthCode,
+            vanTrNo: approval.van_tr_no,
+            amount,
+            purpose: 'PAR3_UNMOUNT_AUTO_REVERSAL',
+            payload: {
+              res_id: resId,
+              member_no: players[0]?.member_no || memberNo || null,
+              prod_cd: prodCd || `PAR3_${course || 'COURSE'}`,
+              approved_at: approval.approved_at || '',
+            },
+          });
+          await rollbackVanApprovalIfNeeded(
+            resId,
+            amount,
+            {
+              ...approval,
+              auth_code: lateAuthCode,
+              apprNo: lateAuthCode,
+              terminal_id: approval.terminal_id || routedTerminalId || settings.terminalId || '',
+              prodCd,
+            },
+            '화면 이탈 후 지연 승인 자동 망취소'
+          );
+        }
+        await api.cancelHoldReservation(resId).catch((cancelErr) => {
+          console.warn('[Par3] Late approval unmount hold release failed:', cancelErr);
+        });
+        currentHoldResIdRef.current = null;
         return;
       }
 
@@ -869,67 +938,38 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     }
     const matchedProd = getMatchedCourseProduct();
     const isTaxFree = matchedProd?.vat_yn === 'N';
-    const orgApprovedDate = extractKstYyyyMmDd(vanResult.approved_at);
     const cancelAmt = vanResult.amount || amount;
     const cancelVat = isTaxFree ? 0 : Math.round(cancelAmt / 11);
-    const cancelInstallment = vanResult.installment_months || 0;
     const resolvedProdCd = vanResult.prodCd || matchedProd?.prod_cd || `PAR3_${course || 'COURSE'}`;
-    try {
-      const cancelRes = await kioskVanClient.cancelCardPayment({
-        amount: cancelAmt,
-        vat: cancelVat,
-        isTaxFree,
-        installmentMonths: cancelInstallment,
-        orgAuthCode: authCodeStr,
-        orgApprovedDate,
-        terminalId: vanResult.terminal_id,
-        vanTrNo: vanResult.van_tr_no,
-      });
-      if (!cancelRes || !cancelRes.success) {
-        const backendReason = reason || 'Par3 webhook failed';
-        const revReason = cancelRes?.error_message || 'Unknown';
-        await api.reportGhostCharge({
-          store_cd: api.getStoreCd(),
-          member_no: players[0]?.member_no || memberNo,
-          prod_cd: resolvedProdCd,
-          amount: cancelAmt,
-          authNo: authCodeStr,
-          auth_code: authCodeStr,
-          card_no_masked: vanResult.card_no_masked || '',
-          issuer_name: vanResult.issuer_name || '',
-          van_tr_no: vanResult.van_tr_no || '',
-          approvedAt: vanResult.approved_at,
-          terminal_id: vanResult.terminal_id || '',
-          backendErrorReason: backendReason,
-          reversalErrorReason: revReason,
-          error_reason: `${backendReason} / Cancel failed: ${revReason}`
-        });
-        return false;
-      } else {
-        PaymentOutboxManager.removeByAuthCode(authCodeStr, api.getStoreCd());
-        return true;
-      }
-    } catch (cancelErr: unknown) {
-      const backendReason = reason || `Par3 webhook failed (resId=${resId})`;
-      const revReason = cancelErr instanceof Error ? cancelErr.message : String(cancelErr);
-      await api.reportGhostCharge({
-        store_cd: api.getStoreCd(),
-        member_no: players[0]?.member_no || memberNo,
-        prod_cd: resolvedProdCd,
-        amount: cancelAmt,
-        authNo: authCodeStr,
-        auth_code: authCodeStr,
-        card_no_masked: vanResult.card_no_masked || '',
-        issuer_name: vanResult.issuer_name || '',
-        van_tr_no: vanResult.van_tr_no || '',
-        approvedAt: vanResult.approved_at,
-        terminal_id: vanResult.terminal_id || '',
-        backendErrorReason: backendReason,
-        reversalErrorReason: revReason,
-        error_reason: `${backendReason} / Cancel exception: ${revReason}`
-      });
-      return false;
-    }
+    // 🛡️ [AUD-H02 FIX] 언마운트 restoreDefaultVanConfig() 이후에도 원거래 van_provider/vcat_port/terminal_id로
+    // 무상태 격리 망취소 및 DLQ 백업을 수행하도록 executeKioskAutoReversal 단일 엔진으로 통합
+    const normalizedApproval: CardApprovalResult = {
+      success: true,
+      auth_code: authCodeStr,
+      apprNo: authCodeStr,
+      approved_at: vanResult.approved_at || '',
+      card_no_masked: vanResult.card_no_masked || '',
+      issuer_name: vanResult.issuer_name || '',
+      acquirer_name: vanResult.acquirer_name || '',
+      terminal_id: vanResult.terminal_id || settings.terminalId || '',
+      amount: cancelAmt,
+      installment_months: vanResult.installment_months || 0,
+      van_tr_no: vanResult.van_tr_no,
+      van_provider: vanResult.van_provider,
+      vcat_port: vanResult.vcat_port,
+    };
+    const rev = await executeKioskAutoReversal({
+      cardApproval: normalizedApproval,
+      payAmount: cancelAmt,
+      reason: reason || `Par3 webhook failed (resId=${resId})`,
+      isTaxFree,
+      vat: cancelVat,
+      terminalId: normalizedApproval.terminal_id,
+      storeCd: api.getStoreCd(),
+      memberNo: players[0]?.member_no || memberNo || null,
+      prodCd: resolvedProdCd,
+    });
+    return rev.reversalAttempted ? rev.success : null;
   };
 
   const executeConfirmWebhook = async (
@@ -974,7 +1014,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         currentHoldResIdRef.current = null;
         const selectedZoneName = zones.find(z => z.zone_code === course)?.zone_name || course;
         const formattedDate = TimeMaster.formatKstDateTime(TimeMaster.getSyncedDate());
-        const validApprNo = authNo || (amount === 0 ? 'MEMBERSHIP_TICKET' : `APPR_${Math.floor(10000000 + Math.random() * 90000000)}`);
+        // Why(L-02 / SSOT): Math.random() 난수 승인번호 합성을 금지하고 비카드 식별 태그(NONVAN-)만 사용
+        const validApprNo = authNo || (amount === 0 ? 'MEMBERSHIP_TICKET' : `NONVAN-${resId}`);
 
         // [BUG-P3-06] 영수증 DTO 주입 (하드코딩 주소/전화번호 제거, api.getStoreInfo 동적 데이터 사용)
         setCreatedReceipt({
@@ -1099,6 +1140,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           </div>
         </div>
         <button 
+          type="button"
+          disabled={loading || paymentState !== 'IDLE'}
           onClick={onCancel}
           style={{
             background: '#f5f5f7',
@@ -1108,7 +1151,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             fontSize: '16px',
             fontWeight: 800,
             borderRadius: '999px',
-            cursor: 'pointer',
+            cursor: loading || paymentState !== 'IDLE' ? 'not-allowed' : 'pointer',
+            opacity: loading || paymentState !== 'IDLE' ? 0.5 : 1,
             display: 'flex',
             alignItems: 'center',
             gap: '8px',

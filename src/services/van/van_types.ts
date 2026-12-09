@@ -54,6 +54,8 @@ export interface CardApprovalResult {
   acquirer_code?: string; // 매입사 코드
   acquirer_name: string; // 매입사명 (예: 비씨카드, KB국민카드)
   terminal_id: string; // 단말기 번호 (TID)
+  van_provider?: VanProviderType; // 원거래 승인 VAN사 (서브가맹점 자동 망취소 원복 방어용)
+  vcat_port?: number; // 원거래 승인 VCAT 포트 (서브가맹점 자동 망취소 원복 방어용)
   merchant_no?: string; // 가맹점 번호
   amount: number; // 승인 금액
   installment_months: number; // 할부 개월 (0: 일시불)
@@ -75,6 +77,8 @@ export interface CardCancelRequestParams {
   vat?: number; // 취소 부가세
   isTaxFree?: boolean; // 면세 여부
   installmentMonths?: number; // 원거래 할부 개월수
+  vanProvider?: VanProviderType; // 원거래 승인 VAN사 (전역 설정 비변이 격리 망취소용)
+  vcatPort?: number; // 원거래 승인 VCAT 포트 (전역 설정 비변이 격리 망취소용)
 }
 
 /** 단말기 결제 취소 결과 */

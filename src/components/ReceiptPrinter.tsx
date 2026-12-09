@@ -149,7 +149,14 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
             approval_no: receiptData.apprNo || '-',
             installment_months: receiptData.installmentMonths ?? 0,
             approval_dt: tradeDtStr,
-            terminal_id: receiptData.terminalId || localStorage.getItem('LM_KIOSK_TERMINAL_ID') || api.getTerminalId(),
+            terminal_id: (() => {
+              if (receiptData.terminalId) return receiptData.terminalId;
+              try {
+                return localStorage.getItem('LM_KIOSK_TERMINAL_ID') || api.getTerminalId();
+              } catch {
+                return api.getTerminalId();
+              }
+            })(),
           },
           items: [
             {

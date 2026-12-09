@@ -90,19 +90,101 @@ export const extractKstYyyyMmDd = (approvedAt?: string | null): string => {
   return fallbackYmd;
 };
 
+/**
+ * [AUD-B02 FIX] 다양한 VAN 승인일시 포맷(ISO 8601, 14자리 YYYYMMDDHHmmss, 12자리 YYMMDDHHmmss,
+ * 점/슬래시 구분 문자열)을 백엔드 FastAPI Pydantic v2 `Optional[datetime]`과 100% 호환되는
+ * ISO-8601 KST 문자열(`YYYY-MM-DDTHH:mm:ss+09:00`)로 정규화합니다.
+ * - 파싱 불가하거나 시간 정보가 없는 8자리 일자만 온 경우 `null`을 반환해 백엔드 서버 시각(now_kst)으로 안전 폴백하며,
+ *   Pydantic의 숫자 Unix-timestamp 오파싱(1978/2612년 오염) 및 HTTP 422 ➔ 망취소 사고를 원천 차단합니다.
+ */
+export const normalizeApprovalDtToIso = (raw?: string | null): string | null => {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+
+  const isValidParts = (y: number, m: number, d: number, hh: number, mi: number, ss: number): boolean => {
+    if (y < 2000 || y > 2100) return false;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    if (hh < 0 || hh > 23 || mi < 0 || mi > 59 || ss < 0 || ss > 59) return false;
+    const probe = new Date(Date.UTC(y, m - 1, d));
+    return probe.getUTCFullYear() === y && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
+  };
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+
+  // 1. ISO-8601 (타임존 포함 또는 미포함)
+  const isoMatch = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/
+  );
+  if (isoMatch) {
+    const [, ys, ms, ds, hs, mis, ss, tz] = isoMatch;
+    if (!isValidParts(Number(ys), Number(ms), Number(ds), Number(hs), Number(mis), Number(ss))) {
+      return null;
+    }
+    const normTz = tz ? (tz === 'Z' ? 'Z' : tz.includes(':') ? tz : `${tz.slice(0, 3)}:${tz.slice(3)}`) : '+09:00';
+    return `${ys}-${ms}-${ds}T${hs}:${mis}:${ss}${normTz}`;
+  }
+
+  // 2. 점/슬래시/하이픈 구분 포맷 (YYYY.MM.DD HH:mm:ss 또는 YY/MM/DD HH:mm:ss)
+  const sepMatch = trimmed.match(/^(\d{2}|\d{4})[./-](\d{2})[./-](\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (sepMatch) {
+    const y = sepMatch[1].length === 2 ? 2000 + Number(sepMatch[1]) : Number(sepMatch[1]);
+    const m = Number(sepMatch[2]);
+    const d = Number(sepMatch[3]);
+    const hh = Number(sepMatch[4]);
+    const mi = Number(sepMatch[5]);
+    const ss = Number(sepMatch[6] ?? '0');
+    if (!isValidParts(y, m, d, hh, mi, ss)) return null;
+    return `${y}-${pad2(m)}-${pad2(d)}T${pad2(hh)}:${pad2(mi)}:${pad2(ss)}+09:00`;
+  }
+
+  // 3. 순수 숫자형 VCAT 포맷 (14자리 YYYYMMDDHHmmss / 12자리 YYMMDDHHmmss)
+  if (/^\d{14}$/.test(trimmed)) {
+    const y = Number(trimmed.slice(0, 4));
+    const m = Number(trimmed.slice(4, 6));
+    const d = Number(trimmed.slice(6, 8));
+    const hh = Number(trimmed.slice(8, 10));
+    const mi = Number(trimmed.slice(10, 12));
+    const ss = Number(trimmed.slice(12, 14));
+    if (!isValidParts(y, m, d, hh, mi, ss)) return null;
+    return `${y}-${pad2(m)}-${pad2(d)}T${pad2(hh)}:${pad2(mi)}:${pad2(ss)}+09:00`;
+  }
+  if (/^\d{12}$/.test(trimmed)) {
+    const y = 2000 + Number(trimmed.slice(0, 2));
+    const m = Number(trimmed.slice(2, 4));
+    const d = Number(trimmed.slice(4, 6));
+    const hh = Number(trimmed.slice(6, 8));
+    const mi = Number(trimmed.slice(8, 10));
+    const ss = Number(trimmed.slice(10, 12));
+    if (!isValidParts(y, m, d, hh, mi, ss)) return null;
+    return `${y}-${pad2(m)}-${pad2(d)}T${pad2(hh)}:${pad2(mi)}:${pad2(ss)}+09:00`;
+  }
+
+  return null;
+};
+
 export const getIsMockVan = (forceProdCheck?: boolean): boolean => {
   if (typeof window === 'undefined') return false;
-  const stored = window.localStorage ? window.localStorage.getItem('VAN_MOCK') : null;
+  let stored: string | null = null;
+  try {
+    stored = window.localStorage ? window.localStorage.getItem('VAN_MOCK') : null;
+  } catch {
+    stored = null;
+  }
   if (stored !== null) return stored === 'true';
   if (import.meta.env.VITE_VAN_MOCK === 'true') return true;
   const isProd = forceProdCheck ?? Boolean(import.meta.env.PROD);
   if (isProd && !isKioskDemoRuntime()) {
     return false;
   }
-  const isRealWindows =
-    window.navigator.userAgent.includes('Windows') &&
-    Boolean(window.navigator.platform && window.navigator.platform.startsWith('Win')) &&
-    !window.navigator.webdriver;
+  const nav = window.navigator;
+  const isRealWindows = Boolean(
+    nav &&
+    typeof nav.userAgent === 'string' &&
+    nav.userAgent.includes('Windows') &&
+    typeof nav.platform === 'string' &&
+    nav.platform.startsWith('Win') &&
+    !nav.webdriver
+  );
   return !isRealWindows;
 };
 

@@ -2,11 +2,12 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { ArrowRight, CreditCard, Printer, ShieldAlert, ShieldCheck, RefreshCw, Ticket, CheckCircle2, UserCheck, X, ArrowLeft } from 'lucide-react';
 import { api, type Bay, type KioskCouponItem } from '../services/api';
 import { recordKioskBlackBox } from '../utils/kioskBlackBox';
-import { useKioskSettings } from '../stores/kioskSettings';
+import { useKioskSettings, resolveDefaultVanPort } from '../stores/kioskSettings';
 import { maskDisplayName } from '../utils/masking';
 import { useKioskVanPayment, sanitizeVanPort } from '../hooks/useKioskVanPayment';
 import { kioskVanClient } from '../services/van/van_client';
-import { KIOSK_VAN_APPROVAL_TIMEOUT_SEC, extractKstYyyyMmDd } from '../services/van/adapters/BaseVanAdapter';
+import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
+import { KIOSK_VAN_APPROVAL_TIMEOUT_SEC } from '../services/van/adapters/BaseVanAdapter';
 import { normalizeVanProvider, type CardApprovalResult } from '../services/van/van_types';
 import { useHardwareScanner } from '../services/hardware/hooks/useHardwareScanner';
 import { VirtualKeyboard } from './VirtualKeyboard';
@@ -23,6 +24,21 @@ import {
 
 export const MIN_INSTALLMENT_AMOUNT = 50000;
 export const INSTALLMENT_MONTH_OPTIONS = [0, 2, 3, 4, 5, 6, 12] as const;
+
+/**
+ * [H-05] 백엔드 kiosk.py (b_type.upper() in ("RATE", "PERCENT"))와 100% 대칭되는 정률 쿠폰 판별 헬퍼
+ */
+export function isPercentKioskCoupon(coupon?: KioskCouponItem | null): boolean {
+  if (!coupon) return false;
+  const benefitType = String(coupon.benefit_type || '').trim().toUpperCase();
+  const couponType = String(coupon.coupon_type || '').trim().toUpperCase();
+  return (
+    benefitType === 'RATE' ||
+    benefitType === 'PERCENT' ||
+    couponType === 'RATE' ||
+    couponType === 'PERCENT'
+  );
+}
 
 export function computeKioskDiscountBreakdown(params: {
   amount: number;
@@ -42,7 +58,7 @@ export function computeKioskDiscountBreakdown(params: {
   const gradeDiscountAmt = safeRate > 0 ? Math.min(rawBase, Math.max(0, Math.round(rawBase * (safeRate / 100)))) : 0;
 
   const coupon = params.appliedCoupon ?? null;
-  const isPercentCoupon = Boolean(coupon && (coupon.benefit_type === 'RATE' || coupon.coupon_type === 'PERCENT'));
+  const isPercentCoupon = isPercentKioskCoupon(coupon);
   const rawBenefitVal = coupon
     ? Number(coupon.benefit_val ?? (isPercentCoupon ? coupon.discount_rate : coupon.discount_amount) ?? 0)
     : 0;
@@ -67,6 +83,7 @@ export function computeKioskDiscountBreakdown(params: {
 
 interface PaymentTerminalProps {
   productName: string;
+  productCode?: string | null;
   productSpecSummary?: string;
   amount: number;
   quantity?: number;
@@ -108,14 +125,17 @@ interface PaymentTerminalProps {
     couponDiscount?: number;
     installmentMonths?: number;
     cardApproval?: CardApprovalResult 
-  }) => void;
+  }) => void | Promise<void>;
   onCancel: () => void;
+  /** 완료 후 미언마운트 시 파괴적 취소(releaseBay/cancelHold) 없이 메인으로 복귀하는 안전 탈출 콜백 */
+  onCompleteExit?: () => void;
 }
 
 type PaymentSuccessPayload = Parameters<PaymentTerminalProps['onPaymentSuccess']>[0];
 
 export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   productName,
+  productCode = null,
   productSpecSummary,
   amount,
   quantity = 1,
@@ -148,7 +168,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   onRequestMemberAuth,
   onReauthenticate,
   onPaymentSuccess,
-  onCancel
+  onCancel,
+  onCompleteExit
 }) => {
   const { settings } = useKioskSettings();
   const { state: vanState, isProcessing, remainingSeconds, error: vanError, startPayment, cancelPayment } = useKioskVanPayment();
@@ -162,6 +183,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const [cardIssuer, setCardIssuer] = useState('');
   const [maskedCard, setMaskedCard] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isPreflightPending, setIsPreflightPending] = useState(false);
+  // 🛡️ 2단계 결제 확인: 진입 즉시 단말기를 깨우지 않고 할인·포인트·할부(5만원 이상) 확인 후 [카드 결제 시작] 터치 시 단말기 활성화
+  const [isReadyToPay, setIsReadyToPay] = useState<boolean>(false);
   const [webhookRetryStatus, setWebhookRetryStatus] = useState<PaymentRetryStatus>({
     active: false,
     attempt: 0,
@@ -187,20 +211,21 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     return subscribePaymentRetryStatus((st) => setWebhookRetryStatus(st));
   }, []);
 
-  // [BUG-07 FIX] 언마운트 시 서브 가맹점/프로 TID 오버라이드를 메인 매장 기본 설정으로 즉시 원복
+  // [BUG-07 FIX / H-03] 언마운트 시 서브 가맹점/프로 TID 오버라이드를 메인 매장 기본 설정(제조사 기본 포트 준수)으로 즉시 원복
   useEffect(() => {
     setActiveTerminalId(settings.terminalId || '88010003');
     return () => {
+      const defaultPort = sanitizeVanPort(resolveDefaultVanPort(settings.providerType), 9099);
       kioskVanClient.setConfig({
         provider: normalizeVanProvider(settings.providerType),
         terminalId: settings.terminalId || '88010003',
-        vcatPort: sanitizeVanPort(settings.vcatPort, 9099),
+        vcatPort: sanitizeVanPort(settings.vcatPort, defaultPort),
       });
     };
   }, [settings.terminalId, settings.vcatPort, settings.providerType]);
 
   useEffect(() => {
-    const busy = vanState === 'WAITING_CARD' || vanState === 'REQUESTING' || payStep === 'PROCESSING';
+    const busy = vanState === 'WAITING_CARD' || vanState === 'REQUESTING' || payStep === 'PROCESSING' || isPreflightPending;
     onVanBusyChange?.(busy);
     if (!busy) {
       return () => {
@@ -216,13 +241,13 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       window.removeEventListener('beforeunload', handleBeforeUnload);
       onVanBusyChange?.(false);
     };
-  }, [vanState, payStep, onVanBusyChange]);
+  }, [vanState, payStep, isPreflightPending, onVanBusyChange]);
 
-  const completePaymentOnce = useCallback((payload: PaymentSuccessPayload) => {
+  const completePaymentOnce = useCallback((payload: PaymentSuccessPayload): void | Promise<void> => {
     lastPayResultRef.current = payload;
     if (hasCompletedRef.current) return;
     hasCompletedRef.current = true;
-    onPaymentSuccess(payload);
+    return onPaymentSuccess(payload);
   }, [onPaymentSuccess]);
 
   // 🎟️ 쿠폰 관련 상태 (보유 쿠폰 목록 자동 조회 + 수기 번호 입력 + 터치 화상키보드)
@@ -234,9 +259,20 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const [memberCoupons, setMemberCoupons] = useState<KioskCouponItem[]>([]);
   const [isLoadingMemberCoupons, setIsLoadingMemberCoupons] = useState(false);
 
+  const prevMemberNoRef = useRef<string | undefined>(memberNo);
+
   // 회원 인증 시 보유 할인쿠폰 목록 실시간 로드
+  // Why(M-04): 동일 PaymentTerminal 인스턴스에서 memberNo가 변경되면 이전 회원의 쿠폰·포인트 선택 상태를
+  // 즉시 초기화하여 타인 귀속 쿠폰이 카드 승인 후 백엔드 400 거절·망취소로 이어지는 사고를 차단한다.
   useEffect(() => {
     let cancelled = false;
+    if (prevMemberNoRef.current !== memberNo) {
+      prevMemberNoRef.current = memberNo;
+      setAppliedCoupon(null);
+      setUsedPoints(0);
+      setCouponCode('');
+      setCouponError('');
+    }
     if (!memberNo) {
       setMemberCoupons([]);
       return;
@@ -249,7 +285,10 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         }
       })
       .catch(() => {
-        if (!cancelled) setMemberCoupons([]);
+        if (!cancelled) {
+          setMemberCoupons([]);
+          setCouponError('보유 쿠폰 목록을 불러오지 못했습니다. 쿠폰 번호를 직접 입력해 주세요.');
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoadingMemberCoupons(false);
@@ -353,6 +392,11 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
   // 🎟️ 쿠폰 검증 핸들러
   const handleVerifyCoupon = async (codeToVerify?: string) => {
+    // Why(H-06): 2단계 단말기 대기(isReadyToPay) 또는 VAN 승인 처리(isProcessing) 중 바코드 스캐너 오작동으로
+    // 진행 중인 결제가 강제 취소·상태 역전되는 경합을 원천 차단한다.
+    if (isReadyToPay || isProcessing) {
+      return;
+    }
     const targetCode = (codeToVerify || couponCode).trim();
     if (!targetCode) {
       setCouponError('쿠폰 번호를 입력해 주세요.');
@@ -492,11 +536,11 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   // 📟 통합 하드웨어 바코드 스캐너 훅 (USB HID 및 브릿지 데몬)
   useHardwareScanner({
     onScan: (scannedCode) => {
-      if (!scannedCode) return;
+      if (!scannedCode || isReadyToPay || isProcessing) return;
       setCouponCode(scannedCode);
       handleVerifyCoupon(scannedCode);
     },
-    enabled: payStep === 'INSERT_CARD',
+    enabled: payStep === 'INSERT_CARD' && !isReadyToPay && !isProcessing,
   });
 
   // 포인트 전액 사용 퀵 핸들러 (1,000P 단위 고정 절사)
@@ -515,6 +559,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const handleExecutePayment = useCallback(async (actualPayAmt: number, ptsUsed: number, instMonths: number = 0) => {
     if (isPayRequested.current) return;
     isPayRequested.current = true;
+    // Why(M-05): 직전 프리플라이트 취소/옵션 변경 시 소비되지 않고 잔류한 무음 취소 플래그를 새 결제 진입 시 반드시 초기화한다.
+    isSilentCancelRef.current = false;
     const currentExecGen = ++execGenRef.current;
 
     const totalDiscount = gradeDiscountAmt + couponDiscountAmt;
@@ -554,24 +600,32 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       Boolean(proId);
     let effectiveTerminalId = activeTerminalId || settings.terminalId;
 
-    const preflightOutcome = await runGuardedPaymentPreflightAndRoute({
-      isCurrent: () => isMountedRef.current && execGenRef.current === currentExecGen,
-      isSubMerchant,
-      verifyBackendReady:
-        typeof api.verifyBackendReadyForPayment === 'function'
-          ? () => api.verifyBackendReadyForPayment()
-          : undefined,
-      resolveTerminalRoute:
-        typeof api.resolveTerminalRoute === 'function'
-          ? () =>
-              api.resolveTerminalRoute(
-                settings.deviceId,
-                businessMerchantId || 'MAIN',
-                businessUnitType || 'MAIN',
-                proId || null
-              )
-          : undefined,
-    });
+    setIsPreflightPending(true);
+    let preflightOutcome: Awaited<ReturnType<typeof runGuardedPaymentPreflightAndRoute>>;
+    try {
+      preflightOutcome = await runGuardedPaymentPreflightAndRoute({
+        isCurrent: () => isMountedRef.current && execGenRef.current === currentExecGen,
+        isSubMerchant,
+        verifyBackendReady:
+          typeof api.verifyBackendReadyForPayment === 'function'
+            ? () => api.verifyBackendReadyForPayment()
+            : undefined,
+        resolveTerminalRoute:
+          typeof api.resolveTerminalRoute === 'function'
+            ? () =>
+                api.resolveTerminalRoute(
+                  settings.deviceId,
+                  businessMerchantId || 'MAIN',
+                  businessUnitType || 'MAIN',
+                  proId || null
+                )
+            : undefined,
+      });
+    } finally {
+      if (isMountedRef.current && execGenRef.current === currentExecGen) {
+        setIsPreflightPending(false);
+      }
+    }
 
     if (preflightOutcome.status === 'STALE') {
       // Why: 취소/재시도 핸들러가 이미 직전 세대의 isPayRequested 락을 해제했으므로,
@@ -584,14 +638,25 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       isPayRequested.current = false;
       return;
     }
+    let routedProvider = normalizeVanProvider(settings.providerType);
+    let routedPort = sanitizeVanPort(
+      settings.vcatPort,
+      sanitizeVanPort(resolveDefaultVanPort(settings.providerType), 9099)
+    );
     if (preflightOutcome.route?.terminal_id) {
       effectiveTerminalId = preflightOutcome.route.terminal_id;
       setActiveTerminalId(preflightOutcome.route.terminal_id);
       const routeProviderRaw = String(preflightOutcome.route.van_provider || settings.providerType || 'KCP');
+      routedProvider = normalizeVanProvider(routeProviderRaw);
+      const routeDefaultPort = sanitizeVanPort(resolveDefaultVanPort(routeProviderRaw), 9099);
+      routedPort = sanitizeVanPort(
+        preflightOutcome.route.vcat_port || settings.vcatPort,
+        routeDefaultPort
+      );
       kioskVanClient.setConfig({
-        provider: normalizeVanProvider(routeProviderRaw),
+        provider: routedProvider,
         providerType: String(preflightOutcome.route.van_provider || settings.providerType || ''),
-        vcatPort: Number(preflightOutcome.route.vcat_port || settings.vcatPort) || 9099,
+        vcatPort: routedPort,
         terminalId: preflightOutcome.route.terminal_id,
       });
     }
@@ -610,15 +675,71 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       installmentMonths: effectiveInst,
     });
 
+    // 🛡️ [B-03 / AUD-H01 FIX] startPayment 완료 직후 세대(execGenRef) 및 마운트(isMountedRef) 검증
+    // 취소·옵션 변경·회원 변경·언마운트 이후 지연 VAN 승인(/vcat/last-approval 복구 포함)이 도착한 경우
+    // 구세션 완료 콜백을 강행하지 않고 즉시 자동 망취소(실패 시 DLQ 보고)하여 고아 과금을 원천 차단한다.
+    const normalizedAuthCode = String(res.auth_code || res.apprNo || '').trim();
+    const isStaleAfterVan = !isMountedRef.current || execGenRef.current !== currentExecGen;
+    if (isStaleAfterVan) {
+      if (res.success && normalizedAuthCode && actualPayAmt > 0) {
+        const staleTid = res.terminal_id || effectiveTerminalId || settings.terminalId || '';
+        const staleApproval: CardApprovalResult = {
+          ...res,
+          auth_code: normalizedAuthCode,
+          apprNo: normalizedAuthCode,
+          terminal_id: staleTid,
+          van_provider: res.van_provider ?? routedProvider,
+          vcat_port: res.vcat_port ?? routedPort,
+          installment_months: res.installment_months ?? effectiveInst,
+        };
+        PaymentOutboxManager.recordWalInFlight({
+          storeCd: api.getStoreCd(),
+          terminalId: staleTid,
+          authCode: normalizedAuthCode,
+          vanTrNo: res.van_tr_no,
+          amount: actualPayAmt,
+          purpose: 'STALE_APPROVAL_AUTO_REVERSAL',
+          payload: {
+            res_id: resId || null,
+            member_no: memberNo || null,
+            prod_cd: productCode || null,
+            product_name: productName,
+            approved_at: res.approved_at || '',
+          },
+        });
+        void executeKioskAutoReversal({
+          cardApproval: staleApproval,
+          payAmount: actualPayAmt,
+          reason: '결제 취소·옵션 변경 또는 화면 이탈 이후 지연 승인 감지 자동 망취소',
+          isTaxFree,
+          vat: vatAmt,
+          terminalId: staleTid,
+          storeCd: api.getStoreCd(),
+          memberNo: memberNo || null,
+          prodCd: productCode || productName,
+        });
+      }
+      return;
+    }
+
     if (res.success) {
       const committedTerminalId = res.terminal_id || effectiveTerminalId || settings.terminalId || '';
+      const committedApproval: CardApprovalResult = {
+        ...res,
+        auth_code: normalizedAuthCode || res.auth_code,
+        apprNo: normalizedAuthCode || res.apprNo,
+        terminal_id: committedTerminalId,
+        van_provider: res.van_provider ?? routedProvider,
+        vcat_port: res.vcat_port ?? routedPort,
+        installment_months: res.installment_months ?? effectiveInst,
+      };
       // 🛡️ [Layer 4: WAL 선기록] 실물 카드 승인이 떨어지는 즉시 로컬 Outbox에 원거래 WAL 기록
       // 정전/강제종료(장비 OFF)가 800ms 대기 또는 백엔드 전산 등록 도중 발생하더라도 재기동 시 유실 없이 추적 가능
-      if (res.auth_code && actualPayAmt > 0) {
+      if (normalizedAuthCode && actualPayAmt > 0) {
         PaymentOutboxManager.recordWalInFlight({
           storeCd: api.getStoreCd(),
           terminalId: committedTerminalId,
-          authCode: res.auth_code,
+          authCode: normalizedAuthCode,
           vanTrNo: res.van_tr_no,
           amount: actualPayAmt,
           purpose: resId ? 'WEBHOOK_CONFIRM' : 'CARD_APPROVED_PENDING_COMMIT',
@@ -626,6 +747,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           payload: {
             res_id: resId || null,
             member_no: memberNo || null,
+            prod_cd: productCode || null,
             product_name: productName,
             issuer_name: res.issuer_name || '',
             card_no_masked: res.card_no_masked || '',
@@ -634,7 +756,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         });
       }
 
-      setAppNo(res.auth_code);
+      setAppNo(normalizedAuthCode || res.auth_code);
       setReceiptDate(res.approved_at);
       setCardIssuer(res.issuer_name || '신용카드');
       setMaskedCard(res.card_no_masked || '9410-****-****-****');
@@ -643,9 +765,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       try {
         if (resId) {
           const webhookRes = await api.processPaymentWebhook(resId, actualPayAmt, 'CARD', {
-            ...res,
-            terminal_id: committedTerminalId,
-            installment_months: res.installment_months ?? effectiveInst,
+            ...committedApproval,
             couponNo: appliedCoupon?.coupon_no,
             couponDiscount: couponDiscountAmt,
             usedPoints: ptsUsed,
@@ -654,84 +774,65 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           if (!webhookRes.success) {
             throw new Error(webhookRes.message);
           }
-          PaymentOutboxManager.removeByAuthCode(res.auth_code, api.getStoreCd());
+          PaymentOutboxManager.removeByAuthCode(normalizedAuthCode || res.auth_code, api.getStoreCd());
         } else {
           await new Promise((resolve) => setTimeout(resolve, 800));
-        }
-        setPayStep('PRINT_RECEIPT');
-        completePaymentOnce({ 
-          apprNo: res.auth_code, 
-          tradeDate: res.approved_at, 
-          amount: actualPayAmt, 
-          usedPoints: ptsUsed,
-          discountAmount: totalDiscount,
-          couponNo: appliedCoupon?.coupon_no,
-          couponDiscount: couponDiscountAmt,
-          installmentMonths: res.installment_months ?? effectiveInst,
-          cardApproval: {
-            ...res,
-            terminal_id: committedTerminalId,
-            installment_months: res.installment_months ?? effectiveInst,
+          // 🛡️ [AUD-H01 FIX] 800ms 연출 대기 중 언마운트·세대 전환 시 완료 콜백 대신 즉시 자동 망취소
+          if (!isMountedRef.current || execGenRef.current !== currentExecGen) {
+            if (normalizedAuthCode && actualPayAmt > 0) {
+              void executeKioskAutoReversal({
+                cardApproval: committedApproval,
+                payAmount: actualPayAmt,
+                reason: '결제 완료 직전 화면 이탈 감지 자동 망취소',
+                isTaxFree,
+                vat: vatAmt,
+                terminalId: committedTerminalId,
+                storeCd: api.getStoreCd(),
+                memberNo: memberNo || null,
+                prodCd: productCode || productName,
+              });
+            }
+            return;
           }
-        });
+        }
+        // Why(M-03 & AUD-H01): 부모 2PC 콜백 완료를 await한 뒤에도 언마운트되지 않았으면 PRINT_RECEIPT로 전환해
+        // 커밋 중 KioskBottomBar 깜빡임을 막으면서도 부모 조기리턴 시 PROCESSING+isVanBusy 영구 먹통을 원천 방지한다.
+        await Promise.resolve(
+          completePaymentOnce({ 
+            apprNo: normalizedAuthCode || res.auth_code, 
+            tradeDate: res.approved_at, 
+            amount: actualPayAmt, 
+            usedPoints: ptsUsed,
+            discountAmount: totalDiscount,
+            couponNo: appliedCoupon?.coupon_no,
+            couponDiscount: couponDiscountAmt,
+            installmentMonths: res.installment_months ?? effectiveInst,
+            cardApproval: committedApproval,
+          })
+        );
+        if (isMountedRef.current) {
+          setPayStep('PRINT_RECEIPT');
+        }
       } catch (err: unknown) {
         const backendReason = err instanceof Error && err.message ? err.message : 'Webhook failed';
-        // 🚨 2-Phase Commit 보상 트랜잭션 (자동 망취소 + 실패 시 유령결제 긴급 리포트)
-        const orgDate = extractKstYyyyMmDd(res.approved_at);
-        const resolvedInst = res.installment_months ?? effectiveInst;
-        try {
-          const cancelRes = await kioskVanClient.cancelCardPayment({
-            amount: actualPayAmt,
-            orgAuthCode: res.auth_code,
-            orgApprovedDate: orgDate,
-            terminalId: committedTerminalId,
-            vanTrNo: res.van_tr_no,
-            installmentMonths: resolvedInst,
-            isTaxFree,
-            vat: vatAmt,
-            reason: '타석 배정 전산 오류로 인한 자동 망취소',
-          });
-          if (!cancelRes || !cancelRes.success) {
-            const revReason = cancelRes?.error_message || 'Unknown';
-            await api.reportGhostCharge({
-              store_cd: api.getStoreCd(),
-              member_no: memberNo,
-              prod_cd: productName,
-              amount: actualPayAmt,
-              auth_code: res.auth_code,
-              card_no_masked: res.card_no_masked || '',
-              issuer_name: res.issuer_name || '',
-              van_tr_no: res.van_tr_no || '',
-              approvedAt: res.approved_at,
-              terminal_id: committedTerminalId,
-              backendErrorReason: backendReason,
-              reversalErrorReason: revReason,
-              error_reason: `${backendReason} / Cancel failed: ${revReason}`
-            });
-            setErrorMsg('카드 승인은 완료되었으나 단말기 자동 취소에 실패하여 긴급 환불 접수되었습니다. 승인 영수증 지참 후 프런트에 문의해 주세요.');
-          } else {
-            PaymentOutboxManager.removeByAuthCode(res.auth_code, api.getStoreCd());
-            setErrorMsg('타석 배정 처리 실패로 카드 결제가 자동 취소(망취소)되었습니다. 카드를 회수해 주세요.');
-          }
-        } catch (cancelErr: unknown) {
-          const revReason = cancelErr instanceof Error && cancelErr.message ? cancelErr.message : String(cancelErr);
-          await api.reportGhostCharge({
-            store_cd: api.getStoreCd(),
-            member_no: memberNo,
-            prod_cd: productName,
-            amount: actualPayAmt,
-            auth_code: res.auth_code,
-            card_no_masked: res.card_no_masked || '',
-            issuer_name: res.issuer_name || '',
-            van_tr_no: res.van_tr_no || '',
-            approvedAt: res.approved_at,
-            terminal_id: committedTerminalId,
-            backendErrorReason: backendReason,
-            reversalErrorReason: revReason,
-            error_reason: `${backendReason} / Cancel exception: ${revReason}`
-          });
-          setErrorMsg('카드 승인은 완료되었으나 단말기 자동 취소에 실패하여 긴급 환불 접수되었습니다. 승인 영수증 지참 후 프런트에 문의해 주세요.');
-        }
+        // 🚨 [AUD-H02 FIX] 2-Phase Commit 보상 트랜잭션을 원거래 VAN/포트 격리 executeKioskAutoReversal로 단일 통합
+        const reversalRes = await executeKioskAutoReversal({
+          cardApproval: committedApproval,
+          payAmount: actualPayAmt,
+          reason: backendReason,
+          isTaxFree,
+          vat: vatAmt,
+          terminalId: committedTerminalId,
+          storeCd: api.getStoreCd(),
+          memberNo: memberNo || null,
+          prodCd: productCode || productName,
+        });
+        if (!isMountedRef.current) return;
+        setErrorMsg(
+          reversalRes.success
+            ? '타석 배정 처리 실패로 카드 결제가 자동 취소(망취소)되었습니다. 카드를 회수해 주세요.'
+            : '카드 승인은 완료되었으나 단말기 자동 취소에 실패하여 긴급 환불 접수되었습니다. 승인 영수증 지참 후 프런트에 문의해 주세요.'
+        );
         setPayStep('INSERT_CARD');
         isPayRequested.current = false;
       }
@@ -752,10 +853,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       }
       isPayRequested.current = false;
     }
-  }, [productName, memberName, memberNo, resId, gradeDiscountAmt, couponDiscountAmt, appliedCoupon, vatYn, businessUnitType, businessMerchantId, proId, settings, activeTerminalId, startPayment, completePaymentOnce]);
-
-  // 🛡️ 2단계 결제 확인: 진입 즉시 단말기를 깨우지 않고 할인·포인트·할부(5만원 이상) 확인 후 [카드 결제 시작] 터치 시 단말기 활성화
-  const [isReadyToPay, setIsReadyToPay] = useState<boolean>(false);
+  }, [productName, productCode, memberName, memberNo, resId, gradeDiscountAmt, couponDiscountAmt, appliedCoupon, vatYn, businessUnitType, businessMerchantId, proId, settings, activeTerminalId, startPayment, completePaymentOnce]);
 
   const handleStartPayment = () => {
     setIsReadyToPay(true);
@@ -764,6 +862,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
   const handleBackToOptions = () => {
     execGenRef.current += 1;
+    setIsPreflightPending(false);
     if (isPayRequested.current) {
       isSilentCancelRef.current = true;
       cancelPayment();
@@ -775,6 +874,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
   const handleUserCancel = () => {
     execGenRef.current += 1;
+    setIsPreflightPending(false);
     isSilentCancelRef.current = true;
     cancelPayment();
     onCancel();
@@ -810,13 +910,13 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: 'flex-start',
         fontFamily: '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         color: '#1d1d1f',
         boxSizing: 'border-box',
         overflowY: 'auto',
         position: 'relative',
-        padding: '20px 0'
+        padding: '20px 0 120px 0'
       }}
     >
       {/* =========================================================================
@@ -827,6 +927,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           style={{
             width: '100%',
             maxWidth: '960px',
+            margin: 'auto 0',
             background: '#ffffff',
             borderRadius: '40px',
             border: '1px solid #e5e5ea',
@@ -1555,7 +1656,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       {memberCoupons.map((cpn) => {
                         const cpnNo = cpn.coupon_no || cpn.code || '';
                         const cpnName = cpn.coupon_nm || cpn.coupon_name || '할인 쿠폰';
-                        const isRate = cpn.benefit_type === 'RATE' || cpn.coupon_type === 'PERCENT';
+                        const isRate = isPercentKioskCoupon(cpn);
                         const val = Number(cpn.benefit_val ?? (isRate ? cpn.discount_rate : cpn.discount_amount) ?? 0);
                         const benefitText = isRate ? `${val}% 할인` : `${val.toLocaleString()}원 할인`;
                         const elig = checkCouponEligibility(cpn);
@@ -1964,6 +2065,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           style={{
             width: '100%',
             maxWidth: '940px',
+            margin: 'auto 0',
             background: '#ffffff',
             borderRadius: '36px',
             border: '1px solid #e5e5ea',
@@ -2154,11 +2256,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {vanState === 'REQUESTING' ? (
                 <>
-                  <div style={{ fontSize: '28px', fontWeight: 900, color: '#34c759' }}>
-                    금융사 승인 처리 중입니다...
+                  <div style={{ fontSize: '40px', fontWeight: 900, color: '#34c759', letterSpacing: '-1px' }}>
+                    {remainingSeconds > 0 ? `남은 시간 ${remainingSeconds}초` : '단말기 응답 확인 중...'}
                   </div>
-                  <div style={{ fontSize: '18px', color: '#ff453a', fontWeight: 800 }}>
-                    카드를 절대 뽑지 마세요!
+                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#ffffff' }}>
+                    단말기 투입구에 카드를 끝까지 꽂아주세요
+                  </div>
+                  <div style={{ fontSize: '18px', color: '#fbbf24', fontWeight: 800 }}>
+                    금융사 승인 처리 중에는 카드를 절대 뽑지 마세요!
                   </div>
                 </>
               ) : (
@@ -2488,7 +2593,19 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           </div>
 
           <button 
-            onClick={() => completePaymentOnce(lastPayResultRef.current || { apprNo: appNo, tradeDate: receiptDate, amount: finalCardAmt, usedPoints, discountAmount: gradeDiscountAmt + couponDiscountAmt, couponNo: appliedCoupon?.coupon_no, couponDiscount: couponDiscountAmt })}
+            onClick={() => {
+              // Why(M-06 / AUD-H01): 이미 완료 콜백이 실행된 상태에서 미언마운트된 경우,
+              // 파괴적 취소(onCancel -> releaseBay/cancelHold)가 아닌 완료 전용 탈출구(onCompleteExit)로 안전 복귀한다.
+              if (hasCompletedRef.current) {
+                if (onCompleteExit) {
+                  onCompleteExit();
+                } else {
+                  setPayStep('INSERT_CARD');
+                }
+                return;
+              }
+              void completePaymentOnce(lastPayResultRef.current || { apprNo: appNo, tradeDate: receiptDate, amount: finalCardAmt, usedPoints, discountAmount: gradeDiscountAmt + couponDiscountAmt, couponNo: appliedCoupon?.coupon_no, couponDiscount: couponDiscountAmt });
+            }}
             style={{
               width: '100%',
               maxWidth: '440px',

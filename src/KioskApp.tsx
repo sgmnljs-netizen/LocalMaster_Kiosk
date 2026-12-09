@@ -70,13 +70,13 @@ import {
 import {
   canAllocatePracticeBayImmediately,
   clampKioskProductOrderQty,
+  evaluateKioskGenderEligibility,
   extractProductAllowedCategories,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
   requiresMemberAuthForKioskProduct,
   resolveKioskProductUnitPrice,
   resolveLockerExtendDays,
-  resolveProductRestrictedGender,
   summarizeKioskCart,
   type KioskCartLine,
 } from './utils/kioskPurchaseEligibility';
@@ -92,7 +92,7 @@ import {
   runWithAllocationMutex,
 } from './utils/bayStatusGuard';
 import { formatKioskHhMm } from './utils/kioskSlipPrinter';
-import { maskDisplayName } from './utils/masking';
+import { maskDisplayName, maskHp } from './utils/masking';
 
 type KioskStep = 
   | 'INTRO' 
@@ -906,7 +906,7 @@ export default function KioskApp() {
     authSessionGenRef.current += 1;
     api.clearLocalBleCache();
     if (authMember) {
-      api.writeKioskLog('SESSION_CLOSE', `${authMember.member_name} 회원 세션 정상 종료`, authMember.member_no);
+      api.writeKioskLog('SESSION_CLOSE', `${maskDisplayName(authMember.member_name)} 회원 세션 정상 종료`, authMember.member_no);
     }
     const holdId = currentHoldResId || currentHoldResIdRef.current;
     if (holdId) {
@@ -1281,6 +1281,7 @@ export default function KioskApp() {
     setSelectedLockerDisplayNo(null);
     setSelectedProduct(null);
     setSelectedProductQty(1);
+    setCompanionTargets([]);
     setSelectedAssetId(null);
     setCheckinResId(null);
     setClosingPromptModal(null);
@@ -1331,12 +1332,21 @@ export default function KioskApp() {
     if (step === 'MEMBER_AUTH') {
       authSessionGenRef.current += 1;
       setForceInitialAuthMode(false);
-      // 🛡️ BUG-P05: 일일 타석권 상품 매대(PRODUCT_SHOP) 또는 결제창(PAYMENT)에서 [👤 회원 인증하고 혜택 받기]를 눌러 진입한 경우,
-      // [이전 단계로] 터치 시 타석 선점 락을 해제하지 않고 원래 화면(PAYMENT 또는 PRODUCT_SHOP)으로 안전하게 복귀
+      // 🛡️ BUG-P05 / AUD-H03: 일일 타석권 상품 매대(PRODUCT_SHOP) 또는 결제창(PAYMENT)에서 [👤 회원 인증하고 혜택 받기]를 눌러 진입한 경우,
+      // [이전 단계로] 터치 시 타석 선점 락을 해제하지 않고 복귀하되, 성별 전용 상품은 비회원/부적격 상태에서 PAYMENT 진입을 차단(PRODUCT_SHOP 회수)
       if (purpose === 'ALLOCATE_DAILY' && (selectedBayNo ?? selectedBayNoRef.current) !== null) {
         if (authReturnStepRef.current === 'PAYMENT' && selectedProduct) {
           authReturnStepRef.current = null;
-          setStep('PAYMENT');
+          const canReturnToDailyPayment = evaluateKioskGenderEligibility(selectedProduct, {
+            isAuthenticated: Boolean(authMember),
+            memberGender: authMember?.gender,
+          }).allowed;
+          if (canReturnToDailyPayment) {
+            setStep('PAYMENT');
+            return;
+          }
+          setSelectedProduct(null);
+          setStep('PRODUCT_SHOP');
           return;
         }
         authReturnStepRef.current = null;
@@ -1565,8 +1575,8 @@ export default function KioskApp() {
         : `${maskDisplayName(member.member_name, 'Member')} verified.`
     );
     
-    // 감사 로그 적재
-    await api.writeKioskLog('AUTH_SUCCESS', `${member.member_name} 회원 인증 성공 (${member.hp}, ch=${member.auth_channel || 'STD'})`, member.member_no);
+    // 감사 로그 적재 (H-01: 실명·휴대폰 원문 PII 마스킹)
+    await api.writeKioskLog('AUTH_SUCCESS', `${maskDisplayName(member.member_name)} 회원 인증 성공 (${maskHp(member.hp)}, ch=${member.auth_channel || 'STD'})`, member.member_no);
     if (authSessionGenRef.current !== myAuthGen) {
       return;
     }
@@ -1650,21 +1660,16 @@ export default function KioskApp() {
     } else if (purpose === 'ALLOCATE_DAILY') {
       if (authReturnStepRef.current === 'PAYMENT' && selectedProduct) {
         authReturnStepRef.current = null;
-        // 🛡️ 성별 제한 상품 결제창 내 회원 변경 시 새 회원의 성별 적합성 재검증 (target_gender="ALL" 단락 방지)
-        const targetGenderNorm = resolveProductRestrictedGender(selectedProduct);
-        const normMemG = String(member.gender || '').toUpperCase();
-        const memG =
-          normMemG === 'MALE' || normMemG === '남'
-            ? 'M'
-            : normMemG === 'FEMALE' || normMemG === '여'
-              ? 'F'
-              : normMemG;
-        if ((targetGenderNorm === 'M' || targetGenderNorm === 'F') && memG && memG !== targetGenderNorm) {
-          const reqLabel = targetGenderNorm === 'F' ? '여성' : '남성';
+        // 🛡️ [H-08] 성별 제한 상품 결제창 내 회원 변경 시 새 회원의 성별 적합성 Fail-Closed 재검증
+        const genderCheck = evaluateKioskGenderEligibility(selectedProduct, {
+          isAuthenticated: true,
+          memberGender: member.gender,
+        });
+        if (!genderCheck.allowed) {
           setSelectedProduct(null);
           setStep('PRODUCT_SHOP');
           showErrorModal(
-            `선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다. 다른 상품을 선택해 주세요.`,
+            genderCheck.message || '선택하신 상품은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.',
             '성별 제한 상품 안내'
           );
           return;
@@ -1683,21 +1688,17 @@ export default function KioskApp() {
             : selectedProduct
               ? [selectedProduct]
               : [];
-        const normMemG = String(member.gender || '').toUpperCase();
-        const memG =
-          normMemG === 'MALE' || normMemG === '남'
-            ? 'M'
-            : normMemG === 'FEMALE' || normMemG === '여'
-              ? 'F'
-              : normMemG;
         for (const pCheck of productsToCheck) {
-          const targetGenderNorm = resolveProductRestrictedGender(pCheck);
-          if ((targetGenderNorm === 'M' || targetGenderNorm === 'F') && memG && memG !== targetGenderNorm) {
-            const reqLabel = targetGenderNorm === 'F' ? '여성' : '남성';
+          const genderCheck = evaluateKioskGenderEligibility(pCheck, {
+            isAuthenticated: true,
+            memberGender: member.gender,
+          });
+          if (!genderCheck.allowed) {
             setSelectedProduct(null);
+            setSelectedCartItems([]);
             setStep('PRODUCT_SHOP');
             showErrorModal(
-              `선택하신 상품(${pCheck.prod_nm})은 [${reqLabel} 회원 전용] 상품입니다. 다른 상품을 선택해 주세요.`,
+              genderCheck.message || `선택하신 상품(${pCheck.prod_nm})은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.`,
               '성별 제한 상품 안내'
             );
             return;
@@ -1726,8 +1727,8 @@ export default function KioskApp() {
       ? ` (${member.face_enroll_warning})`
       : '';
 
-    // 감사 로그 적재
-    await api.writeKioskLog('REGISTER_SUCCESS', `즉석 회원가입 성공 (${member.member_name}, ${member.hp})`, member.member_no);
+    // 감사 로그 적재 (H-01: 실명·휴대폰 원문 PII 마스킹)
+    await api.writeKioskLog('REGISTER_SUCCESS', `즉석 회원가입 성공 (${maskDisplayName(member.member_name)}, ${maskHp(member.hp)})`, member.member_no);
 
     // 🛡️ BUG-M12: 타석을 이미 선점한 뒤 [30초 신규 회원가입]을 진행한 경우, 선점 락을 해제하지 않고
     // 가입된 회원 세션(등급 할인/포인트 적립)을 유지한 채 일일 타석권 결제(PAYMENT 또는 PRODUCT_SHOP)로 즉시 연결
@@ -1768,21 +1769,17 @@ export default function KioskApp() {
             : selectedProduct
               ? [selectedProduct]
               : [];
-        const normMemG = String(member.gender || '').toUpperCase();
-        const memG =
-          normMemG === 'MALE' || normMemG === '남'
-            ? 'M'
-            : normMemG === 'FEMALE' || normMemG === '여'
-              ? 'F'
-              : normMemG;
         for (const pCheck of productsToCheck) {
-          const targetGenderNorm = resolveProductRestrictedGender(pCheck);
-          if ((targetGenderNorm === 'M' || targetGenderNorm === 'F') && memG && memG !== targetGenderNorm) {
-            const reqLabel = targetGenderNorm === 'F' ? '여성' : '남성';
+          const genderCheck = evaluateKioskGenderEligibility(pCheck, {
+            isAuthenticated: true,
+            memberGender: member.gender,
+          });
+          if (!genderCheck.allowed) {
             setSelectedProduct(null);
+            setSelectedCartItems([]);
             setStep('PRODUCT_SHOP');
             showErrorModal(
-              `선택하신 상품(${pCheck.prod_nm})은 [${reqLabel} 회원 전용] 상품입니다. 다른 상품을 선택해 주세요.`,
+              genderCheck.message || `선택하신 상품(${pCheck.prod_nm})은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.`,
               '성별 제한 상품 안내'
             );
             return;
@@ -2427,16 +2424,27 @@ export default function KioskApp() {
       showErrorModal('현재 품절(재고 소진)된 상품입니다. 다른 상품을 선택해 주세요.', '품절 안내');
       return;
     }
-    // 🛡️ BUG-S03: 성별 전용 상품 결제 진입 전 선제 검증 (target_gender="ALL" 단락 방지)
-    const targetGenderNorm = resolveProductRestrictedGender(prod);
-    if ((targetGenderNorm === 'M' || targetGenderNorm === 'F') && authMember?.gender) {
-      const normMemG = String(authMember.gender).toUpperCase();
-      const memG = normMemG === 'MALE' || normMemG === '남' ? 'M' : normMemG === 'FEMALE' || normMemG === '여' ? 'F' : normMemG;
-      if (memG && memG !== targetGenderNorm) {
-        const reqLabel = targetGenderNorm === 'F' ? '여성' : '남성';
-        showErrorModal(`선택하신 상품은 [${reqLabel} 회원 전용] 상품입니다. 다른 상품을 선택해 주세요.`, '성별 제한 상품 안내');
+    // 🛡️ [BUG-S03 / H-08]: 성별 전용 상품 결제 진입 전 Fail-Closed 선제 검증 (비회원 및 성별 미등록 회원 우회 차단)
+    const genderCheck = evaluateKioskGenderEligibility(prod, {
+      isAuthenticated: Boolean(authMember),
+      memberGender: authMember?.gender,
+    });
+    if (!genderCheck.allowed) {
+      if (genderCheck.reason === 'AUTH_REQUIRED') {
+        setSelectedCartItems([]);
+        setSelectedProduct(prod);
+        setSelectedProductQty(resolvedQty);
+        authReturnStepRef.current = 'PAYMENT';
+        setInitialAuthMode(purpose === 'PURCHASE_PRODUCT' ? 'FACE' : 'SMART_TAG');
+        setForceInitialAuthMode(false);
+        setStep('MEMBER_AUTH');
         return;
       }
+      showErrorModal(
+        genderCheck.message || '선택하신 상품은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.',
+        '성별 제한 상품 안내'
+      );
+      return;
     }
 
     if (purpose === 'ALLOCATE_DAILY' && selectedBayNo) {
@@ -2602,24 +2610,22 @@ export default function KioskApp() {
       return;
     }
 
-    if (authMember?.gender) {
-      const normMemG = String(authMember.gender).toUpperCase();
-      const memG =
-        normMemG === 'MALE' || normMemG === '남'
-          ? 'M'
-          : normMemG === 'FEMALE' || normMemG === '여'
-            ? 'F'
-            : normMemG;
-      for (const line of validItems) {
-        const targetGenderNorm = resolveProductRestrictedGender(line.product);
-        if ((targetGenderNorm === 'M' || targetGenderNorm === 'F') && memG && memG !== targetGenderNorm) {
-          const reqLabel = targetGenderNorm === 'F' ? '여성' : '남성';
-          showErrorModal(
-            `장바구니의 [${line.product.prod_nm}] 상품은 ${reqLabel} 회원 전용 상품입니다.`,
-            '성별 제한 상품 안내'
-          );
-          return;
+    let cartRequiresGenderAuth = false;
+    for (const line of validItems) {
+      const genderCheck = evaluateKioskGenderEligibility(line.product, {
+        isAuthenticated: Boolean(authMember),
+        memberGender: authMember?.gender,
+      });
+      if (!genderCheck.allowed) {
+        if (genderCheck.reason === 'AUTH_REQUIRED') {
+          cartRequiresGenderAuth = true;
+          continue;
         }
+        showErrorModal(
+          genderCheck.message || `장바구니의 [${line.product.prod_nm}] 상품은 성별 제한 상품입니다.`,
+          '성별 제한 상품 안내'
+        );
+        return;
       }
     }
 
@@ -2628,7 +2634,7 @@ export default function KioskApp() {
     setSelectedProduct(validItems[0].product);
     setSelectedProductQty(validItems[0].quantity);
 
-    if (!authMember && summary.requiresMemberAuth) {
+    if (!authMember && (summary.requiresMemberAuth || cartRequiresGenderAuth)) {
       authReturnStepRef.current = 'PAYMENT';
       setInitialAuthMode('FACE');
       setForceInitialAuthMode(false);
@@ -2659,6 +2665,7 @@ export default function KioskApp() {
       prod.sale_price !== undefined && prod.sale_price !== null && prod.sale_price > 0
         ? prod.sale_price
         : prod.standard_price;
+    const reqAuthGen = authSessionGenRef.current;
     try {
       const holdRes = await api.holdLockerExtension(
         targetLockerId,
@@ -2668,6 +2675,15 @@ export default function KioskApp() {
         resolvedDisplayNo || targetLockerId
       );
       const heldResId = holdRes?.resId || holdRes?.res_id;
+      // 🛡️ [H-02 FIX] HOLD 통신 중 세션 종료/홈 복귀/타임아웃이 발생했으면 즉시 HOLD를 취소하고 PAYMENT 재오픈 차단
+      if (authSessionGenRef.current !== reqAuthGen) {
+        if (heldResId) {
+          api.cancelHoldReservation(heldResId).catch((cancelErr) => {
+            console.warn('[Locker Hold] Stale session hold cancel failed:', cancelErr);
+          });
+        }
+        return;
+      }
       if (!holdRes?.success || !heldResId) {
         showErrorModal(holdRes?.message || '라카 연장 예약 생성에 실패했습니다. 직원을 호출해 주세요.');
         return;
@@ -2676,6 +2692,7 @@ export default function KioskApp() {
       currentHoldResIdRef.current = heldResId;
       setStep('PAYMENT');
     } catch (e: unknown) {
+      if (authSessionGenRef.current !== reqAuthGen) return;
       console.warn('Locker hold failed:', e);
       const errMessage = e instanceof Error && e.message ? e.message : '';
       showErrorModal(errMessage || '라카 연장 예약 생성 중 통신 오류가 발생했습니다.');
@@ -2687,15 +2704,21 @@ export default function KioskApp() {
   const executeAutoReversal = async (
     cardApproval: CardApprovalResult | undefined,
     payAmount: number,
-    reason: string
+    reason: string,
+    overrideMeta?: { vatYn?: string | null; prodCd?: string | null }
   ): Promise<{ success: boolean; message: string }> => {
     const isMultiCart = purpose === 'PURCHASE_PRODUCT' && selectedCartItems.length >= 2;
-    const isTaxFree = isMultiCart
-      ? summarizeKioskCart(selectedCartItems).vatYn === 'N'
-      : selectedProduct?.vat_yn === 'N';
-    const effectiveProdCd = isMultiCart
-      ? selectedCartItems[0]?.product?.prod_cd || selectedProduct?.prod_cd || null
-      : selectedProduct?.prod_cd || null;
+    const isTaxFree =
+      overrideMeta?.vatYn !== undefined && overrideMeta?.vatYn !== null
+        ? String(overrideMeta.vatYn).trim().toUpperCase() === 'N'
+        : isMultiCart
+          ? summarizeKioskCart(selectedCartItems).vatYn === 'N'
+          : selectedProduct?.vat_yn === 'N';
+    const effectiveProdCd =
+      overrideMeta?.prodCd ||
+      (isMultiCart
+        ? selectedCartItems[0]?.product?.prod_cd || selectedProduct?.prod_cd || null
+        : selectedProduct?.prod_cd || null);
     return executeKioskAutoReversal({
       cardApproval,
       payAmount,
@@ -2846,10 +2869,9 @@ export default function KioskApp() {
           );
           return;
         }
-      }
-
-      // 동반자 일괄 결제 완료 시점에 반영
-      if (companionTargets.length > 0) {
+      } else if (companionTargets.length > 0) {
+        // 🛡️ [B-01 / AUD-B01 FIX] 5대 결제 목적 분기를 상호 배타적 else-if 체인으로 연결해
+        // 단일 일일권 후 동반자 Fall-Through를 차단하면서도 말미 공통 클린업(loadBays/currentHoldResId 초기화)을 100% 보존한다.
         hasCustomModal = true;
         try {
           const groupCouponDiscount = payResult?.couponDiscount || 0;
@@ -2945,14 +2967,12 @@ export default function KioskApp() {
           );
           return;
         }
-      }
-
-      // 일반 현물/음료 장바구니 다품목 결제 성공인 경우 (2종 이상)
-      if (
+      } else if (
         purpose === 'PURCHASE_PRODUCT' &&
         selectedCartItems.length >= 2 &&
         (authMember || !summarizeKioskCart(selectedCartItems).requiresMemberAuth)
       ) {
+        // 일반 현물/음료 장바구니 다품목 결제 성공인 경우 (2종 이상)
         hasCustomModal = true;
         const cartSummary = summarizeKioskCart(selectedCartItems, authMember?.discount_rate || 0);
         const buyerMemberNo = authMember?.member_no || 'GUEST';
@@ -2984,11 +3004,14 @@ export default function KioskApp() {
           if (res && res.success === false) {
             throw new Error(res.message || '장바구니 전산 등록에 실패했습니다.');
           }
+          // Why(B-04): DB 커밋 성공 직후 부가 감사 로그 실패가 catch 블록 망취소를 역발동하지 않도록 격리
           await api.writeKioskLog(
             'PRODUCT_PURCHASE',
             `장바구니 구매 완료 (${cartSummary.summaryProductName}, 총 ${cartSummary.totalQty}개, 결제금액: ${actualCartPaid.toLocaleString()}원)`,
             buyerMemberNo
-          );
+          ).catch((logErr) => {
+            console.warn('[Kiosk Cart] Post-commit audit log failed:', logErr);
+          });
           setCompletedPurchaseInfo({
             memberNo: buyerMemberNo,
             memberName: buyerMemberName,
@@ -3040,15 +3063,12 @@ export default function KioskApp() {
           );
           return;
         }
-      }
-
-      // 일반 회원권/쿠폰/현물 단건 구매 성공인 경우 (현물 RETAIL은 비회원 GUEST 결제 지원)
-      if (
-        !hasCustomModal &&
+      } else if (
         purpose === 'PURCHASE_PRODUCT' &&
         selectedProduct &&
         (authMember || isKioskGuestPurchasableProduct(selectedProduct))
       ) {
+        // 일반 회원권/쿠폰/현물 단건 구매 성공인 경우 (현물 RETAIL은 비회원 GUEST 결제 지원)
         hasCustomModal = true;
         const isRetailPurchase = isKioskRetailStoreProduct(selectedProduct);
         const purchaseQty = isRetailPurchase
@@ -3089,12 +3109,14 @@ export default function KioskApp() {
           if (res && res.success === false) {
             throw new Error(res.message || '상품 전산 등록에 실패했습니다.');
           }
-          // 🛡️ BUG-S08: 키오스크 감사 로그 적재
+          // 🛡️ BUG-S08 / B-04: 키오스크 감사 로그 적재 (커밋 후 로그 실패가 카드 망취소를 유발하지 않도록 격리)
           await api.writeKioskLog(
             'PRODUCT_PURCHASE',
             `회원권/상품 구매 완료 (${selectedProduct.prod_nm}${purchaseQty > 1 ? ` x${purchaseQty}` : ''}, 결제금액: ${actualProductPaid.toLocaleString()}원)`,
             buyerMemberNo
-          );
+          ).catch((logErr) => {
+            console.warn('[Kiosk Purchase] Post-commit audit log failed:', logErr);
+          });
           const resolvedDays = selectedProduct.days ?? selectedProduct.access_rules?.days ?? selectedProduct.rules_detail?.days;
           const resolvedTotalCount = selectedProduct.total_count ?? selectedProduct.access_rules?.total_count ?? selectedProduct.rules_detail?.total_count;
           setCompletedPurchaseInfo({
@@ -3148,10 +3170,8 @@ export default function KioskApp() {
           );
           return;
         }
-      }
-
-      // 라카 연장/대여 결제 완료 시점에 반영
-      if (purpose === 'EXTEND_LOCKER' && selectedLockerNo && selectedProduct && authMember) {
+      } else if (purpose === 'EXTEND_LOCKER' && selectedLockerNo && selectedProduct && authMember) {
+        // 라카 연장/대여 결제 완료 시점에 반영
         hasCustomModal = true;
         const effectiveLockerBasePrice =
           selectedProduct.sale_price !== undefined && selectedProduct.sale_price !== null && selectedProduct.sale_price > 0
@@ -3271,15 +3291,17 @@ export default function KioskApp() {
         return;
       }
 
-      // 성공적으로 배정/결제된 변수 초기화 (중복 release 락 해제 및 후속 세션 라카/상품 잔상 오염 방지)
+      // 성공적으로 배정/결제된 변수 초기화 (중복 release 락 해제 및 후속 세션 라카/상품/동반자 잔상 오염 방지)
       showToast('모든 처리가 안전하게 완료되었습니다. 이용권을 챙겨주세요!');
       setSelectedBayNo(null);
       setSelectedBayNos([]);
       selectedBayNoRef.current = null;
       selectedBayNosRef.current = [];
+      setCompanionTargets([]);
       setSelectedLockerNo(null);
       setSelectedLockerDisplayNo(null);
       setSelectedProduct(null);
+      setSelectedProductQty(1);
 
       // 최신 타석 상태 재조회
       await loadBays();
@@ -3504,11 +3526,13 @@ export default function KioskApp() {
             style={{ 
               flex: step === 'MAIN_DASHBOARD' ? 1 : undefined,
               height: step === 'MAIN_DASHBOARD' ? 'auto' : '1920px', 
-              padding: (step === 'MAIN_DASHBOARD' || step === 'PAYMENT')
+              padding: step === 'MAIN_DASHBOARD'
                 ? '22px 30px 26px 30px'
-                : (step === 'PRACTICE_SELECT' || step === 'TEEBOX_MAP' || (step === 'PRODUCT_SHOP' && purpose !== 'ALLOCATE_DAILY'))
-                  ? '12px 14px 104px 14px'
-                  : '30px 30px 130px 30px',
+                : step === 'PAYMENT'
+                  ? '22px 30px 120px 30px'
+                  : (step === 'PRACTICE_SELECT' || step === 'TEEBOX_MAP' || (step === 'PRODUCT_SHOP' && purpose !== 'ALLOCATE_DAILY'))
+                    ? '12px 14px 104px 14px'
+                    : '30px 30px 130px 30px',
               transition: 'height 0.3s cubic-bezier(0.25, 1, 0.5, 1)'
             }}
           >
@@ -4056,7 +4080,7 @@ export default function KioskApp() {
                   feedbackCountdown={feedbackCountdown}
                   onCancelCountdown={cancelFeedbackCountdown}
                   onBaySelected={handleBaySelected}
-                  onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP' }) : undefined}
+                  onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP', clearSelectedProduct: true }) : undefined}
                   onCancel={handleGoHome}
                   onGoPractice={() => {
                     setPreservedAuthSession(false);
@@ -4114,7 +4138,16 @@ export default function KioskApp() {
                         setForceInitialAuthMode(false);
                         setStep('MEMBER_AUTH');
                       } : undefined}
-                      onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP' }) : undefined}
+                      onRequireMemberAuthForProduct={(prod) => {
+                        setSelectedCartItems([]);
+                        setSelectedProduct(prod);
+                        setSelectedProductQty(1);
+                        authReturnStepRef.current = 'PAYMENT';
+                        setInitialAuthMode('SMART_TAG');
+                        setForceInitialAuthMode(false);
+                        setStep('MEMBER_AUTH');
+                      }}
+                      onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP', clearSelectedProduct: true }) : undefined}
                       onProductSelected={handleProductSelected}
                       onCancel={() => {
                         authSessionGenRef.current += 1;
@@ -4181,7 +4214,7 @@ export default function KioskApp() {
                     setForceInitialAuthMode(false);
                     setStep('MEMBER_AUTH');
                   }}
-                  onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP' }) : undefined}
+                  onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP', clearSelectedProduct: true }) : undefined}
                   onProductSelected={handleProductSelected}
                   onCancel={handleGoHome}
                 />
@@ -4373,8 +4406,28 @@ export default function KioskApp() {
                     ? selectedCartItems[0]?.product?.business_merchant_id
                     : selectedProduct?.business_merchant_id
                 }
+                productCode={
+                  purpose === 'PURCHASE_PRODUCT' && selectedCartItems.length >= 2
+                    ? selectedCartItems[0]?.product?.prod_cd
+                    : selectedProduct?.prod_cd
+                }
                 onPaymentSuccess={handlePaymentCompleted}
                 onCancel={handlePaymentCancel}
+                onCompleteExit={() => {
+                  // Why(AUD-H01): 완료 이후 PRINT_RECEIPT [이용 완료 (메인으로)] 폴백 탈출은
+                  // 방금 확정된 예약/타석 락을 파괴(cancelHoldReservation/releaseBay)하지 않고 UI만 안전 복귀한다.
+                  setCurrentHoldResId(null);
+                  currentHoldResIdRef.current = null;
+                  setSelectedBayNo(null);
+                  selectedBayNoRef.current = null;
+                  setSelectedBayNos([]);
+                  selectedBayNosRef.current = [];
+                  setCompanionTargets([]);
+                  setSelectedProduct(null);
+                  setSelectedCartItems([]);
+                  setAuthMember(null);
+                  setStep('MAIN_DASHBOARD');
+                }}
                 onReauthenticate={
                   authMember && companionTargets.length === 0 && purpose !== 'BOOK_PAR3'
                     ? (
@@ -4714,6 +4767,7 @@ export default function KioskApp() {
               TimeMaster.getKstYmd(TimeMaster.getSyncedDate())
             )
               ? async () => {
+                  const reqAuthGen = authSessionGenRef.current;
                   const targetMemberNo = completedPurchaseInfo.memberNo!;
                   const purchasedItemNum =
                     completedPurchaseInfo.itemId !== undefined && completedPurchaseInfo.itemId !== null
@@ -4725,6 +4779,8 @@ export default function KioskApp() {
                   setSelectedLockerDisplayNo(null);
                   try {
                     const refreshedMember = await api.getMember(targetMemberNo);
+                    // 🛡️ [H-02 FIX] 비동기 회원 재조회 중 세션 종료/화면 전환 시 이전 회원 세션 복원 차단
+                    if (authSessionGenRef.current !== reqAuthGen) return;
                     if (refreshedMember) {
                       setAuthMember(refreshedMember);
                       setPreservedAuthSession(true);
@@ -4740,8 +4796,10 @@ export default function KioskApp() {
                       }
                     }
                   } catch (err) {
+                    if (authSessionGenRef.current !== reqAuthGen) return;
                     console.warn('Failed to refresh member after purchase:', err);
                   }
+                  if (authSessionGenRef.current !== reqAuthGen) return;
                   setPurpose('ALLOCATE_MEMBERSHIP');
                   setStep('PRACTICE_SELECT');
                 }
@@ -4861,7 +4919,7 @@ export default function KioskApp() {
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 99998,
+            zIndex: 100050,
             background: 'rgba(0, 0, 0, 0.55)',
             backdropFilter: 'blur(10px)',
             WebkitBackdropFilter: 'blur(10px)',

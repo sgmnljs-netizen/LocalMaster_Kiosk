@@ -98,12 +98,13 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
 
   const effDiscountRate = discountRate ?? member?.discount_rate ?? 0;
 
-  const loadLockerData = async () => {
+  const loadLockerData = async (isCancelled?: () => boolean) => {
     setLoading(true);
     try {
       const effMemberNo = member?.member_no || memberNo;
       // 1. 내 라카 찾기 (회원번호로 조회)
       let foundLockers = await api.getMemberLockers(effMemberNo);
+      if (isCancelled?.()) return;
       const memberLockerInfo = member?.locker_info;
 
       // 🛡️ [BUG-L02 FIX] 온라인 상태에서는 백엔드(/v1/kiosk/members/{member_no}/lockers)가 유예기간 경과 여부를 검증한 단일 진실 공급원(SSOT)이므로,
@@ -131,6 +132,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
           foundLockers = [];
         }
       }
+      if (isCancelled?.()) return;
       setMyLockers(foundLockers);
 
       if (foundLockers.length > 0) {
@@ -141,18 +143,26 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
 
       // 2. 라카 연장 전용 상품 목록 로드 (주차권 PARKING / 보관함 STORAGE / 단독 보증금 DEPOSIT / 일일 타석·파3 FACILITY 혼입 차단 + KIOSK 판매채널 검증)
       const allProds = await api.getProducts();
+      if (isCancelled?.()) return;
       const lockerProds = allProds.filter((p) => isKioskLockerExtensionProduct(p));
       setLockerProducts(lockerProds);
 
     } catch {
+      if (isCancelled?.()) return;
       setErrorMsg(isEn ? 'Failed to load locker data.' : '라카 데이터를 불러오는 데 실패했습니다.');
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadLockerData();
+    let cancelled = false;
+    loadLockerData(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [memberNo, member]);
 
   const selectedLockerObj: Locker | undefined =

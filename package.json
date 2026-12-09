@@ -20,6 +20,7 @@
     "test": "vitest",
     "test:unit": "vitest run",
     "test:smoke": "playwright test tests/e2e/kiosk-smoke.spec.ts",
+    "test:chaos": "playwright test tests/e2e/kiosk-chaos-invariants.spec.ts --workers=1",
     "test:golden": "playwright test tests/e2e/kiosk-golden-paths.spec.ts --workers=1",
     "test:e2e": "playwright test",
     "test:qa": "npm run test:unit && npm run test:golden"

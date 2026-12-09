@@ -38,7 +38,8 @@ export interface DispenserFlowModalProps {
   onExecuteAutoReversal: (
     cardApproval: CardApprovalResult | undefined,
     amount: number,
-    reason: string
+    reason: string,
+    overrideMeta?: { vatYn?: string | null; prodCd?: string | null }
   ) => Promise<{ success: boolean; message: string }>;
   onClose: () => void;
 }
@@ -312,10 +313,15 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         let reversalSuffix = '';
         if (payResult?.cardApproval) {
           // Why: 모달 언마운트 여부와 무관하게 카드 승인 자동 망취소는 끝까지 완료하여 미매칭 결제를 원천 차단한다.
+          // [H-03] 볼배급 일일권의 면세(vat_yn='N') 및 상품코드(prod_cd) 메타를 명시 전달해 오취소를 차단한다.
           const rev = await onExecuteAutoReversal(
             payResult.cardApproval,
             actualPaid,
-            baseErr
+            baseErr,
+            {
+              vatYn: productSnapshot.vat_yn,
+              prodCd: productSnapshot.prod_cd,
+            }
           );
           void api.writeKioskLog(
             rev.success ? 'DISPENSER_AUTO_REVERSAL_OK' : 'DISPENSER_AUTO_REVERSAL_FAIL',
@@ -423,21 +429,33 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       >
         <PaymentTerminal
           productName={selectedDailyProduct.prod_nm}
+          productCode={selectedDailyProduct.prod_cd}
           productSpecSummary={`1·2층 볼 배급 ${resolveDailyBasketCount(selectedDailyProduct)}회 (당일 유효)`}
           amount={unitPrice}
           productCategory="DAILY"
+          vatYn={selectedDailyProduct.vat_yn}
+          businessUnitType={selectedDailyProduct.business_unit_type}
+          businessMerchantId={selectedDailyProduct.business_merchant_id}
+          proId={
+            selectedDailyProduct.pro_id !== undefined &&
+            selectedDailyProduct.pro_id !== null &&
+            String(selectedDailyProduct.pro_id).trim() !== ''
+              ? String(selectedDailyProduct.pro_id)
+              : null
+          }
           storeOpenTime={storeOpenTime}
           storeCloseTime={storeCloseTime}
           isStore24h={isStore24h}
           onVanBusyChange={onVanBusyChange}
           onPaymentSuccess={(payRes) => {
-            void handleDailyPaymentSuccess(payRes);
+            return handleDailyPaymentSuccess(payRes);
           }}
           onCancel={() => {
             onVanBusyChange?.(false);
             setCapturedFaceB64('');
             setStage('DAILY_PRODUCT_SELECT');
           }}
+          onCompleteExit={onClose}
         />
       </div>
     );

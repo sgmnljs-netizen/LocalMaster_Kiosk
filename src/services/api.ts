@@ -15,6 +15,8 @@ import {
   type BayNumberOrder,
 } from '../utils/floorUtils';
 import { isKioskChannelProduct } from '../utils/kioskPurchaseEligibility';
+import { maskDisplayName, maskHp } from '../utils/masking';
+import { normalizeApprovalDtToIso } from './van/adapters/BaseVanAdapter';
 import type { CardApprovalResult } from './van/van_types';
 import {
   getKioskSettings,
@@ -35,6 +37,64 @@ import {
   PAYMENT_RESILIENCE_CONFIG,
   getDlqRetryDelaysMs,
 } from './paymentResilience';
+
+const MAX_LOCAL_SALES_CACHE = 200;
+
+function safeReadLocalJsonArray<T = unknown>(key: string): T[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch (err) {
+    console.warn(`[Kiosk LocalCache] Failed to read ${key}:`, err);
+    return [];
+  }
+}
+
+function safeWriteLocalJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    console.warn(`[Kiosk LocalCache] Failed to write ${key}:`, err);
+  }
+}
+
+/**
+ * [M-07] FastAPI 422 Pydantic 배열 detail([{ loc, msg }]) 및 문자열/객체 detail을 안전하게 추출
+ */
+export function extractFastApiErrorMessage(errData: unknown, fallback: string): string {
+  if (!errData || typeof errData !== 'object') return fallback;
+  const obj = errData as { detail?: unknown; message?: unknown };
+  if (typeof obj.detail === 'string' && obj.detail.trim()) {
+    return obj.detail;
+  }
+  if (Array.isArray(obj.detail) && obj.detail.length > 0) {
+    const msgs = obj.detail
+      .map((entry) => {
+        if (typeof entry === 'string') return entry.trim();
+        if (entry && typeof entry === 'object') {
+          const item = entry as { msg?: unknown; message?: unknown };
+          return String(item.msg || item.message || '').trim();
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) {
+      return msgs.join(' / ');
+    }
+  }
+  if (obj.detail && typeof obj.detail === 'object') {
+    const detailObj = obj.detail as { message?: unknown };
+    if (typeof detailObj.message === 'string' && detailObj.message.trim()) {
+      return detailObj.message;
+    }
+  }
+  if (typeof obj.message === 'string' && obj.message.trim()) {
+    return obj.message;
+  }
+  return fallback;
+}
 
 // 기본 백엔드 주소 및 가맹점 코드 (동적 헬퍼 폴백용)
 const BASE_URL = normalizeApiUrl(import.meta.env.VITE_BASE_URL);
@@ -4113,6 +4173,7 @@ class HybridAPIClient {
               quantity: purchaseQty,
               appr_no: effectiveApprNo,
               approval_no: effectiveApprNo,
+              approval_dt: normalizeApprovalDtToIso(cardApp?.approved_at),
               van_tr_no: effectiveVanTrNo,
               coupon_no: couponNo || null,
               discount_amount: discountAmount || 0,
@@ -4135,7 +4196,13 @@ class HybridAPIClient {
           PaymentOutboxManager.removeEntry(walId);
           PaymentOutboxManager.removeByAuthCode(effectiveApprNo, storeCd);
           const data = await res.json();
-          this.syncLocalMemberProduct(memberNo, effectiveTargetProd, payAmt, purchaseQty);
+          // Why(B-04): 백엔드 DB 커밋이 이미 확정된 직후 로컬 캐시(LM_SALES/LM_MEMBERS) 동기화 오류가
+          // 예외로 전파되어 정상 결제 건이 자동 망취소되는 사고를 원천 차단한다.
+          try {
+            this.syncLocalMemberProduct(memberNo, effectiveTargetProd, payAmt, purchaseQty);
+          } catch (cacheErr) {
+            console.warn('[Kiosk Purchase] Post-commit local cache sync skipped:', cacheErr);
+          }
           return {
             success: true,
             sale_id: data.sale_id,
@@ -4146,9 +4213,7 @@ class HybridAPIClient {
           };
         } else {
           const errData = await res.json().catch(() => ({ detail: '상품 구매 처리 실패' }));
-          const errMsg = typeof errData.detail === 'string'
-            ? errData.detail
-            : (errData.detail?.message || errData.message || '상품 구매 처리 실패');
+          const errMsg = extractFastApiErrorMessage(errData, '상품 구매 처리 실패');
           return {
             success: false,
             message: errMsg
@@ -4264,6 +4329,7 @@ class HybridAPIClient {
               store_cd: storeCd,
               appr_no: effectiveApprNo,
               approval_no: effectiveApprNo,
+              approval_dt: normalizeApprovalDtToIso(cardApp?.approved_at),
               van_tr_no: effectiveVanTrNo,
               coupon_no: couponNo || null,
               discount_amount: discountAmount || 0,
@@ -4286,10 +4352,15 @@ class HybridAPIClient {
           PaymentOutboxManager.removeEntry(walId);
           PaymentOutboxManager.removeByAuthCode(effectiveApprNo, storeCd);
           const data = await res.json();
-          for (const item of normalizedItems) {
-            if (item.product) {
-              this.syncLocalMemberProduct(memberNo, item.product, 0, item.quantity);
+          // Why(B-04): 백엔드 DB 커밋 확정 후 로컬 캐시 오류가 망취소를 유발하지 않도록 격리
+          try {
+            for (const item of normalizedItems) {
+              if (item.product) {
+                this.syncLocalMemberProduct(memberNo, item.product, 0, item.quantity);
+              }
             }
+          } catch (cacheErr) {
+            console.warn('[Kiosk Cart Purchase] Post-commit local cache sync skipped:', cacheErr);
           }
           return {
             success: true,
@@ -4298,10 +4369,7 @@ class HybridAPIClient {
           };
         }
         const errData = await res.json().catch(() => ({ detail: '장바구니 결제 처리 실패' }));
-        const errMsg =
-          typeof errData.detail === 'string'
-            ? errData.detail
-            : errData.detail?.message || errData.message || '장바구니 결제 처리 실패';
+        const errMsg = extractFastApiErrorMessage(errData, '장바구니 결제 처리 실패');
         return { success: false, message: errMsg };
       } catch (err) {
         console.error('[Kiosk Cart Purchase] 백엔드 장바구니 API 실패:', err);
@@ -4353,7 +4421,7 @@ class HybridAPIClient {
 
     // 비회원(GUEST) 현물 구매 시 LM_MEMBERS에 가짜 회원을 생성하지 않고 매출 원장(LM_SALES)만 적재
     if (!cleanMemberNo || cleanMemberNo.toUpperCase() === 'GUEST') {
-      const sales = JSON.parse(localStorage.getItem('LM_SALES') || '[]') as unknown[];
+      const sales = safeReadLocalJsonArray<unknown>('LM_SALES');
       sales.push({
         sale_id: `S-${Date.now()}`,
         sale_dt: TimeMaster.getKstYmd(syncedToday).replace(/-/g, ''),
@@ -4364,11 +4432,12 @@ class HybridAPIClient {
         qty: safeQty,
         status: 'COMPLETED',
       });
-      localStorage.setItem('LM_SALES', JSON.stringify(sales));
+      const trimmedSales = sales.length > MAX_LOCAL_SALES_CACHE ? sales.slice(-MAX_LOCAL_SALES_CACHE) : sales;
+      safeWriteLocalJson('LM_SALES', trimmedSales);
       return;
     }
 
-    const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
+    const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
     let mIdx = members.findIndex(m => m.member_no === cleanMemberNo);
 
     if (mIdx === -1) {
@@ -4396,9 +4465,9 @@ class HybridAPIClient {
         members[mIdx].expiry_date = TimeMaster.getKstYmd(exp);
         members[mIdx].remain_days = targetProd.days;
       }
-      localStorage.setItem('LM_MEMBERS', JSON.stringify(members));
+      safeWriteLocalJson('LM_MEMBERS', members);
 
-      const sales = JSON.parse(localStorage.getItem('LM_SALES') || '[]') as unknown[];
+      const sales = safeReadLocalJsonArray<unknown>('LM_SALES');
       sales.push({
         sale_id: `S-${Date.now()}`,
         sale_dt: TimeMaster.getKstYmd(syncedToday).replace(/-/g, ''),
@@ -4408,7 +4477,8 @@ class HybridAPIClient {
         items: targetProd.prod_nm,
         status: 'COMPLETED'
       });
-      localStorage.setItem('LM_SALES', JSON.stringify(sales));
+      const trimmedSales = sales.length > MAX_LOCAL_SALES_CACHE ? sales.slice(-MAX_LOCAL_SALES_CACHE) : sales;
+      safeWriteLocalJson('LM_SALES', trimmedSales);
     }
   }
 
@@ -4502,7 +4572,7 @@ class HybridAPIClient {
           };
         } else {
           const errData = await res.json().catch(() => ({ detail: '라카 연장 예약 생성 실패' }));
-          const errMsg = typeof errData.detail === 'string' ? errData.detail : (errData.detail?.message || errData.message || '라카 연장 예약 생성 실패');
+          const errMsg = extractFastApiErrorMessage(errData, '라카 연장 예약 생성 실패');
           return { success: false, res_id: '', resId: '', message: errMsg };
         }
       } catch (err) {
@@ -4628,9 +4698,7 @@ class HybridAPIClient {
         );
         if (!webhookRes.ok) {
           const errData = await webhookRes.json().catch(() => ({ detail: `라카 연장 결제 확정 실패 (HTTP ${webhookRes.status})` }));
-          const errMsg = typeof errData.detail === 'string'
-            ? errData.detail
-            : (errData.detail?.message || errData.message || '라카 연장 결제 확정에 실패했습니다.');
+          const errMsg = extractFastApiErrorMessage(errData, '라카 연장 결제 확정에 실패했습니다.');
           return { success: false, message: errMsg };
         }
         const webhookData = await webhookRes.json().catch(() => ({}));
@@ -4658,19 +4726,6 @@ class HybridAPIClient {
       cardApprovalArg?.memberNo ||
       cardApprovalArg?.member_no;
 
-    const lockers = JSON.parse(localStorage.getItem('LM_LOCKERS') || '[]') as Locker[];
-    const lockerNoStr = String(lockerNo).trim();
-    const lockerNoNum = Number(lockerNoStr);
-    let lIdx = lockers.findIndex(l => {
-      if (String(l.locker_no).trim() === lockerNoStr || String(l.locker_id ?? '').trim() === lockerNoStr) {
-        return true;
-      }
-      if (!Number.isNaN(lockerNoNum) && lockerNoNum > 0) {
-        return Number(l.locker_no) === lockerNoNum || Number(l.locker_id) === lockerNoNum;
-      }
-      return false;
-    });
-
     const todayKstYmd = TimeMaster.getKstYmd(new Date());
     const parseYmdLocal = (ymd: string): Date | null => {
       const cleaned = (ymd || '').replace(/[^0-9]/g, '');
@@ -4683,6 +4738,24 @@ class HybridAPIClient {
     };
     const todayDate = parseYmdLocal(todayKstYmd) || new Date();
     todayDate.setHours(0, 0, 0, 0);
+
+    // Why(B-04): 온라인 웹훅이 이미 DB 커밋을 완료한 직후 손상된 LM_LOCKERS/LM_MEMBERS/LM_SALES 파싱·용량 오류로
+    // 예외가 전파되어 정상 연장된 라카 결제가 자동 망취소되는 사고를 원천 차단한다.
+    let computedStartYmd = todayKstYmd;
+    let computedEndYmd = backendEndDate || '';
+    let resolvedLockerNo = backendLockerNo || String(lockerNo);
+    const lockers = safeReadLocalJsonArray<Locker>('LM_LOCKERS');
+    const lockerNoStr = String(lockerNo).trim();
+    const lockerNoNum = Number(lockerNoStr);
+    let lIdx = lockers.findIndex(l => {
+      if (String(l.locker_no).trim() === lockerNoStr || String(l.locker_id ?? '').trim() === lockerNoStr) {
+        return true;
+      }
+      if (!Number.isNaN(lockerNoNum) && lockerNoNum > 0) {
+        return Number(l.locker_no) === lockerNoNum || Number(l.locker_id) === lockerNoNum;
+      }
+      return false;
+    });
 
     if (lIdx === -1) {
       lockers.push({
@@ -4710,24 +4783,25 @@ class HybridAPIClient {
         calcEndDate.setDate(calcEndDate.getDate() + Math.max(0, extendDays - 1));
       }
 
-      const computedStartYmd = TimeMaster.getKstYmd(calcStartDate);
-      const computedEndYmd = TimeMaster.getKstYmd(calcEndDate);
+      computedStartYmd = TimeMaster.getKstYmd(calcStartDate);
+      computedEndYmd = TimeMaster.getKstYmd(calcEndDate);
 
       lockers[lIdx].status = 'OCCUPIED';
       lockers[lIdx].end_dt = backendEndDate || computedEndYmd;
-      localStorage.setItem('LM_LOCKERS', JSON.stringify(lockers));
+      resolvedLockerNo = backendLockerNo || String(lockers[lIdx].locker_no || lockerNo);
+      safeWriteLocalJson('LM_LOCKERS', lockers);
 
       const targetMemberNo = lockers[lIdx].member_no || memberNo;
       if (targetMemberNo) {
-        const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
+        const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
         const mIdx = members.findIndex(m => m.member_no === targetMemberNo);
         if (mIdx !== -1) {
           members[mIdx].locker_expiry_date = lockers[lIdx].end_dt;
-          localStorage.setItem('LM_MEMBERS', JSON.stringify(members));
+          safeWriteLocalJson('LM_MEMBERS', members);
         }
       }
 
-      const sales = JSON.parse(localStorage.getItem('LM_SALES') || '[]') as unknown[];
+      const sales = safeReadLocalJsonArray<unknown>('LM_SALES');
       sales.push({
         sale_id: `S-${Date.now()}`,
         sale_dt: todayKstYmd.replace(/-/g, ''),
@@ -4737,20 +4811,21 @@ class HybridAPIClient {
         items: `라카 ${backendLockerNo || lockerNo}번 연장 ${extendDays}일`,
         status: 'COMPLETED'
       });
-      localStorage.setItem('LM_SALES', JSON.stringify(sales));
-
-      await this.writeKioskLog('LOCKER_EXTEND', `라카 ${backendLockerNo || lockerNo}번 ${extendDays}일 연장 완료`, memberNo || undefined);
-
-      return {
-        success: true,
-        start_date: backendStartDate || computedStartYmd,
-        end_date: backendEndDate || lockers[lIdx].end_dt || undefined,
-        locker_no: backendLockerNo || String(lockers[lIdx].locker_no || lockerNo),
-        message: `라카 ${backendLockerNo || lockerNo}번 연장 결제가 완료되었습니다.`
-      };
+      const trimmedSales = sales.length > MAX_LOCAL_SALES_CACHE ? sales.slice(-MAX_LOCAL_SALES_CACHE) : sales;
+      safeWriteLocalJson('LM_SALES', trimmedSales);
     }
 
-    return { success: false, message: '사용 중이 아니거나 연장 가능한 라카가 아닙니다.' };
+    await this.writeKioskLog('LOCKER_EXTEND', `라카 ${backendLockerNo || lockerNo}번 ${extendDays}일 연장 완료`, memberNo || undefined).catch((logErr) => {
+      console.warn('[Locker Extend] Post-commit audit log failed:', logErr);
+    });
+
+    return {
+      success: true,
+      start_date: backendStartDate || computedStartYmd,
+      end_date: backendEndDate || computedEndYmd || undefined,
+      locker_no: resolvedLockerNo,
+      message: `라카 ${backendLockerNo || lockerNo}번 연장 결제가 완료되었습니다.`
+    };
   }
 
   private _lastErrorReportMap: Map<string, number> = new Map();
@@ -4840,12 +4915,13 @@ class HybridAPIClient {
 
   // 11. 무인 기기 시스템 감사 로그 (Kiosk System Audit Log) 기록
   async writeKioskLog(action: string, detail: string, memberNo?: string): Promise<void> {
-    const logs = JSON.parse(localStorage.getItem('LM_KIOSK_AUDIT_LOGS') || '[]') as unknown[];
     const logId = `L-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const traceId = `TR-${Math.floor(100000 + Math.random() * 900000)}`;
     const now = new Date();
     const terminalId = this.getTerminalId();
-    
+
+    // Why(B-04): 감사 로그 localStorage 파싱·용량 예외가 결제 확정 후 흐름을 절대 중단시키지 않도록 완전 격리
+    const logs = safeReadLocalJsonArray<unknown>('LM_KIOSK_AUDIT_LOGS');
     logs.push({
       log_id: logId,
       timestamp: now.toISOString(),
@@ -4855,13 +4931,9 @@ class HybridAPIClient {
       terminal_id: terminalId,
       trace_id: traceId
     });
-
     // 최근 500개만 관리 (오버헤드 방지)
-    if (logs.length > 500) {
-      logs.shift();
-    }
-
-    localStorage.setItem('LM_KIOSK_AUDIT_LOGS', JSON.stringify(logs));
+    const trimmedLogs = logs.length > 500 ? logs.slice(-500) : logs;
+    safeWriteLocalJson('LM_KIOSK_AUDIT_LOGS', trimmedLogs);
     console.log(`[LM_KIOSK_AUDIT_LOG] [${action}] ${detail} (Trace ID: ${logId})`);
 
     const category = this._resolveBlackBoxCategory(action);
@@ -4963,13 +5035,11 @@ class HybridAPIClient {
           } catch {
             // ignore cache error
           }
-          await this.writeKioskLog('MEMBER_REGISTER', `신규 회원 등록 성공 (백엔드): ${cleanName} (${hp})`, created.member_no);
+          await this.writeKioskLog('MEMBER_REGISTER', `신규 회원 등록 성공 (백엔드): ${maskDisplayName(cleanName)} (${maskHp(hp)})`, created.member_no);
           return { success: true, member: created, message: '회원가입이 성공적으로 완료되었습니다.' };
         } else {
           const errData = await res.json().catch(() => ({ detail: '회원 등록 중 에러가 발생했습니다.' }));
-          const errMsg = typeof errData.detail === 'string'
-            ? errData.detail
-            : (errData.detail?.message || errData.message || '회원 등록 실패');
+          const errMsg = extractFastApiErrorMessage(errData, '회원 등록 실패');
           return { success: false, message: errMsg };
         }
       } catch (err) {
@@ -5004,8 +5074,8 @@ class HybridAPIClient {
         total_point: 0
       };
       members.push(newMember);
-      localStorage.setItem('LM_MEMBERS', JSON.stringify(members));
-      await this.writeKioskLog('MEMBER_REGISTER', `신규 회원 등록 성공 (EdgeDB): ${cleanName} (${hp})`, newMember.member_no);
+      safeWriteLocalJson('LM_MEMBERS', members);
+      await this.writeKioskLog('MEMBER_REGISTER', `신규 회원 등록 성공 (EdgeDB): ${maskDisplayName(cleanName)} (${maskHp(hp)})`, newMember.member_no);
       return { success: true, member: newMember, message: '회원가입이 성공적으로 완료되었습니다.' };
     } catch {
       return { success: false, message: '서버 통신 오류로 회원가입에 실패했습니다.' };
@@ -5337,15 +5407,15 @@ class HybridAPIClient {
         if (data && data.success === false) {
           return { success: false, message: data.message || '안면인식 단말기 등록에 실패했습니다.' };
         }
-        await this.registerFace(memberNo, `FACE_${memberNo}`).catch(() => {});
-        await this.writeKioskLog('FACE_ENROLL', `안면 정보 단말기 동기화 성공: ${memberName} (${memberNo})`, memberNo);
+        await this.registerFace(memberNo, `FACE_${memberNo}`).catch((regErr) => {
+          console.warn('[Kiosk Face Auth] Local face cache sync skipped:', regErr);
+        });
+        await this.writeKioskLog('FACE_ENROLL', `안면 정보 단말기 동기화 성공: ${maskDisplayName(memberName)} (${memberNo})`, memberNo);
         return { success: true, message: data.message || '안면 등록 동기화 완료' };
       } else {
         const errData = await res.json().catch(() => ({}));
-        const errMsg = typeof errData.detail === 'string'
-          ? errData.detail
-          : (errData.message || '안면인식 단말기 등록에 실패했습니다.');
-        await this.writeKioskLog('FACE_ENROLL_FAIL', `안면 단말기 등록 실패: ${memberName} (${memberNo}) - ${errMsg}`, memberNo);
+        const errMsg = extractFastApiErrorMessage(errData, '안면인식 단말기 등록에 실패했습니다.');
+        await this.writeKioskLog('FACE_ENROLL_FAIL', `안면 단말기 등록 실패: ${maskDisplayName(memberName)} (${memberNo}) - ${errMsg}`, memberNo);
         return { success: false, message: errMsg };
       }
     } catch (err) {

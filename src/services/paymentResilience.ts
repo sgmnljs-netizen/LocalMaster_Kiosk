@@ -46,8 +46,8 @@ export const PAYMENT_RESILIENCE_CONFIG = {
   FETCH_TIMEOUT_MS: 10000,
   /** 결제 시작 전 Pre-Flight 서버 생존 확인 타임아웃 (2초) */
   PREFLIGHT_TIMEOUT_MS: 2000,
-  /** 비정상 종료/정전 판정 기준 시간 (60초 경과한 미확정 WAL은 DLQ 자동 승격) */
-  STALE_WAL_MS: 60_000,
+  /** 비정상 종료/정전 판정 기준 시간 (180초: 4회 재시도 ~49.5s + 단말기 망취소 50s 최장 소요 ~100s 상회 안전 임계값) */
+  STALE_WAL_MS: 180_000,
   /** 로컬 스토리지 Outbox 키 */
   OUTBOX_STORAGE_KEY: 'LM_PAYMENT_OUTBOX',
   /** Outbox 최대 보존 건수 */

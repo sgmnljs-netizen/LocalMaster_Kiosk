@@ -10,7 +10,7 @@ import { kioskVanClient } from './van_client';
 import { extractKstYyyyMmDd } from './adapters/BaseVanAdapter';
 import { api } from '../api';
 import { PaymentOutboxManager } from '../paymentResilience';
-import type { CardApprovalResult } from './van_types';
+import { normalizeVanProvider, type CardApprovalResult } from './van_types';
 
 export interface ExecuteAutoReversalParams {
   cardApproval: CardApprovalResult | undefined;
@@ -70,10 +70,20 @@ export async function executeKioskAutoReversal(
   }
 
   // 2. VAN 단말기 망취소 시도 (2-Phase Commit 보상 트랜잭션)
+  // Why(H-03 / AUD-H02): 전역 kioskVanClient.currentConfig를 변이하면 50초 대기 중 동시/중첩 호출에서
+  // ABA 영구 오염이 발생하므로, cancelCardPayment 파라미터에 원거래 vanProvider/vcatPort를 실어
+  // 격리된 어댑터 인스턴스에서 무상태 단발 망취소를 실행한다.
   const effectiveVat = vat !== undefined && Number.isFinite(vat)
     ? Math.max(0, Math.floor(vat))
     : (isTaxFree ? 0 : Math.round(effectiveAmt / 11));
   const effectiveTid = cardApproval.terminal_id || terminalId;
+  const originProvider = cardApproval.van_provider ? normalizeVanProvider(cardApproval.van_provider) : undefined;
+  const originPort =
+    typeof cardApproval.vcat_port === 'number' &&
+    Number.isInteger(cardApproval.vcat_port) &&
+    cardApproval.vcat_port > 0
+      ? cardApproval.vcat_port
+      : undefined;
   try {
     const orgDate = extractKstYyyyMmDd(cardApproval.approved_at);
     const cancelRes = await kioskVanClient.cancelCardPayment({
@@ -86,6 +96,8 @@ export async function executeKioskAutoReversal(
       isTaxFree,
       vat: effectiveVat,
       reason: `무인 키오스크 장애: ${reason}`,
+      ...(originProvider ? { vanProvider: originProvider } : {}),
+      ...(originPort ? { vcatPort: originPort } : {}),
     });
 
     if (cancelRes.success) {
