@@ -1334,7 +1334,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   {([
                     { mode: 'AUTO' as KioskTopDashboardMode, label: '✨ 자동 맞춤 (추천)', desc: '12개 이하 1줄 / 13개 이상 2줄 대형 타일' },
                     { mode: 'COMPACT_1ROW' as KioskTopDashboardMode, label: '📏 1줄 컴팩트 고정', desc: '타석 수와 무관하게 무조건 1줄 배열' },
-                    { mode: 'HIDDEN' as KioskTopDashboardMode, label: '🙈 현황판 숨김', desc: '상단 현황판 없이 메인 메뉴만 확대 표시' },
+                    { mode: 'HIDDEN' as KioskTopDashboardMode, label: '🙈 현황판 숨김', desc: '메인 화면만 현황판 숨김 (타석 배정 시 항상 표시)' },
                   ]).map((opt) => {
                     const isSelected = formTopDashboardMode === opt.mode;
                     return (

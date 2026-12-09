@@ -18,7 +18,23 @@ import {
   normalizeBayNumberOrder,
   type BayNumberOrder,
 } from '../utils/floorUtils';
-import { useKioskSettings } from '../stores/kioskSettings';
+import { useKioskSettings, type KioskTopDashboardMode } from '../stores/kioskSettings';
+
+/**
+ * 타석 배정 화면(PracticeSelect) 상단 현황판 표시 모드 산출.
+ * Why: 'HIDDEN'(현황판 숨김) 옵션은 메인 대시보드(MAIN_DASHBOARD) 전용이며,
+ *      타석 배정 시에는 전체 층 현황판·시계·닫기 버튼을 항상 유지한다.
+ */
+export function resolvePracticeTopDashboardMode(
+  settingMode: KioskTopDashboardMode | undefined,
+  floorCount: number,
+  maxBaysPerFloor: number,
+): Exclude<KioskTopDashboardMode, 'HIDDEN'> {
+  if (settingMode === 'COMPACT_1ROW' || floorCount >= 4 || maxBaysPerFloor > 20) {
+    return 'COMPACT_1ROW';
+  }
+  return 'AUTO';
+}
 
 const resolveBayFloorKey = (b?: Bay | null): string =>
   normalizeFloorZoneToken(b?.floor ?? b?.floor_no) || (b?.floor ? String(b.floor).trim() : '1F');
@@ -591,12 +607,11 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
     return maxVal;
   }, [practiceBays]);
 
-  const topDashboardMode =
-    settings.topDashboardMode === 'HIDDEN'
-      ? 'HIDDEN'
-      : floorList.length >= 4 || maxBaysPerFloor > 20
-        ? 'COMPACT_1ROW'
-        : 'AUTO';
+  const topDashboardMode = resolvePracticeTopDashboardMode(
+    settings.topDashboardMode,
+    floorList.length,
+    maxBaysPerFloor,
+  );
 
   return (
     <div 

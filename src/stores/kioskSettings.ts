@@ -150,7 +150,7 @@ export interface KioskSettings {
   defaultAuthMode?: KioskAuthModeKey;
   /** 중간 빈타석 표시 기준 시간(분): 대기시간 제외 순수 이용 가능 시간 기준 (표준 기본값: 60분) */
   minGapMinutes?: number;
-  /** 상단 실시간 타석 현황판 표시 모드: AUTO(타석수 감지 자동 1~2줄 대형화), COMPACT_1ROW(1줄 고정), HIDDEN(숨김) */
+  /** 메인 화면 상단 실시간 타석 현황판 표시 모드: AUTO(타석수 감지 자동 1~2줄 대형화), COMPACT_1ROW(1줄 고정), HIDDEN(메인 화면만 숨김 · 타석 배정 시 항상 표시) */
   topDashboardMode?: KioskTopDashboardMode;
   /** QR 인증 시 개인 전용 정기권(PERIOD/MEMBERSHIP)·포인트·등급할인 노출 차단 여부 (기본값: true = 쿠폰/횟수권 전용) */
   qrCouponOnlyMode?: boolean;
