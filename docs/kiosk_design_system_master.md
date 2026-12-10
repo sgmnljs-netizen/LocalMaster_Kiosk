@@ -65,8 +65,8 @@
   - `KioskApp.tsx`에서는 타석 배정 퍼널 배경(`isPracticeBackdrop`)과 메인 대시보드 블러 배경(`isMainShellBackdrop`: `MAIN_DASHBOARD` + 비-타석 직진입 `MEMBER_REGISTER` 및 `EXTEND_LOCKER`·`CHECKIN_RESERVATION`·`MOVE_BAY` 등 `PURCHASE_PRODUCT` 제외 `MEMBER_AUTH`)을 **상호 배타 분리**하고, `.kiosk-terminal-area-luxury`의 `flex`/`height`/`padding`·상단 시계 억제 조건을 `isMainShellBackdrop`으로 통일하며 비활성 배경(`isMainBackdropInert`)에 `aria-hidden="true"`·`pointerEvents: 'none'`을 강제합니다 (`Why`: `PracticeSelect` 이중 마운트, `1920px` 하단 밀림, 상단 시계 중복 노출 차단).
 - **상단 전광판(TopTeeboxDashboard) 선택 타석 블루 펄스 점등 (Halo Pulse)**:
   - 타석이 선택되면 상단 전광판의 해당 타석 칩이 **애플 딥 블루(`#0071e3`)**로 점등되며, `0 0 0 3px #ffffff, 0 0 0 6px #0071e3` 더블 링 테두리와 `scale(1.12)` 및 부드러운 펄스 애니메이션(`selectedBayHaloPulse`)이 활성화되어 팝업 뒤에서도 선택 타석이 즉시 눈에 띕니다.
-- **본인 인증(MemberAuth) 모달 2중 안심 배지 & 상단 배정 컨텍스트 티켓 바 (Double Assurance + Context Ticket)**:
-  - 타석 배정 목적(`ALLOCATE_MEMBERSHIP`, `ALLOCATE_DAILY`)으로 인증 시, 모달 헤더 `회원 본인 인증` 타이틀 바로 옆에 **`[ ⛳ {NN}번 타석 배정 ]`** 블루 필 뱃지(`rgba(0, 113, 227, 0.08)`, `border: 1.5px solid rgba(0, 113, 227, 0.35)`)를 표출하고, 직하단에 애플 스노우 화이트 고정형 **`member-auth-allocation-banner`**(`즉시 배정` 에메랄드 / `대기 예약 · 약 N분 대기` 앰버 `22px` 배지, `42px` `{층} · {NN}번 타석`, `30px` `HH:mm 즉시 시작` / `HH:mm 대기 시작`)를 상시 표출하여 인증 도중에도 배정 맥락을 100% 인지시킵니다.
+- **본인 인증(MemberAuth) 모달 상단 배정 컨텍스트 티켓 바 (Context Ticket)**:
+  - 타석 배정 목적(`ALLOCATE_MEMBERSHIP`, `ALLOCATE_DAILY`)으로 인증 시, 모달 헤더 직하단에 애플 스노우 화이트 고정형 **`member-auth-allocation-banner`**(`즉시 배정` 에메랄드 / `대기 예약 · 약 N분 대기` 앰버 `22px` 배지, `42px` `{층} · {NN}번 타석`, `30px` `HH:mm 즉시 시작` / `HH:mm 대기 시작`)를 상시 표출하여 인증 도중에도 배정 맥락을 100% 인지시킵니다.
 - **카드 외곽 및 위치 고정 (Top Y Anchor)**:
   - 외부 오버레이 컨테이너: `justifyContent: 'flex-start'`, 타석 배정 컨텍스트 진입 시 `paddingTop: '96px'`(비배정 일반 인증 시 `160px`).
   - 모달 카드 치수: **`width: 1,000px` × `minHeight: 1,260px`**(타석 배정 컨텍스트 티켓 바 포함 시; 비배정 일반 인증 시 `minHeight: 1,040px`).

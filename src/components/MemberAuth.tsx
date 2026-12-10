@@ -1869,44 +1869,50 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             })}
           </div>
 
-          {/* 회원 조회 확인 버튼 (8자리 완성 시 에메랄드 그라데이션 + Shimmer 점등 · autoSubmitPhone8 깜빡임 배제) */}
-          <button
-            type="button"
-            onClick={handleKeypadSubmit}
-            disabled={isSearching || !isPhoneReadyToSubmit}
-            className={isPhoneReadyToSubmit && !isSearching ? 'kiosk-signup-tactile' : undefined}
-            style={{
-              position: 'relative',
-              overflow: 'hidden',
-              width: '100%',
-              height: '84px',
-              borderRadius: '22px',
-              background: isPhoneReadyToSubmit
-                ? 'linear-gradient(135deg, #10b981 0%, #059669 55%, #047857 100%)'
-                : '#cbd5e1',
-              color: '#ffffff',
-              fontSize: '26px',
-              fontWeight: 900,
-              border: isPhoneReadyToSubmit ? '1.5px solid rgba(167, 243, 208, 0.65)' : 'none',
-              cursor: isPhoneReadyToSubmit && !isSearching ? 'pointer' : 'not-allowed',
-              boxShadow: isPhoneReadyToSubmit
-                ? '0 12px 28px rgba(5, 150, 105, 0.30), inset 0 2px 0 rgba(255, 255, 255, 0.25)'
-                : 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px',
-              letterSpacing: '-0.4px',
-              transition: 'background 0.22s ease, box-shadow 0.22s ease',
-            }}
-          >
-            {isPhoneReadyToSubmit && !isSearching && (
-              <span className="kiosk-signup-cta-shimmer-track" aria-hidden="true" />
-            )}
-            <span style={{ position: 'relative', zIndex: 1 }}>
-              {isSearching ? '조회 중...' : '회원 조회하기'}
-            </span>
-          </button>
+          {/* 회원 조회 확인 버튼 (8자리 완성 시 에메랄드 그라데이션 + Shimmer 점등 · autoSubmitPhone8 깜빡임 및 인증확정 후 연타 배제) */}
+          {(() => {
+            const showReadyCtaHighlight =
+              isPhoneReadyToSubmit && !isSearching && !isAuthConfirmed && !autoSubmitPhone8;
+            return (
+              <button
+                type="button"
+                onClick={handleKeypadSubmit}
+                disabled={isSearching || isAuthConfirmed || !isPhoneReadyToSubmit}
+                className={showReadyCtaHighlight ? 'kiosk-signup-tactile' : undefined}
+                style={{
+                  position: 'relative',
+                  overflow: 'hidden',
+                  width: '100%',
+                  height: '84px',
+                  borderRadius: '22px',
+                  background: isPhoneReadyToSubmit
+                    ? 'linear-gradient(135deg, #10b981 0%, #059669 55%, #047857 100%)'
+                    : '#cbd5e1',
+                  color: '#ffffff',
+                  fontSize: '26px',
+                  fontWeight: 900,
+                  border: isPhoneReadyToSubmit ? '1.5px solid rgba(167, 243, 208, 0.65)' : 'none',
+                  cursor: isPhoneReadyToSubmit && !isSearching && !isAuthConfirmed ? 'pointer' : 'not-allowed',
+                  boxShadow: isPhoneReadyToSubmit
+                    ? '0 12px 28px rgba(5, 150, 105, 0.30), inset 0 2px 0 rgba(255, 255, 255, 0.25)'
+                    : 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  letterSpacing: '-0.4px',
+                  transition: 'background 0.22s ease, box-shadow 0.22s ease',
+                }}
+              >
+                {showReadyCtaHighlight && (
+                  <span className="kiosk-signup-cta-shimmer-track" aria-hidden="true" />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>
+                  {isSearching ? '조회 중...' : '회원 조회하기'}
+                </span>
+              </button>
+            );
+          })()}
         </div>
       )}
 

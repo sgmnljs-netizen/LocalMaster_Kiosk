@@ -3501,8 +3501,9 @@ export default function KioskApp() {
   const effectiveParkingForTopBanner = isDemoRuntime
     ? DEFAULT_PARKING_CONFIG
     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
-  // Why: 타석 배정 퍼널(연습타석배정/일일권/회원권) 진행 중에는 PracticeSelect가 배경을 소유하므로
-  // 메인 대시보드(isMainShellBackdrop)와 상호 배타적으로 분리해 이중 마운트·시계 중복을 원천 차단한다.
+  // Why: 타석 배정 퍼널(연습타석배정/일일권/회원권) 또는 배정 완료/카운트다운 모달 진행 중에는
+  // PracticeSelect가 배경을 소유하므로 !isPracticeBackdrop을 최외곽 조건으로 강제해
+  // 체크인 완료(MAIN_DASHBOARD + completedAllocationInfo) 시 전광판·시계 이중 마운트를 원천 차단한다.
   const isPracticeBackdrop =
     step === 'PRACTICE_SELECT' ||
     (completedAllocationInfo !== null && step !== 'TEEBOX_MAP') ||
@@ -3510,10 +3511,10 @@ export default function KioskApp() {
     (((purpose as string) === 'ALLOCATE_MEMBERSHIP' || (purpose as string) === 'ALLOCATE_DAILY') &&
       (step === 'MEMBER_AUTH' || step === 'MEMBER_REGISTER' || step === 'ASSET_SELECT' || step === 'PRODUCT_SHOP'));
   const isMainShellBackdrop =
-    step === 'MAIN_DASHBOARD' ||
-    (!isPracticeBackdrop &&
-      (step === 'MEMBER_REGISTER' ||
-        (step === 'MEMBER_AUTH' && purpose !== 'PURCHASE_PRODUCT')));
+    !isPracticeBackdrop &&
+    (step === 'MAIN_DASHBOARD' ||
+      ((step === 'MEMBER_REGISTER' || step === 'MEMBER_AUTH') &&
+        purpose !== 'PURCHASE_PRODUCT'));
   const isMainBackdropInert = isMainShellBackdrop && step !== 'MAIN_DASHBOARD';
   const showDockedFaceTopBanner = Boolean(
     isMainShellBackdrop &&
@@ -3807,9 +3808,18 @@ export default function KioskApp() {
             }}
           >
             
-            {/* 최상단 지점 및 세션 네비게이션 헤더 (메인 대시보드 전광판·도킹 공지 보드·볼배급기 상단 배너 노출 시 시계는 상단 보드에 통합해 중복 차단) */}
-            {step !== 'PRACTICE_SELECT' && (!isMainShellBackdrop || (settings.topDashboardMode === 'HIDDEN' && !showDockedFaceTopBanner && storeOperationMode !== 'BALL_DISPENSER')) && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            {/* 최상단 지점 및 세션 네비게이션 헤더 (PracticeSelect 활성 또는 메인 상단 보드·도킹 배너 노출 시 시계 중복 차단) */}
+            {!isPracticeBackdrop && (!isMainShellBackdrop || (settings.topDashboardMode === 'HIDDEN' && !showDockedFaceTopBanner && storeOperationMode !== 'BALL_DISPENSER')) && (
+              <div
+                aria-hidden={isMainBackdropInert || undefined}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: '12px',
+                  pointerEvents: isMainBackdropInert ? 'none' : undefined,
+                }}
+              >
                 {isMainShellBackdrop ? (
                   <div
                     style={{

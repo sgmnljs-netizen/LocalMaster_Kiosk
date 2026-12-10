@@ -66,11 +66,22 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   const dispenserSlipPrintMode = normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL');
   const voiceGuideEnabled = settings.dispenserVoiceGuideEnabled !== false;
   const isDaily = isDailyPurchase ?? (Boolean(receiptContext) || passInfo.pass_type === 'DAILY_TEMP');
-  const remainingQuota =
-    passInfo.remaining_count !== null && passInfo.remaining_count !== undefined
-      ? Math.max(0, Number(passInfo.remaining_count))
-      : Math.max(0, Number(passInfo.total_quota || 0) - Number(passInfo.used_count || 0));
   const isUnlimitedQuota = passInfo.total_quota === null || passInfo.total_quota === undefined;
+  const safeTotalQuota = isUnlimitedQuota
+    ? 0
+    : Number.isFinite(Number(passInfo.total_quota))
+      ? Math.max(0, Math.floor(Number(passInfo.total_quota)))
+      : 0;
+  const remainingQuota = (() => {
+    if (isUnlimitedQuota) return 0;
+    if (passInfo.remaining_count !== null && passInfo.remaining_count !== undefined) {
+      const n = Number(passInfo.remaining_count);
+      return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : safeTotalQuota;
+    }
+    const usedNum = Number(passInfo.used_count ?? 0);
+    const safeUsed = Number.isFinite(usedNum) ? Math.max(0, Math.floor(usedNum)) : 0;
+    return Math.max(0, safeTotalQuota - safeUsed);
+  })();
   const locationPhrase = useMemo(
     () => resolveDispenserLocationLabel(dispenserLocationLabel),
     [dispenserLocationLabel]
@@ -95,11 +106,37 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   const [slipPrintStatus, setSlipPrintStatus] = useState<string | null>(null);
   const [hasSlipPrintError, setHasSlipPrintError] = useState<boolean>(false);
   const storeInfoRef = useRef<KioskStoreInfo | null>(null);
+  const storeInfoPromiseRef = useRef<Promise<KioskStoreInfo | null> | null>(null);
+  const mountedRef = useRef<boolean>(true);
   const isPrintingRef = useRef<boolean>(false);
   const isPrintingSlipRef = useRef<boolean>(false);
   const hasAutoPrintedRef = useRef<boolean>(false);
   const hasAutoPrintedSlipRef = useRef<boolean>(false);
   const hasTriggeredDoneRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const getStoreInfoOnce = useCallback(async (): Promise<KioskStoreInfo | null> => {
+    if (storeInfoRef.current) return storeInfoRef.current;
+    if (!storeInfoPromiseRef.current) {
+      storeInfoPromiseRef.current = api
+        .getStoreInfo()
+        .then((info) => {
+          if (info) storeInfoRef.current = info;
+          return info;
+        })
+        .catch(() => null)
+        .finally(() => {
+          storeInfoPromiseRef.current = null;
+        });
+    }
+    return storeInfoPromiseRef.current;
+  }, []);
 
   const triggerDoneOnce = useCallback(() => {
     if (hasTriggeredDoneRef.current) return;
@@ -108,14 +145,15 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   }, [onDone]);
 
   const handlePrintSlip = useCallback(async () => {
-    if (isPrintingSlipRef.current) return;
+    if (isPrintingSlipRef.current || !mountedRef.current) return;
     isPrintingSlipRef.current = true;
     setIsPrintingSlip(true);
     setHasSlipPrintError(false);
     setSlipPrintStatus('입실 확인표 출력 중...');
     try {
-      const info = storeInfoRef.current || (await api.getStoreInfo().catch(() => null));
-      if (info) storeInfoRef.current = info;
+      const info = await getStoreInfoOnce();
+      // 모달이 getStoreInfo 대기 중 닫혔다면 다음 손님 화면에서 지연 인쇄가 나가지 않도록 중단
+      if (!mountedRef.current) return;
 
       const res = await printKioskDispenserSlip({
         passId: passInfo.pass_id,
@@ -124,7 +162,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
         productName: receiptContext?.productName || passInfo.prod_nm || (isDaily ? '일일 볼배급권' : '정기 이용권'),
         isDaily,
         remainingQuota: isUnlimitedQuota ? null : remainingQuota,
-        totalQuota: isUnlimitedQuota ? null : passInfo.total_quota,
+        totalQuota: isUnlimitedQuota ? null : safeTotalQuota,
         locationLabel: locationPhrase,
         tradeDt: receiptContext?.tradeDate || TimeMaster.formatKstDateTime(new Date()),
         storeInfo: {
@@ -135,6 +173,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
           address: info?.address || '',
         },
       });
+      if (!mountedRef.current) return;
 
       if (res?.success) {
         setSlipPrinted(true);
@@ -154,14 +193,18 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
         setCountdown((prev) => Math.max(prev, 15));
       }
     } catch {
+      if (!mountedRef.current) return;
       setHasSlipPrintError(true);
       setSlipPrintStatus('확인표 출력 실패 (프린터 미연결)');
       setCountdown((prev) => Math.max(prev, 15));
     } finally {
       isPrintingSlipRef.current = false;
-      setIsPrintingSlip(false);
+      if (mountedRef.current) {
+        setIsPrintingSlip(false);
+      }
     }
   }, [
+    getStoreInfoOnce,
     isDaily,
     isUnlimitedQuota,
     locationPhrase,
@@ -169,22 +212,22 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
     passInfo.member_no,
     passInfo.pass_id,
     passInfo.prod_nm,
-    passInfo.total_quota,
     receiptContext?.productName,
     receiptContext?.tradeDate,
     remainingQuota,
+    safeTotalQuota,
     settings.deviceName,
   ]);
 
   const handlePrintReceipt = useCallback(async () => {
-    if (!receiptContext || isPrintingRef.current) return;
+    if (!receiptContext || isPrintingRef.current || !mountedRef.current) return;
     isPrintingRef.current = true;
     setIsPrinting(true);
     setHasPrintError(false);
     setPrintStatus('영수증 출력 중...');
     try {
-      const info = storeInfoRef.current || (await api.getStoreInfo().catch(() => null));
-      if (info) storeInfoRef.current = info;
+      const info = await getStoreInfoOnce();
+      if (!mountedRef.current) return;
 
       const totalAmt = Math.max(0, Number(receiptContext.amount || 0));
       const isTaxFree = String(receiptContext.vatYn || 'Y').toUpperCase() === 'N';
@@ -193,10 +236,9 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       const taxFreeAmt = isTaxFree ? totalAmt : 0;
       const safeApprNo = receiptContext.apprNo || `DISP-${Date.now().toString().slice(-6)}`;
       const tradeDtStr = receiptContext.tradeDate || TimeMaster.formatKstDateTime(new Date());
-      const quotaSummary =
-        passInfo.total_quota === null || passInfo.total_quota === undefined
-          ? '당일 무제한 볼 배급'
-          : `볼 배급 ${passInfo.total_quota}회 (당일 유효)`;
+      const quotaSummary = isUnlimitedQuota
+        ? '당일 무제한 볼 배급'
+        : `볼 배급 ${safeTotalQuota}회 (당일 유효)`;
 
       const res = await kioskHardwareBridge.printReceipt({
         sale_id: receiptContext.saleId || `SALE-${safeApprNo}`,
@@ -243,6 +285,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
             : undefined,
         footer_message: `${quotaSummary}\n※ ${locationPhrase}에서 얼굴 인증 후 볼 수령\n임시번호: ${passInfo.member_no} (소진 시 안면 자동 파기)`,
       });
+      if (!mountedRef.current) return;
 
       if (res?.success) {
         setReceiptPrinted(true);
@@ -262,14 +305,17 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
         setCountdown(20);
       }
     } catch {
+      if (!mountedRef.current) return;
       setHasPrintError(true);
       setPrintStatus('프린터 미연결');
       setCountdown(20);
     } finally {
       isPrintingRef.current = false;
-      setIsPrinting(false);
+      if (mountedRef.current) {
+        setIsPrinting(false);
+      }
     }
-  }, [locationPhrase, passInfo.member_name, passInfo.member_no, passInfo.prod_nm, passInfo.total_quota, receiptContext, settings.deviceName, settings.terminalId]);
+  }, [getStoreInfoOnce, isUnlimitedQuota, locationPhrase, passInfo.member_name, passInfo.member_no, passInfo.prod_nm, receiptContext, safeTotalQuota, settings.deviceName, settings.terminalId]);
 
   const handleReplayVoice = useCallback(() => {
     cancelSpeechRef.current?.();
@@ -335,7 +381,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
 
   const quotaAriaLabel = isUnlimitedQuota
     ? '오늘 무제한 이용 가능'
-    : `오늘 남은 횟수: ${remainingQuota} / ${passInfo.total_quota}회`;
+    : `오늘 남은 횟수: ${remainingQuota} / ${safeTotalQuota}회`;
 
   const rawMemberName = (passInfo.member_name || '').trim();
   const isGenericDailyGuest =
@@ -549,7 +595,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                     {remainingQuota}
                   </span>
                   <span style={{ fontSize: '22px', fontWeight: 800, color: '#64748b' }}>
-                    / {passInfo.total_quota}회
+                    / {safeTotalQuota}회
                   </span>
                 </div>
               )}
@@ -713,7 +759,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 <Printer size={17} />
                 <span>{slipPrintStatus}</span>
               </span>
-              {hasSlipPrintError && (
+              {hasSlipPrintError && !showManualMemberSlipButton && (
                 <button
                   type="button"
                   data-testid="dispenser-retry-slip-btn"

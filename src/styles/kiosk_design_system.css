@@ -1597,8 +1597,8 @@ body {
     box-shadow 0.14s ease;
 }
 
-.kiosk-signup-num-key:active,
-.kiosk-signup-num-key.is-pressed {
+.kiosk-signup-num-key:not(:disabled):active,
+.kiosk-signup-num-key:not(:disabled).is-pressed {
   transform: translateY(3px) scale(0.94);
   background: #ecfdf5 !important;
   border-color: #10b981 !important;

@@ -185,11 +185,48 @@ export class KioskEscPosPrinterService {
       const isDispenserSlip = Boolean(data.slipMeta?.is_dispenser_slip);
       if (isDispenserSlip) {
         // ===== [볼 배급기 에코 입실 확인표 (약 4.6~5.0cm, 바코드 없음)] =====
-        const slipTitle = data.slipMeta?.title || '[ 볼 배 급 입 실 확 인 표 ]';
+        const cleanInline = (raw?: string | null) =>
+          String(raw || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+        const clampByCols = (text: string, maxCols: number): string => {
+          if (getTextLength(text) <= maxCols) return text;
+          let out = '';
+          let used = 0;
+          const limit = Math.max(2, maxCols - 2);
+          for (const ch of text) {
+            const w = ch.charCodeAt(0) > 0x7f ? 2 : 1;
+            if (used + w > limit) break;
+            out += ch;
+            used += w;
+          }
+          return `${out}..`;
+        };
+        const wrapByCols = (text: string, maxCols: number, prefix: string): string[] => {
+          const full = `${prefix}${text}`;
+          if (getTextLength(full) <= maxCols) return [full];
+          const indent = ' '.repeat(getTextLength(prefix));
+          const lines: string[] = [];
+          let cur = prefix;
+          let curW = getTextLength(prefix);
+          for (const ch of text) {
+            const w = ch.charCodeAt(0) > 0x7f ? 2 : 1;
+            if (curW + w > maxCols && cur.trim()) {
+              lines.push(cur);
+              cur = indent;
+              curW = getTextLength(indent);
+            }
+            cur += ch;
+            curW += w;
+          }
+          if (cur.trim()) lines.push(cur);
+          return lines;
+        };
+
+        const slipTitle = cleanInline(data.slipMeta?.title) || '[ 볼 배 급 입 실 확 인 표 ]';
         const tradeShort = data.tradeDate
-          ? (data.tradeDate.length > 16 ? data.tradeDate.slice(5, 16) : data.tradeDate)
+          ? (data.tradeDate.length >= 16 ? data.tradeDate.slice(5, 16) : data.tradeDate)
           : '';
-        const heroLine = data.slipMeta?.badge_text || data.slipMeta?.product_name || '볼 배급 이용 가능';
+        const heroLine = cleanInline(data.slipMeta?.badge_text || data.slipMeta?.product_name) || '볼 배급 이용 가능';
+        const doubleWidthMax = Math.floor(colWidth / 2);
 
         appendBytes(0x1b, 0x61, 0x01); // Center Align
         appendBytes(0x1d, 0x21, 0x01); // Double Height
@@ -197,29 +234,47 @@ export class KioskEscPosPrinterService {
         appendBytes(0x1d, 0x21, 0x00); // Normal Size
         appendBytes(0x1b, 0x61, 0x00); // Left Align
         append(`${divider}\n`);
-        append(`${formatTwoCol(data.storeName, tradeShort, colWidth)}\n`);
+        append(`${formatTwoCol(clampByCols(cleanInline(data.storeName), Math.max(12, colWidth - getTextLength(tradeShort) - 1)), tradeShort, colWidth)}\n`);
         append(`${divider}\n`);
 
         appendBytes(0x1b, 0x61, 0x01); // Center Align
-        appendBytes(0x1d, 0x21, 0x11); // Double Size
-        append(`${heroLine}\n`);
+        // 80mm 42칸 기준 2x2 확대는 최대 21칸 -> 초과 시 1x2(더블 하이트)로 안전 축소해 중간 줄바꿈 파손 차단
+        if (getTextLength(heroLine) <= doubleWidthMax) {
+          appendBytes(0x1d, 0x21, 0x11); // Double Size (2x2)
+          append(`${heroLine}\n`);
+        } else {
+          appendBytes(0x1d, 0x21, 0x01); // Double Height (1x2)
+          append(`${clampByCols(heroLine, colWidth)}\n`);
+        }
         appendBytes(0x1d, 0x21, 0x00); // Normal Size
         appendBytes(0x1b, 0x61, 0x00); // Left Align
         append(`${divider}\n`);
 
+        const rightMaxCols = Math.max(12, Math.floor(colWidth * 0.45));
         if (data.slipMeta?.is_daily_dispenser) {
-          const leftCust = `구분: ${data.memberName || '일일방문객'}`;
-          const rightNo = data.memberNo ? `임시: ${data.memberNo}` : '[일일권]';
+          const rightNo = data.memberNo ? `임시: ${cleanInline(data.memberNo)}` : '[일일권]';
+          const leftMax = Math.max(8, colWidth - getTextLength(rightNo) - 1);
+          const leftCust = clampByCols(`구분: ${cleanInline(data.memberName) || '일일방문객'}`, leftMax);
           append(`${formatTwoCol(leftCust, rightNo, colWidth)}\n`);
         } else {
-          const prodTag = data.slipMeta?.product_name || data.slipMeta?.action_label || '정기권';
-          append(`${formatTwoCol(`회원: ${data.memberName || '회원'}`, `[${prodTag}]`, colWidth)}\n`);
+          const rawProd = cleanInline(data.slipMeta?.product_name || data.slipMeta?.action_label) || '정기권';
+          const prodTag = `[${clampByCols(rawProd, rightMaxCols - 2)}]`;
+          const leftMax = Math.max(8, colWidth - getTextLength(prodTag) - 1);
+          const leftMember = clampByCols(`회원: ${cleanInline(data.memberName) || '회원'}`, leftMax);
+          append(`${formatTwoCol(leftMember, prodTag, colWidth)}\n`);
         }
 
-        append(`위치: ${data.slipMeta?.location_label || '볼 배급기'}\n`);
-        append(`방법: ${data.slipMeta?.guide_text || '바구니 올리기 -> [인증] -> 얼굴 인증'}\n`);
-        if (data.slipMeta?.extra_note) {
-          append(`${data.slipMeta.extra_note}\n`);
+        const locText = cleanInline(data.slipMeta?.location_label) || '볼 배급기';
+        for (const locLine of wrapByCols(locText, colWidth, '위치: ')) {
+          append(`${locLine}\n`);
+        }
+        const guideText = cleanInline(data.slipMeta?.guide_text) || '바구니 올리기 -> [인증] -> 얼굴 인증';
+        for (const gLine of wrapByCols(guideText, colWidth, '방법: ')) {
+          append(`${gLine}\n`);
+        }
+        const extraNote = cleanInline(data.slipMeta?.extra_note);
+        if (extraNote) {
+          append(`${clampByCols(extraNote, colWidth)}\n`);
         }
         append(`${divider}\n`);
         appendBytes(0x1b, 0x64, 0x01); // Feed 1 line

@@ -389,6 +389,49 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     expect(memberEscText).toContain('오늘 4 / 4회 가능');
     expect(memberEscText).toContain('위치: 1·2층 끝에 위치한 볼 배급기');
     expect(memberEscText).not.toContain('[게이트출입]');
+    // 17칸 히어로는 2x2 확대(0x1d 0x21 0x11) 적용
+    const hasDoubleSize = (buf: Uint8Array) =>
+      buf.some((b, i) => b === 0x1d && buf[i + 1] === 0x21 && buf[i + 2] === 0x11);
+    expect(hasDoubleSize(memberBuf)).toBe(true);
+
+    // H-01: 21칸 초과 긴 일일권 문구(30칸)는 2x2(0x11) 대신 1x2(0x01)로 안전 축소해 42칸 줄바꿈 파손 차단
+    const wideDailyPayload = buildKioskDispenserSlipPayload({
+      passId: 'p-daily-wide',
+      memberName: '일일방문객',
+      memberNo: 'G261210W123',
+      productName: '일일 볼배급권 프리미엄',
+      isDaily: true,
+      remainingQuota: Number.NaN,
+      totalQuota: Number.NaN,
+      locationLabel: '1·2층 끝\n[C][Q] 볼 배급기',
+      storeInfo,
+      tradeDt: '2026-12-10 14:35:00',
+    });
+    expect(wideDailyPayload.slip_meta?.badge_text).toBe('일일 볼배급권 프리미엄 (0/0회)');
+    expect(wideDailyPayload.slip_meta?.location_label).not.toContain('\n');
+    expect(wideDailyPayload.slip_meta?.location_label).not.toContain('[C]');
+    const wideDailyBuf = kioskEscPosPrinter.buildReceiptBuffer({
+      storeName: wideDailyPayload.store_info.store_name,
+      receiptNo: wideDailyPayload.receipt_no,
+      tradeDate: wideDailyPayload.trade_dt,
+      memberName: wideDailyPayload.member_name,
+      memberNo: wideDailyPayload.member_no,
+      payMethod: wideDailyPayload.pay_method,
+      slipMeta: wideDailyPayload.slip_meta || undefined,
+      barcodeText: 'SHOULD_BE_IGNORED',
+      payAmount: 0,
+    });
+    expect(hasDoubleSize(wideDailyBuf)).toBe(false);
+    expect(new TextDecoder().decode(wideDailyBuf)).not.toContain('[게이트출입]');
+
+    // H-03 / M-02 / L-01: DispenserCompleteModal mountedRef 가드 및 중복 조회/버튼 방지 확인
+    const completeModalSrc = fs.readFileSync(
+      path.resolve(__dirname, '../DispenserCompleteModal.tsx'),
+      'utf-8'
+    );
+    expect(completeModalSrc).toContain('if (!mountedRef.current) return;');
+    expect(completeModalSrc).toContain('storeInfoPromiseRef');
+    expect(completeModalSrc).toContain('hasSlipPrintError && !showManualMemberSlipButton');
 
     // 2) 일일권 비회원 에코 확인표 페이로드 & ESC/POS 버퍼 (임시번호 안내 포함, 바코드 제외)
     const dailyPayload = buildKioskDispenserSlipPayload({

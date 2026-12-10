@@ -282,15 +282,22 @@ export async function printKioskLockerSlip(options: KioskLockerSlipOptions): Pro
  *   pay_method='ALLOCATION_SLIP' + slip_meta.is_dispenser_slip=true로 L1 하위호환을 유지한다.
  */
 export function buildKioskDispenserSlipPayload(options: KioskDispenserSlipOptions): ReceiptPrintData {
+  const sanitizeSlipField = (raw?: string | null): string =>
+    String(raw || '')
+      .replace(/[\r\n]+/g, ' ')
+      .replace(/\[(S|T|C|Q|B|L)\]/gi, '($1)')
+      .replace(/\s+/g, ' ')
+      .trim();
+
   const nowStr = options.tradeDt || TimeMaster.formatKstDateTime(new Date());
   const isDaily = Boolean(options.isDaily);
-  const prodName = String(options.productName || (isDaily ? '일일 볼배급권' : '정기 이용권')).trim();
-  const safeLocation = String(options.locationLabel || '볼 배급기').trim() || '볼 배급기';
+  const prodName = sanitizeSlipField(options.productName) || (isDaily ? '일일 볼배급권' : '정기 이용권');
+  const safeLocation = sanitizeSlipField(options.locationLabel) || '볼 배급기';
   const isUnlimited = options.totalQuota === null || options.totalQuota === undefined;
-  const safeTotal = isUnlimited ? 0 : Math.max(0, Number(options.totalQuota));
-  const safeRem = isUnlimited
-    ? 0
-    : Math.max(0, Number(options.remainingQuota ?? safeTotal));
+  const rawTotalNum = isUnlimited ? 0 : Number(options.totalQuota);
+  const safeTotal = Number.isFinite(rawTotalNum) ? Math.max(0, Math.floor(rawTotalNum)) : 0;
+  const rawRemNum = isUnlimited ? 0 : Number(options.remainingQuota ?? safeTotal);
+  const safeRem = Number.isFinite(rawRemNum) ? Math.max(0, Math.floor(rawRemNum)) : safeTotal;
 
   const heroText = isUnlimited
     ? '당일 무제한 이용 가능'
@@ -298,14 +305,14 @@ export function buildKioskDispenserSlipPayload(options: KioskDispenserSlipOption
       ? `${prodName} (${safeRem}/${safeTotal}회)`
       : `오늘 ${safeRem} / ${safeTotal}회 가능`;
 
-  const rawMemberName = String(options.memberName || '').trim();
+  const rawMemberName = sanitizeSlipField(options.memberName);
   const displayCustomerName = isDaily
     ? (!rawMemberName || /^(일일방문객|비회원|일일타석 고객|일일 고객|방문 고객)(\s*\([^)]*\))?$/i.test(rawMemberName)
         ? '일일방문객'
         : rawMemberName)
     : (rawMemberName || '회원');
 
-  const safeMemberNo = String(options.memberNo || '').trim();
+  const safeMemberNo = sanitizeSlipField(options.memberNo);
   const tokenSuffix = (options.passId || safeMemberNo || String(Date.now())).replace(/[^0-9A-Za-z]/g, '').slice(-8) || '0000';
 
   return {

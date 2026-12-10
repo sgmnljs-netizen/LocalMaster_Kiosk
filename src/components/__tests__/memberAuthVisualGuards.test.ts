@@ -82,10 +82,13 @@ describe('MemberAuth 4대 탭 UX · 디자인 고도화 및 블러 배경 정합
     expect(keypadHtml).toContain('auth-keypad-del-key');
     expect(keypadHtml).not.toContain('keypad-num-btn');
 
-    // 조회 중/인증 확정 후 키패드 입력 경합 차단 가드
+    // 조회 중/인증 확정 후 키패드·제출 버튼 경합 차단 및 autoSubmitPhone8 Shimmer 깜빡임 배제 가드 (H-04, M-05)
     expect(memberAuthSrc).toContain('disabled={isSearching || isAuthConfirmed}');
+    expect(memberAuthSrc).toContain('disabled={isSearching || isAuthConfirmed || !isPhoneReadyToSubmit}');
+    expect(memberAuthSrc).toContain('isPhoneReadyToSubmit && !isSearching && !isAuthConfirmed && !autoSubmitPhone8');
     expect(memberAuthSrc).toContain('if (isAuthConfirmed || isSearching) return;');
     expect(memberAuthSrc).toContain('if (effectiveSuffix8.length >= 8) return;');
+    expect(designCssSrc).toContain('.kiosk-signup-num-key:not(:disabled):active');
   });
 
   it('MAV-03: FACE 탭 — GPU 에메랄드 스캔 빔(auth-face-scan-beam) 적용, 구형 인디고 빔 제거, 0ms BUG-M06 무지연 보존', () => {
@@ -162,10 +165,11 @@ describe('MemberAuth 4대 탭 UX · 디자인 고도화 및 블러 배경 정합
     expect(memberAuthSrc).not.toContain('zIndex: 999999');
   });
 
-  it('MAV-06: KioskApp isPracticeBackdrop↔isMainShellBackdrop 상호 배타 분리 및 레이아웃·시계 중복 차단', () => {
+  it('MAV-06: KioskApp isPracticeBackdrop↔isMainShellBackdrop 최외곽 상호 배타 분리 및 레이아웃·시계 중복 차단 (B-01, M-04, L-02)', () => {
     expect(kioskAppSrc).toContain('const isPracticeBackdrop =');
-    expect(kioskAppSrc).toContain('!isPracticeBackdrop &&');
-    expect(kioskAppSrc).toContain("step === 'MEMBER_AUTH' && purpose !== 'PURCHASE_PRODUCT'");
+    expect(kioskAppSrc).toContain('const isMainShellBackdrop =\n    !isPracticeBackdrop &&\n    (step === \'MAIN_DASHBOARD\' ||');
+    expect(kioskAppSrc).toContain("((step === 'MEMBER_REGISTER' || step === 'MEMBER_AUTH') &&\n        purpose !== 'PURCHASE_PRODUCT')");
+    expect(kioskAppSrc).toContain('!isPracticeBackdrop && (!isMainShellBackdrop ||');
     expect(kioskAppSrc).toContain('const isMainBackdropInert = isMainShellBackdrop && step !== \'MAIN_DASHBOARD\';');
     expect(kioskAppSrc).toContain('flex: isMainShellBackdrop ? 1 : undefined');
     expect(kioskAppSrc).toContain("height: isMainShellBackdrop ? 'auto' : '1920px'");
