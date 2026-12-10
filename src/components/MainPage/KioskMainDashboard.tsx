@@ -5,6 +5,7 @@ import {
   BookmarkCheck,
   Calendar,
   CarFront,
+  Clock,
   Compass,
   Flag,
   Grid,
@@ -147,12 +148,20 @@ interface KioskMainDashboardProps {
   topNoticeDockedInShell?: boolean;
 }
 
+export interface FaceSelfEnrollDispenserInfo {
+  openTime?: string;
+  closeTime?: string;
+  is24h?: boolean;
+  plcOnline?: boolean | null;
+}
+
 export interface FaceSelfEnrollTopNoticeBoardProps {
   lang: 'KO' | 'EN';
   docked?: boolean;
   storeLabel?: string;
   onReturnToIntro?: () => void;
   compact?: boolean;
+  dispenserInfo?: FaceSelfEnrollDispenserInfo;
   onStartEnroll: () => void;
 }
 
@@ -166,12 +175,40 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
   storeLabel,
   onReturnToIntro,
   compact = false,
+  dispenserInfo,
   onStartEnroll,
 }) => {
   const cleanLabel = (storeLabel || '')
     .replace(/^골포스\s*/, '')
     .replace(/^로컬마스터\s*/, '')
     .trim();
+
+  const dispenserHoursLabel = dispenserInfo
+    ? dispenserInfo.is24h
+      ? lang === 'KO'
+        ? '24시간 운영'
+        : 'Open 24H'
+      : `${dispenserInfo.openTime || '06:00'} ~ ${dispenserInfo.closeTime || '23:00'}`
+    : null;
+  const dispenserPlcHealthy = dispenserInfo ? dispenserInfo.plcOnline !== false : true;
+  const dispenserDotColor =
+    dispenserInfo?.plcOnline === null || dispenserInfo?.plcOnline === undefined
+      ? '#78716c'
+      : dispenserPlcHealthy
+        ? '#16a34a'
+        : '#d97706';
+  const dispenserStatusLabel =
+    dispenserInfo?.plcOnline === null || dispenserInfo?.plcOnline === undefined
+      ? lang === 'KO'
+        ? '배급기 상태 확인 중'
+        : 'Checking Dispenser'
+      : dispenserPlcHealthy
+        ? lang === 'KO'
+          ? '1·2층 배급기 정상'
+          : '1F·2F Dispenser Ready'
+        : lang === 'KO'
+          ? '배급기 점검 중'
+          : 'Dispenser Check';
 
   return (
     <section
@@ -255,17 +292,85 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                 flexShrink: 0,
               }}
             />
-            <span
-              style={{
-                fontSize: '17.5px',
-                fontWeight: 800,
-                color: '#92400e',
-                letterSpacing: '-0.2px',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {lang === 'KO' ? '안면인식 도입 집중 안내' : 'FACE RECOGNITION NOTICE'}
-            </span>
+            {dispenserInfo ? (
+              <div
+                data-testid="face-top-banner-dispenser-meta"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  minWidth: 0,
+                  flexWrap: 'nowrap',
+                }}
+              >
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '16.5px',
+                    fontWeight: 700,
+                    color: '#78350f',
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Clock size={15} strokeWidth={2.3} style={{ color: '#b45309', flexShrink: 0 }} />
+                  <span>{dispenserHoursLabel}</span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: '1px',
+                    height: '14px',
+                    background: 'rgba(180, 83, 9, 0.22)',
+                    flexShrink: 0,
+                  }}
+                />
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '5px 13px',
+                    borderRadius: '999px',
+                    background: dispenserPlcHealthy
+                      ? 'rgba(22, 163, 74, 0.10)'
+                      : 'rgba(217, 119, 6, 0.14)',
+                    border: dispenserPlcHealthy
+                      ? '1px solid rgba(22, 163, 74, 0.28)'
+                      : '1px solid rgba(217, 119, 6, 0.34)',
+                    fontSize: '15.5px',
+                    fontWeight: 800,
+                    color: dispenserPlcHealthy ? '#166534' : '#92400e',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '8px',
+                      height: '8px',
+                      borderRadius: '50%',
+                      backgroundColor: dispenserDotColor,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span>{dispenserStatusLabel}</span>
+                </span>
+              </div>
+            ) : (
+              <span
+                style={{
+                  fontSize: '17.5px',
+                  fontWeight: 800,
+                  color: '#92400e',
+                  letterSpacing: '-0.2px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {lang === 'KO' ? '안면인식 도입 집중 안내' : 'FACE RECOGNITION NOTICE'}
+              </span>
+            )}
           </div>
 
           <div
@@ -534,9 +639,10 @@ export function resolveEffectiveFaceSelfEnrollPlacement(
   topDashboardHidden: boolean,
   isDispenserMode: boolean
 ): KioskFaceSelfEnrollPlacement {
-  // Why: 최상단 공지 강조(TOP_BANNER)는 상단 타석 현황판·볼배급 상단 안내와 수직 공간을 공유하므로
-  //      현황판이 숨겨진 일반(STANDARD) 모드에서만 최상단 공지로 노출하고, 그 외에는 MAIN_GRID로 안전 폴백한다.
-  if (placement === 'TOP_BANNER' && (!topDashboardHidden || isDispenserMode)) {
+  // Why: 최상단 공지 강조(TOP_BANNER)는 일반(STANDARD) 모드에서는 상단 타석 현황판과 수직 공간을 공유하므로
+  //      현황판이 숨겨진(topDashboardHidden=true) 경우에만 노출하고, 무타석 BALL_DISPENSER 모드에서는
+  //      DispenserTopBanner와 최상단 도킹 슬롯을 상황에 따라 1:1 교체(오픈 초기 2~4주 집중 등록 ↔ 안정기 이용안내 복귀)할 수 있으므로 허용한다.
+  if (placement === 'TOP_BANNER' && !topDashboardHidden && !isDispenserMode) {
     return 'MAIN_GRID';
   }
   return placement;

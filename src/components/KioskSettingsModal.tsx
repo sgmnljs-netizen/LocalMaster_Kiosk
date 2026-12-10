@@ -42,6 +42,7 @@ interface KioskSettingsModalProps {
   checkinPolicy?: string;
   faceTerminalEnabled?: boolean;
   hasKioskFaceTerminal?: boolean;
+  operationMode?: 'STANDARD' | 'BALL_DISPENSER';
 }
 
 interface TerminalDeviceItem {
@@ -83,6 +84,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   checkinPolicy = 'CHECKIN_REQUIRED',
   faceTerminalEnabled = true,
   hasKioskFaceTerminal = false,
+  operationMode = 'STANDARD',
 }) => {
   const { settings, updateSettings } = useKioskSettings();
 
@@ -1265,7 +1267,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         {
                           mode: 'TOP_BANNER' as KioskFaceSelfEnrollPlacement,
                           title: '최상단 공지 강조',
-                          desc: '오픈 초기 2주 집중형 · 현황판 없음 전용',
+                          desc:
+                            operationMode === 'BALL_DISPENSER'
+                              ? '오픈 초기 집중형 · 상단 이용안내 배너와 1:1 교체'
+                              : '오픈 초기 2주 집중형 · 현황판 없음 전용',
                           testId: 'placement-face-self-enroll-top',
                         },
                         {
@@ -1311,7 +1316,27 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         );
                       })}
                     </div>
-                    {formFaceSelfEnrollPlacement === 'TOP_BANNER' && formTopDashboardMode !== 'HIDDEN' && (
+                    {formFaceSelfEnrollPlacement === 'TOP_BANNER' && operationMode === 'BALL_DISPENSER' && (
+                      <div
+                        data-testid="face-self-enroll-top-dispenser-hint"
+                        style={{
+                          marginTop: '4px',
+                          padding: '8px 10px',
+                          borderRadius: '9px',
+                          background: '#ecfdf5',
+                          border: '1px solid #a7f3d0',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                        }}
+                      >
+                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#065f46', lineHeight: 1.35 }}>
+                          볼 배급기형 매장에서는 최상단 [연습장 이용 안내] 배너를 [안면 등록 공지 보드]로 즉시 교체하며 영업시간·1·2층 배급기 상태를 함께 표시합니다. 안정기에는 [중단 카드]/[하단 배너] 선택 시 이용안내 배너로 복귀합니다.
+                        </span>
+                      </div>
+                    )}
+                    {formFaceSelfEnrollPlacement === 'TOP_BANNER' && operationMode !== 'BALL_DISPENSER' && formTopDashboardMode !== 'HIDDEN' && (
                       <div
                         data-testid="face-self-enroll-top-conflict-hint"
                         style={{

@@ -311,6 +311,7 @@ export default function KioskApp() {
   const [storePrepareMin, setStorePrepareMin] = useState<number>(3);
   const [storeOperationMode, setStoreOperationMode] = useState<StoreOperationMode>(() => getCachedStoreOperationMode());
   const [showDispenserFlow, setShowDispenserFlow] = useState<boolean>(false);
+  const [dispenserBannerPlcOnline, setDispenserBannerPlcOnline] = useState<boolean | null>(null);
   const [checkinPolicy, setCheckinPolicy] = useState<string>('CHECKIN_REQUIRED');
   const tapPolicy = resolveKioskTapReductionPolicy(settings, {
     isDemoEnv: isDemoRuntime,
@@ -3468,11 +3469,32 @@ export default function KioskApp() {
     step === 'MAIN_DASHBOARD' &&
       completedAllocationInfo === null &&
       feedbackCountdown === null &&
-      storeOperationMode !== 'BALL_DISPENSER' &&
-      settings.topDashboardMode === 'HIDDEN' &&
+      (storeOperationMode === 'BALL_DISPENSER' || settings.topDashboardMode === 'HIDDEN') &&
       isFaceSelfEnrollAvailable &&
       normalizeFaceSelfEnrollPlacement(settings.faceSelfEnrollPlacement, 'MAIN_GRID') === 'TOP_BANNER'
   );
+
+  // BALL_DISPENSER 모드에서 최상단 도킹 안면등록 공지 보드가 DispenserTopBanner를 대체할 때도 1·2층 배급기 상태를 30초 주기로 유지
+  useEffect(() => {
+    if (!showDockedFaceTopBanner || storeOperationMode !== 'BALL_DISPENSER') {
+      return;
+    }
+    let active = true;
+    const poll = async () => {
+      try {
+        const st = await api.getDispenserPlcStatus();
+        if (active) setDispenserBannerPlcOnline(st.online);
+      } catch {
+        if (active) setDispenserBannerPlcOnline(false);
+      }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [showDockedFaceTopBanner, storeOperationMode]);
 
   return (
     <div className="kiosk-container" style={{ zoom: zoomScale }}>
@@ -3641,6 +3663,7 @@ export default function KioskApp() {
         checkinPolicy={checkinPolicy}
         faceTerminalEnabled={faceTerminalEnabled}
         hasKioskFaceTerminal={hasKioskFaceTerminal}
+        operationMode={storeOperationMode}
       />
 
       {/* 🚗 공식 외부 주차할인 웹 팝업 모달 (설정 ON 시 메인 버튼으로 호출) */}
@@ -3665,9 +3688,32 @@ export default function KioskApp() {
       {/* B. 본격 조작 화면 템플릿 */}
       {step !== 'INTRO' && (
         <>
-          {/* step === 'MAIN_DASHBOARD' 일 때만 상단 종합 현황판 노출 (BALL_DISPENSER는 배급기 배너, TOP_BANNER는 최상단 도킹 안면등록 공지 보드) */}
+          {/* step === 'MAIN_DASHBOARD' 일 때만 상단 종합 현황판 노출 (TOP_BANNER 도킹 안면등록 공지 보드 ↔ BALL_DISPENSER 배급기 안내 배너 1:1 교체) */}
           {step === 'MAIN_DASHBOARD' && (
-            storeOperationMode === 'BALL_DISPENSER' ? (
+            showDockedFaceTopBanner ? (
+              <FaceSelfEnrollTopNoticeBoard
+                lang={lang}
+                docked={true}
+                storeLabel={storeName}
+                onReturnToIntro={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
+                compact={Boolean(effectiveParkingForTopBanner?.enabled && effectiveParkingForTopBanner?.url)}
+                dispenserInfo={
+                  storeOperationMode === 'BALL_DISPENSER'
+                    ? {
+                        openTime: storeOpenTime,
+                        closeTime: storeCloseTime,
+                        is24h: isStore24h,
+                        plcOnline: dispenserBannerPlcOnline,
+                      }
+                    : undefined
+                }
+                onStartEnroll={() => {
+                  setPurpose(null);
+                  setAuthMember(null);
+                  setStep('FACE_SELF_ENROLL');
+                }}
+              />
+            ) : storeOperationMode === 'BALL_DISPENSER' ? (
               <Suspense fallback={null}>
                 <DispenserTopBanner
                   lang={lang}
@@ -3676,19 +3722,6 @@ export default function KioskApp() {
                   is24h={isStore24h}
                 />
               </Suspense>
-            ) : showDockedFaceTopBanner ? (
-              <FaceSelfEnrollTopNoticeBoard
-                lang={lang}
-                docked={true}
-                storeLabel={storeName}
-                onReturnToIntro={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
-                compact={Boolean(effectiveParkingForTopBanner?.enabled && effectiveParkingForTopBanner?.url)}
-                onStartEnroll={() => {
-                  setPurpose(null);
-                  setAuthMember(null);
-                  setStep('FACE_SELF_ENROLL');
-                }}
-              />
             ) : (
               <TopTeeboxDashboard bays={bays} onBayClick={handleMiniBayClick} lang={lang} bayNumberOrder={bayNumberOrder} />
             )
@@ -3713,8 +3746,8 @@ export default function KioskApp() {
             }}
           >
             
-            {/* 최상단 지점 및 세션 네비게이션 헤더 (메인 대시보드 전광판·도킹 공지 보드 노출 시 지점·시계는 상단 보드에 통합) */}
-            {step !== 'PRACTICE_SELECT' && (step !== 'MAIN_DASHBOARD' || (settings.topDashboardMode === 'HIDDEN' && !showDockedFaceTopBanner)) && (
+            {/* 최상단 지점 및 세션 네비게이션 헤더 (메인 대시보드 전광판·도킹 공지 보드·볼배급기 상단 배너 노출 시 시계는 상단 보드에 통합해 중복 차단) */}
+            {step !== 'PRACTICE_SELECT' && (step !== 'MAIN_DASHBOARD' || (settings.topDashboardMode === 'HIDDEN' && !showDockedFaceTopBanner && storeOperationMode !== 'BALL_DISPENSER')) && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 {step === 'MAIN_DASHBOARD' ? (
                   <div
@@ -3835,11 +3868,19 @@ export default function KioskApp() {
                 lang={lang}
                 bays={bays}
                 storeName={storeName}
-                showStoreBadge={settings.topDashboardMode !== 'HIDDEN'}
+                showStoreBadge={
+                  showDockedFaceTopBanner
+                    ? false
+                    : storeOperationMode === 'BALL_DISPENSER'
+                      ? true
+                      : settings.topDashboardMode !== 'HIDDEN'
+                }
                 topDashboardHidden={settings.topDashboardMode === 'HIDDEN'}
                 topNoticeDockedInShell={showDockedFaceTopBanner}
                 onReturnToIntro={
-                  settings.topDashboardMode !== 'HIDDEN' && tapPolicy.introScreenMode !== 'SKIP'
+                  !showDockedFaceTopBanner &&
+                  (storeOperationMode === 'BALL_DISPENSER' || settings.topDashboardMode !== 'HIDDEN') &&
+                  tapPolicy.introScreenMode !== 'SKIP'
                     ? () => handleLogout()
                     : undefined
                 }

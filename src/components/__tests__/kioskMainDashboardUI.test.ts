@@ -489,11 +489,12 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(htmlDispenser).toContain('justify-content:flex-start');
   });
 
-  it('MD-11: 안면 등록 TOP_BANNER(최상단 공지 강조)는 현황판 숨김 시 최상단에 배치되어 2x2 대칭을 복원하고, 현황판 표시·볼배급 모드에서는 MAIN_GRID로 안전 폴백한다', () => {
+  it('MD-11: 안면 등록 TOP_BANNER(최상단 공지 강조)는 일반 모드 현황판 숨김 및 볼배급기 모드에서 최상단에 배치되고, 일반 모드 현황판 표시 시에만 MAIN_GRID로 안전 폴백한다', () => {
     // 1) 순수 판정기 검증
     expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', true, false)).toBe('TOP_BANNER');
     expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', false, false)).toBe('MAIN_GRID');
-    expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', true, true)).toBe('MAIN_GRID');
+    expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', true, true)).toBe('TOP_BANNER');
+    expect(resolveEffectiveFaceSelfEnrollPlacement('TOP_BANNER', false, true)).toBe('TOP_BANNER');
     expect(resolveEffectiveFaceSelfEnrollPlacement('BOTTOM_ROW', false, false)).toBe('BOTTOM_ROW');
 
     // 2) HIDDEN + STANDARD + TOP_BANNER + 파3 매장(서브 4개): 최상단 공지 노출 + 본문 2x2 대칭(grid-column:1 / -1 와이드 없음) + Zero-Emoji
@@ -554,7 +555,7 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(htmlDockedShellDashboard).not.toContain('kiosk-face-self-enroll-btn');
     expect(htmlDockedShellDashboard).not.toContain('grid-column:1 / -1');
 
-    // 3) 현황판 표시(topDashboardHidden=false) 시 TOP_BANNER -> MAIN_GRID 자동 안전 폴백
+    // 3) 일반 모드 현황판 표시(topDashboardHidden=false) 시 TOP_BANNER -> MAIN_GRID 자동 안전 폴백
     const htmlFallbackVisible = renderToStaticMarkup(
       React.createElement(KioskMainDashboard, {
         ...baseProps,
@@ -571,18 +572,53 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
       htmlFallbackVisible.indexOf('kiosk-face-self-enroll-btn')
     );
 
-    // 4) BALL_DISPENSER 모드에서 TOP_BANNER 선택 시에도 DispenserTopBanner 충돌 방지를 위해 MAIN_GRID 폴백
-    const htmlFallbackDispenser = renderToStaticMarkup(
+    // 4) BALL_DISPENSER 모드에서 TOP_BANNER 선택 시 최상단 공지 보드에 영업시간·1·2층 배급기 상태 통합 + 쉘 도킹 중복 생략
+    const htmlDockedDispenserBoard = renderToStaticMarkup(
+      React.createElement(FaceSelfEnrollTopNoticeBoard, {
+        lang: 'KO',
+        docked: true,
+        storeLabel: '중계골프연습장',
+        dispenserInfo: {
+          openTime: '07:00',
+          closeTime: '22:00',
+          is24h: false,
+          plcOnline: true,
+        },
+        onStartEnroll: () => {},
+      })
+    );
+    expect(htmlDockedDispenserBoard).toContain('data-testid="face-top-banner-dispenser-meta"');
+    expect(htmlDockedDispenserBoard).toContain('07:00 ~ 22:00');
+    expect(htmlDockedDispenserBoard).toContain('1·2층 배급기 정상');
+    expect(htmlDockedDispenserBoard).toContain('중계골프연습장');
+
+    const htmlDockedDispenserOffline = renderToStaticMarkup(
+      React.createElement(FaceSelfEnrollTopNoticeBoard, {
+        lang: 'KO',
+        docked: true,
+        storeLabel: '중계골프연습장',
+        dispenserInfo: {
+          openTime: '07:00',
+          closeTime: '22:00',
+          is24h: false,
+          plcOnline: false,
+        },
+        onStartEnroll: () => {},
+      })
+    );
+    expect(htmlDockedDispenserOffline).toContain('배급기 점검 중');
+
+    const htmlDispenserDashboardDocked = renderToStaticMarkup(
       React.createElement(KioskMainDashboard, {
         ...baseProps,
         operationMode: 'BALL_DISPENSER',
         faceSelfEnrollEnabled: true,
         faceSelfEnrollPlacement: 'TOP_BANNER',
         onOpenFaceSelfEnroll: () => {},
-        topDashboardHidden: true,
+        topDashboardHidden: false,
+        topNoticeDockedInShell: true,
       })
     );
-    expect(htmlFallbackDispenser).toContain('data-testid="kiosk-face-self-enroll-btn"');
-    expect(htmlFallbackDispenser).not.toContain('data-placement="TOP_BANNER"');
+    expect(htmlDispenserDashboardDocked).not.toContain('kiosk-face-self-enroll-btn');
   });
 });
