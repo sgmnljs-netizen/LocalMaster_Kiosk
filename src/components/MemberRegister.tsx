@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ShieldAlert, Sparkles, UserPlus, X, Camera } from 'lucide-react';
+import { Check, Delete, ShieldAlert, Sparkles, UserPlus, X, Camera, Zap } from 'lucide-react';
 import { api, Member } from '../services/api';
 import { VirtualKeyboard } from './VirtualKeyboard';
 
@@ -149,6 +149,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
   // 입력 활성화 포커스 제어
   const [activeField, setActiveField] = useState<'NAME' | 'HP' | null>(null);
+  // 터치 손맛 피드백용 (방금 누른 키 에메랄드 글로우 + 숫자 팝 트리거)
+  const [lastPressedKey, setLastPressedKey] = useState<string | null>(null);
+  const [hpPopTick, setHpPopTick] = useState<number>(0);
+  const keyFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -261,16 +265,35 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   }, [isFaceEnrollStep, triggerFaceCapture]);
 
   // 휴대폰 번호 입력을 위한 텐키 콤팩트 키패드 클릭 핸들러
+  const triggerKeyFlash = (keyId: string) => {
+    setLastPressedKey(keyId);
+    if (keyFlashTimerRef.current) clearTimeout(keyFlashTimerRef.current);
+    keyFlashTimerRef.current = setTimeout(() => {
+      setLastPressedKey(null);
+      keyFlashTimerRef.current = null;
+    }, 180);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (keyFlashTimerRef.current) clearTimeout(keyFlashTimerRef.current);
+    };
+  }, []);
+
   const handleNumClick = (num: string) => {
     setErrorMsg('');
     if (activeField === 'NAME') setActiveField(null);
+    triggerKeyFlash(num);
     if (hp.length >= 11) return;
     setHp(prev => prev + num);
+    setHpPopTick(t => t + 1);
   };
 
   const handleBackspace = () => {
     if (activeField === 'NAME') setActiveField(null);
+    triggerKeyFlash('BACK');
     setHp(prev => prev.slice(0, -1));
+    setHpPopTick(t => t + 1);
   };
 
   // 최종 회원 가입 완료 (useCallback)
@@ -397,6 +420,34 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
   const isKeyboardOpen = !isFaceEnrollStep && activeField === 'NAME';
 
+  // 실시간 3단계 완성 상태 계산 (프로그레스 바 · 개별 완료 체크 · Shimmer CTA 자동 점등)
+  const trimmedName = name.trim();
+  const isNameValid =
+    trimmedName.length >= 2 &&
+    trimmedName.length <= 50 &&
+    !/[ㄱ-ㅎㅏ-ㅣ]/.test(trimmedName) &&
+    /^[가-힣a-zA-Z\s]+$/.test(trimmedName);
+  const cleanHpDigits = hp.replace(/[^0-9]/g, '');
+  const isHpValid = /^01[016789]\d{7,8}$/.test(cleanHpDigits);
+  const isTermsValid = privacyAgree;
+  const completedStepCount = (isNameValid ? 1 : 0) + (isHpValid ? 1 : 0) + (isTermsValid ? 1 : 0);
+  const isFormReady = isNameValid && isHpValid && isTermsValid;
+  const progressPct = isFaceEnrollStep ? 100 : Math.round((completedStepCount / 3) * 100);
+
+  const nextMissingHint = !isNameValid
+    ? (lang === 'EN' ? 'Enter Name' : '이름 입력 필요')
+    : !isHpValid
+      ? (lang === 'EN' ? 'Enter Phone' : '휴대폰 번호 입력 필요')
+      : !isTermsValid
+        ? (lang === 'EN' ? 'Agree Required' : '필수 약관 동의 필요')
+        : null;
+
+  const progressSteps = [
+    { key: 'NAME', num: '01', label: lang === 'EN' ? 'Name' : '이름', done: isNameValid },
+    { key: 'HP', num: '02', label: lang === 'EN' ? 'Phone' : '휴대폰 번호', done: isHpValid },
+    { key: 'TERMS', num: '03', label: lang === 'EN' ? 'Consent' : '약관 동의', done: isTermsValid },
+  ];
+
   return (
     <div
       onClick={(e) => {
@@ -414,704 +465,1100 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: '18px',
-        paddingBottom: isKeyboardOpen ? '90px' : '0px',
+        gap: '16px',
+        paddingBottom: isKeyboardOpen ? '86px' : '0px',
         transition: 'padding-bottom 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
-      <div 
+      <div
+        data-testid="member-register-modal-card"
         style={{
           width: '1000px',
           maxWidth: '100%',
           margin: '0 auto',
-          padding: '48px 52px',
+          overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          gap: '36px',
-          background: 'rgba(255, 255, 255, 0.96)',
-          backdropFilter: 'blur(30px)',
-          WebkitBackdropFilter: 'blur(30px)',
-          borderRadius: '32px',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.12), inset 0 1px 1.5px rgba(255, 255, 255, 0.9), 0 1px 3px rgba(0, 0, 0, 0.04)',
-          border: '1px solid rgba(0, 0, 0, 0.08)',
-          fontFamily: '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+          background: '#ffffff',
+          borderRadius: '36px',
+          boxShadow:
+            '0 32px 90px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+          fontFamily: '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
         }}
       >
-      {/* 타이틀 헤더 */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ 
-            background: 'linear-gradient(145deg, #059669 0%, #047857 100%)', 
-            borderRadius: '18px', 
-            width: '64px', height: '64px', 
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 4px 14px rgba(5, 150, 105, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)'
-          }}>
-            <UserPlus size={32} color="#ffffff" strokeWidth={2.4} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <h2 style={{ fontSize: '38px', fontWeight: 950, color: '#1d1d1f', margin: 0, letterSpacing: '-0.8px' }}>
-                {lang === 'EN' ? 'New Member Sign Up' : '신규 회원가입'}
-              </h2>
-              <span 
-                style={{ 
-                  fontSize: '14px', 
-                  fontWeight: 900, 
-                  color: '#059669', 
-                  background: 'rgba(5, 150, 105, 0.1)', 
-                  padding: '5px 12px', 
-                  borderRadius: '999px',
-                  border: '1px solid rgba(5, 150, 105, 0.2)'
-                }}
-              >
-                {lang === 'EN' ? '⚡ Quick 30s' : '⚡ 간편 30초'}
-              </span>
-            </div>
-            <p style={{ fontSize: '18px', color: '#86868b', margin: '6px 0 0 0', fontWeight: 600 }}>
-              {lang === 'EN'
-                ? 'Enter basic details to enjoy membership benefits and teebox booking.'
-                : '간단한 기본 정보 입력 후 정기권 회원 혜택과 타석 예약을 시작하세요.'}
-            </p>
-          </div>
-        </div>
-        <button 
-          onClick={onCancel}
+        {/* 1. VIP 라운지 다크 에메랄드-차콜 헤더 + 실시간 3단계 체크 게이지 */}
+        <div
           style={{
-            background: '#f5f5f7',
-            border: '1px solid rgba(0, 0, 0, 0.06)',
-            color: '#1d1d1f',
-            padding: '12px 26px',
-            borderRadius: '999px',
-            cursor: 'pointer',
-            fontSize: '16.5px',
-            fontWeight: 800,
-            transition: 'all 0.2s ease',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+            background:
+              'radial-gradient(ellipse 70% 120% at 12% 0%, rgba(16, 185, 129, 0.28) 0%, rgba(15, 23, 42, 0) 60%), linear-gradient(135deg, #0b1b18 0%, #0f2622 48%, #0f172a 100%)',
+            padding: '28px 42px 24px 42px',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '20px',
           }}
-          onMouseOver={(e) => e.currentTarget.style.background = '#e8e8ed'}
-          onMouseOut={(e) => e.currentTarget.style.background = '#f5f5f7'}
         >
-          {lang === 'EN' ? 'Cancel' : '취소'}
-        </button>
-      </div>
-
-      {/* 에러 */}
-      {errorMsg && (
-        <div style={{ background: '#fff0f0', padding: '16px 20px', borderRadius: '18px', display: 'flex', alignItems: 'center', gap: '12px', border: '1px solid rgba(255, 59, 48, 0.2)' }}>
-          <ShieldAlert size={20} color="#ff3b30" />
-          <span style={{ fontSize: '15px', fontWeight: 700, color: '#ff3b30' }}>{errorMsg}</span>
-        </div>
-      )}
-
-      {/* 회원가입 폼 및 안면 등록 단계 조건부 렌더링 */}
-      {isFaceEnrollStep ? (
-        /* 안면 정보 등록 UI */
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '30px' }}>
-          <div style={{ textAlign: 'center' }}>
-            <h3 style={{ fontSize: '26px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.5px' }}>
-              {lang === 'EN' ? '[Step 2/2] Face ID Registration' : '[단계 2/2] 페이스 ID 안면 등록'}
-            </h3>
-            <p style={{ fontSize: '16px', color: '#86868b', marginTop: '8px', fontWeight: 600 }}>
-              {lang === 'EN'
-                ? 'Register your Face ID for instant touchless authentication at the kiosk.'
-                : '무인 기기 입장 시 신속한 본인 확인을 위해 페이스 ID 정보를 등록합니다.'}
-            </p>
-          </div>
-
-          {/* 가상 카메라 캡처 박스 (640px x 420px 대형 뷰파인더) */}
-          <div
-            style={{
-              width: '640px',
-              height: '420px',
-              background: '#f5f5f7',
-              borderRadius: '28px',
-              border: `2.5px solid ${faceCaptured ? '#059669' : '#1d1d1f'}`,
-              position: 'relative',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: faceCaptured 
-                ? '0 0 30px rgba(5, 150, 105, 0.2)' 
-                : '0 0 30px rgba(0, 0, 0, 0.08)',
-              transition: 'all 0.3s ease'
-            }}
-          >
-            {/* 가이드 타원 */}
-            <div
-              style={{
-                width: '220px',
-                height: '280px',
-                border: `3px ${faceCaptured ? 'solid #059669' : 'dashed #1d1d1f'}`,
-                borderRadius: '50% / 40%',
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: faceCaptured ? '0 0 20px rgba(5, 150, 105, 0.3)' : 'none',
-                background: '#ffffff',
-                transition: 'all 0.3s ease'
-              }}
-            >
-              {faceCapturing ? (
-                <div style={{ fontSize: '18px', color: '#059669', fontWeight: 800 }}>분석 중...</div>
-              ) : (
-                <Camera size={52} style={{ color: faceCaptured ? '#059669' : '#1d1d1f' }} />
-              )}
-
-              {/* 캡처 진행 시 로딩 애니메이션 */}
-              {faceCapturing && (
-                <div 
-                  style={{
-                    position: 'absolute',
-                    width: '100%',
-                    height: '4px',
-                    backgroundColor: '#059669',
-                    boxShadow: '0 0 10px rgba(5, 150, 105, 0.6)',
-                    top: '10%',
-                    animation: 'face-scanner 2s infinite ease-in-out'
-                  }}
-                />
-              )}
-            </div>
-
-            <p style={{ marginTop: '22px', fontSize: '18px', color: faceCaptured ? '#059669' : '#1d1d1f', fontWeight: 700 }}>
-              {faceCaptured 
-                ? (lang === 'EN' ? 'Face capture successful! Please complete registration.' : '안면 정보 캡처 성공! 가입을 완료해 주세요.') 
-                : (faceCapturing 
-                  ? (lang === 'EN' ? `Scanning face... Please hold still (${faceCountdown}s)` : `단말기 정면을 응시해 주세요 (${faceCountdown}초)`) 
-                  : (lang === 'EN' ? 'Please face the terminal camera' : '단말기 카메라 정면을 응시해 주세요'))}
-            </p>
-
-            {faceCaptured && (
-              <div 
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+              <div
                 style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  height: '100%',
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  backdropFilter: 'blur(4px)',
+                  background: 'linear-gradient(145deg, #10b981 0%, #059669 65%, #047857 100%)',
+                  borderRadius: '18px',
+                  width: '58px',
+                  height: '58px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  flexDirection: 'column',
-                  gap: '12px'
+                  border: '1.5px solid rgba(253, 230, 138, 0.45)',
+                  boxShadow:
+                    '0 8px 22px rgba(16, 185, 129, 0.36), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+                  flexShrink: 0,
                 }}
               >
-                <div style={{ background: '#059669', borderRadius: '50%', padding: '16px' }}>
-                  <Check size={52} color="#ffffff" strokeWidth={3} />
-                </div>
-                <span style={{ fontSize: '24px', fontWeight: 900, color: '#1d1d1f' }}>
-                  {lang === 'EN' ? 'Face Capture Completed' : '안면 캡처 완료'}
-                </span>
+                <UserPlus size={29} color="#ffffff" strokeWidth={2.4} />
               </div>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: '640px' }}>
-            {/* 촬영/재시도 트리거 버튼 */}
-            {!faceCaptured && (
-              <button
-                type="button"
-                onClick={triggerFaceCapture}
-                disabled={faceCapturing}
-                style={{ 
-                  height: '72px', 
-                  fontSize: '20px', 
-                  fontWeight: 900,
-                  borderRadius: '999px',
-                  background: '#1d1d1f',
-                  color: '#ffffff',
-                  border: 'none',
-                  cursor: faceCapturing ? 'not-allowed' : 'pointer',
-                  opacity: faceCapturing ? 0.7 : 1,
-                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.18)'
-                }}
-              >
-                {faceCapturing 
-                  ? (lang === 'EN' ? `Scanning Face (${faceCountdown}s)...` : `안면 자동 스캔 중 (${faceCountdown}초)...`) 
-                  : (lang === 'EN' ? 'Retry Face Scan' : '다시 안면 촬영 시도')}
-              </button>
-            )}
-
-            {/* 최종 가입완료 / 건너뛰기 액션 버튼 */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', width: '100%' }}>
-              <button
-                type="button"
-                onClick={() => handleFinalRegister(false)}
-                disabled={loading}
-                style={{ 
-                  height: '70px', 
-                  fontSize: '18.5px', 
-                  fontWeight: 700, 
-                  background: '#f5f5f7', 
-                  border: '1px solid rgba(0, 0, 0, 0.08)',
-                  color: '#1d1d1f',
-                  borderRadius: '999px',
-                  cursor: loading ? 'not-allowed' : 'pointer'
-                }}
-              >
-                {lang === 'EN' ? 'Skip Face ID' : '등록 건너뛰기'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleFinalRegister(true)}
-                disabled={loading || !faceCaptured}
-                style={{ 
-                  height: '70px', 
-                  fontSize: '19px', 
-                  fontWeight: 900,
-                  background: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '999px',
-                  cursor: (loading || !faceCaptured) ? 'not-allowed' : 'pointer',
-                  opacity: (loading || !faceCaptured) ? 0.5 : 1,
-                  boxShadow: '0 4px 14px rgba(5, 150, 105, 0.3)'
-                }}
-              >
-                {loading
-                  ? (lang === 'EN' ? 'Registering...' : '가입 처리 중...')
-                  : (lang === 'EN' ? 'Complete with Face ID' : '안면 등록 가입')}
-              </button>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <h2
+                    style={{
+                      fontSize: '34px',
+                      fontWeight: 950,
+                      color: '#ffffff',
+                      margin: 0,
+                      letterSpacing: '-0.9px',
+                      lineHeight: 1.15,
+                    }}
+                  >
+                    {lang === 'EN' ? 'New Member Sign Up' : '신규 회원가입'}
+                  </h2>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '14px',
+                      fontWeight: 900,
+                      color: '#fde68a',
+                      background: 'rgba(251, 191, 36, 0.14)',
+                      padding: '5px 13px',
+                      borderRadius: '999px',
+                      border: '1px solid rgba(253, 230, 138, 0.34)',
+                      letterSpacing: '-0.2px',
+                    }}
+                  >
+                    <Zap size={14} fill="#fde68a" color="#fde68a" />
+                    {lang === 'EN' ? 'Quick 30s' : '30초 간편 가입'}
+                  </span>
+                </div>
+                <p style={{ fontSize: '16px', color: '#94a3b8', margin: '5px 0 0 0', fontWeight: 600, letterSpacing: '-0.2px' }}>
+                  {isFaceEnrollStep
+                    ? (lang === 'EN'
+                        ? 'Step 2 of 2 · Look at the camera to finish Face ID setup'
+                        : '마지막 단계 · 카메라를 바라보시면 안면 등록이 바로 완료됩니다')
+                    : (lang === 'EN'
+                        ? 'Fill in 3 quick fields below to create your membership instantly.'
+                        : '아래 3가지만 입력하시면 바로 회원가입이 완료됩니다.')}
+                </p>
+              </div>
             </div>
 
             <button
               type="button"
-              onClick={() => { setIsFaceEnrollStep(false); setFaceCaptured(false); }}
-              style={{ 
-                fontSize: '16.5px', 
-                color: '#86868b', 
-                border: 'none', 
-                background: 'transparent', 
-                cursor: 'pointer', 
-                marginTop: '8px',
-                fontWeight: 600
+              onClick={onCancel}
+              className="kiosk-signup-tactile"
+              style={{
+                background: 'rgba(255, 255, 255, 0.09)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                color: '#e2e8f0',
+                padding: '11px 24px',
+                borderRadius: '999px',
+                cursor: 'pointer',
+                fontSize: '16px',
+                fontWeight: 800,
+                flexShrink: 0,
               }}
             >
-              {lang === 'EN' ? '‹ Back to Edit Details' : '‹ 이전 단계(정보 수정)로 돌아가기'}
+              {lang === 'EN' ? 'Cancel' : '취소'}
             </button>
           </div>
-        </div>
-      ) : (
-        /* 회원가입 1단계: 기본 정보 입력 폼 */
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '52px' }}>
-          
-          {/* 좌측: 이름 / 휴대폰 / 성별 등 입력 상자 */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '26px' }}>
-            
-            {/* 이름 입력 필드 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <label style={{ fontSize: '19px', fontWeight: 800, color: '#1d1d1f' }}>
-                {lang === 'EN' ? 'Full Name' : '이름 (실명 입력)'}
-              </label>
-              <input
-                data-testid="member-name-input"
-                type="text"
-                maxLength={50}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveField('NAME');
-                }}
-                onFocus={() => {
-                  setActiveField('NAME');
-                }}
-                onChange={(e) => setName(e.target.value.slice(0, 50))}
-                value={name}
-                placeholder={lang === 'EN' ? 'Touch here to enter your name' : '여기를 터치하여 이름을 입력하세요'}
+
+          {/* 실시간 3단계 체크 스텝 & 프로그레스 트랙 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+                {progressSteps.map((st, idx) => (
+                  <React.Fragment key={st.key}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      <span
+                        key={`${st.key}-${st.done ? 'done' : 'idle'}`}
+                        className={st.done ? 'kiosk-signup-check-pop' : undefined}
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '50%',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '12px',
+                          fontWeight: 900,
+                          background: st.done ? '#10b981' : 'rgba(255, 255, 255, 0.10)',
+                          color: st.done ? '#052e16' : '#94a3b8',
+                          border: st.done ? '1px solid #6ee7b7' : '1px solid rgba(255, 255, 255, 0.14)',
+                          boxShadow: st.done ? '0 0 12px rgba(16, 185, 129, 0.55)' : 'none',
+                          transition: 'all 0.22s ease',
+                        }}
+                      >
+                        {st.done ? <Check size={14} strokeWidth={3.5} /> : st.num}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '15px',
+                          fontWeight: st.done ? 900 : 700,
+                          color: st.done ? '#d1fae5' : '#94a3b8',
+                          transition: 'color 0.2s ease',
+                        }}
+                      >
+                        {st.label}
+                      </span>
+                    </div>
+                    {idx < progressSteps.length - 1 && (
+                      <div
+                        style={{
+                          width: '26px',
+                          height: '2px',
+                          borderRadius: '999px',
+                          background: st.done ? 'rgba(52, 211, 153, 0.7)' : 'rgba(255, 255, 255, 0.12)',
+                          transition: 'background 0.25s ease',
+                        }}
+                      />
+                    )}
+                  </React.Fragment>
+                ))}
+              </div>
+
+              <span
                 style={{
-                  width: '100%',
-                  height: '80px',
-                  borderRadius: '20px',
-                  border: activeField === 'NAME' ? '2.5px solid #1d1d1f' : '1px solid rgba(0, 0, 0, 0.08)',
-                  background: activeField === 'NAME' ? '#ffffff' : '#f5f5f7',
-                  color: '#1d1d1f',
-                  fontSize: '24px',
-                  fontWeight: 700,
-                  padding: '0 26px',
-                  boxShadow: activeField === 'NAME' ? '0 6px 16px rgba(0, 0, 0, 0.08)' : 'inset 0 1px 2px rgba(0,0,0,0.02)',
-                  cursor: 'pointer',
-                  outline: 'none',
-                  transition: 'all 0.2s ease',
-                  boxSizing: 'border-box'
+                  fontSize: '14px',
+                  fontWeight: 900,
+                  padding: '4px 12px',
+                  borderRadius: '999px',
+                  background: isFormReady ? 'rgba(251, 191, 36, 0.18)' : 'rgba(255, 255, 255, 0.08)',
+                  border: isFormReady ? '1px solid rgba(253, 230, 138, 0.45)' : '1px solid rgba(255, 255, 255, 0.12)',
+                  color: isFormReady ? '#fde68a' : '#cbd5e1',
+                  transition: 'all 0.25s ease',
+                }}
+              >
+                {isFormReady
+                  ? (lang === 'EN' ? '✨ Ready!' : '✨ 입력 완료!')
+                  : `${completedStepCount} / 3`}
+              </span>
+            </div>
+
+            <div
+              style={{
+                width: '100%',
+                height: '5px',
+                borderRadius: '999px',
+                background: 'rgba(255, 255, 255, 0.10)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  width: `${progressPct}%`,
+                  height: '100%',
+                  borderRadius: '999px',
+                  background: isFormReady
+                    ? 'linear-gradient(90deg, #10b981 0%, #34d399 65%, #fde68a 100%)'
+                    : 'linear-gradient(90deg, #059669 0%, #34d399 100%)',
+                  boxShadow: progressPct > 0 ? '0 0 12px rgba(52, 211, 153, 0.65)' : 'none',
+                  transition: 'width 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
             </div>
+          </div>
+        </div>
 
-            {/* 성별 선택 (애플 세그먼트 컨트롤) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <label style={{ fontSize: '19px', fontWeight: 800, color: '#1d1d1f' }}>
-                {lang === 'EN' ? 'Gender' : '성별'}
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                {([['M', lang === 'EN' ? 'Male ♂' : '남성 ♂'], ['F', lang === 'EN' ? 'Female ♀' : '여성 ♀']] as const).map(([val, label]) => {
-                  const isSelected = gender === val;
-                  return (
+        {/* 2. 본문 영역 */}
+        <div
+          style={{
+            padding: '28px 42px 34px 42px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '22px',
+            background:
+              'radial-gradient(ellipse 80% 45% at 50% 0%, rgba(16, 185, 129, 0.04) 0%, rgba(255, 255, 255, 0) 70%), #ffffff',
+          }}
+        >
+          {/* 에러 배너 */}
+          {errorMsg && (
+            <div
+              style={{
+                background: '#fef2f2',
+                padding: '14px 18px',
+                borderRadius: '16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                border: '1.5px solid #fecaca',
+              }}
+            >
+              <ShieldAlert size={20} color="#dc2626" style={{ flexShrink: 0 }} />
+              <span style={{ fontSize: '15.5px', fontWeight: 800, color: '#b91c1c' }}>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* 회원가입 폼 및 안면 등록 단계 조건부 렌더링 */}
+          {isFaceEnrollStep ? (
+            /* 2단계: 다크 스튜디오 안면 등록 뷰파인더 */
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '24px' }}>
+              <div style={{ textAlign: 'center' }}>
+                <h3 style={{ fontSize: '28px', fontWeight: 950, color: '#0f172a', margin: 0, letterSpacing: '-0.6px' }}>
+                  {lang === 'EN' ? 'Face ID Registration' : '페이스 ID 안면 등록'}
+                </h3>
+                <p style={{ fontSize: '16.5px', color: '#64748b', margin: '6px 0 0 0', fontWeight: 600 }}>
+                  {lang === 'EN'
+                    ? 'Look directly at the terminal camera for instant touchless check-in.'
+                    : '단말기 카메라 정면을 바라보시면 1초 안면 입실이 자동으로 설정됩니다.'}
+                </p>
+              </div>
+
+              {/* 다크 스튜디오 뷰파인더 (640 x 400) */}
+              <div
+                style={{
+                  width: '640px',
+                  height: '400px',
+                  background:
+                    'radial-gradient(ellipse 70% 65% at 50% 45%, rgba(16, 185, 129, 0.16) 0%, #0b1220 75%)',
+                  borderRadius: '28px',
+                  border: `2px solid ${faceCaptured ? '#10b981' : 'rgba(52, 211, 153, 0.42)'}`,
+                  position: 'relative',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: faceCaptured
+                    ? '0 0 40px rgba(16, 185, 129, 0.34), inset 0 0 30px rgba(16, 185, 129, 0.14)'
+                    : '0 20px 50px rgba(15, 23, 42, 0.32)',
+                  transition: 'all 0.3s ease',
+                }}
+              >
+                {/* 코너 가이드 브래킷 4곳 */}
+                {[
+                  { top: '20px', left: '20px', borderTop: '3.5px solid #34d399', borderLeft: '3.5px solid #34d399', borderTopLeftRadius: '12px' },
+                  { top: '20px', right: '20px', borderTop: '3.5px solid #34d399', borderRight: '3.5px solid #34d399', borderTopRightRadius: '12px' },
+                  { bottom: '20px', left: '20px', borderBottom: '3.5px solid #34d399', borderLeft: '3.5px solid #34d399', borderBottomLeftRadius: '12px' },
+                  { bottom: '20px', right: '20px', borderBottom: '3.5px solid #34d399', borderRight: '3.5px solid #34d399', borderBottomRightRadius: '12px' },
+                ].map((corner, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      position: 'absolute',
+                      width: '32px',
+                      height: '32px',
+                      opacity: faceCaptured ? 1 : 0.78,
+                      ...corner,
+                    }}
+                  />
+                ))}
+
+                {/* 가이드 타원 */}
+                <div
+                  style={{
+                    width: '210px',
+                    height: '266px',
+                    border: `2.5px ${faceCaptured ? 'solid #34d399' : 'dashed rgba(110, 231, 183, 0.72)'}`,
+                    borderRadius: '50% / 42%',
+                    position: 'relative',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: faceCaptured
+                      ? '0 0 28px rgba(16, 185, 129, 0.45)'
+                      : 'inset 0 0 24px rgba(16, 185, 129, 0.10)',
+                    background: 'rgba(15, 23, 42, 0.55)',
+                    transition: 'all 0.3s ease',
+                  }}
+                >
+                  {faceCapturing ? (
+                    <div style={{ fontSize: '18px', color: '#6ee7b7', fontWeight: 800, letterSpacing: '-0.3px' }}>
+                      {lang === 'EN' ? 'Scanning...' : '인식 중...'}
+                    </div>
+                  ) : (
+                    <Camera size={50} style={{ color: faceCaptured ? '#34d399' : '#94a3b8' }} />
+                  )}
+
+                  {/* 네온 에메랄드 스캔 빔 */}
+                  {faceCapturing && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        height: '3px',
+                        background: 'linear-gradient(90deg, transparent 0%, #34d399 50%, transparent 100%)',
+                        boxShadow: '0 0 16px 3px rgba(52, 211, 153, 0.85)',
+                        animation: 'signupScanBeam 1.9s ease-in-out infinite',
+                      }}
+                    />
+                  )}
+                </div>
+
+                <p
+                  style={{
+                    marginTop: '18px',
+                    marginBottom: 0,
+                    fontSize: '17.5px',
+                    color: faceCaptured ? '#6ee7b7' : '#e2e8f0',
+                    fontWeight: 800,
+                    letterSpacing: '-0.2px',
+                  }}
+                >
+                  {faceCaptured
+                    ? (lang === 'EN' ? 'Face capture successful! Complete your signup.' : '안면 촬영 완료! 아래 버튼을 눌러 가입을 마쳐 주세요.')
+                    : (faceCapturing
+                        ? (lang === 'EN' ? `Scanning face... Please hold still (${faceCountdown}s)` : `단말기 정면을 응시해 주세요 (${faceCountdown}초)`)
+                        : (lang === 'EN' ? 'Please face the terminal camera' : '단말기 카메라 정면을 응시해 주세요'))}
+                </p>
+
+                {faceCaptured && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: 'rgba(6, 78, 59, 0.90)',
+                      backdropFilter: 'blur(6px)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexDirection: 'column',
+                      gap: '14px',
+                    }}
+                  >
+                    <div
+                      className="kiosk-signup-check-pop"
+                      style={{
+                        background: 'linear-gradient(145deg, #34d399 0%, #10b981 100%)',
+                        borderRadius: '50%',
+                        padding: '18px',
+                        boxShadow: '0 0 36px rgba(52, 211, 153, 0.65)',
+                      }}
+                    >
+                      <Check size={50} color="#052e16" strokeWidth={3.5} />
+                    </div>
+                    <span style={{ fontSize: '26px', fontWeight: 950, color: '#ffffff', letterSpacing: '-0.5px' }}>
+                      {lang === 'EN' ? 'Face Capture Completed!' : '안면 촬영 완료!'}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '640px' }}>
+                {!faceCaptured && (
+                  <button
+                    type="button"
+                    onClick={triggerFaceCapture}
+                    disabled={faceCapturing}
+                    className="kiosk-signup-tactile"
+                    style={{
+                      height: '68px',
+                      fontSize: '19.5px',
+                      fontWeight: 900,
+                      borderRadius: '20px',
+                      background: '#0f172a',
+                      color: '#ffffff',
+                      border: 'none',
+                      cursor: faceCapturing ? 'not-allowed' : 'pointer',
+                      opacity: faceCapturing ? 0.72 : 1,
+                      boxShadow: '0 8px 22px rgba(15, 23, 42, 0.22)',
+                    }}
+                  >
+                    {faceCapturing
+                      ? (lang === 'EN' ? `Scanning Face (${faceCountdown}s)...` : `안면 자동 스캔 중 (${faceCountdown}초)...`)
+                      : (lang === 'EN' ? 'Retry Face Scan' : '다시 안면 촬영 시도')}
+                  </button>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.25fr', gap: '14px', width: '100%' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleFinalRegister(false)}
+                    disabled={loading}
+                    className="kiosk-signup-tactile"
+                    style={{
+                      height: '70px',
+                      fontSize: '18.5px',
+                      fontWeight: 800,
+                      background: '#f8fafc',
+                      border: '1.5px solid #cbd5e1',
+                      color: '#334155',
+                      borderRadius: '20px',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {lang === 'EN' ? 'Skip Face ID' : '등록 건너뛰기'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleFinalRegister(true)}
+                    disabled={loading || !faceCaptured}
+                    className={faceCaptured && !loading ? 'kiosk-signup-cta-ready' : undefined}
+                    style={{
+                      height: '70px',
+                      fontSize: '20px',
+                      fontWeight: 950,
+                      background: faceCaptured
+                        ? 'linear-gradient(135deg, #10b981 0%, #059669 55%, #047857 100%)'
+                        : '#94a3b8',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '20px',
+                      cursor: (loading || !faceCaptured) ? 'not-allowed' : 'pointer',
+                      opacity: (loading || !faceCaptured) ? 0.55 : 1,
+                      boxShadow: faceCaptured ? '0 12px 28px rgba(5, 150, 105, 0.34)' : 'none',
+                    }}
+                  >
+                    {faceCaptured && !loading && <span className="kiosk-signup-cta-shimmer-track" aria-hidden="true" />}
+                    {loading
+                      ? (lang === 'EN' ? 'Registering...' : '가입 처리 중...')
+                      : (lang === 'EN' ? 'Complete with Face ID' : '안면 등록으로 가입 완료')}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => { setIsFaceEnrollStep(false); setFaceCaptured(false); }}
+                  style={{
+                    fontSize: '16px',
+                    color: '#64748b',
+                    border: 'none',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    marginTop: '4px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {lang === 'EN' ? '‹ Back to Edit Details' : '‹ 이전 단계(정보 수정)로 돌아가기'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* 1단계: 기본 정보 입력 폼 (2열 · 손맛 터치 이펙트 풀세트) */
+            <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1.16fr 1fr', gap: '40px' }}>
+              {/* 좌측: 이름 / 슬라이딩 성별 / 에메랄드 글로우 약관 동의 */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {/* 이름 입력 */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
+                      {lang === 'EN' ? 'Full Name' : '이름 (실명 입력)'}
+                    </label>
+                    {isNameValid && (
+                      <span
+                        className="kiosk-signup-check-pop"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '13.5px',
+                          fontWeight: 900,
+                          color: '#059669',
+                          background: '#ecfdf5',
+                          padding: '3px 10px',
+                          borderRadius: '999px',
+                          border: '1px solid #a7f3d0',
+                        }}
+                      >
+                        <Check size={13} strokeWidth={3.5} />
+                        {lang === 'EN' ? 'OK' : '입력 완료'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      data-testid="member-name-input"
+                      type="text"
+                      maxLength={50}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveField('NAME');
+                      }}
+                      onFocus={() => {
+                        setActiveField('NAME');
+                      }}
+                      onChange={(e) => setName(e.target.value.slice(0, 50))}
+                      value={name}
+                      placeholder={lang === 'EN' ? 'Touch here to enter your name' : '여기를 터치하여 이름을 입력하세요'}
+                      className={!name && activeField !== 'NAME' ? 'kiosk-signup-input-invite' : undefined}
+                      style={{
+                        width: '100%',
+                        height: '76px',
+                        borderRadius: '20px',
+                        border:
+                          activeField === 'NAME'
+                            ? '2.5px solid #059669'
+                            : isNameValid
+                              ? '2px solid #10b981'
+                              : '1.5px solid #e2e8f0',
+                        background:
+                          activeField === 'NAME'
+                            ? '#ffffff'
+                            : isNameValid
+                              ? '#f0fdf4'
+                              : '#f8fafc',
+                        color: '#0f172a',
+                        fontSize: '24px',
+                        fontWeight: 800,
+                        padding: '0 62px 0 24px',
+                        boxShadow:
+                          activeField === 'NAME'
+                            ? '0 0 0 5px rgba(16, 185, 129, 0.16), 0 8px 20px rgba(15, 23, 42, 0.08)'
+                            : 'inset 0 1px 2px rgba(15, 23, 42, 0.03)',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'all 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                    {isNameValid && (
+                      <div
+                        className="kiosk-signup-check-pop"
+                        style={{
+                          position: 'absolute',
+                          right: '18px',
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          background: '#10b981',
+                          color: '#ffffff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 4px 12px rgba(16, 185, 129, 0.35)',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <Check size={18} strokeWidth={3.5} />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 성별 선택 (부드러운 슬라이딩 필 세그먼트 컨트롤) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
+                    {lang === 'EN' ? 'Gender' : '성별'}
+                  </label>
+                  <div
+                    style={{
+                      position: 'relative',
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      padding: '6px',
+                      borderRadius: '20px',
+                      background: '#f1f5f9',
+                      border: '1.5px solid #e2e8f0',
+                      height: '74px',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    {/* 슬라이딩 다크 슬레이트 필 */}
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: '6px',
+                        bottom: '6px',
+                        left: '6px',
+                        width: 'calc(50% - 6px)',
+                        borderRadius: '15px',
+                        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                        boxShadow: '0 6px 18px rgba(15, 23, 42, 0.24)',
+                        transform: gender === 'F' ? 'translateX(100%)' : 'translateX(0%)',
+                        transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                    {([['M', lang === 'EN' ? 'Male ♂' : '남성 ♂'], ['F', lang === 'EN' ? 'Female ♀' : '여성 ♀']] as const).map(([val, label]) => {
+                      const isSelected = gender === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => {
+                            if (activeField === 'NAME') setActiveField(null);
+                            setGender(val);
+                          }}
+                          className="kiosk-signup-tactile"
+                          style={{
+                            position: 'relative',
+                            zIndex: 1,
+                            height: '100%',
+                            fontSize: '21px',
+                            fontWeight: isSelected ? 950 : 750,
+                            borderRadius: '15px',
+                            border: 'none',
+                            background: 'transparent',
+                            color: isSelected ? '#ffffff' : '#475569',
+                            cursor: 'pointer',
+                            transition: 'color 0.22s ease',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 약관 동의 그룹 */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
+                  {/* ⚡ 1터치 전체 동의 대형 글로우 카드 */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeField === 'NAME') setActiveField(null);
+                      const nextState = !(privacyAgree && marketingAgree);
+                      setPrivacyAgree(nextState);
+                      setMarketingAgree(nextState);
+                    }}
+                    className="kiosk-signup-tactile"
+                    style={{
+                      width: '100%',
+                      padding: '16px 20px',
+                      borderRadius: '18px',
+                      border: (privacyAgree && marketingAgree)
+                        ? '2px solid #10b981'
+                        : '1.5px solid #cbd5e1',
+                      background: (privacyAgree && marketingAgree)
+                        ? 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)'
+                        : '#f8fafc',
+                      color: (privacyAgree && marketingAgree) ? '#065f46' : '#0f172a',
+                      fontSize: '18px',
+                      fontWeight: 900,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '14px',
+                      cursor: 'pointer',
+                      boxShadow: (privacyAgree && marketingAgree)
+                        ? '0 8px 20px rgba(16, 185, 129, 0.16)'
+                        : '0 2px 6px rgba(15, 23, 42, 0.03)',
+                    }}
+                  >
+                    <div
+                      key={`all-agree-${privacyAgree && marketingAgree ? 'on' : 'off'}`}
+                      className={(privacyAgree && marketingAgree) ? 'kiosk-signup-check-pop' : undefined}
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '9px',
+                        backgroundColor: (privacyAgree && marketingAgree) ? '#059669' : '#ffffff',
+                        border: (privacyAgree && marketingAgree) ? 'none' : '2px solid #cbd5e1',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#ffffff',
+                        flexShrink: 0,
+                        boxShadow: (privacyAgree && marketingAgree)
+                          ? '0 4px 10px rgba(5, 150, 105, 0.35)'
+                          : 'none',
+                      }}
+                    >
+                      {(privacyAgree && marketingAgree) && <Check size={17} strokeWidth={3.5} />}
+                    </div>
+                    <span style={{ letterSpacing: '-0.3px' }}>
+                      {lang === 'EN'
+                        ? '⚡ Agree to All Terms (Required + Optional)'
+                        : '⚡ 전체 약관 동의 (필수 + 선택 혜택 알림)'}
+                    </span>
+                  </button>
+
+                  {/* [필수] 개인정보 수집 및 이용 동의 */}
+                  <div
+                    className="kiosk-signup-tactile"
+                    style={{
+                      padding: '14px 18px',
+                      borderRadius: '16px',
+                      border: privacyAgree ? '1.5px solid rgba(16, 185, 129, 0.50)' : '1.5px solid #e2e8f0',
+                      background: privacyAgree ? 'rgba(16, 185, 129, 0.06)' : '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      onClick={() => {
+                        if (activeField === 'NAME') setActiveField(null);
+                        setPrivacyAgree(!privacyAgree);
+                      }}
+                      style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', flex: 1 }}
+                    >
+                      <div
+                        key={`priv-${privacyAgree ? 'on' : 'off'}`}
+                        className={privacyAgree ? 'kiosk-signup-check-pop' : undefined}
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '8px',
+                          backgroundColor: privacyAgree ? '#059669' : '#ffffff',
+                          border: privacyAgree ? 'none' : '2px solid #cbd5e1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#ffffff',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {privacyAgree && <Check size={14} strokeWidth={3.5} />}
+                      </div>
+                      <span style={{ fontSize: '16.5px', fontWeight: 800, color: '#0f172a' }}>
+                        {lang === 'EN' ? '[Required] Privacy Policy Agreement' : '[필수] 개인정보 수집 및 이용 동의'}
+                      </span>
+                    </div>
                     <button
-                      key={val}
                       type="button"
                       onClick={() => {
                         if (activeField === 'NAME') setActiveField(null);
-                        setGender(val);
+                        const fallback = (lang === 'EN' || lang === 'en') ? DEFAULT_TERMS.EN : DEFAULT_TERMS.KO;
+                        setModalTerms({
+                          title: (lang === 'EN' ? fallback.privacy_title : termsData?.privacy_title) || fallback.privacy_title,
+                          content: termsData?.privacy_content || fallback.privacy_content,
+                        });
                       }}
                       style={{
-                        height: '76px',
-                        fontSize: '22px',
-                        fontWeight: isSelected ? 950 : 700,
-                        borderRadius: '20px',
-                        border: isSelected ? '1.5px solid #1d1d1f' : '1px solid rgba(0, 0, 0, 0.06)',
-                        background: isSelected ? '#1d1d1f' : '#f5f5f7',
-                        color: isSelected ? '#ffffff' : '#1d1d1f',
+                        padding: '5px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #e2e8f0',
+                        background: '#f8fafc',
+                        fontSize: '13.5px',
+                        fontWeight: 700,
+                        color: '#64748b',
                         cursor: 'pointer',
-                        transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
-                        boxShadow: isSelected ? '0 6px 18px rgba(0, 0, 0, 0.18)' : 'none'
                       }}
-                      className="apple-card-hover"
                     >
-                      {label}
+                      {lang === 'EN' ? 'Details' : '전문보기'}
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
 
-            {/* 약관 동의 그룹 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '4px' }}>
-              {/* ⚡ 1터치 전체 동의 대형 버튼 */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeField === 'NAME') setActiveField(null);
-                  const nextState = !(privacyAgree && marketingAgree);
-                  setPrivacyAgree(nextState);
-                  setMarketingAgree(nextState);
-                }}
-                style={{
-                  width: '100%',
-                  padding: '16px 20px',
-                  borderRadius: '18px',
-                  border: (privacyAgree && marketingAgree) ? '2px solid #059669' : '1px solid rgba(0, 0, 0, 0.1)',
-                  background: (privacyAgree && marketingAgree) ? '#ecfdf5' : '#f5f5f7',
-                  color: (privacyAgree && marketingAgree) ? '#065f46' : '#1d1d1f',
-                  fontSize: '18px',
-                  fontWeight: 900,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <div style={{
-                  width: '26px',
-                  height: '26px',
-                  borderRadius: '7px',
-                  backgroundColor: (privacyAgree && marketingAgree) ? '#059669' : '#ffffff',
-                  border: (privacyAgree && marketingAgree) ? 'none' : '2px solid #d2d2d7',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffffff',
-                  flexShrink: 0
-                }}>
-                  {(privacyAgree && marketingAgree) && <Check size={16} strokeWidth={3.5} />}
+                  {/* [선택] 마케팅 수신 동의 */}
+                  <div
+                    className="kiosk-signup-tactile"
+                    style={{
+                      padding: '14px 18px',
+                      borderRadius: '16px',
+                      border: marketingAgree ? '1.5px solid rgba(16, 185, 129, 0.45)' : '1.5px solid #e2e8f0',
+                      background: marketingAgree ? 'rgba(16, 185, 129, 0.05)' : '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      onClick={() => {
+                        if (activeField === 'NAME') setActiveField(null);
+                        setMarketingAgree(!marketingAgree);
+                      }}
+                      style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', flex: 1 }}
+                    >
+                      <div
+                        key={`mkt-${marketingAgree ? 'on' : 'off'}`}
+                        className={marketingAgree ? 'kiosk-signup-check-pop' : undefined}
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '8px',
+                          backgroundColor: marketingAgree ? '#059669' : '#ffffff',
+                          border: marketingAgree ? 'none' : '2px solid #cbd5e1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#ffffff',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {marketingAgree && <Check size={14} strokeWidth={3.5} />}
+                      </div>
+                      <span style={{ fontSize: '16.5px', fontWeight: 700, color: '#475569' }}>
+                        {lang === 'EN' ? '[Optional] Marketing & Event Notifications' : '[선택] 혜택 및 이벤트 알림(마케팅) 수신'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeField === 'NAME') setActiveField(null);
+                        const fallback = (lang === 'EN' || lang === 'en') ? DEFAULT_TERMS.EN : DEFAULT_TERMS.KO;
+                        setModalTerms({
+                          title: (lang === 'EN' ? fallback.marketing_title : termsData?.marketing_title) || fallback.marketing_title,
+                          content: termsData?.marketing_content || fallback.marketing_content,
+                        });
+                      }}
+                      style={{
+                        padding: '5px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #e2e8f0',
+                        background: '#f8fafc',
+                        fontSize: '13.5px',
+                        fontWeight: 700,
+                        color: '#64748b',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {lang === 'EN' ? 'Details' : '전문보기'}
+                    </button>
+                  </div>
                 </div>
-                <span>
-                  {lang === 'EN'
-                    ? '⚡ Agree to All Terms (Required + Optional)'
-                    : '⚡ 전체 약관 동의 (필수 + 선택 혜택 알림)'}
-                </span>
-              </button>
+              </div>
 
-              {/* [필수] 개인정보 수집 및 키오스크 이용약관 */}
-              <div style={{
-                padding: '15px 18px',
-                borderRadius: '16px',
-                border: privacyAgree ? '1.5px solid rgba(5, 150, 105, 0.35)' : '1px solid rgba(0, 0, 0, 0.08)',
-                background: privacyAgree ? 'rgba(5, 150, 105, 0.05)' : '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px'
-              }}>
-                <div 
-                  onClick={() => {
-                    if (activeField === 'NAME') setActiveField(null);
-                    setPrivacyAgree(!privacyAgree);
+              {/* 우측: 휴대폰 번호 3-4-4 도트 디스플레이 + 3D 햅틱 키패드 + Shimmer CTA */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
+                      {lang === 'EN' ? 'Mobile Number' : '휴대폰 번호 입력'}
+                    </label>
+                    {isHpValid && (
+                      <span
+                        className="kiosk-signup-check-pop"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '13.5px',
+                          fontWeight: 900,
+                          color: '#059669',
+                          background: '#ecfdf5',
+                          padding: '3px 10px',
+                          borderRadius: '999px',
+                          border: '1px solid #a7f3d0',
+                        }}
+                      >
+                        <Check size={13} strokeWidth={3.5} />
+                        {lang === 'EN' ? 'OK' : '입력 완료'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      width: '100%',
+                      padding: '14px 18px 12px 18px',
+                      background: isHpValid ? '#f0fdf4' : '#f8fafc',
+                      border: isHpValid ? '2px solid #10b981' : '1.5px solid #e2e8f0',
+                      borderRadius: '20px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      boxShadow: isHpValid
+                        ? '0 0 0 4px rgba(16, 185, 129, 0.12)'
+                        : 'inset 0 2px 4px rgba(15, 23, 42, 0.03)',
+                      transition: 'all 0.2s ease',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <div
+                      key={hpPopTick}
+                      className={hp ? 'kiosk-signup-digit-pop' : undefined}
+                      style={{
+                        fontSize: '33px',
+                        fontWeight: 950,
+                        color: hp ? '#0f172a' : '#94a3b8',
+                        letterSpacing: '1.2px',
+                        lineHeight: 1.15,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {hp ? formatPhoneNumber(hp) : '010-0000-0000'}
+                    </div>
+
+                    {/* 3-4-4 실시간 자릿수 도트 인디케이터 */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }} aria-hidden="true">
+                      {[0, 1, 2, -1, 3, 4, 5, 6, -2, 7, 8, 9, 10].map((slot) => {
+                        if (slot < 0) {
+                          return (
+                            <span
+                              key={`sep-${slot}`}
+                              style={{ width: '6px', height: '2px', borderRadius: '999px', background: '#cbd5e1', margin: '0 2px' }}
+                            />
+                          );
+                        }
+                        const filled = cleanHpDigits.length > slot;
+                        return (
+                          <span
+                            key={`dot-${slot}`}
+                            style={{
+                              width: filled ? '8px' : '6px',
+                              height: filled ? '8px' : '6px',
+                              borderRadius: '50%',
+                              background: filled ? '#10b981' : '#cbd5e1',
+                              boxShadow: filled ? '0 0 8px rgba(16, 185, 129, 0.65)' : 'none',
+                              transition: 'all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3D 햅틱 텐키 그리드 (눌림 물리 감각 + 에메랄드 글로우) */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: '10px',
+                    width: '100%',
                   }}
-                  style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', flex: 1 }}
                 >
-                  <div style={{
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '7px',
-                    backgroundColor: privacyAgree ? '#059669' : '#ffffff',
-                    border: privacyAgree ? 'none' : '2px solid #d2d2d7',
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      onClick={() => handleNumClick(n)}
+                      className={`kiosk-signup-num-key${lastPressedKey === n ? ' is-pressed' : ''}`}
+                      style={{
+                        height: '74px',
+                        fontSize: '30px',
+                        fontWeight: 900,
+                        borderRadius: '18px',
+                        background: '#ffffff',
+                        color: '#0f172a',
+                        border: '1.5px solid #e2e8f0',
+                        boxShadow: '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeField === 'NAME') setActiveField(null);
+                      triggerKeyFlash('CLR');
+                      setHp('');
+                      setHpPopTick((t) => t + 1);
+                    }}
+                    className="kiosk-signup-tactile"
+                    style={{
+                      height: '74px',
+                      fontSize: '16.5px',
+                      fontWeight: 850,
+                      color: '#dc2626',
+                      borderRadius: '18px',
+                      background: '#fef2f2',
+                      border: '1.5px solid #fecaca',
+                      boxShadow: '0 4px 0 #fecaca',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {lang === 'EN' ? 'Clear' : '전체 지움'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNumClick('0')}
+                    className={`kiosk-signup-num-key${lastPressedKey === '0' ? ' is-pressed' : ''}`}
+                    style={{
+                      height: '74px',
+                      fontSize: '30px',
+                      fontWeight: 900,
+                      borderRadius: '18px',
+                      background: '#ffffff',
+                      color: '#0f172a',
+                      border: '1.5px solid #e2e8f0',
+                      boxShadow: '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    0
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBackspace}
+                    className={`kiosk-signup-num-key${lastPressedKey === 'BACK' ? ' is-pressed' : ''}`}
+                    style={{
+                      height: '74px',
+                      borderRadius: '18px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: '#f8fafc',
+                      color: '#334155',
+                      border: '1.5px solid #e2e8f0',
+                      boxShadow: '0 4px 0 #e2e8f0',
+                      cursor: 'pointer',
+                    }}
+                    aria-label={lang === 'EN' ? 'Backspace' : '지우기'}
+                  >
+                    <Delete size={26} strokeWidth={2.4} />
+                  </button>
+                </div>
+
+                {/* 최종 CTA 버튼: 미완성 시 정돈된 슬레이트 대기 + 완성 순간 에메랄드 Shimmer & 두근두근 점등! */}
+                <button
+                  type="submit"
+                  data-testid="member-register-submit-btn"
+                  disabled={loading}
+                  className={isFormReady && !loading ? 'kiosk-signup-cta-ready' : 'kiosk-signup-tactile'}
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '82px',
+                    borderRadius: '22px',
+                    fontSize: '23px',
+                    fontWeight: 950,
                     display: 'flex',
+                    flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    gap: '2px',
+                    marginTop: '6px',
+                    background: isFormReady
+                      ? 'linear-gradient(135deg, #10b981 0%, #059669 52%, #047857 100%)'
+                      : 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
                     color: '#ffffff',
-                    flexShrink: 0
-                  }}>
-                    {privacyAgree && <Check size={14} strokeWidth={3.5} />}
-                  </div>
-                  <span style={{ fontSize: '16.5px', fontWeight: 800, color: '#1d1d1f' }}>
-                    {lang === 'EN' ? '[Required] Privacy Policy Agreement' : '[필수] 개인정보 수집 및 이용 동의'}
+                    border: isFormReady
+                      ? '1.5px solid rgba(167, 243, 208, 0.65)'
+                      : '1.5px solid rgba(148, 163, 184, 0.25)',
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    opacity: loading ? 0.72 : 1,
+                    boxShadow: isFormReady
+                      ? '0 14px 32px rgba(5, 150, 105, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.28)'
+                      : '0 6px 18px rgba(15, 23, 42, 0.16)',
+                    transition: 'background 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease',
+                    letterSpacing: '-0.4px',
+                  }}
+                >
+                  {isFormReady && !loading && (
+                    <span className="kiosk-signup-cta-shimmer-track" aria-hidden="true" />
+                  )}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', position: 'relative', zIndex: 1 }}>
+                    <Sparkles size={24} style={{ color: isFormReady ? '#fde68a' : '#94a3b8' }} />
+                    {loading
+                      ? (lang === 'EN' ? 'Processing...' : '가입 처리 중...')
+                      : (faceTerminalEnabled
+                          ? (lang === 'EN' ? 'Next Step (Face ID) ›' : '다음 단계 (안면 등록) ›')
+                          : (lang === 'EN' ? 'Complete Sign Up ›' : '간편 회원가입 완료 ›'))}
                   </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeField === 'NAME') setActiveField(null);
-                    const fallback = (lang === 'EN' || lang === 'en') ? DEFAULT_TERMS.EN : DEFAULT_TERMS.KO;
-                    setModalTerms({
-                      title: (lang === 'EN' ? fallback.privacy_title : termsData?.privacy_title) || fallback.privacy_title,
-                      content: termsData?.privacy_content || fallback.privacy_content
-                    });
-                  }}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(0,0,0,0.1)',
-                    background: '#f5f5f7',
-                    fontSize: '13.5px',
-                    fontWeight: 700,
-                    color: '#86868b',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {lang === 'EN' ? 'Details' : '전문보기'}
+                  {!isFormReady && !loading && nextMissingHint && (
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#cbd5e1', opacity: 0.9 }}>
+                      {nextMissingHint}
+                    </span>
+                  )}
                 </button>
               </div>
-
-              {/* [선택] 마케팅 수신 동의 */}
-              <div style={{
-                padding: '15px 18px',
-                borderRadius: '16px',
-                border: marketingAgree ? '1.5px solid rgba(5, 150, 105, 0.35)' : '1px solid rgba(0, 0, 0, 0.08)',
-                background: marketingAgree ? 'rgba(5, 150, 105, 0.05)' : '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px'
-              }}>
-                <div 
-                  onClick={() => {
-                    if (activeField === 'NAME') setActiveField(null);
-                    setMarketingAgree(!marketingAgree);
-                  }}
-                  style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', flex: 1 }}
-                >
-                  <div style={{
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '7px',
-                    backgroundColor: marketingAgree ? '#059669' : '#ffffff',
-                    border: marketingAgree ? 'none' : '2px solid #d2d2d7',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#ffffff',
-                    flexShrink: 0
-                  }}>
-                    {marketingAgree && <Check size={14} strokeWidth={3.5} />}
-                  </div>
-                  <span style={{ fontSize: '16.5px', fontWeight: 700, color: '#4b5563' }}>
-                    {lang === 'EN' ? '[Optional] Marketing & Event Notifications' : '[선택] 혜택 및 이벤트 알림(마케팅) 수신'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeField === 'NAME') setActiveField(null);
-                    const fallback = (lang === 'EN' || lang === 'en') ? DEFAULT_TERMS.EN : DEFAULT_TERMS.KO;
-                    setModalTerms({
-                      title: (lang === 'EN' ? fallback.marketing_title : termsData?.marketing_title) || fallback.marketing_title,
-                      content: termsData?.marketing_content || fallback.marketing_content
-                    });
-                  }}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(0,0,0,0.1)',
-                    background: '#f5f5f7',
-                    fontSize: '13.5px',
-                    fontWeight: 700,
-                    color: '#86868b',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {lang === 'EN' ? 'Details' : '전문보기'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 우측: 휴대폰 입력 전용 콤팩트 키패드 */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
-              <label style={{ fontSize: '19px', fontWeight: 800, color: '#1d1d1f', textAlign: 'center' }}>
-                {lang === 'EN' ? 'Mobile Number' : '휴대폰 번호 입력'}
-              </label>
-              <div 
-                style={{
-                  width: '100%',
-                  height: '80px',
-                  background: '#f5f5f7',
-                  border: '1px solid rgba(0, 0, 0, 0.06)',
-                  borderRadius: '20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '34px',
-                  fontWeight: 900,
-                  color: hp ? '#1d1d1f' : '#a1a1a6',
-                  letterSpacing: '1px',
-                  boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.03)',
-                  boxSizing: 'border-box'
-                }}
-              >
-                {hp ? formatPhoneNumber(hp) : '010-0000-0000'}
-              </div>
-            </div>
-
-            {/* 콤팩트 텐키 그리드 (2.5D 애플 햅틱 스타일, 82px 대형 키) */}
-            <div 
-              style={{ 
-                display: 'grid', 
-                gridTemplateColumns: 'repeat(3, 1fr)', 
-                gap: '12px', 
-                width: '100%' 
-              }}
-            >
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => (
-                <button 
-                  type="button" 
-                  key={n} 
-                  onClick={() => handleNumClick(n)} 
-                  style={{ 
-                    height: '82px', 
-                    fontSize: '32px', 
-                    fontWeight: 800,
-                    borderRadius: '20px',
-                    background: '#ffffff',
-                    color: '#1d1d1f',
-                    border: '1px solid rgba(0, 0, 0, 0.08)',
-                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.03), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
-                    cursor: 'pointer',
-                    transition: 'all 0.1s cubic-bezier(0.25, 1, 0.5, 1)'
-                  }}
-                  className="apple-card-hover"
-                >
-                  {n}
-                </button>
-              ))}
-              <button 
-                type="button" 
-                onClick={() => {
-                  if (activeField === 'NAME') setActiveField(null);
-                  setHp('');
-                }} 
-                style={{ 
-                  height: '82px', 
-                  fontSize: '17px', 
-                  fontWeight: 800,
-                  color: '#ef4444', 
-                  borderRadius: '20px',
-                  background: '#fff5f5',
-                  border: '1px solid rgba(239, 68, 68, 0.15)',
-                  boxShadow: '0 2px 6px rgba(239, 68, 68, 0.04)',
-                  cursor: 'pointer',
-                  transition: 'all 0.1s cubic-bezier(0.25, 1, 0.5, 1)'
-                }} 
-                className="apple-card-hover"
-              >
-                {lang === 'EN' ? 'Clear' : '전체 지움'}
-              </button>
-              <button 
-                type="button" 
-                onClick={() => handleNumClick('0')} 
-                style={{ 
-                  height: '82px', 
-                  fontSize: '32px', 
-                  fontWeight: 800,
-                  borderRadius: '20px',
-                  background: '#ffffff',
-                  color: '#1d1d1f',
-                  border: '1px solid rgba(0, 0, 0, 0.08)',
-                  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.03), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
-                  cursor: 'pointer',
-                  transition: 'all 0.1s cubic-bezier(0.25, 1, 0.5, 1)'
-                }}
-                className="apple-card-hover"
-              >
-                0
-              </button>
-              <button 
-                type="button" 
-                onClick={handleBackspace} 
-                style={{ 
-                  height: '82px', 
-                  borderRadius: '20px', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  background: '#f5f5f7',
-                  color: '#1d1d1f',
-                  border: '1px solid rgba(0, 0, 0, 0.06)',
-                  fontSize: '26px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  transition: 'all 0.1s cubic-bezier(0.25, 1, 0.5, 1)'
-                }} 
-                className="apple-card-hover"
-              >
-                ←
-              </button>
-            </div>
-
-            {/* 가입 완료 최종 제출 버튼 (딥 쥬얼 에메랄드 볼드 필, 84px 특대형) */}
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                width: '100%',
-                height: '84px',
-                borderRadius: '999px',
-                fontSize: '24px',
-                fontWeight: 950,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '12px',
-                marginTop: '10px',
-                background: 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)',
-                color: '#ffffff',
-                border: '1.5px solid rgba(52, 211, 153, 0.4)',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: loading ? 0.7 : 1,
-                boxShadow: '0 8px 24px rgba(6, 78, 59, 0.28)',
-                transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
-                letterSpacing: '-0.3px'
-              }}
-              className="apple-card-hover"
-            >
-              <Sparkles size={28} />
-              {loading
-                ? (lang === 'EN' ? 'Processing...' : '가입 처리 중...')
-                : (faceTerminalEnabled
-                    ? (lang === 'EN' ? 'Next Step (Face ID) ›' : '다음 단계 (안면 등록) ›')
-                    : (lang === 'EN' ? '⚡ Complete Sign Up ›' : '⚡ 3초 즉석 회원가입 완료 ›'))}
-            </button>
-          </div>
-
-        </form>
-      )}
+            </form>
+          )}
+        </div>
       </div>
 
       {/* 하단 가상 키보드 영역 바인딩 (가입 카드 바로 아래 18px 간격 일체형 도킹) */}

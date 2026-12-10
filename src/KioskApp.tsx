@@ -4186,14 +4186,15 @@ export default function KioskApp() {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
+                background:
+                  'radial-gradient(ellipse 85% 55% at 50% 10%, rgba(16, 185, 129, 0.22) 0%, rgba(15, 23, 42, 0.90) 56%, rgba(9, 15, 26, 0.96) 100%)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
                 zIndex: 9000,
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'center', 
-                padding: '40px 20px'
+                padding: '32px 20px'
               }}>
                 <MemberRegister
                   onRegisterSuccess={handleRegisterSuccess}

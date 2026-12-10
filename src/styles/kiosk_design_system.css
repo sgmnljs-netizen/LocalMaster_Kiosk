@@ -1506,9 +1506,175 @@ body {
   transform: scale(0.975);
 }
 
+/* ✨ 신규 회원가입 모달 A안 (VIP 라운지 · 손맛 마이크로 인터랙션 · Shimmer/Heartbeat CTA) */
+@keyframes signupDigitPop {
+  0% {
+    transform: scale(0.96);
+  }
+  45% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes signupCheckBounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.18) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes signupInputInvite {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.24), inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    border-color: rgba(16, 185, 129, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.14), inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    border-color: rgba(5, 150, 105, 0.85);
+  }
+}
+
+@keyframes signupCtaShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%, 100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes signupScanBeam {
+  0%, 100% {
+    top: 12%;
+    opacity: 0.92;
+  }
+  50% {
+    top: 84%;
+    opacity: 1;
+  }
+}
+
+@keyframes signupKeyGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45), 0 1px 0 #cbd5e1;
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0), 0 4px 0 #e2e8f0;
+  }
+}
+
+.kiosk-signup-digit-pop {
+  animation: signupDigitPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kiosk-signup-check-pop {
+  animation: signupCheckBounce 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.kiosk-signup-input-invite {
+  animation: signupInputInvite 2.4s ease-in-out infinite;
+}
+
+.kiosk-signup-num-key {
+  position: relative;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.kiosk-signup-num-key:active,
+.kiosk-signup-num-key.is-pressed {
+  transform: translateY(3px) scale(0.94);
+  background: #ecfdf5 !important;
+  border-color: #10b981 !important;
+  color: #047857 !important;
+  animation: signupKeyGlow 0.28s ease-out;
+}
+
+.kiosk-signup-tactile {
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.kiosk-signup-tactile:active {
+  transform: scale(0.975);
+}
+
+.kiosk-signup-cta-ready {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+  animation: receiptAskHeartbeat 2.0s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kiosk-signup-cta-ready::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2.5px solid rgba(16, 185, 129, 0.78);
+  pointer-events: none;
+  z-index: -1;
+  animation: receiptAskRingRipple 2.0s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.kiosk-signup-cta-shimmer-track {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.kiosk-signup-cta-shimmer-track::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(254, 243, 199, 0.36) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: signupCtaShimmer 2.6s ease-in-out infinite;
+}
+
+.kiosk-signup-cta-ready:not(:disabled):active {
+  animation: none;
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kiosk-receipt-ask-pulse-btn,
-  .kiosk-receipt-ask-pulse-btn::before {
+  .kiosk-receipt-ask-pulse-btn::before,
+  .kiosk-signup-digit-pop,
+  .kiosk-signup-check-pop,
+  .kiosk-signup-input-invite,
+  .kiosk-signup-cta-ready,
+  .kiosk-signup-cta-ready::before,
+  .kiosk-signup-cta-shimmer-track::after {
     animation: none !important;
   }
 }
