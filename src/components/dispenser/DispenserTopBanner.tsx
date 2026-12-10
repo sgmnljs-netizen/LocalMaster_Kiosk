@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, Clock, Flag, ScanFace, Tablet } from 'lucide-react';
 import { api } from '../../services/api';
+import { useKioskSettings } from '../../stores/kioskSettings';
 import { KioskLiveClock } from '../KioskLiveClock';
 import { resolveDispenserLocationLabel } from './dispenserFlowUtils';
 
@@ -21,14 +22,17 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
   is24h = false,
   dispenserLocationLabel = null,
 }) => {
+  const { settings } = useKioskSettings();
   const locationPhrase = resolveDispenserLocationLabel(dispenserLocationLabel);
   const [plcOnline, setPlcOnline] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
+    let pollSeq = 0;
     const poll = async () => {
+      const mySeq = ++pollSeq;
       const st = await api.getDispenserPlcStatus();
-      if (active) {
+      if (active && mySeq === pollSeq) {
         setPlcOnline(st.online);
       }
     };
@@ -38,7 +42,7 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
       active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [settings.storeCode, settings.apiUrl]);
 
   const hoursLabel = is24h
     ? lang === 'KO'

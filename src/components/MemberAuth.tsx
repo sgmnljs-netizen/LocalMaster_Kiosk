@@ -402,6 +402,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   // (수동 입력 대기 모달인 detectedMember / duplicateCandidates 방치 시에는 전역 40초 초기화가 정상 작동해야 타인 계정 오인증 차단 가능)
   useEffect(() => {
     if (!faceScanning && !isSearching) return;
+    // Why([M-10]): 80~90초 유휴 경계에서 BLE 태그/자동검색 진입 시 10초 첫 인터벌 전에 강제 종료되지 않도록 즉시 1회 선행 연장한다.
+    window.dispatchEvent(new Event('keydown'));
     const keepAlive = setInterval(() => {
       window.dispatchEvent(new Event('keydown'));
     }, 10000);

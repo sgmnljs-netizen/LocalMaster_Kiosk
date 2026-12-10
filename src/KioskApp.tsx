@@ -80,6 +80,7 @@ import {
   extractProductAllowedCategories,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
+  normalizeKioskDiscountRatePercent,
   requiresMemberAuthForKioskProduct,
   resolveKioskProductUnitPrice,
   resolveLockerExtendDays,
@@ -180,6 +181,7 @@ export default function KioskApp() {
   const { settings } = useKioskSettings();
   const [isAdminPinOpen, setIsAdminPinOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isMemberRegisterLoading, setIsMemberRegisterLoading] = useState(false);
   const [isParkingPopupOpen, setIsParkingPopupOpen] = useState(false);
   const [serverParkingConfig, setServerParkingConfig] = useState<KioskParkingConfig>(DEFAULT_PARKING_CONFIG);
   const { handleTap: handleHiddenTap } = useHiddenAdminTrigger(5, 3000);
@@ -451,6 +453,7 @@ export default function KioskApp() {
       import.meta.env.VITE_DEMO_MODE === 'true' ||
       (typeof window !== 'undefined' && (
         window.location.search.includes('demo=true') ||
+        window.location.search.includes('demo=1') ||
         window.location.pathname.includes('/demo/') ||
         window.location.hostname.endsWith('segnet.co.kr') ||
         window.location.hostname.endsWith('golfos.co.kr')
@@ -677,6 +680,12 @@ export default function KioskApp() {
   useEffect(() => {
     storeInfoSyncedRef.current = false;
     syncedStorePolicyRef.current = null;
+    // Why([H-06]): 매장 전환 직후 getStoreInfo() 지연/실패 시 구 매장의 TEST·BALL_DISPENSER 상태가
+    // 실운영 LIVE 매장으로 누수되지 않도록 Fail-Closed 기본값으로 선제 리셋한다.
+    setStoreMonitoringMode('LIVE');
+    setStoreDispenserLocationLabel(null);
+    setShowDispenserFlow(false);
+    setStoreOperationMode(getCachedStoreOperationMode());
     const syncMasterAndStoreInfo = async () => {
       const seq = ++syncMasterSeqRef.current;
       try {
@@ -712,9 +721,18 @@ export default function KioskApp() {
         const resolvedOpMode: StoreOperationMode =
           info.operation_mode === 'BALL_DISPENSER' ? 'BALL_DISPENSER' : 'STANDARD';
         setStoreOperationMode(resolvedOpMode);
-        setStoreMonitoringMode(
-          info.monitoring_mode === 'TEST' || isStoreTestMonitoringMode(info.meta_data) ? 'TEST' : 'LIVE'
-        );
+        const resolvedMonitoringMode: 'LIVE' | 'TEST' =
+          info.monitoring_mode === 'TEST' || isStoreTestMonitoringMode(info.meta_data) ? 'TEST' : 'LIVE';
+        setStoreMonitoringMode(resolvedMonitoringMode);
+        // Why([B-04]): LIVE 운영 매장 동기화 시 사무실 QA 중 잔류한 localStorage.VAN_MOCK 키를 즉시 정리한다.
+        if (resolvedMonitoringMode === 'LIVE' && !isDemoRuntime && import.meta.env.PROD) {
+          try {
+            localStorage.removeItem('VAN_MOCK');
+          } catch {
+            // ignore storage errors
+          }
+          kioskVanClient.setConfig({ isMock: false });
+        }
         const resolvedDispenserLabel =
           info.dispenser_location_label ?? extractDispenserLocationLabelFromMeta(info.meta_data) ?? null;
         setStoreDispenserLocationLabel(resolvedDispenserLabel);
@@ -2929,9 +2947,10 @@ export default function KioskApp() {
           selectedProduct.sale_price !== undefined && selectedProduct.sale_price !== null && selectedProduct.sale_price > 0
             ? selectedProduct.sale_price
             : selectedProduct.standard_price;
+        const normDailyDiscRate = normalizeKioskDiscountRatePercent(authMember?.discount_rate);
         const actualPaidAmount = payResult?.amount ?? (
-          authMember?.discount_rate && authMember.discount_rate > 0
-            ? Math.max(0, effectiveDailyBasePrice - Math.round(effectiveDailyBasePrice * (authMember.discount_rate / 100)))
+          normDailyDiscRate > 0
+            ? Math.max(0, effectiveDailyBasePrice - Math.round(effectiveDailyBasePrice * (normDailyDiscRate / 100)))
             : effectiveDailyBasePrice
         );
         try {
@@ -3148,7 +3167,10 @@ export default function KioskApp() {
       ) {
         // 일반 현물/음료 장바구니 다품목 결제 성공인 경우 (2종 이상)
         hasCustomModal = true;
-        const cartSummary = summarizeKioskCart(selectedCartItems, authMember?.discount_rate || 0);
+        const cartSummary = summarizeKioskCart(
+          selectedCartItems,
+          normalizeKioskDiscountRatePercent(authMember?.discount_rate)
+        );
         const buyerMemberNo = authMember?.member_no || 'GUEST';
         const buyerMemberName = authMember?.member_name || '비회원 고객';
         const actualCartPaid = payResult?.amount ?? cartSummary.totalDiscountedAmount;
@@ -3255,9 +3277,10 @@ export default function KioskApp() {
             ? selectedProduct.sale_price
             : selectedProduct.standard_price;
         const effectiveProductBasePrice = effectiveUnitPrice * purchaseQty;
+        const normProductDiscRate = normalizeKioskDiscountRatePercent(authMember?.discount_rate);
         const actualProductPaid = payResult?.amount ?? (
-          authMember?.discount_rate && authMember.discount_rate > 0
-            ? Math.max(0, effectiveProductBasePrice - Math.round(effectiveProductBasePrice * (authMember.discount_rate / 100)))
+          normProductDiscRate > 0
+            ? Math.max(0, effectiveProductBasePrice - Math.round(effectiveProductBasePrice * (normProductDiscRate / 100)))
             : effectiveProductBasePrice
         );
         try {
@@ -3531,12 +3554,14 @@ export default function KioskApp() {
       return;
     }
     let active = true;
+    let pollSeq = 0;
     const poll = async () => {
+      const mySeq = ++pollSeq;
       try {
         const st = await api.getDispenserPlcStatus();
-        if (active) setDispenserBannerPlcOnline(st.online);
+        if (active && mySeq === pollSeq) setDispenserBannerPlcOnline(st.online);
       } catch {
-        if (active) setDispenserBannerPlcOnline(false);
+        if (active && mySeq === pollSeq) setDispenserBannerPlcOnline(false);
       }
     };
     void poll();
@@ -3545,7 +3570,7 @@ export default function KioskApp() {
       active = false;
       clearInterval(timer);
     };
-  }, [showDockedFaceTopBanner, storeOperationMode]);
+  }, [showDockedFaceTopBanner, storeOperationMode, settings.storeCode, settings.apiUrl]);
 
   return (
     <div className="kiosk-container" style={{ zoom: zoomScale }}>
@@ -4251,6 +4276,7 @@ export default function KioskApp() {
                   onCancel={handleGoBack}
                   faceTerminalEnabled={effectiveFaceTerminalEnabled}
                   lang={lang}
+                  onLoadingChange={setIsMemberRegisterLoading}
                 />
               </div>
             )}
@@ -4686,7 +4712,7 @@ export default function KioskApp() {
                 discountRate={
                   authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
                     ? 0
-                    : (authMember?.discount_rate || 0)
+                    : normalizeKioskDiscountRatePercent(authMember?.discount_rate)
                 }
                 discountableAmount={
                   companionTargets.length > 0
@@ -5083,6 +5109,7 @@ export default function KioskApp() {
           purchaseInfo={completedPurchaseInfo}
           lang={lang}
           onAllocateNow={
+            storeOperationMode !== 'BALL_DISPENSER' &&
             canAllocatePracticeBayImmediately(
               completedPurchaseInfo,
               TimeMaster.getKstYmd(TimeMaster.getSyncedDate())
@@ -5355,8 +5382,10 @@ export default function KioskApp() {
         step={step}
         hidden={
           isVanBusy ||
+          isMemberRegisterLoading ||
           paymentRetryStatus.active ||
           Boolean(closingPromptModal?.isVisible) ||
+          Boolean(hwFailAlert) ||
           (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER')
         }
         onGoHome={handleGoHome}

@@ -71,6 +71,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
     const signal = this.abortController.signal;
     const orderNo = params.orderId || `ORD-${Date.now()}`;
     const effectiveTerminalId = params.terminalId || this.config.terminalId;
+    const requestStartTsSec = Math.floor(Date.now() / 1000);
 
     onStateChange?.('READY');
 
@@ -133,15 +134,13 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         );
       }
     } catch (err: unknown) {
-      if (signal.aborted) {
-        onStateChange?.('CANCELLED');
-        return this.createErrorResult('E_USER_CANCEL', '결제가 취소되었습니다.', params.amount);
-      }
-
-      // 🛡️ 소켓 단절/타임아웃 시 VCAT 브릿지 디스크 원장(Ledger) 직전 승인 내역 자동 복구
+      // 🛡️ Why([H-08] + [AUD-H02]): 취소 Abort/타임아웃 시 브릿지 원장(/vcat/last-approval)을
+      // tran_type=D1·terminal_id·min_ts까지 명시해 조회하고, 응답 필드를 클라이언트에서 2차 대조(Fail-Closed)하여
+      // 타 고객 직전 승인 오매칭 없이 현재 주문의 지연 승인만 정확히 복구한다.
       try {
         const orderNoParam = encodeURIComponent(orderNo);
-        const recoveryUrl = `${this.config.vcatHost}:${this.config.vcatPort}/vcat/last-approval?order_no=${orderNoParam}&amount=${params.amount}`;
+        const tidParam = encodeURIComponent(effectiveTerminalId || '');
+        const recoveryUrl = `${this.config.vcatHost}:${this.config.vcatPort}/vcat/last-approval?order_no=${orderNoParam}&amount=${params.amount}&tran_type=D1&terminal_id=${tidParam}&min_ts=${requestStartTsSec}`;
         const recoveryRes = await fetch(recoveryUrl, {
           method: 'GET',
           signal: AbortSignal.timeout(KIOSK_VAN_RECOVERY_TIMEOUT_MS),
@@ -151,7 +150,14 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           if (
             recData &&
             (recData.res_cd === '0000' || recData.RES_CD === '0000') &&
-            (recData.auth_no || recData.AUTH_NO)
+            (recData.auth_no || recData.auth_code || recData.AUTH_NO) &&
+            this.isMatchingRecoveredApproval(recData as Record<string, unknown>, {
+              orderNo,
+              amount: params.amount,
+              terminalId: effectiveTerminalId,
+              minTimestampSec: requestStartTsSec,
+              requireOrderNoEcho: false,
+            })
           ) {
             const recoveredAuthNo = String(recData.auth_no || recData.auth_code || recData.AUTH_NO || '');
             onStateChange?.('APPROVED');
@@ -174,7 +180,12 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           }
         }
       } catch {
-        // 브릿지 복구 조회 실패 시 원래 타임아웃 에러 반환
+        // 브릿지 복구 조회 실패 시 원래 취소/타임아웃 에러 반환
+      }
+
+      if (signal.aborted) {
+        onStateChange?.('CANCELLED');
+        return this.createErrorResult('E_USER_CANCEL', '결제가 취소되었습니다.', params.amount);
       }
 
       onStateChange?.('ERROR');

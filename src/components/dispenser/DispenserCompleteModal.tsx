@@ -110,6 +110,9 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   const mountedRef = useRef<boolean>(true);
   const isPrintingRef = useRef<boolean>(false);
   const isPrintingSlipRef = useRef<boolean>(false);
+  // Why([AUD-M05]): 자동/수동 확인표 출력과 카드 영수증 출력이 동일 WebSerial/브릿지 프린터 포트를 공유하므로
+  // 공용 뮤텍스로 상호 배제해 자동 출력 도중 수동 버튼 연타 시 port.open() 경합을 차단한다.
+  const isPrinterBusyRef = useRef<boolean>(false);
   const hasAutoPrintedRef = useRef<boolean>(false);
   const hasAutoPrintedSlipRef = useRef<boolean>(false);
   const hasTriggeredDoneRef = useRef<boolean>(false);
@@ -145,7 +148,8 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   }, [onDone]);
 
   const handlePrintSlip = useCallback(async () => {
-    if (isPrintingSlipRef.current || !mountedRef.current) return;
+    if (isPrinterBusyRef.current || isPrintingSlipRef.current || !mountedRef.current) return;
+    isPrinterBusyRef.current = true;
     isPrintingSlipRef.current = true;
     setIsPrintingSlip(true);
     setHasSlipPrintError(false);
@@ -198,6 +202,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       setSlipPrintStatus('확인표 출력 실패 (프린터 미연결)');
       setCountdown((prev) => Math.max(prev, 15));
     } finally {
+      isPrinterBusyRef.current = false;
       isPrintingSlipRef.current = false;
       if (mountedRef.current) {
         setIsPrintingSlip(false);
@@ -220,7 +225,8 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   ]);
 
   const handlePrintReceipt = useCallback(async () => {
-    if (!receiptContext || isPrintingRef.current || !mountedRef.current) return;
+    if (!receiptContext || isPrinterBusyRef.current || isPrintingRef.current || !mountedRef.current) return;
+    isPrinterBusyRef.current = true;
     isPrintingRef.current = true;
     setIsPrinting(true);
     setHasPrintError(false);
@@ -310,6 +316,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       setPrintStatus('프린터 미연결');
       setCountdown(20);
     } finally {
+      isPrinterBusyRef.current = false;
       isPrintingRef.current = false;
       if (mountedRef.current) {
         setIsPrinting(false);
@@ -318,6 +325,8 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   }, [getStoreInfoOnce, isUnlimitedQuota, locationPhrase, passInfo.member_name, passInfo.member_no, passInfo.prod_nm, receiptContext, safeTotalQuota, settings.deviceName, settings.terminalId]);
 
   const handleReplayVoice = useCallback(() => {
+    // Why([M-05]): 카운트다운 임박 시 [다시 듣기] 클릭해도 6.6초 아나운서 음성이 모달 종료로 절단되지 않도록 최소 9초 보장
+    setCountdown((prev) => Math.max(prev, 9));
     cancelSpeechRef.current?.();
     cancelSpeechRef.current = playDispenserVoiceGuide({
       storeCd: passInfo.store_cd || api.getStoreCd(),
@@ -346,22 +355,28 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   const shouldAutoPrintSlip =
     autoPrintReceipt &&
     (dispenserSlipPrintMode === 'ALL' || (dispenserSlipPrintMode === 'DAILY_ONLY' && isDaily));
+  const shouldAutoPrintReceipt = Boolean(
+    receiptContext && autoPrintReceipt && receiptPrintMode === 'AUTO'
+  );
 
+  // Why([M-04]): 입실 확인표와 카드 영수증 자동 출력이 동시에 활성화된 경우 단일 비동기 시퀀스로 직렬화해
+  // WebSerial port.open() 경합 및 출력물 누락을 원천 차단한다 (ReceiptPrinter.tsx 순차 출력 표준).
   useEffect(() => {
-    if (shouldAutoPrintSlip && !hasAutoPrintedSlipRef.current) {
-      hasAutoPrintedSlipRef.current = true;
-      void handlePrintSlip();
-    }
-  }, [handlePrintSlip, shouldAutoPrintSlip]);
+    const needSlip = shouldAutoPrintSlip && !hasAutoPrintedSlipRef.current;
+    const needReceipt = shouldAutoPrintReceipt && !hasAutoPrintedRef.current;
+    if (!needSlip && !needReceipt) return;
+    if (needSlip) hasAutoPrintedSlipRef.current = true;
+    if (needReceipt) hasAutoPrintedRef.current = true;
 
-  useEffect(() => {
-    if (!receiptContext) return;
-    const autoPrint = autoPrintReceipt && receiptPrintMode === 'AUTO';
-    if (autoPrint && !hasAutoPrintedRef.current) {
-      hasAutoPrintedRef.current = true;
-      void handlePrintReceipt();
-    }
-  }, [handlePrintReceipt, receiptContext, autoPrintReceipt, receiptPrintMode]);
+    void (async () => {
+      if (needSlip) {
+        await handlePrintSlip();
+      }
+      if (needReceipt && mountedRef.current) {
+        await handlePrintReceipt();
+      }
+    })();
+  }, [handlePrintReceipt, handlePrintSlip, shouldAutoPrintReceipt, shouldAutoPrintSlip]);
 
   useEffect(() => {
     // 영수증·확인표 출력 중에는 카운트다운을 일시정지하여 출력 도중 모달 강제 종료를 방지한다.
@@ -813,7 +828,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               <button
                 type="button"
                 data-testid="dispenser-print-slip-btn"
-                disabled={isPrintingSlip || slipPrinted}
+                disabled={isPrintingSlip || isPrinting || slipPrinted}
                 onClick={() => void handlePrintSlip()}
                 style={{
                   flex: '0 0 280px',
@@ -852,7 +867,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   type="button"
                   data-testid="dispenser-print-receipt-btn"
                   className={isAskPending && !isPrinting ? 'kiosk-receipt-ask-pulse-btn' : undefined}
-                  disabled={isPrinting || isPrintedDone}
+                  disabled={isPrinting || isPrintingSlip || isPrintedDone}
                   onClick={() => void handlePrintReceipt()}
                   style={{
                     flex: '0 0 310px',

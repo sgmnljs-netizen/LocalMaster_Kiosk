@@ -1,5 +1,6 @@
 import type { Product } from '../../services/api';
 import type { CardApprovalResult } from '../../services/van/van_types';
+import { isKioskChannelProduct } from '../../utils/kioskPurchaseEligibility';
 
 export const DEFAULT_DISPENSER_LOCATION_LABEL = '볼 배급기';
 export const MAX_DISPENSER_LOCATION_LABEL_LEN = 40;
@@ -253,6 +254,14 @@ async function fetchAndCacheVoiceEntry(
           dispenserVoiceBlobCache.delete(oldestKey);
         }
       }
+      const prevSameKey = dispenserVoiceBlobCache.get(cacheKey);
+      if (prevSameKey && prevSameKey.blobUrl !== blobUrl) {
+        try {
+          URL.revokeObjectURL(prevSameKey.blobUrl);
+        } catch {
+          // ignore revoke errors
+        }
+      }
       dispenserVoiceBlobCache.set(cacheKey, entry);
       return entry;
     } catch {
@@ -318,8 +327,10 @@ export function playDispenserVoiceGuide(opts: {
     cancelFallback = null;
   };
 
+  let fallbackFired = false;
   const triggerFallback = () => {
-    if (cancelled) return;
+    if (cancelled || fallbackFired) return;
+    fallbackFired = true;
     cancelFallback = speakDispenserGuidance(opts.fallbackText);
   };
 
@@ -375,13 +386,16 @@ export function playDispenserVoiceGuide(opts: {
 }
 
 /**
- * 키오스크 볼 배급 일일권(DAILY) 상품 필터링 (Zero-Hardcoding: logic_type 또는 category 기준).
+ * 키오스크 볼 배급 일일권(DAILY) 상품 필터링 (Zero-Hardcoding: logic_type/category + KIOSK 채널·활성·수기단가·양수 단가 가드).
  */
 export function filterDailyDispenserProducts(allProducts: Product[]): Product[] {
   return allProducts.filter((p) => {
     const lt = String(p.logic_type || '').trim().toUpperCase();
     const cat = String(p.category || '').trim().toUpperCase();
-    return lt === 'DAILY' || cat.includes('DAILY') || cat.includes('일일');
+    const isDaily = lt === 'DAILY' || cat.includes('DAILY') || cat.includes('일일');
+    if (!isDaily) return false;
+    if (!isKioskChannelProduct(p)) return false;
+    return resolveDailyProductPrice(p) > 0;
   });
 }
 

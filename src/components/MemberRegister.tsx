@@ -9,6 +9,8 @@ interface MemberRegisterProps {
   onCancel: () => void;
   faceTerminalEnabled?: boolean;
   lang?: 'KO' | 'EN' | 'ko' | 'en';
+  /** 가입 통신(loading) 진행 여부를 부모로 동기화해 하단 내비게이션 바 강제 이탈을 차단한다. */
+  onLoadingChange?: (loading: boolean) => void;
 }
 
 const DEFAULT_TERMS = {
@@ -131,7 +133,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   onRegisterSuccess, 
   onCancel, 
   faceTerminalEnabled = true,
-  lang = 'KO' 
+  lang = 'KO',
+  onLoadingChange,
 }) => {
   const [name, setName] = useState('');
   const [hp, setHp] = useState('');
@@ -166,10 +169,28 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
   // 🛡️ 비동기 타이머 & 폴링 해제를 위한 Refs
   const captureCountdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const [captureAttemptKey, setCaptureAttemptKey] = useState(0);
 
   const isFetchingRef = useRef<boolean>(false);
   const isSubmittingRef = useRef<boolean>(false);
   const isFaceEnrollStepRef = useRef<boolean>(isFaceEnrollStep);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // Why([AUD-M03]): 가입 API 통신/안면등록 대기(loading) 중 KioskBottomBar [처음으로]/[이전] 터치로
+  // 가입이 강제 이탈되어 DB 중복 생성(409)으로 이어지는 사고를 차단한다.
+  useEffect(() => {
+    onLoadingChange?.(loading);
+    return () => {
+      onLoadingChange?.(false);
+    };
+  }, [loading, onLoadingChange]);
 
   useEffect(() => {
     isFaceEnrollStepRef.current = isFaceEnrollStep;
@@ -179,90 +200,113 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   // (안면 캡처 종료 후 단순 대기 중인 isFaceEnrollStep 방치 시에는 전역 90초 초기화가 정상 작동해야 개인정보 노출 방지 가능)
   useEffect(() => {
     if (!faceCapturing && !loading) return;
+    // Why([M-10]): 80~90초 유휴 경계에서 진입 시 10초 첫 인터벌 전에 강제 종료되지 않도록 즉시 1회 선행 연장한다.
+    window.dispatchEvent(new Event('keydown'));
     const keepAlive = setInterval(() => {
       window.dispatchEvent(new Event('keydown'));
     }, 10000);
     return () => clearInterval(keepAlive);
   }, [faceCapturing, loading]);
 
-  // 안면 등록 캡처 수행 (Front POS 표준: 자동 캡처 모드 및 실시간 감지 연동)
-  const triggerFaceCapture = useCallback(async () => {
+  // 안면 재시도 트리거 (AbortController 기반 단일 세션 재기동)
+  const triggerFaceCapture = useCallback(() => {
     if (isFetchingRef.current || faceCaptured) return;
-    isFetchingRef.current = true;
-    setFaceCapturing(true);
-    setFaceCaptured(false);
-    setFaceCountdown(25);
-    setErrorMsg('');
+    setCaptureAttemptKey((prev) => prev + 1);
+  }, [faceCaptured]);
 
-    // 1. 25초 카운트다운 타이머 시작 (UI 업데이트 전용)
-    if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
-    captureCountdownRef.current = setInterval(() => {
-      setFaceCountdown(prev => {
-        if (prev <= 1) {
-          if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    // 2. 단말기 안면 캡처 단일 세션 Long-polling 대기 수신 (최대 25초, Trap 7 이중 호출 충돌 방지)
-    try {
-      const result = await api.detectFaceCamera();
-      
-      if (!isFaceEnrollStepRef.current) return; // 사용자가 '이전' 버튼 등으로 해당 단계를 벗어난 경우 무시
-
-      // 실제 단말기 카메라에서 안면 감지 성공 시
-      if (result.detected) {
-        if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
-        setFaceCapturing(false);
-        setFaceCaptured(true);
-        setFaceImageBase64(result.imageBase64);
-        setErrorMsg('');
-        api.cancelFaceCaptureMode().catch(console.warn);
-      } else {
-        // Timeout 또는 실패 시
-        if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
-        setFaceCapturing(false);
-        setErrorMsg(
-          lang === 'EN'
-            ? 'Face not detected. Please look directly at the camera and try again.'
-            : '단말기 정면에 안면이 감지되지 않았습니다. 카메라를 정면으로 바라보신 후 다시 시도해 주세요.'
-        );
-        api.cancelFaceCaptureMode().catch(console.warn);
-      }
-    } catch (err: unknown) {
-      console.warn('Face capture exception:', err);
-      if (!isFaceEnrollStepRef.current) return;
-      if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
-      setFaceCapturing(false);
-      setErrorMsg(
-        lang === 'EN'
-          ? 'Face camera communication error occurred.'
-          : '단말기 안면 캡처 통신 예외가 발생했습니다.'
-      );
-      api.cancelFaceCaptureMode().catch(console.warn);
-    } finally {
-      isFetchingRef.current = false;
-    }
-  }, [faceCaptured, lang]);
-
-  // 🛡️ 2단계 진입 시 수동 클릭 없이 자동 스캔 진입 & 모달 이탈 시 단말기 모드 안전 원복
+  // 🛡️ 2단계 진입 시 수동 클릭 없이 자동 스캔 진입 & 모달/단계 이탈 시 AbortController 중단 + 단말기 모드 안전 원복
+  // Why([H-07]): AbortSignal 전달 및 captureAttemptKey 기반 분기로 faceCaptured 변경 시 중복 cancelFaceCaptureMode 및 좀비 롱폴링을 원천 차단한다.
   useEffect(() => {
-    if (isFaceEnrollStep) {
-      triggerFaceCapture();
-    } else {
+    if (!isFaceEnrollStep) {
       if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
       setFaceCapturing(false);
       setFaceCaptured(false);
+      setFaceImageBase64('');
       isFetchingRef.current = false;
+      return;
     }
 
-    return () => {
+    let cancelled = false;
+    let captureStarted = false;
+    let captureFinished = false;
+    const captureAbortCtrl = new AbortController();
+
+    const runCapture = async () => {
+      if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current) return;
+      isFetchingRef.current = true;
+      captureStarted = true;
+      setFaceCapturing(true);
+      setFaceCaptured(false);
+      setFaceCountdown(25);
+      setErrorMsg('');
+
       if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
-      api.cancelFaceCaptureMode().catch(console.warn);
+      captureCountdownRef.current = setInterval(() => {
+        setFaceCountdown(prev => {
+          if (prev <= 1) {
+            if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+
+      try {
+        const result = await api.detectFaceCamera(undefined, captureAbortCtrl.signal, 27000);
+        captureFinished = true;
+        if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+        if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current || result.aborted) return;
+
+        if (result.detected) {
+          setFaceCapturing(false);
+          setFaceCaptured(true);
+          setFaceImageBase64(result.imageBase64);
+          setErrorMsg('');
+          // CaptureFaceData가 JPEG을 반환한 시점에 단말기는 인증 모드로 복귀했으므로 중복 cancel 생략
+        } else {
+          setFaceCapturing(false);
+          setErrorMsg(
+            lang === 'EN'
+              ? 'Face not detected. Please look directly at the camera and try again.'
+              : '단말기 정면에 안면이 감지되지 않았습니다. 카메라를 정면으로 바라보신 후 다시 시도해 주세요.'
+          );
+          api.cancelFaceCaptureMode().catch(console.warn);
+        }
+      } catch (err: unknown) {
+        captureFinished = true;
+        if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+        if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current) return;
+        console.warn('Face capture exception:', err);
+        setFaceCapturing(false);
+        setErrorMsg(
+          lang === 'EN'
+            ? 'Face camera communication error occurred.'
+            : '단말기 안면 캡처 통신 예외가 발생했습니다.'
+        );
+        api.cancelFaceCaptureMode().catch(console.warn);
+      } finally {
+        if (!cancelled) {
+          isFetchingRef.current = false;
+        }
+      }
     };
-  }, [isFaceEnrollStep, triggerFaceCapture]);
+
+    // React 18 StrictMode 0~1ms 이중 마운트 cancel-capture 경합 방어용 40ms 지연 기동
+    const startTimer = window.setTimeout(() => {
+      void runCapture();
+    }, 40);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      captureAbortCtrl.abort();
+      isFetchingRef.current = false;
+      if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+      if (captureStarted && !captureFinished) {
+        api.cancelFaceCaptureMode().catch(console.warn);
+      }
+    };
+  }, [isFaceEnrollStep, captureAttemptKey, lang]);
 
   // 휴대폰 번호 입력을 위한 텐키 콤팩트 키패드 클릭 핸들러
   const triggerKeyFlash = (keyId: string) => {
@@ -308,6 +352,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
       const faceVectorId = faceReg ? `FACE_${hp.replace(/[^0-9]/g, '')}` : null;
       
       const res = await api.registerMember(cleanName, formattedHp, '', faceReg, faceVectorId, gender, marketingAgree, null, privacyAgree);
+      if (!mountedRef.current) return;
       if (res.success && res.member) {
         if (faceReg) {
           // 프런트포스 표준: 실물 안면 단말기 푸시 동기화 등록 (실제 카메라 캡처 이미지 전달)
@@ -315,6 +360,11 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
             success: false,
             message: err?.message || '안면 단말기 동기화 통신 오류',
           }));
+          // Why([M-11]): 안면 전송 완료·실패 직후 브라우저 메모리 생체 버퍼 즉시 파기
+          if (mountedRef.current) {
+            setFaceImageBase64('');
+          }
+          if (!mountedRef.current) return;
           if (enrollResult?.success) {
             res.member.face_registered = true;
             res.member.face_vector_id = faceVectorId;
@@ -329,14 +379,21 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 : '회원 가입은 완료되었으나 안면 단말기 등록에 실패했습니다. 안내 데스크에서 안면 재등록을 진행해 주세요.'
             );
             await new Promise(resolve => setTimeout(resolve, 1500));
+            // Why([B-03]): 1500ms 대기 중 취소·언마운트 시 지연 onRegisterSuccess에 의한 뒷사람 세션 납치 차단
+            if (!mountedRef.current) return;
           }
+        } else {
+          setFaceImageBase64('');
         }
         onRegisterSuccess(res.member);
       } else {
+        setFaceImageBase64('');
         setErrorMsg(res.message);
         setIsFaceEnrollStep(false);
       }
     } catch {
+      if (!mountedRef.current) return;
+      setFaceImageBase64('');
       setErrorMsg(
         lang === 'EN'
           ? 'Server communication error occurred during registration.'
@@ -345,9 +402,11 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
       setIsFaceEnrollStep(false);
     } finally {
       isSubmittingRef.current = false;
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
-  }, [name, hp, gender, marketingAgree, faceImageBase64, onRegisterSuccess, lang]);
+  }, [name, hp, gender, privacyAgree, marketingAgree, faceImageBase64, onRegisterSuccess, lang]);
 
   // 회원가입 1차 입력 제출 (중복 번호 선제 검증 후 안면 등록 단계로 진입 - BUG-M08, BUG-R06)
   const handleSubmit = async (e: React.FormEvent) => {
@@ -368,6 +427,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
     setLoading(true);
     try {
       const existing = await api.getMember(cleanHp);
+      if (!mountedRef.current) return;
       if (existing) {
         setErrorMsg(
           lang === 'EN'
@@ -379,6 +439,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         return;
       }
     } catch (err: unknown) {
+      if (!mountedRef.current) return;
       const lookupErr = err as {
         status?: number;
         inactive?: boolean;
@@ -407,6 +468,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         return;
       }
     }
+    if (!mountedRef.current) return;
     isSubmittingRef.current = false;
     setLoading(false);
 
@@ -565,6 +627,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
             <button
               type="button"
               onClick={onCancel}
+              disabled={loading}
               className="kiosk-signup-tactile"
               style={{
                 background: '#f8fafc',
@@ -572,7 +635,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 color: '#334155',
                 padding: '11px 24px',
                 borderRadius: '999px',
-                cursor: 'pointer',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.55 : 1,
                 fontSize: '16px',
                 fontWeight: 800,
                 flexShrink: 0,
@@ -938,13 +1002,15 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => { setIsFaceEnrollStep(false); setFaceCaptured(false); }}
+                  disabled={loading}
+                  onClick={() => { setIsFaceEnrollStep(false); setFaceCaptured(false); setFaceImageBase64(''); }}
                   style={{
                     fontSize: '16px',
                     color: '#64748b',
                     border: 'none',
                     background: 'transparent',
-                    cursor: 'pointer',
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    opacity: loading ? 0.55 : 1,
                     marginTop: '4px',
                     fontWeight: 700,
                   }}

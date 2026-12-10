@@ -770,13 +770,25 @@ export function getKioskProductVatKey(
   return String(prod?.vat_yn || 'Y').trim().toUpperCase() === 'N' ? 'N' : 'Y';
 }
 
+/**
+ * [H-09 SSOT] 백엔드/캐시에서 소수형(0.1 = 10%) 또는 백분율(10 = 10%)로 전달되는 등급 할인율을
+ * 일관된 백분율(0~100)로 정규화하여 LockerExtend·ProductShop·PaymentTerminal·KioskApp 금액을 100% 일치시킨다.
+ */
+export function normalizeKioskDiscountRatePercent(raw?: number | string | null): number {
+  const n = Number(raw ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const pct = n < 1 ? n * 100 : n;
+  return Math.min(100, Math.max(0, pct));
+}
+
 export function resolveKioskProductUnitPrice(prod: {
-  standard_price: number;
-  sale_price?: number;
+  standard_price?: number | null;
+  sale_price?: number | null;
 }): number {
-  return prod.sale_price !== undefined && prod.sale_price !== null && prod.sale_price > 0
-    ? prod.sale_price
-    : prod.standard_price;
+  const sale = Number(prod.sale_price ?? 0);
+  if (Number.isFinite(sale) && sale > 0) return sale;
+  const std = Number(prod.standard_price ?? 0);
+  return Number.isFinite(std) && std > 0 ? std : 0;
 }
 
 export function canAddProductToKioskCart<T extends KioskCartProductLike>(

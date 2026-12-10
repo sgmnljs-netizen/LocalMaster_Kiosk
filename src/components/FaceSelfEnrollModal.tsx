@@ -186,6 +186,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           (capturePhase === 'SCANNING' && hasScanCountdown) ||
           capturePhase === 'ENROLLING'));
     if (!isActiveWork) return;
+    // Why([M-10]): 80~90초 유휴 경계에서 자동조회·촬영 진입 시 10초 첫 인터벌 전에 강제 종료되지 않도록 즉시 1회 선행 연장한다.
+    window.dispatchEvent(new Event('keydown'));
     const keepAlive = window.setInterval(() => {
       window.dispatchEvent(new Event('keydown'));
     }, 10000);
@@ -390,10 +392,13 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           memberNo: targetMember.member_no,
           faceImageBase64: cleanB64,
           biometricConsentAgreed: true,
+          signal: captureAbortCtrl.signal,
         });
         if (captureCancelledRef.current) return;
 
         if (res.success) {
+          // Why([M-02]): 등록 성공 직후 생체 Base64 미리보기 버퍼 즉시 파기
+          setPreviewSrc('');
           setResultInfo({
             queued: res.queued_for_sync,
             message: res.message,
@@ -409,6 +414,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           res.code === 'FACE_ENROLL_PENDING' ||
           res.code === 'FACE_ENROLL_IN_PROGRESS'
         ) {
+          setPreviewSrc('');
           setBlockReason(
             res.code === 'FACE_ENROLL_PENDING' || res.code === 'FACE_ENROLL_IN_PROGRESS'
               ? 'PENDING_SYNC'
@@ -418,13 +424,15 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           return;
         }
 
+        setPreviewSrc('');
         setCaptureError(
           res.message || '안면 등록에 실패했습니다. 카메라 정면을 바라보고 다시 촬영해 주세요.'
         );
         setCapturePhase('FAILED');
       } catch (submitErr: unknown) {
-        // Why(SF-M08): selfEnrollMemberFace 예기치 못한 예외가 runCapture 카메라 catch로 전파되거나 ENROLLING 상태에 영구 고착되지 않도록 격리한다.
+        // Why(SF-M08/[M-02]): selfEnrollMemberFace 예기치 못한 예외가 runCapture 카메라 catch로 전파되거나 ENROLLING 상태에 영구 고착되지 않도록 격리하며 생체 미리보기도 즉시 파기한다.
         if (!captureCancelledRef.current) {
+          setPreviewSrc('');
           setCaptureError(
             submitErr instanceof Error && submitErr.message
               ? submitErr.message

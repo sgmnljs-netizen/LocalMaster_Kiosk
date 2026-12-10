@@ -547,9 +547,9 @@ describe('Kiosk Admin Menu, Auth Override, Hot-Reload & Dev Security QA (A04, A0
       // Production non-demo runtime MUST return false even on Linux/Mac/webdriver
       expect(getIsMockVan(true)).toBe(false);
 
-      // Explicit localStorage override still works when intentionally set by engineer
+      // [B-04] Production non-demo runtime MUST reject leftover localStorage.VAN_MOCK='true' (Fail-Closed)
       mockLocalStorage.setItem('VAN_MOCK', 'true');
-      expect(getIsMockVan(true)).toBe(true);
+      expect(getIsMockVan(true)).toBe(false);
       mockLocalStorage.removeItem('VAN_MOCK');
     });
 

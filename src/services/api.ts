@@ -2414,7 +2414,8 @@ class HybridAPIClient {
       }
     }
     // Offline Fallback
-    const cached = safeParseStorageObject('LM_STORE_INFO') as {
+    const activeStoreCd = this.getStoreCd();
+    const rawCached = safeParseStorageObject('LM_STORE_INFO') as {
       store_cd?: string;
       phone_no?: string;
       tel?: string;
@@ -2444,6 +2445,13 @@ class HybridAPIClient {
       operation_mode?: string;
       meta_data?: Record<string, unknown>;
     };
+    // Why([H-05] + [AUD-M05]): 매장 전환 직후 오프라인 폴백 시 타 매장 또는 store_cd 누락 손상 LM_STORE_INFO의
+    // BALL_DISPENSER/TEST 누수를 Fail-Closed 차단한다.
+    const cachedStoreCd = String(rawCached.store_cd || '').trim();
+    const cached =
+      activeStoreCd && (!cachedStoreCd || cachedStoreCd !== String(activeStoreCd).trim())
+        ? ({} as typeof rawCached)
+        : rawCached;
     const fallbackTel = cached.phone_no || cached.tel || cached.tel_no || '1566-8705';
     const fallbackCeo = cached.owner_nm || cached.owner_name || cached.ceo_name || cached.ceo_nm || '대표이사';
     const fallbackBizNo = cached.biz_no || cached.biz_reg_no || cached.business_no || '721-81-04039';
@@ -4203,8 +4211,8 @@ class HybridAPIClient {
         console.error('Failed to fetch kiosk products catalog:', err);
       }
     }
-    const cachedRaw = JSON.parse(localStorage.getItem('LM_PRODUCTS') || '[]') as Product[];
-    return Array.isArray(cachedRaw) ? cachedRaw.filter((p) => isKioskChannelProduct(p)) : [];
+    const cachedRaw = safeReadLocalJsonArray<Product>('LM_PRODUCTS');
+    return cachedRaw.filter((p) => isKioskChannelProduct(p));
   }
 
   // 8. 신규 회원권/일일권 구매 처리
@@ -5094,7 +5102,7 @@ class HybridAPIClient {
 
   // 감사 로그 전체 조회
   async getKioskLogs(): Promise<KioskAuditLogItem[]> {
-    return JSON.parse(localStorage.getItem('LM_KIOSK_AUDIT_LOGS') || '[]') as KioskAuditLogItem[];
+    return safeReadLocalJsonArray<KioskAuditLogItem>('LM_KIOSK_AUDIT_LOGS');
   }
 
   // 12. 키오스크 신규 회원 가입 (30초 즉석 회원가입)
@@ -5551,6 +5559,7 @@ class HybridAPIClient {
     faceImageBase64: string;
     biometricConsentAgreed: boolean;
     deviceIp?: string;
+    signal?: AbortSignal;
   }): Promise<{
     success: boolean;
     face_registered: boolean;
@@ -5573,7 +5582,7 @@ class HybridAPIClient {
     }
 
     if (isDemoEnvironment()) {
-      const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
+      const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
       const idx = members.findIndex((m) => m.member_no === cleanMemberNo);
       if (idx !== -1 && members[idx].face_registered) {
         return {
@@ -5588,7 +5597,7 @@ class HybridAPIClient {
       if (idx !== -1) {
         members[idx].face_registered = true;
         members[idx].face_vector_id = `FACE_${cleanMemberNo}`;
-        localStorage.setItem('LM_MEMBERS', JSON.stringify(members));
+        safeWriteLocalJson('LM_MEMBERS', members);
       }
       return {
         success: true,
@@ -5618,6 +5627,7 @@ class HybridAPIClient {
       const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/face-enroll`, {
         method: 'POST',
         headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+        signal: params.signal,
         body: JSON.stringify({
           store_cd: storeCd,
           member_no: cleanMemberNo,
@@ -5697,13 +5707,13 @@ class HybridAPIClient {
 
   // 14. 안면 정보 등록 API
   async registerFace(memberNo: string, faceVectorId: string): Promise<{ success: boolean; message: string }> {
-    const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
+    const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
     const idx = members.findIndex(m => m.member_no === memberNo);
 
     if (idx !== -1) {
       members[idx].face_registered = true;
       members[idx].face_vector_id = faceVectorId;
-      localStorage.setItem('LM_MEMBERS', JSON.stringify(members));
+      safeWriteLocalJson('LM_MEMBERS', members);
       
       await this.writeKioskLog('FACE_REGISTER', `안면 정보 등록 완료 (벡터ID: ${faceVectorId})`, memberNo);
       return { success: true, message: '안면 정보가 성공적으로 등록되었습니다.' };
@@ -6030,8 +6040,8 @@ class HybridAPIClient {
         
         if (createRes.ok) {
           const createData = await createRes.json();
-          // [Edge DB Mirroring] 온라인 HOLD 성공 시에도 Edge DB 캐시에 저장하여 백엔드 장애 폴백 보장
-          const holds = JSON.parse(localStorage.getItem('LM_HOLD_RESERVATIONS') || '[]') as EdgeHoldReservation[];
+          // [Edge DB Mirroring] 온라인 HOLD 성공 시에도 Edge DB 캐시에 저장 (스토리지 손상/용량초과가 온라인 성공을 실패로 오판하지 않도록 격리)
+          const holds = safeReadLocalJsonArray<EdgeHoldReservation>('LM_HOLD_RESERVATIONS');
           holds.push({
             res_id: createData.res_id,
             bay_no: bayNo,
@@ -6040,7 +6050,7 @@ class HybridAPIClient {
             guest_nm: guestName || null,
             hp_no: hpNo || null
           });
-          localStorage.setItem('LM_HOLD_RESERVATIONS', JSON.stringify(holds));
+          safeWriteLocalJson('LM_HOLD_RESERVATIONS', holds);
           return { success: true, res_id: createData.res_id, message: 'HOLD 예약이 생성되었습니다.' };
         } else {
           const errData = await createRes.json().catch(() => ({ detail: `타석 보류 예약 생성 실패 (HTTP ${createRes.status})` }));
@@ -6061,12 +6071,12 @@ class HybridAPIClient {
     }
 
     // Edge DB 데모 모드 폴백
-    const bays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]') as Bay[];
+    const bays = safeReadLocalJsonArray<Bay>('LM_BAYS');
     const targetIdx = bays.findIndex(b => b.bay_no === bayNo);
     if (targetIdx !== -1) {
       const resId = `R-HOLD-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
       
-      const holds = JSON.parse(localStorage.getItem('LM_HOLD_RESERVATIONS') || '[]') as EdgeHoldReservation[];
+      const holds = safeReadLocalJsonArray<EdgeHoldReservation>('LM_HOLD_RESERVATIONS');
       holds.push({
         res_id: resId,
         bay_no: bayNo,
@@ -6075,7 +6085,7 @@ class HybridAPIClient {
         guest_nm: guestName || null,
         hp_no: hpNo || null
       });
-      localStorage.setItem('LM_HOLD_RESERVATIONS', JSON.stringify(holds));
+      safeWriteLocalJson('LM_HOLD_RESERVATIONS', holds);
 
       return {
         success: true,
@@ -6111,9 +6121,9 @@ class HybridAPIClient {
           { label: '보류 예약 취소' }
         );
         if (res.ok) {
-          const holds = JSON.parse(localStorage.getItem('LM_HOLD_RESERVATIONS') || '[]') as EdgeHoldReservation[];
+          const holds = safeReadLocalJsonArray<EdgeHoldReservation>('LM_HOLD_RESERVATIONS');
           const filtered = holds.filter((h) => h.res_id !== trimmedResId);
-          localStorage.setItem('LM_HOLD_RESERVATIONS', JSON.stringify(filtered));
+          safeWriteLocalJson('LM_HOLD_RESERVATIONS', filtered);
           return { success: true, message: '보류 예약이 취소되었습니다.' };
         }
       } catch (err) {
@@ -6122,9 +6132,9 @@ class HybridAPIClient {
     }
 
     // 로컬 보류 예약 미러 정리 (네트워크 순단 시에도 잔여 캐시 제거)
-    const holds = JSON.parse(localStorage.getItem('LM_HOLD_RESERVATIONS') || '[]') as EdgeHoldReservation[];
+    const holds = safeReadLocalJsonArray<EdgeHoldReservation>('LM_HOLD_RESERVATIONS');
     const filtered = holds.filter((h) => h.res_id !== trimmedResId);
-    localStorage.setItem('LM_HOLD_RESERVATIONS', JSON.stringify(filtered));
+    safeWriteLocalJson('LM_HOLD_RESERVATIONS', filtered);
     return { success: true, message: '보류 예약 취소 완료 (Edge DB)' };
   }
 
@@ -6498,6 +6508,10 @@ class HybridAPIClient {
         () => ({
           method: 'GET',
           headers: this.getSecureHeaders(),
+          signal:
+            typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+              ? AbortSignal.timeout(5000)
+              : undefined,
         })
       );
       if (!res.ok) {
@@ -6538,10 +6552,10 @@ class HybridAPIClient {
       member_no?: string;
       member_name?: string | null;
       items?: DispenserEligibleItem[];
-      detail?: string;
+      detail?: unknown;
     };
     if (!res.ok) {
-      throw new Error(data.detail || '이용 가능한 골프 이용권 조회에 실패했습니다.');
+      throw new Error(extractFastApiErrorMessage(data, '이용 가능한 골프 이용권 조회에 실패했습니다.'));
     }
     return {
       member_no: data.member_no || memberNo,
@@ -6566,9 +6580,9 @@ class HybridAPIClient {
         }),
       })
     );
-    const data = (await res.json().catch(() => ({}))) as DispenserActionResponse & { detail?: string };
+    const data = (await res.json().catch(() => ({}))) as DispenserActionResponse & { detail?: unknown };
     if (!res.ok || !data.success) {
-      throw new Error(data.detail || data.message || '입실 배정 발급에 실패했습니다.');
+      throw new Error(extractFastApiErrorMessage(data, '입실 배정 발급에 실패했습니다.'));
     }
     return data;
   }
@@ -6582,27 +6596,78 @@ class HybridAPIClient {
     buyerName?: string;
   }): Promise<DispenserActionResponse> {
     const storeCd = this.getStoreCd();
-    const res = await this.fetchDispenserWithDeviceKeyRecovery(
-      `${this.getBaseUrl()}/v1/dispenser/purchase-daily`,
-      storeCd,
-      () => ({
-        method: 'POST',
-        headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          store_cd: storeCd,
-          prod_cd: params.prodCd,
-          face_image_base64: params.faceImageBase64,
-          pay_method: params.payMethod || 'CARD',
-          paid_amount: params.paidAmount,
-          payment_details: params.paymentDetails,
-          buyer_name: params.buyerName,
-          channel: 'KIOSK',
-        }),
-      })
-    );
-    const data = (await res.json().catch(() => ({}))) as DispenserActionResponse & { detail?: string };
+    const rawApprNo = String(
+      params.paymentDetails?.approval_no ||
+        params.paymentDetails?.appr_no ||
+        params.paymentDetails?.auth_code ||
+        ''
+    ).trim();
+    const idempotencyKey = rawApprNo
+      ? `DISP_DAILY_${storeCd}_${rawApprNo}`
+      : buildAttemptIdempotencyKey(`DISP_DAILY_${storeCd}_${params.prodCd}`);
+    const url = `${this.getBaseUrl()}/v1/dispenser/purchase-daily`;
+    const bodyStr = JSON.stringify({
+      store_cd: storeCd,
+      prod_cd: params.prodCd,
+      face_image_base64: params.faceImageBase64,
+      pay_method: params.payMethod || 'CARD',
+      paid_amount: params.paidAmount,
+      payment_details: params.paymentDetails,
+      buyer_name: params.buyerName,
+      channel: 'KIOSK',
+    });
+    const runPost = () =>
+      fetchWithPaymentRetry(
+        url,
+        {
+          method: 'POST',
+          headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+          body: bodyStr,
+        },
+        {
+          label: '볼배급 일일권 등록',
+          idempotencyKey,
+          // Why([AUD-H03]): 1·2층 안면 단말기 병렬 등록 지연을 감안해 35초 타임아웃으로 IdempotencyMiddleware 409 오충돌을 방지하고,
+          // 백엔드 FastAPI가 JSON detail로 반환하는 502(단말기 전원 등록 실패 결정적 비즈니스 오류)는 4회 재시도 폭주 없이 즉시 망취소 처리한다.
+          timeoutMs: 35000,
+          shouldRetryResponse: (response) => {
+            if (typeof response.headers?.get === 'function' && response.headers.get('x-no-retry') === '1') {
+              return false;
+            }
+            const ct =
+              typeof response.headers?.get === 'function'
+                ? (response.headers.get('content-type') || '').toLowerCase()
+                : '';
+            if (response.status === 502 && ct.includes('application/json')) {
+              return false;
+            }
+            return true;
+          },
+        }
+      );
+
+    let res = await runPost();
+    if (res.status === 401 && typeof window !== 'undefined') {
+      const host = window.location?.hostname || '';
+      const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+      if (isLoopback) {
+        const refreshed = await bootstrapLocalKioskSettings({
+          force: true,
+          storeCodeOverride: storeCd,
+        });
+        if (refreshed?.deviceKey) {
+          res = await runPost();
+        }
+      }
+    }
+    const data = (await res.json().catch(() => ({}))) as DispenserActionResponse & { detail?: unknown };
     if (!res.ok || !data.success) {
-      throw new Error(data.detail || data.message || '일일권 배정 및 임시 안면 등록에 실패했습니다.');
+      throw new Error(extractFastApiErrorMessage(data, '일일권 배정 및 임시 안면 등록에 실패했습니다.'));
+    }
+    // Why([B-01]): PaymentTerminal이 VAN 승인 직후 적재한 WAL_IN_FLIGHT를 백엔드 커밋 확정 즉시 제거해
+    // 3분 후 재기동/복구 시 정상 일일권 결제가 가짜 고아 과금(DLQ)으로 오보고되는 사고를 원천 차단한다.
+    if (rawApprNo) {
+      PaymentOutboxManager.removeByAuthCode(rawApprNo, storeCd);
     }
     return data;
   }

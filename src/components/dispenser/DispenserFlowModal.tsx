@@ -21,6 +21,8 @@ import {
   type Product,
 } from '../../services/api';
 import type { CardApprovalResult } from '../../services/van/van_types';
+import { PaymentOutboxManager } from '../../services/paymentResilience';
+import { getKioskSettings } from '../../stores/kioskSettings';
 import { MemberAuth, type AuthMode } from '../MemberAuth';
 import { PaymentTerminal } from '../PaymentTerminal';
 import { DispenserDailyFaceCaptureModal } from './DispenserDailyFaceCaptureModal';
@@ -104,7 +106,14 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   const preloadedDailyProductsRef = useRef<Product[] | null>(null);
   const mountedRef = useRef<boolean>(true);
   const issuingItemRef = useRef<boolean>(false);
+  const loadingDailyRef = useRef<boolean>(false);
+  const stageGenRef = useRef<number>(0);
   const dailyPaymentSubmittingRef = useRef<boolean>(false);
+
+  const transitionStage = useCallback((next: FlowStage) => {
+    stageGenRef.current += 1;
+    setStage(next);
+  }, []);
 
   const clearDailyBiometricState = useCallback(() => {
     setCapturedFaceB64('');
@@ -116,8 +125,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
     setAuthMember(null);
     setEligibleItems([]);
     setErrorMessage('');
-    setStage('CHOICE');
-  }, [clearDailyBiometricState]);
+    transitionStage('CHOICE');
+  }, [clearDailyBiometricState, transitionStage]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -163,46 +172,51 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   }, [fetchFilteredDailyProducts]);
 
   const loadDailyProducts = useCallback(async () => {
+    if (loadingDailyRef.current) return;
     clearDailyBiometricState();
     const cached = preloadedDailyProductsRef.current;
     if (cached && cached.length > 0) {
       setDailyProducts(cached);
-      setStage('DAILY_PRODUCT_SELECT');
+      transitionStage('DAILY_PRODUCT_SELECT');
       return;
     }
 
+    loadingDailyRef.current = true;
     setLoadingText('일일권 상품을 불러오는 중입니다...');
-    setStage('PROCESSING');
+    transitionStage('PROCESSING');
+    const myGen = stageGenRef.current;
     try {
       const inflight = preloadDailyPromiseRef.current;
       let filtered = inflight ? await inflight : await fetchFilteredDailyProducts();
       if (filtered.length === 0 && inflight) {
         filtered = await fetchFilteredDailyProducts();
       }
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || stageGenRef.current !== myGen) return;
       if (filtered.length === 0) {
         void api.writeKioskLog('DISPENSER_DAILY_LOAD_EMPTY', '일일권 상품 목록 0건 (등록된 일일권 없음)');
         setErrorMessage('현재 키오스크에 등록된 일일권 상품이 없습니다. 카운터에 문의해 주세요.');
-        setStage('ERROR');
+        transitionStage('ERROR');
         return;
       }
       preloadedDailyProductsRef.current = filtered;
       setDailyProducts(filtered);
-      setStage('DAILY_PRODUCT_SELECT');
+      transitionStage('DAILY_PRODUCT_SELECT');
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || stageGenRef.current !== myGen) return;
       const msg = err instanceof Error ? err.message : '일일권 상품 목록을 불러오지 못했습니다.';
       void api.writeKioskLog('DISPENSER_DAILY_LOAD_FAIL', `일일권 상품 목록 조회 실패: ${msg}`);
       setErrorMessage(msg);
-      setStage('ERROR');
+      transitionStage('ERROR');
+    } finally {
+      loadingDailyRef.current = false;
     }
-  }, [clearDailyBiometricState, fetchFilteredDailyProducts]);
+  }, [clearDailyBiometricState, fetchFilteredDailyProducts, transitionStage]);
 
   const issueForItem = useCallback(async (memberNo: string, itemId?: number) => {
     if (issuingItemRef.current) return;
     issuingItemRef.current = true;
     setLoadingText(`${locationPhrase} 입실 배정을 진행하고 있습니다...`);
-    setStage('PROCESSING');
+    transitionStage('PROCESSING');
     try {
       const res = await api.issueDispenserPass(memberNo, itemId);
       if (!mountedRef.current) return;
@@ -210,55 +224,70 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         setCompletedPass(res.pass);
         setCompletedReceipt(null);
         setIsReusedPass(Boolean(res.reused));
-        setStage('COMPLETE');
+        transitionStage('COMPLETE');
       } else {
         void api.writeKioskLog('DISPENSER_ISSUE_EMPTY', `배급권 응답 데이터 누락 (item_id=${itemId ?? '-'})`, memberNo);
         setErrorMessage('배급권 응답 데이터가 비어 있습니다. 카운터에 문의해 주세요.');
-        setStage('ERROR');
+        transitionStage('ERROR');
       }
     } catch (err) {
       if (!mountedRef.current) return;
       const msg = err instanceof Error ? err.message : '볼 배급권 발급에 실패했습니다.';
       void api.writeKioskLog('DISPENSER_ISSUE_FAIL', `회원권 입실 배정 실패 (item_id=${itemId ?? '-'}): ${msg}`, memberNo);
       setErrorMessage(msg);
-      setStage('ERROR');
+      transitionStage('ERROR');
     } finally {
       issuingItemRef.current = false;
     }
-  }, []);
+  }, [locationPhrase, transitionStage]);
 
   const handleMemberAuthSuccess = useCallback(
     async (member: Member) => {
       if (issuingItemRef.current) return;
       setAuthMember(member);
       setLoadingText('보유 중인 골프 이용권을 확인하고 있습니다...');
-      setStage('PROCESSING');
+      transitionStage('PROCESSING');
       try {
         const res = await api.getDispenserEligibleItems(member.member_no);
         if (!mountedRef.current) return;
-        if (res.items.length === 0) {
-          void api.writeKioskLog('DISPENSER_NO_ELIGIBLE_ITEM', '볼 배급 적격 이용권 없음', member.member_no);
-          setErrorMessage(
-            `${locationPhrase}에 사용할 수 있는 유효한 골프 이용권이 없습니다.\n(기간 만료·휴회·잔여 소진 또는 이용 불가 구역 전용권)`
+        // Why([H-04]): qrCouponOnlyMode=true 매장에서는 QR 인증 시 개인 정기권(MEMBERSHIP)을 차단하고 쿠폰/횟수권만 허용한다.
+        const isQrCouponOnly =
+          member.auth_channel === 'QR' && getKioskSettings().qrCouponOnlyMode !== false;
+        const filteredItems = isQrCouponOnly
+          ? res.items.filter((it) => String(it.pass_type || '').trim().toUpperCase() !== 'MEMBERSHIP')
+          : res.items;
+        const blockedByQrPolicy = isQrCouponOnly && res.items.length > 0 && filteredItems.length === 0;
+        if (filteredItems.length === 0) {
+          void api.writeKioskLog(
+            blockedByQrPolicy ? 'DISPENSER_QR_PERIOD_BLOCKED' : 'DISPENSER_NO_ELIGIBLE_ITEM',
+            blockedByQrPolicy
+              ? 'QR 인증 개인 정기권 배급 차단 (qrCouponOnlyMode)'
+              : '볼 배급 적격 이용권 없음',
+            member.member_no
           );
-          setStage('ERROR');
+          setErrorMessage(
+            blockedByQrPolicy
+              ? 'QR 인증은 쿠폰(횟수권) 전용입니다.\n본인 전용 일반 정기권은 [AI 안면인식] 또는 [전화번호]로 인증해 주세요.'
+              : `${locationPhrase}에 사용할 수 있는 유효한 골프 이용권이 없습니다.\n(기간 만료·휴회·잔여 소진 또는 이용 불가 구역 전용권)`
+          );
+          transitionStage('ERROR');
           return;
         }
-        if (res.items.length === 1) {
-          await issueForItem(member.member_no, res.items[0].item_id);
+        if (filteredItems.length === 1) {
+          await issueForItem(member.member_no, filteredItems[0].item_id);
           return;
         }
-        setEligibleItems(res.items);
-        setStage('ASSET_SELECT');
+        setEligibleItems(filteredItems);
+        transitionStage('ASSET_SELECT');
       } catch (err) {
         if (!mountedRef.current) return;
         const msg = err instanceof Error ? err.message : '이용권 조회 중 오류가 발생했습니다.';
         void api.writeKioskLog('DISPENSER_ELIGIBLE_FAIL', `적격 이용권 조회 실패: ${msg}`, member.member_no);
         setErrorMessage(msg);
-        setStage('ERROR');
+        transitionStage('ERROR');
       }
     },
-    [issueForItem]
+    [issueForItem, locationPhrase, transitionStage]
   );
 
   const handleDailyPaymentSuccess = useCallback(
@@ -312,7 +341,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         }
         if (!mountedRef.current) return false;
         setErrorMessage(`일일권 정보 또는 안면 촬영 데이터가 유실되었습니다.${reversalSuffix}`);
-        setStage('ERROR');
+        transitionStage('ERROR');
         return false;
       }
       const productSnapshot = selectedDailyProduct;
@@ -322,18 +351,27 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
 
       onVanBusyChange?.(true);
       setLoadingText(`결제 확인 및 ${locationPhrase} 임시 안면 등록 중입니다...`);
-      setStage('PROCESSING');
+      transitionStage('PROCESSING');
 
       try {
         const paymentDetails = buildDispenserPaymentDetails(payResult);
         const res = await api.purchaseDailyDispenserPass({
           prodCd: productSnapshot.prod_cd,
           faceImageBase64: faceSnapshot,
-          payMethod: 'CARD',
+          payMethod: actualPaid > 0 ? 'CARD' : 'FREE',
           paidAmount: actualPaid,
           paymentDetails,
         });
         if (res.pass) {
+          const settledApprNo = String(
+            payResult?.apprNo ||
+              payResult?.cardApproval?.auth_code ||
+              payResult?.cardApproval?.apprNo ||
+              ''
+          ).trim();
+          if (settledApprNo) {
+            PaymentOutboxManager.removeByAuthCode(settledApprNo, api.getStoreCd());
+          }
           if (!mountedRef.current) return true;
           // 결제 및 임시 안면 전송 완료 즉시 브라우저 메모리의 생체 이미지 버퍼 파기
           setCapturedFaceB64('');
@@ -356,7 +394,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
             terminalId: payResult?.cardApproval?.terminal_id || '',
           });
           setIsReusedPass(false);
-          setStage('COMPLETE');
+          transitionStage('COMPLETE');
           return true;
         }
         throw new Error(res.message || '일일권 배급권 생성 응답이 올바르지 않습니다.');
@@ -375,46 +413,58 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         );
         let reversalSuffix = '';
         if (payResult?.cardApproval) {
-          // Why: 모달 언마운트 여부와 무관하게 카드 승인 자동 망취소는 끝까지 완료하여 미매칭 결제를 원천 차단한다.
+          // Why([M-01]): 모달 언마운트 여부와 무관하게 카드 승인 자동 망취소는 끝까지 완료하되,
+          // 예외가 발생해도 catch로 격리해 PROCESSING 영구 고착·onVanBusyChange(true) 잠금 및 생체 버퍼 잔류를 차단한다.
           // [H-03] 볼배급 일일권의 면세(vat_yn='N') 및 상품코드(prod_cd) 메타를 명시 전달해 오취소를 차단한다.
-          const rev = await onExecuteAutoReversal(
-            payResult.cardApproval,
-            actualPaid,
-            baseErr,
-            {
-              vatYn: productSnapshot.vat_yn,
-              prodCd: productSnapshot.prod_cd,
-            }
-          );
-          void api.writeKioskLog(
-            rev.success ? 'DISPENSER_AUTO_REVERSAL_OK' : 'DISPENSER_AUTO_REVERSAL_FAIL',
-            `자동 망취소 ${rev.success ? '성공' : '실패'} (appr=${apprCode}, amt=${actualPaid}): ${rev.message} | 원인=${baseErr}`,
-            'DAILY_GUEST'
-          );
-          reversalSuffix = `\n\n[자동 결제 취소] ${rev.message}`;
+          try {
+            const rev = await onExecuteAutoReversal(
+              payResult.cardApproval,
+              actualPaid,
+              baseErr,
+              {
+                vatYn: productSnapshot.vat_yn,
+                prodCd: productSnapshot.prod_cd,
+              }
+            );
+            void api.writeKioskLog(
+              rev.success ? 'DISPENSER_AUTO_REVERSAL_OK' : 'DISPENSER_AUTO_REVERSAL_FAIL',
+              `자동 망취소 ${rev.success ? '성공' : '실패'} (appr=${apprCode}, amt=${actualPaid}): ${rev.message} | 원인=${baseErr}`,
+              'DAILY_GUEST'
+            );
+            reversalSuffix = `\n\n[자동 결제 취소] ${rev.message}`;
+          } catch (revErr) {
+            const revErrMsg =
+              revErr instanceof Error ? revErr.message : '자동 결제 취소 처리 중 오류가 발생했습니다.';
+            void api.writeKioskLog(
+              'DISPENSER_AUTO_REVERSAL_FAIL',
+              `자동 망취소 예외 (appr=${apprCode}, amt=${actualPaid}): ${revErrMsg} | 원인=${baseErr}`,
+              'DAILY_GUEST'
+            );
+            reversalSuffix = `\n\n[자동 결제 취소 실패] ${revErrMsg}`;
+          }
         }
         if (!mountedRef.current) return false;
         setCapturedFaceB64('');
         setErrorMessage(`${baseErr}${reversalSuffix}`);
-        setStage('ERROR');
+        transitionStage('ERROR');
         return false;
       }
       } finally {
         dailyPaymentSubmittingRef.current = false;
       }
     },
-    [capturedFaceB64, onExecuteAutoReversal, onVanBusyChange, selectedDailyProduct]
+    [capturedFaceB64, locationPhrase, onExecuteAutoReversal, onVanBusyChange, selectedDailyProduct, transitionStage]
   );
 
   const handleDailyFaceCaptured = useCallback((b64: string) => {
     setCapturedFaceB64(b64);
-    setStage('DAILY_PAYMENT');
-  }, []);
+    transitionStage('DAILY_PAYMENT');
+  }, [transitionStage]);
 
   const handleDailyFaceCancel = useCallback(() => {
     setCapturedFaceB64('');
-    setStage('DAILY_PRODUCT_SELECT');
-  }, []);
+    transitionStage('DAILY_PRODUCT_SELECT');
+  }, [transitionStage]);
 
   // ESC key support in dev/kiosk admin debug (M-06: 상위 오버레이 활성 시 배경 모달 Escape 관통 닫힘 차단)
   useEffect(() => {
@@ -462,7 +512,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           onAuthSuccess={(m) => {
             void handleMemberAuthSuccess(m);
           }}
-          onCancel={() => setStage('CHOICE')}
+          onCancel={() => transitionStage('CHOICE')}
         />
       </div>
     );
@@ -506,6 +556,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           productSpecSummary={`볼 배급 ${resolveDailyBasketCount(selectedDailyProduct)}회 (당일 유효)`}
           amount={unitPrice}
           productCategory="DAILY"
+          allowCoupon={false}
           vatYn={selectedDailyProduct.vat_yn}
           businessUnitType={selectedDailyProduct.business_unit_type}
           businessMerchantId={selectedDailyProduct.business_merchant_id}
@@ -526,7 +577,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           onCancel={() => {
             onVanBusyChange?.(false);
             setCapturedFaceB64('');
-            setStage('DAILY_PRODUCT_SELECT');
+            transitionStage('DAILY_PRODUCT_SELECT');
           }}
           onCompleteExit={onClose}
         />
@@ -743,9 +794,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               role="button"
               tabIndex={0}
               className="decision-choice-card decision-card-emerald"
-              onClick={() => setStage('MEMBER_AUTH')}
+              onClick={() => transitionStage('MEMBER_AUTH')}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') setStage('MEMBER_AUTH');
+                if (e.key === 'Enter' || e.key === ' ') transitionStage('MEMBER_AUTH');
               }}
               style={{
                 padding: '34px 28px 28px 28px',
@@ -1069,9 +1120,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
             {dailyProducts.map((prod) => {
-              const price =
-                prod.sale_price && prod.sale_price > 0 ? prod.sale_price : prod.standard_price;
-              const baskets = Math.max(1, Number(prod.total_count || 1));
+              const price = resolveDailyProductPrice(prod);
+              const baskets = resolveDailyBasketCount(prod);
               return (
                 <button
                   key={prod.prod_cd}
@@ -1079,7 +1129,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                   onClick={() => {
                     setCapturedFaceB64('');
                     setSelectedDailyProduct(prod);
-                    setStage('DAILY_FACE_CAPTURE');
+                    transitionStage('DAILY_FACE_CAPTURE');
                   }}
                   style={{
                     display: 'flex',

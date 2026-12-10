@@ -164,6 +164,12 @@ export const normalizeApprovalDtToIso = (raw?: string | null): string | null => 
 
 export const getIsMockVan = (forceProdCheck?: boolean): boolean => {
   if (typeof window === 'undefined') return false;
+  const isProd = forceProdCheck ?? Boolean(import.meta.env.PROD);
+  // Why([B-04]): 사무실 QA/사전세팅 중 잔류한 localStorage.VAN_MOCK 또는 VITE_VAN_MOCK가
+  // 실운영(PROD & 비데모) 매장에서 실물 카드 결제를 무상 Mock으로 우회하는 사고를 Fail-Closed로 원천 차단한다.
+  if (isProd && !isKioskDemoRuntime()) {
+    return false;
+  }
   let stored: string | null = null;
   try {
     stored = window.localStorage ? window.localStorage.getItem('VAN_MOCK') : null;
@@ -172,10 +178,6 @@ export const getIsMockVan = (forceProdCheck?: boolean): boolean => {
   }
   if (stored !== null) return stored === 'true';
   if (import.meta.env.VITE_VAN_MOCK === 'true') return true;
-  const isProd = forceProdCheck ?? Boolean(import.meta.env.PROD);
-  if (isProd && !isKioskDemoRuntime()) {
-    return false;
-  }
   const nav = window.navigator;
   const isRealWindows = Boolean(
     nav &&
@@ -224,6 +226,59 @@ export abstract class BaseVanAdapter implements IVanTerminalAdapter {
   public async checkHealth(): Promise<boolean> {
     const res = await this.checkTerminalHealth();
     return res.isOnline;
+  }
+
+  /**
+   * 🛡️ Why([AUD-H02]): 타임아웃·취소 Abort 후 `/last-approval` 복구 응답을 수용하기 전
+   * 클라이언트 측에서 주문번호·결제금액·TID·승인시각 신선도를 Fail-Closed 검증해
+   * 타 고객의 직전 승인 건 오매칭(무전 이용 또는 타인 정상 결제 자동 망취소)을 원천 차단한다.
+   */
+  protected isMatchingRecoveredApproval(
+    recData: Record<string, unknown> | null | undefined,
+    expected: {
+      orderNo: string;
+      amount: number;
+      terminalId?: string;
+      minTimestampSec?: number;
+      requireOrderNoEcho?: boolean;
+    }
+  ): boolean {
+    if (!recData || typeof recData !== 'object') return false;
+    const recOrderRaw = recData.order_no ?? recData.ORDER_NO ?? recData.order_id ?? recData.ORDER_ID;
+    const recOrder = recOrderRaw !== undefined && recOrderRaw !== null ? String(recOrderRaw).trim() : '';
+    if (recOrder) {
+      if (recOrder !== expected.orderNo) return false;
+    } else if (expected.requireOrderNoEcho) {
+      return false;
+    }
+
+    const recAmtRaw =
+      recData.amount ?? recData.AMOUNT ?? recData.total_amount ?? recData.TOTAL_AMOUNT ?? recData.pay_amt;
+    const hasRecAmt = recAmtRaw !== undefined && recAmtRaw !== null && String(recAmtRaw).trim() !== '';
+    if (hasRecAmt) {
+      const parsedAmt = Number(recAmtRaw);
+      if (!Number.isFinite(parsedAmt) || Math.round(parsedAmt) !== Math.round(expected.amount)) {
+        return false;
+      }
+    } else if (expected.requireOrderNoEcho) {
+      return false;
+    }
+
+    const expectedTid = String(expected.terminalId || '').trim();
+    const recTidRaw = recData.terminal_id ?? recData.TERMINAL_ID ?? recData.cat_id ?? recData.CAT_ID;
+    const recTid = recTidRaw !== undefined && recTidRaw !== null ? String(recTidRaw).trim() : '';
+    if (expectedTid && recTid && recTid !== expectedTid) {
+      return false;
+    }
+
+    if (expected.minTimestampSec && expected.minTimestampSec > 0) {
+      const savedTsRaw = Number(recData.saved_ts ?? recData.SAVED_TS ?? 0);
+      const savedTsSec = savedTsRaw > 1e12 ? savedTsRaw / 1000 : savedTsRaw;
+      if (Number.isFinite(savedTsSec) && savedTsSec > 0 && savedTsSec < expected.minTimestampSec - 5) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public abstract checkTerminalHealth(): Promise<TerminalHealthResult>;

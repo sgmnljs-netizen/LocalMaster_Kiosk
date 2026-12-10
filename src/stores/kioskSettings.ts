@@ -1408,6 +1408,9 @@ export function useKioskSettings() {
     window.addEventListener('kiosk-settings-changed', handleUpdate);
     handleUpdate();
     const isDemoHost =
+      import.meta.env.VITE_DEMO_MODE === 'true' ||
+      window.location.search.includes('demo=true') ||
+      window.location.search.includes('demo=1') ||
       window.location.pathname.includes('/demo/') ||
       window.location.hostname.endsWith('segnet.co.kr') ||
       window.location.hostname.endsWith('golfos.co.kr');

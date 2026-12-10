@@ -6,6 +6,7 @@ import {
   BaseVanAdapter,
   KIOSK_VAN_APPROVAL_TIMEOUT_SEC,
   KIOSK_VAN_CANCEL_TIMEOUT_MS,
+  KIOSK_VAN_RECOVERY_TIMEOUT_MS,
   formatKstIsoTimestamp,
 } from './BaseVanAdapter';
 import type {
@@ -59,6 +60,8 @@ export class NiceVanAdapter extends BaseVanAdapter {
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
     const effectiveTerminalId = params.terminalId || this.config.terminalId;
+    const orderNo = params.orderId || `ORD-${Date.now()}`;
+    const requestStartTsSec = Math.floor(Date.now() / 1000);
 
     onStateChange?.('READY');
 
@@ -73,7 +76,7 @@ export class NiceVanAdapter extends BaseVanAdapter {
         TAX_AMOUNT: vat,
         INSTALLMENT: params.installmentMonths || 0,
         TERMINAL_ID: effectiveTerminalId,
-        ORDER_NO: params.orderId || `ORD-${Date.now()}`,
+        ORDER_NO: orderNo,
       };
 
       onStateChange?.('REQUESTING');
@@ -120,6 +123,53 @@ export class NiceVanAdapter extends BaseVanAdapter {
         );
       }
     } catch (err: unknown) {
+      // 🛡️ Why([H-08] + [AUD-H02]): NICE 타임아웃·취소 Abort 시 직전 승인 원장을 조회하되,
+      // 서드파티 데몬이 쿼리를 무시하고 타 고객 거래를 응답할 위험을 차단하기 위해
+      // 응답 내 order_no·amount·terminal_id 정확 일치 에코(requireOrderNoEcho: true)를 Fail-Closed 강제한다.
+      try {
+        const port = this.config.vcatPort || 8088;
+        const recoveryUrl = `${this.config.vcatHost}:${port}/nice/last-approval?order_no=${encodeURIComponent(orderNo)}&amount=${params.amount}&terminal_id=${encodeURIComponent(effectiveTerminalId || '')}&min_ts=${requestStartTsSec}`;
+        const recoveryRes = await fetch(recoveryUrl, {
+          method: 'GET',
+          signal: AbortSignal.timeout(KIOSK_VAN_RECOVERY_TIMEOUT_MS),
+        });
+        if (recoveryRes.ok) {
+          const recData = await recoveryRes.json();
+          const recAuth = String(recData?.AUTH_NO || recData?.auth_no || recData?.auth_code || '').trim();
+          if (
+            recData &&
+            (recData.RESPONSE_CODE === '0000' || recData.res_cd === '0000' || recData.response_code === '0000') &&
+            recAuth &&
+            this.isMatchingRecoveredApproval(recData as Record<string, unknown>, {
+              orderNo,
+              amount: params.amount,
+              terminalId: effectiveTerminalId,
+              minTimestampSec: requestStartTsSec,
+              requireOrderNoEcho: true,
+            })
+          ) {
+            onStateChange?.('APPROVED');
+            return {
+              success: true,
+              auth_code: recAuth,
+              approved_at: recData.AUTH_DATE || recData.auth_date || formatKstIsoTimestamp(),
+              card_no_masked: recData.CARD_NO || recData.card_no || '****-****-****-****',
+              issuer_code: recData.ISSUER_CD || recData.issuer_cd,
+              issuer_name: recData.ISSUER_NM || recData.issuer_nm || '신용카드',
+              acquirer_code: recData.ACQUIRER_CD || recData.acquirer_cd,
+              acquirer_name: recData.ACQUIRER_NM || recData.acquirer_nm || '신용카드',
+              terminal_id: recData.TERMINAL_ID || effectiveTerminalId,
+              merchant_no: recData.MERCHANT_NO || recData.merchant_no,
+              amount: params.amount,
+              installment_months: params.installmentMonths || 0,
+              van_tr_no: recData.TR_NO || recData.van_tr_no,
+              raw_response: recData,
+            };
+          }
+        }
+      } catch {
+        // 복구 엔드포인트 미지원/오프라인 시 원래 오류 반환
+      }
       if (signal.aborted) {
         onStateChange?.('CANCELLED');
         return this.createErrorResult('E_USER_CANCEL', '결제가 취소되었습니다.', params.amount);

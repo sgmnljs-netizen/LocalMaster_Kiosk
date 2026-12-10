@@ -92,6 +92,7 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
   const isTimeoutRef = useRef<boolean>(false);
   const stateRef = useRef<VanPaymentState>('IDLE');
   const inFlightRef = useRef<boolean>(false);
+  const activeRequestCountRef = useRef<number>(0);
   const attemptSeqRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
 
@@ -122,7 +123,10 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
   const reset = useCallback(() => {
     clearTimer();
     isTimeoutRef.current = false;
-    inFlightRef.current = false;
+    // Why([AUD-M01]): 진행 중 VAN 프로미스가 남아 있으면 reset()에서도 inFlightRef를 성급히 해제하지 않는다.
+    if (activeRequestCountRef.current <= 0) {
+      inFlightRef.current = false;
+    }
     updateVanState('IDLE');
     if (isMountedRef.current) {
       setRemainingSeconds(KIOSK_VAN_APPROVAL_TIMEOUT_SEC);
@@ -134,7 +138,11 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
   const cancelPayment = useCallback(() => {
     attemptSeqRef.current += 1;
     isTimeoutRef.current = false;
-    inFlightRef.current = false;
+    // Why([H-08]): 실제 VAN 요청이 아직 진행 중(activeRequestCountRef > 0)이면 하위 프로미스 종료(finally) 시점까지
+    // inFlightRef를 유지해 취소 직후 연타 재호출이 E_BUSY를 뚫고 싱글톤 AbortController를 덮어쓰는 경합을 차단한다.
+    if (activeRequestCountRef.current <= 0) {
+      inFlightRef.current = false;
+    }
     kioskVanClient.cancelCurrentRequest();
     clearTimer();
     updateVanState('CANCELLED');
@@ -177,6 +185,7 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
       }
       reset();
       const attemptId = ++attemptSeqRef.current;
+      activeRequestCountRef.current += 1;
       inFlightRef.current = true;
       isTimeoutRef.current = false;
       const totalTimeout = sanitizeVanTimeoutSeconds(
@@ -292,7 +301,8 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
         }
         return failResult;
       } finally {
-        if (attemptSeqRef.current === attemptId) {
+        activeRequestCountRef.current = Math.max(0, activeRequestCountRef.current - 1);
+        if (activeRequestCountRef.current === 0 || attemptSeqRef.current === attemptId) {
           inFlightRef.current = false;
         }
       }

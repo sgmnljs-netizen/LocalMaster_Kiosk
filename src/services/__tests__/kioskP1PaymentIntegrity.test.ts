@@ -98,7 +98,8 @@ describe('Kiosk P1 Payment, VAN, Settlement & Date Integrity Suite', () => {
 
     window.localStorage.setItem('VAN_MOCK', 'true');
     window.localStorage.setItem('HW_MOCK', 'true');
-    expect(getIsMockVan(true)).toBe(true);
+    // [B-04] 비데모 프로덕션 런타임에서는 localStorage.VAN_MOCK 잔류가 실물 카드 결제를 우회할 수 없다
+    expect(getIsMockVan(true)).toBe(false);
     expect(getIsMockHardware(true)).toBe(true);
   });
 

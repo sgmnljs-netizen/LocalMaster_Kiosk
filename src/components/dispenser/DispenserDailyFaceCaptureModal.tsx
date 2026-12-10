@@ -46,6 +46,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
   // 캡처 대기(25초) 중 키오스크 전역 비활동 초기화 타이머 방지 (MemberRegister 표준)
   useEffect(() => {
     if (status !== 'PREPARING' && status !== 'SCANNING') return;
+    // Why([M-10]): 진입 즉시 1회 선행 발송으로 유휴 경계 조기 종료 방지
+    window.dispatchEvent(new Event('keydown'));
     const keepAlive = window.setInterval(() => {
       window.dispatchEvent(new Event('keydown'));
     }, 10000);

@@ -144,6 +144,8 @@ export interface FetchWithPaymentRetryOptions {
   timeoutMs?: number;
   retryDelaysMs?: readonly number[];
   idempotencyKey?: string | null;
+  /** HTTP 응답이 재시도 대상인지 호출자가 세부 제어 (false 반환 시 즉시 응답 반환) */
+  shouldRetryResponse?: (res: Response) => boolean;
 }
 
 let idempotencyAttemptSeq = 0;
@@ -225,7 +227,13 @@ export async function fetchWithPaymentRetry(
         };
         const response = await fetch(url, fetchInit);
 
-        if (response.ok || !isRetryableHttpStatus(response.status)) {
+        const noRetryHeader =
+          typeof response.headers?.get === 'function' &&
+          response.headers.get('x-no-retry') === '1';
+        const callerAllowsRetry = options.shouldRetryResponse
+          ? options.shouldRetryResponse(response)
+          : true;
+        if (response.ok || noRetryHeader || !callerAllowsRetry || !isRetryableHttpStatus(response.status)) {
           clearPaymentRetryStatus();
           return response;
         }

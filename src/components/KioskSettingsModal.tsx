@@ -474,7 +474,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
     };
 
     try {
-      if (cleanStoreCd) localStorage.setItem('LM_STORE_CD', cleanStoreCd);
+      // Why([H-05]): LM_STORE_CD는 saveKioskSettings 내부에서 이전 매장 캐시(11개 키) 파기 비교 후 일괄 갱신해야 한다.
       if (cleanDeviceId) localStorage.setItem('LM_KIOSK_DEVICE_ID', cleanDeviceId);
       if (cleanTerminalId) localStorage.setItem('LM_KIOSK_TERMINAL_ID', cleanTerminalId);
     } catch (e) {

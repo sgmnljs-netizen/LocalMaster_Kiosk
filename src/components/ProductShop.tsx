@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Clock, Coffee, Compass, Layers, Minus, Plus, ShieldAlert, ShoppingBag, ShoppingCart, Trash2, UserCheck, X } from 'lucide-react';
 import { api, Bay, Product } from '../services/api';
 import {
@@ -16,6 +17,7 @@ import {
   isKioskChannelProduct,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
+  normalizeKioskDiscountRatePercent,
   reconcileKioskCartWithProducts,
   requiresMemberAuthForKioskProduct,
   resolveKioskProductImageUrl,
@@ -746,7 +748,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             : 0;
           const effectiveSalePrice = safeSalePrice > 0 ? safeSalePrice : safeStandardPrice;
           const hasSaleDiscount = safeStandardPrice > effectiveSalePrice;
-          const safeDiscountRate = Number.isFinite(Number(discountRate)) ? Math.max(0, Math.min(100, Number(discountRate))) : 0;
+          const safeDiscountRate = normalizeKioskDiscountRatePercent(discountRate);
           const hasGradeDiscount = safeDiscountRate > 0;
           const gradeDiscountAmt = hasGradeDiscount ? Math.round(effectiveSalePrice * (safeDiscountRate / 100)) : 0;
           const finalPrice = Math.max(0, effectiveSalePrice - gradeDiscountAmt);
@@ -803,6 +805,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             prod,
             durationMin,
             specSummary,
+            safeStandardPrice,
+            safeDiscountRate,
             hasGradeDiscount,
             finalPrice,
             hasAnyDiscount,
@@ -899,6 +903,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     prod,
                     durationMin,
                     specSummary,
+                    safeStandardPrice,
+                    safeDiscountRate,
                     hasGradeDiscount,
                     finalPrice,
                     hasAnyDiscount,
@@ -1309,7 +1315,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                       fontWeight: 600,
                                     }}
                                   >
-                                    {prod.standard_price.toLocaleString()}원
+                                    {safeStandardPrice.toLocaleString()}원
                                   </span>
                                 )}
                               </div>
@@ -1660,10 +1666,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             {hasAnyDiscount && (
                               <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                                 <span style={{ fontSize: '12px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
-                                  {prod.standard_price.toLocaleString()}원
+                                  {safeStandardPrice.toLocaleString()}원
                                 </span>
                                 <span style={{ fontSize: '11px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '1px 6px', borderRadius: '6px' }}>
-                                  {hasGradeDiscount ? `${gradeName || 'VIP'} ${discountRate}%` : '할인가'}
+                                  {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
                                 </span>
                               </div>
                             )}
@@ -1913,10 +1919,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             {hasAnyDiscount && (
                               <>
                                 <span style={{ fontSize: '13.5px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
-                                  {prod.standard_price.toLocaleString()}원
+                                  {safeStandardPrice.toLocaleString()}원
                                 </span>
                                 <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '2px 7px', borderRadius: '6px' }}>
-                                  {hasGradeDiscount ? `${gradeName || 'VIP'} ${discountRate}%` : '할인가'}
+                                  {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
                                 </span>
                               </>
                             )}
@@ -2426,21 +2432,40 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         </div>
       )}
 
-      {/* 회원 전용 상품 인증 및 이용 제한 안내 모달 (동기식 alert 대체) */}
-      {warningMessage && (
+      {/* 회원 전용 상품 인증 및 이용 제한 안내 모달 (동기식 alert 대체 · [M-13] KioskBottomBar 99990 상단 Portal 렌더링 + [AUD-M04] zoomScale 동기화) */}
+      {warningMessage && (() => {
+        const containerEl =
+          typeof document !== 'undefined'
+            ? (document.querySelector('.kiosk-container') as HTMLElement | null)
+            : null;
+        const inlineZoom = containerEl?.style?.zoom ? parseFloat(containerEl.style.zoom) : NaN;
+        let savedZoom = NaN;
+        try {
+          savedZoom = parseFloat(localStorage.getItem('kiosk_zoom_scale') || '1');
+        } catch {
+          savedZoom = 1;
+        }
+        const portalZoom =
+          Number.isFinite(inlineZoom) && inlineZoom > 0
+            ? inlineZoom
+            : Number.isFinite(savedZoom) && savedZoom > 0
+              ? savedZoom
+              : 1;
+        const modalNode = (
         <div style={{
           position: 'fixed',
           top: 0,
           left: 0,
           right: 0,
           bottom: 0,
+          zoom: portalZoom,
           backgroundColor: 'rgba(0, 0, 0, 0.72)',
           backdropFilter: 'blur(8px)',
           WebkitBackdropFilter: 'blur(8px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 9999,
+          zIndex: 100020,
           padding: '24px'
         }}>
           <div style={{
@@ -2513,7 +2538,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             </button>
           </div>
         </div>
-      )}
+        );
+        return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
+      })()}
     </div>
   );
 };
