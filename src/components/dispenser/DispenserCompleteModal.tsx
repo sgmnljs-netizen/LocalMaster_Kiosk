@@ -626,6 +626,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 <button
                   type="button"
                   data-testid="dispenser-print-receipt-btn"
+                  className={isAskPending && !isPrinting ? 'kiosk-receipt-ask-pulse-emerald' : undefined}
                   disabled={isPrinting || isPrintedDone}
                   onClick={() => void handlePrintReceipt()}
                   style={{
