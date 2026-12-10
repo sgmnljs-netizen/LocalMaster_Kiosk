@@ -28,6 +28,7 @@ const DispenserTopBanner = React.lazy(() => import('./components/dispenser/Dispe
 import {
   extractDispenserLocationLabelFromMeta,
   isStoreTestMonitoringMode,
+  preloadDispenserVoiceGuide,
 } from './components/dispenser/dispenserFlowUtils';
 import type { CardApprovalResult } from './services/van/van_types';
 import { kioskVanClient } from './services/van/van_client';
@@ -707,13 +708,30 @@ export default function KioskApp() {
           setStorePrepareMin(Math.floor(info.prepare_time_min));
         }
         setCheckinPolicy(info.checkin_policy);
-        setStoreOperationMode(info.operation_mode === 'BALL_DISPENSER' ? 'BALL_DISPENSER' : 'STANDARD');
+        const resolvedOpMode: StoreOperationMode =
+          info.operation_mode === 'BALL_DISPENSER' ? 'BALL_DISPENSER' : 'STANDARD';
+        setStoreOperationMode(resolvedOpMode);
         setStoreMonitoringMode(
           info.monitoring_mode === 'TEST' || isStoreTestMonitoringMode(info.meta_data) ? 'TEST' : 'LIVE'
         );
-        setStoreDispenserLocationLabel(
-          info.dispenser_location_label ?? extractDispenserLocationLabelFromMeta(info.meta_data) ?? null
-        );
+        const resolvedDispenserLabel =
+          info.dispenser_location_label ?? extractDispenserLocationLabelFromMeta(info.meta_data) ?? null;
+        setStoreDispenserLocationLabel(resolvedDispenserLabel);
+        if (resolvedOpMode === 'BALL_DISPENSER' && getKioskSettings().dispenserVoiceGuideEnabled !== false) {
+          const effStoreCd = info.store_cd || api.getStoreCd();
+          void preloadDispenserVoiceGuide({
+            storeCd: effStoreCd,
+            kind: 'daily',
+            locationLabel: resolvedDispenserLabel,
+            fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
+          });
+          void preloadDispenserVoiceGuide({
+            storeCd: effStoreCd,
+            kind: 'member',
+            locationLabel: resolvedDispenserLabel,
+            fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
+          });
+        }
         setLogoUrl(info.logo_url);
         setPhotoUrl(info.photo_url);
 

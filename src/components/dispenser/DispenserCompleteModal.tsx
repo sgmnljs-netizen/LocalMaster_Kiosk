@@ -8,9 +8,8 @@ import { TimeMaster } from '../../utils/timeMaster';
 import {
   appendKoreanParticleRo,
   buildDispenserCompleteSpeechText,
-  isBrowserSpeechSynthesisSupported,
+  playDispenserVoiceGuide,
   resolveDispenserLocationLabel,
-  speakDispenserGuidance,
 } from './dispenserFlowUtils';
 
 export interface DispenserReceiptContext {
@@ -62,7 +61,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       }),
     [locationPhrase, isDaily]
   );
-  const canSpeak = isBrowserSpeechSynthesisSupported();
+  const voiceKind: 'daily' | 'member' = isDaily ? 'daily' : 'member';
   const cancelSpeechRef = useRef<(() => void) | null>(null);
   const [countdown, setCountdown] = useState<number>(AUTO_CLOSE_SEC);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
@@ -177,17 +176,29 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
 
   const handleReplayVoice = useCallback(() => {
     cancelSpeechRef.current?.();
-    cancelSpeechRef.current = speakDispenserGuidance(speechText);
-  }, [speechText]);
+    cancelSpeechRef.current = playDispenserVoiceGuide({
+      storeCd: passInfo.store_cd || api.getStoreCd(),
+      kind: voiceKind,
+      locationLabel: locationPhrase,
+      fallbackText: speechText,
+      fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
+    });
+  }, [locationPhrase, passInfo.store_cd, speechText, voiceKind]);
 
   useEffect(() => {
     if (!voiceGuideEnabled) return;
-    cancelSpeechRef.current = speakDispenserGuidance(speechText);
+    cancelSpeechRef.current = playDispenserVoiceGuide({
+      storeCd: passInfo.store_cd || api.getStoreCd(),
+      kind: voiceKind,
+      locationLabel: locationPhrase,
+      fallbackText: speechText,
+      fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
+    });
     return () => {
       cancelSpeechRef.current?.();
       cancelSpeechRef.current = null;
     };
-  }, [voiceGuideEnabled, speechText]);
+  }, [locationPhrase, passInfo.store_cd, speechText, voiceGuideEnabled, voiceKind]);
 
   useEffect(() => {
     if (!receiptContext) return;
@@ -325,7 +336,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   {appendKoreanParticleRo(locationPhrase)} 이동해 주세요
                 </h3>
               </div>
-              {canSpeak && voiceGuideEnabled && (
+              {voiceGuideEnabled && (
                 <button
                   type="button"
                   data-testid="dispenser-replay-voice-btn"

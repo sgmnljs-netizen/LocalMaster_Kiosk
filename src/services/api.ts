@@ -6606,6 +6606,34 @@ class HybridAPIClient {
     }
     return data;
   }
+
+  async fetchDispenserVoiceGuideWav(
+    kind: 'daily' | 'member',
+    speed = 1.3,
+    signal?: AbortSignal
+  ): Promise<{ blob: Blob; speedApplied: number } | null> {
+    if (isDemoEnvironment()) return null;
+    try {
+      const storeCd = this.getStoreCd();
+      const clampedSpeed = Math.max(0.8, Math.min(1.6, Number(speed) || 1.3));
+      const url = `${this.getBaseUrl()}/v1/dispenser/voice-guide?store_cd=${encodeURIComponent(storeCd)}&kind=${encodeURIComponent(kind)}&speed=${clampedSpeed.toFixed(2)}`;
+      const res = await this.fetchDispenserWithDeviceKeyRecovery(url, storeCd, () => ({
+        method: 'GET',
+        headers: this.getSecureHeaders(),
+        signal,
+      }));
+      if (res.status !== 200) return null;
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('audio')) return null;
+      const blob = await res.blob();
+      if (!blob || blob.size < 100) return null;
+      const rawSpeedApplied = Number(res.headers.get('X-TTS-Speed-Applied'));
+      const speedApplied = Number.isFinite(rawSpeedApplied) && rawSpeedApplied > 0 ? rawSpeedApplied : 1.0;
+      return { blob, speedApplied };
+    } catch {
+      return null;
+    }
+  }
 }
 
 export const api = new HybridAPIClient();

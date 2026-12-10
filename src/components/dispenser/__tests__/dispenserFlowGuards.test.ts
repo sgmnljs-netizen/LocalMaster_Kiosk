@@ -8,9 +8,12 @@ import {
   appendKoreanParticleRo,
   buildDispenserCompleteSpeechText,
   buildDispenserPaymentDetails,
+  clearDispenserVoiceGuideCache,
+  DISPENSER_VOICE_SPEED,
   extractDispenserLocationLabelFromMeta,
   filterDailyDispenserProducts,
   isStoreTestMonitoringMode,
+  preloadDispenserVoiceGuide,
   resolveDailyBasketCount,
   resolveDailyProductPrice,
   resolveDispenserLocationLabel,
@@ -270,5 +273,43 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     expect(testHtml).toContain('dispenser-test-skip-face-btn');
     expect(testHtml).toContain('TEST 사전세팅 모드 전용');
     expect(testHtml).toContain('임시 촬영 건너뛰기');
+  });
+
+  it('DP-10: 아나운서급 TTS 음원 프리로드(1.3x)가 매장·위치별 캐시를 중복 호출 없이 1회만 요청한다', async () => {
+    clearDispenserVoiceGuideCache();
+    expect(DISPENSER_VOICE_SPEED).toBe(1.3);
+
+    let fetchCount = 0;
+    const fakeFetcher = async (_kind: 'daily' | 'member', speed?: number) => {
+      fetchCount += 1;
+      expect(speed).toBe(1.3);
+      return { blob: new Blob(['RIFF_TEST_WAV'], { type: 'audio/wav' }), speedApplied: 1.3 };
+    };
+
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = () => 'blob:test-dispenser-wav-1';
+    URL.revokeObjectURL = () => {};
+    try {
+      const ok1 = await preloadDispenserVoiceGuide({
+        storeCd: 'S1438',
+        kind: 'daily',
+        locationLabel: '1·2층 끝에 위치한 볼 배급기',
+        fetcher: fakeFetcher,
+      });
+      const ok2 = await preloadDispenserVoiceGuide({
+        storeCd: 'S1438',
+        kind: 'daily',
+        locationLabel: '1·2층 끝에 위치한 볼 배급기',
+        fetcher: fakeFetcher,
+      });
+      expect(ok1).toBe(true);
+      expect(ok2).toBe(true);
+      expect(fetchCount).toBe(1);
+    } finally {
+      clearDispenserVoiceGuideCache();
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
   });
 });

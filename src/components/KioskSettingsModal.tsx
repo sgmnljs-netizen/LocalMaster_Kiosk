@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2 } from 'lucide-react';
 import {
   buildDispenserCompleteSpeechText,
-  speakDispenserGuidance,
+  playDispenserVoiceGuide,
 } from './dispenser/dispenserFlowUtils';
 import {
   useKioskSettings,
@@ -149,6 +149,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const [formDispenserVoiceGuideEnabled, setFormDispenserVoiceGuideEnabled] = useState<boolean>(
     settings.dispenserVoiceGuideEnabled !== false
   );
+  const cancelTestVoiceRef = useRef<(() => void) | null>(null);
   const [formParkingConfig, setFormParkingConfig] = useState<KioskParkingConfig>(() =>
     sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG)
   );
@@ -1705,12 +1706,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         type="button"
                         data-testid="test-dispenser-voice-btn"
                         onClick={() => {
-                          speakDispenserGuidance(
-                            buildDispenserCompleteSpeechText({
+                          cancelTestVoiceRef.current?.();
+                          cancelTestVoiceRef.current = playDispenserVoiceGuide({
+                            storeCd: settings.storeCode || api.getStoreCd(),
+                            kind: 'daily',
+                            locationLabel: dispenserLocationLabel,
+                            fallbackText: buildDispenserCompleteSpeechText({
                               locationLabel: dispenserLocationLabel,
                               isDailyPurchase: true,
-                            })
-                          );
+                            }),
+                            fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
+                          });
                         }}
                         style={{
                           padding: '7px 12px',

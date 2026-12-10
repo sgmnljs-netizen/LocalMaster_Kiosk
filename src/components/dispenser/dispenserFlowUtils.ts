@@ -3,6 +3,14 @@ import type { CardApprovalResult } from '../../services/van/van_types';
 
 export const DEFAULT_DISPENSER_LOCATION_LABEL = '볼 배급기';
 export const MAX_DISPENSER_LOCATION_LABEL_LEN = 40;
+export const DISPENSER_VOICE_SPEED = 1.3;
+
+export type DispenserVoiceGuideKind = 'daily' | 'member';
+export type DispenserVoiceGuideFetcher = (
+  kind: DispenserVoiceGuideKind,
+  speed?: number,
+  signal?: AbortSignal
+) => Promise<{ blob: Blob; speedApplied: number } | null>;
 
 export interface DailyPaymentResultInput {
   apprNo: string;
@@ -133,7 +141,7 @@ export function speakDispenserGuidance(text: string): () => void {
     synth.cancel();
     const utterance = new window.SpeechSynthesisUtterance(text.trim());
     utterance.lang = 'ko-KR';
-    utterance.rate = 0.96;
+    utterance.rate = 1.25;
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
 
@@ -156,6 +164,186 @@ export function speakDispenserGuidance(text: string): () => void {
   } catch {
     return () => {};
   }
+}
+
+interface CachedVoiceEntry {
+  blobUrl: string;
+  speedApplied: number;
+}
+
+const MAX_VOICE_CACHE_ENTRIES = 16;
+const dispenserVoiceBlobCache = new Map<string, CachedVoiceEntry>();
+const dispenserVoiceInflight = new Map<string, Promise<CachedVoiceEntry | null>>();
+
+export function clearDispenserVoiceGuideCache(): void {
+  for (const entry of dispenserVoiceBlobCache.values()) {
+    try {
+      URL.revokeObjectURL(entry.blobUrl);
+    } catch {
+      // ignore revoke errors
+    }
+  }
+  dispenserVoiceBlobCache.clear();
+  dispenserVoiceInflight.clear();
+}
+
+function buildVoiceCacheKey(storeCd: string, kind: DispenserVoiceGuideKind, locationLabel?: string | null): string {
+  const phrase = resolveDispenserLocationLabel(locationLabel);
+  return `${(storeCd || '').trim()}|${kind}|${phrase}|${DISPENSER_VOICE_SPEED.toFixed(2)}`;
+}
+
+async function fetchAndCacheVoiceEntry(
+  cacheKey: string,
+  kind: DispenserVoiceGuideKind,
+  fetcher: DispenserVoiceGuideFetcher,
+  signal?: AbortSignal
+): Promise<CachedVoiceEntry | null> {
+  const cached = dispenserVoiceBlobCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existing = dispenserVoiceInflight.get(cacheKey);
+  if (existing && !signal) return existing;
+
+  const promise = (async (): Promise<CachedVoiceEntry | null> => {
+    try {
+      const result = await fetcher(kind, DISPENSER_VOICE_SPEED, signal);
+      if (!result || !result.blob || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+        return null;
+      }
+      const blobUrl = URL.createObjectURL(result.blob);
+      const entry: CachedVoiceEntry = { blobUrl, speedApplied: result.speedApplied };
+      if (dispenserVoiceBlobCache.size >= MAX_VOICE_CACHE_ENTRIES) {
+        const oldestKey = dispenserVoiceBlobCache.keys().next().value;
+        if (oldestKey) {
+          const oldEntry = dispenserVoiceBlobCache.get(oldestKey);
+          if (oldEntry) {
+            try {
+              URL.revokeObjectURL(oldEntry.blobUrl);
+            } catch {
+              // ignore
+            }
+          }
+          dispenserVoiceBlobCache.delete(oldestKey);
+        }
+      }
+      dispenserVoiceBlobCache.set(cacheKey, entry);
+      return entry;
+    } catch {
+      return null;
+    } finally {
+      dispenserVoiceInflight.delete(cacheKey);
+    }
+  })();
+
+  if (!signal) {
+    dispenserVoiceInflight.set(cacheKey, promise);
+  }
+  return promise;
+}
+
+/**
+ * 키오스크 부팅 시 아나운서급 WAV 음원(일일권/회원권)을 백그라운드 프리로드해 완료 시 0.01초 즉시 재생 보장.
+ */
+export function preloadDispenserVoiceGuide(opts: {
+  storeCd: string;
+  kind: DispenserVoiceGuideKind;
+  locationLabel?: string | null;
+  fetcher: DispenserVoiceGuideFetcher;
+}): Promise<boolean> {
+  const key = buildVoiceCacheKey(opts.storeCd, opts.kind, opts.locationLabel);
+  return fetchAndCacheVoiceEntry(key, opts.kind, opts.fetcher).then((entry) => Boolean(entry));
+}
+
+/**
+ * 아나운서급 Gemini 3.8 Flash TTS WAV(1.3x) 우선 재생 + 미가용/오프라인 시 브라우저 내장 음성 Fail-Open 폴백.
+ */
+export function playDispenserVoiceGuide(opts: {
+  storeCd: string;
+  kind: DispenserVoiceGuideKind;
+  locationLabel?: string | null;
+  fallbackText: string;
+  fetcher: DispenserVoiceGuideFetcher;
+}): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  let cancelled = false;
+  let activeAudio: HTMLAudioElement | null = null;
+  let cancelFallback: (() => void) | null = null;
+  const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+  const stopAll = () => {
+    cancelled = true;
+    try {
+      abortCtrl?.abort();
+    } catch {
+      // ignore
+    }
+    if (activeAudio) {
+      try {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      activeAudio = null;
+    }
+    cancelFallback?.();
+    cancelFallback = null;
+  };
+
+  const triggerFallback = () => {
+    if (cancelled) return;
+    cancelFallback = speakDispenserGuidance(opts.fallbackText);
+  };
+
+  const playEntry = (entry: CachedVoiceEntry) => {
+    if (cancelled || typeof Audio === 'undefined') {
+      if (!cancelled) triggerFallback();
+      return;
+    }
+    try {
+      const audio = new Audio(entry.blobUrl);
+      activeAudio = audio;
+      // 서버에 ffmpeg가 없어 1.0x 원본으로 내려온 경우에도 브라우저 피치 보존 배속(1.3x)으로 자동 보정
+      if (entry.speedApplied < DISPENSER_VOICE_SPEED - 0.05) {
+        audio.playbackRate = DISPENSER_VOICE_SPEED;
+        if ('preservesPitch' in audio) {
+          (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+        }
+      }
+      audio.onerror = () => {
+        if (activeAudio === audio) activeAudio = null;
+        triggerFallback();
+      };
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          if (activeAudio === audio) activeAudio = null;
+          triggerFallback();
+        });
+      }
+    } catch {
+      triggerFallback();
+    }
+  };
+
+  const key = buildVoiceCacheKey(opts.storeCd, opts.kind, opts.locationLabel);
+  const cached = dispenserVoiceBlobCache.get(key);
+  if (cached) {
+    playEntry(cached);
+    return stopAll;
+  }
+
+  void fetchAndCacheVoiceEntry(key, opts.kind, opts.fetcher, abortCtrl?.signal).then((entry) => {
+    if (cancelled) return;
+    if (entry) {
+      playEntry(entry);
+    } else {
+      triggerFallback();
+    }
+  });
+
+  return stopAll;
 }
 
 /**
