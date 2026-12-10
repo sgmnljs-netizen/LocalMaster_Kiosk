@@ -35,6 +35,19 @@ export interface KioskLockerSlipOptions {
   tradeDt?: string;
 }
 
+export interface KioskDispenserSlipOptions {
+  passId?: string;
+  memberName?: string;
+  memberNo?: string | null;
+  productName?: string;
+  isDaily?: boolean;
+  remainingQuota?: number | null;
+  totalQuota?: number | null;
+  locationLabel?: string | null;
+  storeInfo: ReceiptStoreData;
+  tradeDt?: string;
+}
+
 export function formatKioskHhMm(raw?: string | null): string {
   if (!raw) return '';
   const trimmed = String(raw).trim();
@@ -260,5 +273,86 @@ export function buildKioskLockerSlipPayload(options: KioskLockerSlipOptions): Re
 
 export async function printKioskLockerSlip(options: KioskLockerSlipOptions): Promise<PrintResult> {
   const payload = buildKioskLockerSlipPayload(options);
+  return kioskHardwareBridge.printReceipt(payload);
+}
+
+/**
+ * 무타석 볼 배급기(BALL_DISPENSER) 4.6~5.0cm 초절약 에코 입실 확인표 페이로드 생성.
+ * - Why: 안면인식 배급기이므로 2cm 출입 바코드 및 8.5cm 사업자/세무 영역을 제거하고
+ *   pay_method='ALLOCATION_SLIP' + slip_meta.is_dispenser_slip=true로 L1 하위호환을 유지한다.
+ */
+export function buildKioskDispenserSlipPayload(options: KioskDispenserSlipOptions): ReceiptPrintData {
+  const nowStr = options.tradeDt || TimeMaster.formatKstDateTime(new Date());
+  const isDaily = Boolean(options.isDaily);
+  const prodName = String(options.productName || (isDaily ? '일일 볼배급권' : '정기 이용권')).trim();
+  const safeLocation = String(options.locationLabel || '볼 배급기').trim() || '볼 배급기';
+  const isUnlimited = options.totalQuota === null || options.totalQuota === undefined;
+  const safeTotal = isUnlimited ? 0 : Math.max(0, Number(options.totalQuota));
+  const safeRem = isUnlimited
+    ? 0
+    : Math.max(0, Number(options.remainingQuota ?? safeTotal));
+
+  const heroText = isUnlimited
+    ? '당일 무제한 이용 가능'
+    : isDaily
+      ? `${prodName} (${safeRem}/${safeTotal}회)`
+      : `오늘 ${safeRem} / ${safeTotal}회 가능`;
+
+  const rawMemberName = String(options.memberName || '').trim();
+  const displayCustomerName = isDaily
+    ? (!rawMemberName || /^(일일방문객|비회원|일일타석 고객|일일 고객|방문 고객)(\s*\([^)]*\))?$/i.test(rawMemberName)
+        ? '일일방문객'
+        : rawMemberName)
+    : (rawMemberName || '회원');
+
+  const safeMemberNo = String(options.memberNo || '').trim();
+  const tokenSuffix = (options.passId || safeMemberNo || String(Date.now())).replace(/[^0-9A-Za-z]/g, '').slice(-8) || '0000';
+
+  return {
+    sale_id: options.passId ? `SLIP-DISP-${options.passId}` : `SLIP-DISP-${tokenSuffix}-${Date.now()}`,
+    receipt_no: `DSP-${tokenSuffix.slice(-6)}`,
+    trade_dt: nowStr,
+    member_name: displayCustomerName,
+    member_no: safeMemberNo || undefined,
+    pay_method: 'ALLOCATION_SLIP',
+    client_type: 'KIOSK',
+    store_info: options.storeInfo,
+    items: [
+      {
+        name: heroText,
+        qty: 1,
+        unit_price: 0,
+        amount: 0,
+      },
+    ],
+    tax_summary: {
+      supply_amt: 0,
+      tax_amt: 0,
+      tax_free_amt: 0,
+      total_amt: 0,
+      discount_amt: 0,
+      pay_amt: 0,
+    },
+    slip_meta: {
+      is_dispenser_slip: true,
+      is_daily_dispenser: isDaily,
+      title: '[ 볼 배 급 입 실 확 인 표 ]',
+      badge_text: heroText,
+      action_label: isDaily ? '일일권' : prodName,
+      product_name: prodName,
+      location_label: safeLocation,
+      guide_text: '바구니 올리기 → [인증] → 얼굴 인증',
+      extra_note: isDaily ? '※ 안면인식 문의 시 위 임시번호 제시' : '',
+    },
+    barcode_text: '',
+    header_message: '[ 볼 배 급 입 실 확 인 표 ]',
+    footer_message: '',
+    print_mode: 'AUTO',
+    open_cash_drawer: false,
+  };
+}
+
+export async function printKioskDispenserSlip(options: KioskDispenserSlipOptions): Promise<PrintResult> {
+  const payload = buildKioskDispenserSlipPayload(options);
   return kioskHardwareBridge.printReceipt(payload);
 }

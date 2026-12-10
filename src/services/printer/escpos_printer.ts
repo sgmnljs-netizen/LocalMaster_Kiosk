@@ -29,6 +29,10 @@ export interface KioskReceiptPrintData {
     start_date?: string;
     end_date?: string;
     extra_note?: string;
+    is_dispenser_slip?: boolean;
+    is_daily_dispenser?: boolean;
+    location_label?: string;
+    guide_text?: string;
   };
   itemName?: string;
   items?: Array<{
@@ -178,73 +182,117 @@ export class KioskEscPosPrinterService {
     const isLockerSlip = normalizedMethod === 'LOCKER_SLIP';
 
     if (isSlipMode) {
-      // ===== [타석 배정표 / 라카 확인증 에코 다이어트 (약 5.0~5.5cm)] =====
-      // 1) 상단 컴팩트 헤더: 매장명 (좌) + 발행일시 (우)
-      appendBytes(0x1b, 0x61, 0x00); // Left Align
-      const tradeShort = data.tradeDate
-        ? (data.tradeDate.length > 16 ? data.tradeDate.slice(5, 16) : data.tradeDate)
-        : '';
-      append(`${formatTwoCol(data.storeName, tradeShort, colWidth)}\n`);
-      append(`${divider}\n`);
+      const isDispenserSlip = Boolean(data.slipMeta?.is_dispenser_slip);
+      if (isDispenserSlip) {
+        // ===== [볼 배급기 에코 입실 확인표 (약 4.6~5.0cm, 바코드 없음)] =====
+        const slipTitle = data.slipMeta?.title || '[ 볼 배 급 입 실 확 인 표 ]';
+        const tradeShort = data.tradeDate
+          ? (data.tradeDate.length > 16 ? data.tradeDate.slice(5, 16) : data.tradeDate)
+          : '';
+        const heroLine = data.slipMeta?.badge_text || data.slipMeta?.product_name || '볼 배급 이용 가능';
 
-      // 2) 메인 히어로: 배정 타석/라카 (2배 크기) + 이용시간
-      const badgeLabel = data.slipMeta?.badge_text || (data.bayNo ? `${data.bayNo}번 타석` : '');
-      const rawDuration = data.slipMeta?.duration_label || (data.useMinutes ? `${data.useMinutes}분` : '');
-      const durationLabel = rawDuration ? (rawDuration.startsWith('(') ? rawDuration : `(${rawDuration})`) : '';
-      const heroLine = durationLabel ? `${badgeLabel} ${durationLabel}` : badgeLabel;
-
-      appendBytes(0x1b, 0x61, 0x01); // Center Align
-      appendBytes(0x1d, 0x21, 0x11); // Double Size (Width & Height)
-      append(`${heroLine}\n`);
-      appendBytes(0x1d, 0x21, 0x00); // Normal Size
-
-      if (isLockerSlip && data.slipMeta) {
-        if (data.slipMeta.start_date && data.slipMeta.end_date) {
-          append(`${data.slipMeta.start_date} ~ ${data.slipMeta.end_date}\n`);
-        }
-      } else if (data.slipMeta?.time_range) {
-        append(`${data.slipMeta.time_range}\n`);
-      } else if (data.startTime && data.endTime) {
-        append(`${data.startTime} ~ ${data.endTime}\n`);
-      }
-      append(`${divider}\n`);
-
-      // 3) 회원 정보 및 배정 구분 (컴팩트 1줄)
-      appendBytes(0x1b, 0x61, 0x00); // Left Align
-      if (data.memberName) {
-        const custStr = data.memberNo && !data.memberName.includes(data.memberNo)
-          ? `${data.memberName} (${data.memberNo})`
-          : data.memberName;
-        const rightLabel = data.slipMeta?.action_label || data.slipMeta?.product_name || '타석이용';
-        append(`${formatTwoCol(`회원: ${custStr}`, rightLabel, colWidth)}\n`);
-      } else if (data.slipMeta?.action_label) {
-        append(`${formatTwoCol('구분', data.slipMeta.action_label, colWidth)}\n`);
-      }
-
-      if (data.slipMeta?.remain_info) {
-        append(`${formatTwoCol('잔여', data.slipMeta.remain_info, colWidth)}\n`);
-      }
-      if (data.slipMeta?.extra_note) {
-        append(`${formatTwoCol('안내', data.slipMeta.extra_note, colWidth)}\n`);
-      }
-      append(`${divider}\n`);
-
-      // 4) [Code128 5mm 슬림 출입 바코드] (스캔 인식 100% 보장)
-      const barcode = data.barcodeText || (data.bayNo ? `BAY-${data.bayNo}-${data.receiptNo.slice(-6)}` : undefined);
-      const sanitizedBarcode = sanitizeEscPosCode128Payload(barcode);
-      if (sanitizedBarcode.payloadBytes.length > 0) {
         appendBytes(0x1b, 0x61, 0x01); // Center Align
-        // 5mm 슬림 바코드: GS h 40 (0x28), GS w 2
-        appendBytes(0x1d, 0x68, 0x28); // 바코드 높이 40 dot (약 5mm)
-        appendBytes(0x1d, 0x77, 0x02); // 바코드 폭 2
-        appendBytes(0x1d, 0x48, 0x00); // HRI 문자 내장 출력 비활성화
-        appendBytes(0x1d, 0x6b, 0x49, sanitizedBarcode.payloadBytes.length, ...sanitizedBarcode.payloadBytes);
-        append(`\n${sanitizedBarcode.cleanText} [게이트출입]\n`);
-      }
+        appendBytes(0x1d, 0x21, 0x01); // Double Height
+        append(`${slipTitle}\n`);
+        appendBytes(0x1d, 0x21, 0x00); // Normal Size
+        appendBytes(0x1b, 0x61, 0x00); // Left Align
+        append(`${divider}\n`);
+        append(`${formatTwoCol(data.storeName, tradeShort, colWidth)}\n`);
+        append(`${divider}\n`);
 
-      // 5) 절단 여백 1줄 최소화 (Feed 1 line) + Full Cut
-      appendBytes(0x1b, 0x64, 0x01); // Feed 1 line
-      appendBytes(0x1d, 0x56, 0x41, 0x00); // Full Cut
+        appendBytes(0x1b, 0x61, 0x01); // Center Align
+        appendBytes(0x1d, 0x21, 0x11); // Double Size
+        append(`${heroLine}\n`);
+        appendBytes(0x1d, 0x21, 0x00); // Normal Size
+        appendBytes(0x1b, 0x61, 0x00); // Left Align
+        append(`${divider}\n`);
+
+        if (data.slipMeta?.is_daily_dispenser) {
+          const leftCust = `구분: ${data.memberName || '일일방문객'}`;
+          const rightNo = data.memberNo ? `임시: ${data.memberNo}` : '[일일권]';
+          append(`${formatTwoCol(leftCust, rightNo, colWidth)}\n`);
+        } else {
+          const prodTag = data.slipMeta?.product_name || data.slipMeta?.action_label || '정기권';
+          append(`${formatTwoCol(`회원: ${data.memberName || '회원'}`, `[${prodTag}]`, colWidth)}\n`);
+        }
+
+        append(`위치: ${data.slipMeta?.location_label || '볼 배급기'}\n`);
+        append(`방법: ${data.slipMeta?.guide_text || '바구니 올리기 -> [인증] -> 얼굴 인증'}\n`);
+        if (data.slipMeta?.extra_note) {
+          append(`${data.slipMeta.extra_note}\n`);
+        }
+        append(`${divider}\n`);
+        appendBytes(0x1b, 0x64, 0x01); // Feed 1 line
+        appendBytes(0x1d, 0x56, 0x41, 0x00); // Full Cut
+      } else {
+        // ===== [타석 배정표 / 라카 확인증 에코 다이어트 (약 5.0~5.5cm)] =====
+        // 1) 상단 컴팩트 헤더: 매장명 (좌) + 발행일시 (우)
+        appendBytes(0x1b, 0x61, 0x00); // Left Align
+        const tradeShort = data.tradeDate
+          ? (data.tradeDate.length > 16 ? data.tradeDate.slice(5, 16) : data.tradeDate)
+          : '';
+        append(`${formatTwoCol(data.storeName, tradeShort, colWidth)}\n`);
+        append(`${divider}\n`);
+
+        // 2) 메인 히어로: 배정 타석/라카 (2배 크기) + 이용시간
+        const badgeLabel = data.slipMeta?.badge_text || (data.bayNo ? `${data.bayNo}번 타석` : '');
+        const rawDuration = data.slipMeta?.duration_label || (data.useMinutes ? `${data.useMinutes}분` : '');
+        const durationLabel = rawDuration ? (rawDuration.startsWith('(') ? rawDuration : `(${rawDuration})`) : '';
+        const heroLine = durationLabel ? `${badgeLabel} ${durationLabel}` : badgeLabel;
+
+        appendBytes(0x1b, 0x61, 0x01); // Center Align
+        appendBytes(0x1d, 0x21, 0x11); // Double Size (Width & Height)
+        append(`${heroLine}\n`);
+        appendBytes(0x1d, 0x21, 0x00); // Normal Size
+
+        if (isLockerSlip && data.slipMeta) {
+          if (data.slipMeta.start_date && data.slipMeta.end_date) {
+            append(`${data.slipMeta.start_date} ~ ${data.slipMeta.end_date}\n`);
+          }
+        } else if (data.slipMeta?.time_range) {
+          append(`${data.slipMeta.time_range}\n`);
+        } else if (data.startTime && data.endTime) {
+          append(`${data.startTime} ~ ${data.endTime}\n`);
+        }
+        append(`${divider}\n`);
+
+        // 3) 회원 정보 및 배정 구분 (컴팩트 1줄)
+        appendBytes(0x1b, 0x61, 0x00); // Left Align
+        if (data.memberName) {
+          const custStr = data.memberNo && !data.memberName.includes(data.memberNo)
+            ? `${data.memberName} (${data.memberNo})`
+            : data.memberName;
+          const rightLabel = data.slipMeta?.action_label || data.slipMeta?.product_name || '타석이용';
+          append(`${formatTwoCol(`회원: ${custStr}`, rightLabel, colWidth)}\n`);
+        } else if (data.slipMeta?.action_label) {
+          append(`${formatTwoCol('구분', data.slipMeta.action_label, colWidth)}\n`);
+        }
+
+        if (data.slipMeta?.remain_info) {
+          append(`${formatTwoCol('잔여', data.slipMeta.remain_info, colWidth)}\n`);
+        }
+        if (data.slipMeta?.extra_note) {
+          append(`${formatTwoCol('안내', data.slipMeta.extra_note, colWidth)}\n`);
+        }
+        append(`${divider}\n`);
+
+        // 4) [Code128 5mm 슬림 출입 바코드] (스캔 인식 100% 보장)
+        const barcode = data.barcodeText || (data.bayNo ? `BAY-${data.bayNo}-${data.receiptNo.slice(-6)}` : undefined);
+        const sanitizedBarcode = sanitizeEscPosCode128Payload(barcode);
+        if (sanitizedBarcode.payloadBytes.length > 0) {
+          appendBytes(0x1b, 0x61, 0x01); // Center Align
+          // 5mm 슬림 바코드: GS h 40 (0x28), GS w 2
+          appendBytes(0x1d, 0x68, 0x28); // 바코드 높이 40 dot (약 5mm)
+          appendBytes(0x1d, 0x77, 0x02); // 바코드 폭 2
+          appendBytes(0x1d, 0x48, 0x00); // HRI 문자 내장 출력 비활성화
+          appendBytes(0x1d, 0x6b, 0x49, sanitizedBarcode.payloadBytes.length, ...sanitizedBarcode.payloadBytes);
+          append(`\n${sanitizedBarcode.cleanText} [게이트출입]\n`);
+        }
+
+        // 5) 절단 여백 1줄 최소화 (Feed 1 line) + Full Cut
+        appendBytes(0x1b, 0x64, 0x01); // Feed 1 line
+        appendBytes(0x1d, 0x56, 0x41, 0x00); // Full Cut
+      }
     } else {
       // ===== [신용카드 매출전표 / 현금영수증 / 0원 포인트·무료 결제 영수증 슬림화 (약 6.0cm)] =====
       // 1) 헤더 및 가맹점 사업자 정보 (컴팩트 압축)

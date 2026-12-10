@@ -59,6 +59,11 @@ export interface ReceiptSlipMeta {
   start_date?: string;
   end_date?: string;
   extra_note?: string;
+  /** 무타석 볼 배급기 입실·일일권 에코 확인표(4.6~5.0cm, 바코드 없음) 식별 플래그 */
+  is_dispenser_slip?: boolean;
+  is_daily_dispenser?: boolean;
+  location_label?: string;
+  guide_text?: string;
 }
 
 export interface ReceiptPrintData {

@@ -12,6 +12,8 @@ import {
   KioskIntroScreenMode,
   KioskReceiptPrintMode,
   normalizeReceiptPrintMode,
+  KioskDispenserSlipPrintMode,
+  normalizeDispenserSlipPrintMode,
   KioskFaceSelfEnrollPlacement,
   normalizeFaceSelfEnrollPlacement,
   KioskAuthMethodsConfig,
@@ -146,6 +148,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const [formReceiptPrintMode, setFormReceiptPrintMode] = useState<KioskReceiptPrintMode>(
     normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK')
   );
+  const [formDispenserSlipPrintMode, setFormDispenserSlipPrintMode] = useState<KioskDispenserSlipPrintMode>(
+    normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL')
+  );
   const [formDispenserVoiceGuideEnabled, setFormDispenserVoiceGuideEnabled] = useState<boolean>(
     settings.dispenserVoiceGuideEnabled !== false
   );
@@ -245,6 +250,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setFormFaceApproachAutoWake(settings.faceApproachAutoWake !== false);
       setFormSkipDecisionModal(settings.skipDecisionModal !== false);
       setFormReceiptPrintMode(normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'));
+      setFormDispenserSlipPrintMode(normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'));
       setFormDispenserVoiceGuideEnabled(settings.dispenserVoiceGuideEnabled !== false);
       setFormParkingConfig(sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG));
       setIsParkingTestOpen(false);
@@ -462,6 +468,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       faceApproachAutoWake: formFaceApproachAutoWake,
       skipDecisionModal: formSkipDecisionModal,
       receiptPrintMode: formReceiptPrintMode,
+      dispenserSlipPrintMode: formDispenserSlipPrintMode,
       dispenserVoiceGuideEnabled: formDispenserVoiceGuideEnabled,
       parkingConfig: sanitizeKioskParkingConfig(formParkingConfig, DEFAULT_PARKING_CONFIG),
     };
@@ -1682,76 +1689,143 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 </div>
 
                 {operationMode === 'BALL_DISPENSER' && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                      paddingTop: '12px',
-                      borderTop: '1px solid #e2e8f0',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Volume2 size={15} color="#059669" />
-                        <span>볼 배급기 입실·일일권 결제 완료 음성 안내</span>
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                        paddingTop: '12px',
+                        borderTop: '1px solid #e2e8f0',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                          🎫 볼 배급 입실 확인표 출력 방식 (4.6cm 에코 · 바코드 없음)
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                          입실 배정·일일권 결제 시 배급기 위치·남은 횟수·이용법만 초압축 인쇄합니다. 오픈 초기에는 [회원·일일권 모두 자동], 안정기에는 [일일권만 자동] 전환을 권장합니다.
+                        </div>
                       </div>
-                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
-                        ON 시 완료 화면에서 설정된 배급기 위치 문구를 키오스크 스피커로 자동 안내합니다. (위치 문구는 파트너센터 [기기 설정]에서 변경)
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                        {([
+                          {
+                            mode: 'ALL' as KioskDispenserSlipPrintMode,
+                            label: '🖨️ 회원·일일권 모두 자동',
+                            desc: '오픈 초기 추천 · 입실/일일권 모두 확인표 자동 출력',
+                          },
+                          {
+                            mode: 'DAILY_ONLY' as KioskDispenserSlipPrintMode,
+                            label: '🌿 일일권만 자동 (안정기)',
+                            desc: '일일권 자동 출력 · 회원은 완료 화면 선택 출력',
+                          },
+                          {
+                            mode: 'OFF' as KioskDispenserSlipPrintMode,
+                            label: '🚫 확인표 미출력',
+                            desc: '확인표 출력 안 함 (일일권 영수증만 별도 설정)',
+                          },
+                        ]).map((opt) => {
+                          const isSelected = formDispenserSlipPrintMode === opt.mode;
+                          return (
+                            <button
+                              key={opt.mode}
+                              type="button"
+                              data-testid={`dispenser-slip-mode-${opt.mode}`}
+                              onClick={() => setFormDispenserSlipPrintMode(opt.mode)}
+                              style={{
+                                padding: '10px 12px',
+                                borderRadius: '12px',
+                                textAlign: 'left',
+                                background: isSelected ? '#ecfdf5' : '#ffffff',
+                                border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
+                                color: '#0f172a',
+                                boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#047857' : '#1e293b' }}>
+                                {opt.label}
+                              </div>
+                              <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px', fontWeight: 500 }}>
+                                {opt.desc}
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        data-testid="test-dispenser-voice-btn"
-                        onClick={() => {
-                          cancelTestVoiceRef.current?.();
-                          cancelTestVoiceRef.current = playDispenserVoiceGuide({
-                            storeCd: settings.storeCode || api.getStoreCd(),
-                            kind: 'daily',
-                            locationLabel: dispenserLocationLabel,
-                            fallbackText: buildDispenserCompleteSpeechText({
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        paddingTop: '12px',
+                        borderTop: '1px solid #e2e8f0',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Volume2 size={15} color="#059669" />
+                          <span>볼 배급기 입실·일일권 결제 완료 음성 안내</span>
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                          ON 시 완료 화면에서 설정된 배급기 위치 문구를 키오스크 스피커로 자동 안내합니다. (위치 문구는 파트너센터 [기기 설정]에서 변경)
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          data-testid="test-dispenser-voice-btn"
+                          onClick={() => {
+                            cancelTestVoiceRef.current?.();
+                            cancelTestVoiceRef.current = playDispenserVoiceGuide({
+                              storeCd: settings.storeCode || api.getStoreCd(),
+                              kind: 'daily',
                               locationLabel: dispenserLocationLabel,
-                              isDailyPurchase: true,
-                            }),
-                            fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
-                          });
-                        }}
-                        style={{
-                          padding: '7px 12px',
-                          borderRadius: '10px',
-                          fontSize: '11.5px',
-                          fontWeight: 800,
-                          border: '1px solid #cbd5e1',
-                          background: '#ffffff',
-                          color: '#334155',
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        테스트 듣기
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="toggle-dispenser-voice-guide"
-                        onClick={() => setFormDispenserVoiceGuideEnabled((prev) => !prev)}
-                        style={{
-                          padding: '8px 16px',
-                          borderRadius: '10px',
-                          fontSize: '12px',
-                          fontWeight: 800,
-                          border: formDispenserVoiceGuideEnabled ? '1px solid #059669' : '1px solid #cbd5e1',
-                          background: formDispenserVoiceGuideEnabled ? '#059669' : '#ffffff',
-                          color: formDispenserVoiceGuideEnabled ? '#ffffff' : '#475569',
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {formDispenserVoiceGuideEnabled ? 'ON (사용)' : 'OFF (무음)'}
-                      </button>
+                              fallbackText: buildDispenserCompleteSpeechText({
+                                locationLabel: dispenserLocationLabel,
+                                isDailyPurchase: true,
+                              }),
+                              fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
+                            });
+                          }}
+                          style={{
+                            padding: '7px 12px',
+                            borderRadius: '10px',
+                            fontSize: '11.5px',
+                            fontWeight: 800,
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#334155',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          테스트 듣기
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="toggle-dispenser-voice-guide"
+                          onClick={() => setFormDispenserVoiceGuideEnabled((prev) => !prev)}
+                          style={{
+                            padding: '8px 16px',
+                            borderRadius: '10px',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            border: formDispenserVoiceGuideEnabled ? '1px solid #059669' : '1px solid #cbd5e1',
+                            background: formDispenserVoiceGuideEnabled ? '#059669' : '#ffffff',
+                            color: formDispenserVoiceGuideEnabled ? '#ffffff' : '#475569',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {formDispenserVoiceGuideEnabled ? 'ON (사용)' : 'OFF (무음)'}
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
 

@@ -10,6 +10,7 @@ export type KioskAuthModeKey = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE'
 export type KioskTopDashboardMode = 'AUTO' | 'COMPACT_1ROW' | 'HIDDEN';
 export type KioskIntroScreenMode = 'BANNER' | 'SKIP';
 export type KioskReceiptPrintMode = 'ASK' | 'AUTO' | 'OFF';
+export type KioskDispenserSlipPrintMode = 'ALL' | 'DAILY_ONLY' | 'OFF';
 export type KioskFaceSelfEnrollPlacement = 'TOP_BANNER' | 'MAIN_GRID' | 'BOTTOM_ROW';
 
 export interface KioskAuthMethodsConfig {
@@ -172,6 +173,8 @@ export interface KioskSettings {
   receiptPrintMode?: KioskReceiptPrintMode;
   /** 볼 배급기(BALL_DISPENSER) 모드 입실/일일권 결제 완료 시 내장 한국어 음성 안내 자동 재생 여부 (기본값: true) */
   dispenserVoiceGuideEnabled?: boolean;
+  /** 볼 배급기(BALL_DISPENSER) 입실 확인표(4.6~5.0cm 에코) 출력 방식: ALL(회원·일일권 모두 자동, 기본) | DAILY_ONLY(일일권만 자동·회원은 선택 출력) | OFF(미출력) */
+  dispenserSlipPrintMode?: KioskDispenserSlipPrintMode;
 }
 
 export const DEFAULT_AUTH_METHODS: KioskAuthMethodsConfig = {
@@ -202,6 +205,12 @@ const VALID_INTRO_SCREEN_MODES: readonly KioskIntroScreenMode[] = [
 const VALID_RECEIPT_PRINT_MODES: readonly KioskReceiptPrintMode[] = [
   'ASK',
   'AUTO',
+  'OFF',
+];
+
+const VALID_DISPENSER_SLIP_PRINT_MODES: readonly KioskDispenserSlipPrintMode[] = [
+  'ALL',
+  'DAILY_ONLY',
   'OFF',
 ];
 
@@ -241,6 +250,16 @@ export function normalizeReceiptPrintMode(
   if (typeof raw !== 'string') return safeFallback;
   const upper = raw.trim().toUpperCase() as KioskReceiptPrintMode;
   return VALID_RECEIPT_PRINT_MODES.includes(upper) ? upper : safeFallback;
+}
+
+export function normalizeDispenserSlipPrintMode(
+  raw: unknown,
+  fallback: KioskDispenserSlipPrintMode = 'ALL'
+): KioskDispenserSlipPrintMode {
+  const safeFallback = VALID_DISPENSER_SLIP_PRINT_MODES.includes(fallback) ? fallback : 'ALL';
+  if (typeof raw !== 'string') return safeFallback;
+  const upper = raw.trim().toUpperCase() as KioskDispenserSlipPrintMode;
+  return VALID_DISPENSER_SLIP_PRINT_MODES.includes(upper) ? upper : safeFallback;
 }
 
 export function normalizeDefaultAuthMode(
@@ -397,6 +416,7 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   skipDecisionModal: true,
   receiptPrintMode: 'ASK',
   dispenserVoiceGuideEnabled: true,
+  dispenserSlipPrintMode: 'ALL',
 };
 
 const STORAGE_KEY = 'lm-kiosk-settings';
@@ -592,6 +612,10 @@ export function getKioskSettings(): KioskSettings {
           : typeof parsed.dispenser_voice_guide_enabled === 'boolean'
             ? parsed.dispenser_voice_guide_enabled
             : DEFAULT_KIOSK_SETTINGS.dispenserVoiceGuideEnabled ?? true,
+      dispenserSlipPrintMode: normalizeDispenserSlipPrintMode(
+        parsed.dispenserSlipPrintMode ?? parsed.dispenser_slip_print_mode,
+        DEFAULT_KIOSK_SETTINGS.dispenserSlipPrintMode ?? 'ALL'
+      ),
     };
   } catch {
     return cloneDefaultKioskSettings();
@@ -860,6 +884,10 @@ export function saveKioskSettings(
       typeof (settings.dispenserVoiceGuideEnabled ?? current.dispenserVoiceGuideEnabled) === 'boolean'
         ? Boolean(settings.dispenserVoiceGuideEnabled ?? current.dispenserVoiceGuideEnabled)
         : true,
+    dispenserSlipPrintMode: normalizeDispenserSlipPrintMode(
+      settings.dispenserSlipPrintMode ?? current.dispenserSlipPrintMode,
+      current.dispenserSlipPrintMode ?? DEFAULT_KIOSK_SETTINGS.dispenserSlipPrintMode ?? 'ALL'
+    ),
   };
   if (typeof localStorage !== 'undefined') {
     try {
@@ -984,6 +1012,7 @@ export async function pushKioskDeviceSettingsToServer(
       skip_decision_modal: settings.skipDecisionModal !== false,
       receipt_print_mode: normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'),
       dispenser_voice_guide_enabled: settings.dispenserVoiceGuideEnabled !== false,
+      dispenser_slip_print_mode: normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'),
       parking_config: sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG),
     };
     if (newAdminPin && /^\d{4}$/.test(newAdminPin)) {
@@ -1135,6 +1164,13 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
       patch.dispenserVoiceGuideEnabled = srv.dispenserVoiceGuideEnabled;
     } else if (typeof srv.dispenser_voice_guide_enabled === 'boolean') {
       patch.dispenserVoiceGuideEnabled = srv.dispenser_voice_guide_enabled;
+    }
+    const rawDispenserSlipMode = srv.dispenserSlipPrintMode ?? srv.dispenser_slip_print_mode;
+    if (typeof rawDispenserSlipMode === 'string' && rawDispenserSlipMode.trim()) {
+      patch.dispenserSlipPrintMode = normalizeDispenserSlipPrintMode(
+        rawDispenserSlipMode,
+        current.dispenserSlipPrintMode
+      );
     }
 
     // 실제 변경된 필드가 없을 때는 saveKioskSettings(및 kiosk-settings-changed 이벤트) 발화를 생략해 10초 폴링 리렌더 폭주 방지

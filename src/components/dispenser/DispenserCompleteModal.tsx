@@ -13,7 +13,12 @@ import {
 } from 'lucide-react';
 import { api, type DispenserPassSummary, type KioskStoreInfo } from '../../services/api';
 import { kioskHardwareBridge } from '../../services/hardware/services/HardwareBridgeClient';
-import { useKioskSettings, normalizeReceiptPrintMode } from '../../stores/kioskSettings';
+import {
+  useKioskSettings,
+  normalizeReceiptPrintMode,
+  normalizeDispenserSlipPrintMode,
+} from '../../stores/kioskSettings';
+import { printKioskDispenserSlip } from '../../utils/kioskSlipPrinter';
 import { maskDisplayName } from '../../utils/masking';
 import { TimeMaster } from '../../utils/timeMaster';
 import {
@@ -58,8 +63,14 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   const { settings } = useKioskSettings();
   const autoPrintReceipt = settings.autoPrintReceipt ?? true;
   const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
+  const dispenserSlipPrintMode = normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL');
   const voiceGuideEnabled = settings.dispenserVoiceGuideEnabled !== false;
   const isDaily = isDailyPurchase ?? (Boolean(receiptContext) || passInfo.pass_type === 'DAILY_TEMP');
+  const remainingQuota =
+    passInfo.remaining_count !== null && passInfo.remaining_count !== undefined
+      ? Math.max(0, Number(passInfo.remaining_count))
+      : Math.max(0, Number(passInfo.total_quota || 0) - Number(passInfo.used_count || 0));
+  const isUnlimitedQuota = passInfo.total_quota === null || passInfo.total_quota === undefined;
   const locationPhrase = useMemo(
     () => resolveDispenserLocationLabel(dispenserLocationLabel),
     [dispenserLocationLabel]
@@ -79,9 +90,15 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   const [receiptPrinted, setReceiptPrinted] = useState<boolean>(false);
   const [printStatus, setPrintStatus] = useState<string | null>(null);
   const [hasPrintError, setHasPrintError] = useState<boolean>(false);
+  const [isPrintingSlip, setIsPrintingSlip] = useState<boolean>(false);
+  const [slipPrinted, setSlipPrinted] = useState<boolean>(false);
+  const [slipPrintStatus, setSlipPrintStatus] = useState<string | null>(null);
+  const [hasSlipPrintError, setHasSlipPrintError] = useState<boolean>(false);
   const storeInfoRef = useRef<KioskStoreInfo | null>(null);
   const isPrintingRef = useRef<boolean>(false);
+  const isPrintingSlipRef = useRef<boolean>(false);
   const hasAutoPrintedRef = useRef<boolean>(false);
+  const hasAutoPrintedSlipRef = useRef<boolean>(false);
   const hasTriggeredDoneRef = useRef<boolean>(false);
 
   const triggerDoneOnce = useCallback(() => {
@@ -89,6 +106,75 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
     hasTriggeredDoneRef.current = true;
     onDone();
   }, [onDone]);
+
+  const handlePrintSlip = useCallback(async () => {
+    if (isPrintingSlipRef.current) return;
+    isPrintingSlipRef.current = true;
+    setIsPrintingSlip(true);
+    setHasSlipPrintError(false);
+    setSlipPrintStatus('입실 확인표 출력 중...');
+    try {
+      const info = storeInfoRef.current || (await api.getStoreInfo().catch(() => null));
+      if (info) storeInfoRef.current = info;
+
+      const res = await printKioskDispenserSlip({
+        passId: passInfo.pass_id,
+        memberName: passInfo.member_name || (isDaily ? '일일방문객' : '회원'),
+        memberNo: passInfo.member_no,
+        productName: receiptContext?.productName || passInfo.prod_nm || (isDaily ? '일일 볼배급권' : '정기 이용권'),
+        isDaily,
+        remainingQuota: isUnlimitedQuota ? null : remainingQuota,
+        totalQuota: isUnlimitedQuota ? null : passInfo.total_quota,
+        locationLabel: locationPhrase,
+        tradeDt: receiptContext?.tradeDate || TimeMaster.formatKstDateTime(new Date()),
+        storeInfo: {
+          store_name: info?.store_nm || settings.deviceName || '골포스 스마트 키오스크',
+          biz_no: info?.biz_no || info?.biz_reg_no || '',
+          ceo_name: info?.ceo_name || info?.owner_name || '',
+          tel: info?.tel || '',
+          address: info?.address || '',
+        },
+      });
+
+      if (res?.success) {
+        setSlipPrinted(true);
+        setSlipPrintStatus('입실 확인표 출력 완료');
+        setHasSlipPrintError(false);
+        setCountdown((prev) => Math.max(prev, 6));
+      } else {
+        const msg = res?.message || '';
+        setHasSlipPrintError(true);
+        setSlipPrintStatus(
+          msg.includes('용지')
+            ? '확인표 출력 실패 (프린터 용지 부족)'
+            : msg.includes('커버')
+              ? '확인표 출력 실패 (프린터 커버 열림)'
+              : '확인표 출력 실패 (프린터 미연결)'
+        );
+        setCountdown((prev) => Math.max(prev, 15));
+      }
+    } catch {
+      setHasSlipPrintError(true);
+      setSlipPrintStatus('확인표 출력 실패 (프린터 미연결)');
+      setCountdown((prev) => Math.max(prev, 15));
+    } finally {
+      isPrintingSlipRef.current = false;
+      setIsPrintingSlip(false);
+    }
+  }, [
+    isDaily,
+    isUnlimitedQuota,
+    locationPhrase,
+    passInfo.member_name,
+    passInfo.member_no,
+    passInfo.pass_id,
+    passInfo.prod_nm,
+    passInfo.total_quota,
+    receiptContext?.productName,
+    receiptContext?.tradeDate,
+    remainingQuota,
+    settings.deviceName,
+  ]);
 
   const handlePrintReceipt = useCallback(async () => {
     if (!receiptContext || isPrintingRef.current) return;
@@ -211,6 +297,17 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
     };
   }, [locationPhrase, passInfo.store_cd, speechText, voiceGuideEnabled, voiceKind]);
 
+  const shouldAutoPrintSlip =
+    autoPrintReceipt &&
+    (dispenserSlipPrintMode === 'ALL' || (dispenserSlipPrintMode === 'DAILY_ONLY' && isDaily));
+
+  useEffect(() => {
+    if (shouldAutoPrintSlip && !hasAutoPrintedSlipRef.current) {
+      hasAutoPrintedSlipRef.current = true;
+      void handlePrintSlip();
+    }
+  }, [handlePrintSlip, shouldAutoPrintSlip]);
+
   useEffect(() => {
     if (!receiptContext) return;
     const autoPrint = autoPrintReceipt && receiptPrintMode === 'AUTO';
@@ -221,26 +318,21 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   }, [handlePrintReceipt, receiptContext, autoPrintReceipt, receiptPrintMode]);
 
   useEffect(() => {
-    // 영수증 출력 중에는 카운트다운을 일시정지하여 출력 도중 모달 강제 종료를 방지한다.
+    // 영수증·확인표 출력 중에는 카운트다운을 일시정지하여 출력 도중 모달 강제 종료를 방지한다.
     if (isPrinting) return;
+    if (isPrintingSlip) return;
     const timer = window.setInterval(() => {
       setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPrinting]);
+  }, [isPrinting, isPrintingSlip]);
 
   useEffect(() => {
-    if (!isPrinting && countdown <= 0) {
+    if (!isPrinting && !isPrintingSlip && countdown <= 0) {
       triggerDoneOnce();
     }
-  }, [countdown, isPrinting, triggerDoneOnce]);
+  }, [countdown, isPrinting, isPrintingSlip, triggerDoneOnce]);
 
-  const remainingQuota =
-    passInfo.remaining_count !== null && passInfo.remaining_count !== undefined
-      ? Math.max(0, Number(passInfo.remaining_count))
-      : Math.max(0, Number(passInfo.total_quota || 0) - Number(passInfo.used_count || 0));
-
-  const isUnlimitedQuota = passInfo.total_quota === null || passInfo.total_quota === undefined;
   const quotaAriaLabel = isUnlimitedQuota
     ? '오늘 무제한 이용 가능'
     : `오늘 남은 횟수: ${remainingQuota} / ${passInfo.total_quota}회`;
@@ -253,6 +345,9 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
     : `${maskDisplayName(rawMemberName, '회원')} 님, 준비되었습니다`;
 
   const showReceiptAction = Boolean(receiptContext && autoPrintReceipt && receiptPrintMode !== 'OFF');
+  const showManualMemberSlipButton = Boolean(
+    !isDaily && !showReceiptAction && autoPrintReceipt && dispenserSlipPrintMode === 'DAILY_ONLY'
+  );
 
   const guideSteps = [
     {
@@ -595,8 +690,57 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
           </div>
         </div>
 
-        {/* 4. 하단 정제된 2색 액션 바 (영수증 출력 뉴트럴 보조 버튼 + 다크 슬레이트 메인 CTA) */}
+        {/* 4. 하단 정제된 2색 액션 바 (확인표/영수증 상태 바 + 보조 버튼 + 다크 슬레이트 메인 CTA) */}
         <div style={{ padding: '24px 44px 36px 44px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {slipPrintStatus && (
+            <div
+              data-testid="dispenser-slip-print-status"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                borderRadius: '14px',
+                padding: '10px 16px',
+                fontSize: '15.5px',
+                fontWeight: 800,
+                background: hasSlipPrintError ? '#fef2f2' : '#ecfdf5',
+                border: hasSlipPrintError ? '1px solid #fecaca' : '1px solid #a7f3d0',
+                color: hasSlipPrintError ? '#b91c1c' : '#047857',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <Printer size={17} />
+                <span>{slipPrintStatus}</span>
+              </span>
+              {hasSlipPrintError && (
+                <button
+                  type="button"
+                  data-testid="dispenser-retry-slip-btn"
+                  disabled={isPrintingSlip}
+                  onClick={() => void handlePrintSlip()}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    borderRadius: '10px',
+                    border: '1px solid #fca5a5',
+                    background: '#ffffff',
+                    color: '#b91c1c',
+                    padding: '6px 12px',
+                    fontSize: '14px',
+                    fontWeight: 800,
+                    cursor: isPrintingSlip ? 'wait' : 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <RefreshCw size={14} />
+                  <span>재출력</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {showReceiptAction && printStatus && (
             <div
               style={{
@@ -619,6 +763,41 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
           )}
 
           <div style={{ display: 'flex', alignItems: 'stretch', gap: '14px' }}>
+            {showManualMemberSlipButton && (
+              <button
+                type="button"
+                data-testid="dispenser-print-slip-btn"
+                disabled={isPrintingSlip || slipPrinted}
+                onClick={() => void handlePrintSlip()}
+                style={{
+                  flex: '0 0 280px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  borderRadius: '20px',
+                  border: slipPrinted
+                    ? '1.5px solid #a7f3d0'
+                    : hasSlipPrintError
+                      ? '1.5px solid #fca5a5'
+                      : '1.5px solid #cbd5e1',
+                  background: slipPrinted ? '#ecfdf5' : hasSlipPrintError ? '#fef2f2' : '#f8fafc',
+                  padding: '22px 24px',
+                  fontSize: '21px',
+                  fontWeight: 900,
+                  color: slipPrinted ? '#047857' : hasSlipPrintError ? '#b91c1c' : '#1e293b',
+                  cursor: isPrintingSlip ? 'wait' : slipPrinted ? 'default' : 'pointer',
+                  letterSpacing: '-0.4px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {slipPrinted ? <Check size={21} /> : <Printer size={21} />}
+                <span>
+                  {isPrintingSlip ? '출력 중...' : slipPrinted ? '확인표 출력 완료' : '입실 확인표 출력'}
+                </span>
+              </button>
+            )}
+
             {showReceiptAction && (() => {
               const isAskPending = receiptPrintMode === 'ASK' && !receiptPrinted && !hasPrintError;
               const isPrintedDone = receiptPrintMode === 'ASK' && receiptPrinted;

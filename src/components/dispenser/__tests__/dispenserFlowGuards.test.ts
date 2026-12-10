@@ -23,6 +23,9 @@ import {
 import { DispenserFlowModal } from '../DispenserFlowModal';
 import { DispenserCompleteModal } from '../DispenserCompleteModal';
 import { DispenserDailyFaceCaptureModal } from '../DispenserDailyFaceCaptureModal';
+import { normalizeDispenserSlipPrintMode, saveKioskSettings } from '../../../stores/kioskSettings';
+import { buildKioskDispenserSlipPayload } from '../../../utils/kioskSlipPrinter';
+import { kioskEscPosPrinter } from '../../../services/printer/escpos_printer';
 
 const storageMap = new Map<string, string>();
 (globalThis as unknown as { localStorage: Record<string, unknown> }).localStorage = {
@@ -334,5 +337,147 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     expect(flowSrc).toContain('requireConfirmModal = false');
     expect(flowSrc).toContain('requireConfirmModal={requireConfirmModal}');
     expect(flowSrc).toContain('autoSubmitPhone8={autoSubmitPhone8}');
+  });
+
+  it('DP-12: [4.6cm 에코 확인표] 볼 배급 확인표 3단 설정 정규화, 바코드 제외 에코 페이로드/ESC-POS 버퍼, 완료 모달 선택·자동 분기 검증', () => {
+    expect(normalizeDispenserSlipPrintMode(undefined)).toBe('ALL');
+    expect(normalizeDispenserSlipPrintMode('daily_only')).toBe('DAILY_ONLY');
+    expect(normalizeDispenserSlipPrintMode('off')).toBe('OFF');
+    expect(normalizeDispenserSlipPrintMode('INVALID')).toBe('ALL');
+
+    const storeInfo = {
+      store_name: '중계골프연습장',
+      biz_no: '123-45-67890',
+      ceo_name: '대표',
+      tel: '02-000-0000',
+      address: '서울 노원구',
+    };
+
+    // 1) 정기권 회원 에코 확인표 페이로드 & ESC/POS 버퍼 (바코드 제외)
+    const memberPayload = buildKioskDispenserSlipPayload({
+      passId: 'p-member-1',
+      memberName: '홍길동',
+      memberNo: 'M1001',
+      productName: '정기권 1개월',
+      isDaily: false,
+      remainingQuota: 4,
+      totalQuota: 4,
+      locationLabel: '1·2층 끝에 위치한 볼 배급기',
+      storeInfo,
+      tradeDt: '2026-12-10 14:35:00',
+    });
+    expect(memberPayload.pay_method).toBe('ALLOCATION_SLIP');
+    expect(memberPayload.barcode_text).toBe('');
+    expect(memberPayload.slip_meta?.is_dispenser_slip).toBe(true);
+    expect(memberPayload.slip_meta?.is_daily_dispenser).toBe(false);
+    expect(memberPayload.slip_meta?.badge_text).toBe('오늘 4 / 4회 가능');
+    expect(memberPayload.slip_meta?.location_label).toBe('1·2층 끝에 위치한 볼 배급기');
+
+    const memberBuf = kioskEscPosPrinter.buildReceiptBuffer({
+      storeName: memberPayload.store_info.store_name,
+      receiptNo: memberPayload.receipt_no,
+      tradeDate: memberPayload.trade_dt,
+      memberName: memberPayload.member_name,
+      memberNo: memberPayload.member_no,
+      payMethod: memberPayload.pay_method,
+      slipMeta: memberPayload.slip_meta || undefined,
+      barcodeText: memberPayload.barcode_text,
+      payAmount: 0,
+    });
+    const memberEscText = new TextDecoder().decode(memberBuf);
+    expect(memberEscText).toContain('[ 볼 배 급 입 실 확 인 표 ]');
+    expect(memberEscText).toContain('오늘 4 / 4회 가능');
+    expect(memberEscText).toContain('위치: 1·2층 끝에 위치한 볼 배급기');
+    expect(memberEscText).not.toContain('[게이트출입]');
+
+    // 2) 일일권 비회원 에코 확인표 페이로드 & ESC/POS 버퍼 (임시번호 안내 포함, 바코드 제외)
+    const dailyPayload = buildKioskDispenserSlipPayload({
+      passId: 'p-daily-1',
+      memberName: '일일방문객(A1B2)',
+      memberNo: 'G261210A1B2',
+      productName: '일일권 1 BOX',
+      isDaily: true,
+      remainingQuota: 1,
+      totalQuota: 1,
+      locationLabel: '1·2층 끝에 위치한 볼 배급기',
+      storeInfo,
+      tradeDt: '2026-12-10 14:35:00',
+    });
+    expect(dailyPayload.member_name).toBe('일일방문객');
+    expect(dailyPayload.slip_meta?.is_daily_dispenser).toBe(true);
+    expect(dailyPayload.slip_meta?.badge_text).toBe('일일권 1 BOX (1/1회)');
+    expect(dailyPayload.slip_meta?.extra_note).toContain('임시번호');
+    expect(dailyPayload.barcode_text).toBe('');
+
+    // 3) DispenserCompleteModal SSR: DAILY_ONLY 모드에서 회원은 선택 버튼 노출, ALL/OFF에서는 미노출
+    const memberPass = {
+      pass_id: 'pass-m1',
+      store_cd: 'S1438',
+      member_no: 'M1001',
+      member_name: '홍길동',
+      prod_nm: '정기권 1개월',
+      pass_type: 'MEMBERSHIP' as const,
+      issue_date_kst: '2026-12-10',
+      total_quota: 4,
+      used_count: 0,
+      remaining_count: 4,
+      status_cd: 'ACTIVE' as const,
+    };
+    const globalObj = globalThis as unknown as {
+      window?: {
+        localStorage: Record<string, unknown>;
+        location: { protocol: string; hostname: string; pathname: string };
+        addEventListener: () => void;
+        removeEventListener: () => void;
+        dispatchEvent: () => boolean;
+      };
+    };
+    const prevWindow = globalObj.window;
+    globalObj.window = {
+      localStorage: (globalThis as unknown as { localStorage: Record<string, unknown> }).localStorage,
+      location: { protocol: 'http:', hostname: 'localhost', pathname: '/' },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => true,
+    };
+    try {
+      saveKioskSettings({ dispenserSlipPrintMode: 'DAILY_ONLY' }, { syncRemote: false });
+      const dailyOnlyMemberHtml = renderToStaticMarkup(
+        React.createElement(DispenserCompleteModal, {
+          passInfo: memberPass,
+          isDailyPurchase: false,
+          onDone: () => {},
+        })
+      );
+      expect(dailyOnlyMemberHtml).toContain('data-testid="dispenser-print-slip-btn"');
+      expect(dailyOnlyMemberHtml).toContain('입실 확인표 출력');
+
+      saveKioskSettings({ dispenserSlipPrintMode: 'ALL' }, { syncRemote: false });
+      const allModeMemberHtml = renderToStaticMarkup(
+        React.createElement(DispenserCompleteModal, {
+          passInfo: memberPass,
+          isDailyPurchase: false,
+          onDone: () => {},
+        })
+      );
+      expect(allModeMemberHtml).not.toContain('data-testid="dispenser-print-slip-btn"');
+
+      saveKioskSettings({ dispenserSlipPrintMode: 'OFF' }, { syncRemote: false });
+      const offModeMemberHtml = renderToStaticMarkup(
+        React.createElement(DispenserCompleteModal, {
+          passInfo: memberPass,
+          isDailyPurchase: false,
+          onDone: () => {},
+        })
+      );
+      expect(offModeMemberHtml).not.toContain('data-testid="dispenser-print-slip-btn"');
+    } finally {
+      saveKioskSettings({ dispenserSlipPrintMode: 'ALL' }, { syncRemote: false });
+      if (prevWindow === undefined) {
+        delete globalObj.window;
+      } else {
+        globalObj.window = prevWindow;
+      }
+    }
   });
 });
