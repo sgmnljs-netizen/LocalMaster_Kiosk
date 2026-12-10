@@ -23,7 +23,9 @@ const PARKING_PARTITION = 'persist:parking';
 const args = process.argv.slice(2);
 const isWindowedArg = args.includes('--window');
 const isKioskMode = args.includes('--kiosk') && !isWindowedArg;
+const isOfficeTestMode = args.includes('--office-test') && isWindowedArg && !isKioskMode;
 const isDevMode = args.includes('--dev');
+const WINDOW_TITLE = isOfficeTestMode ? 'GOLFOS KIOSK [TEST · 가상VAN]' : 'GOLFOS KIOSK';
 
 function computeMonitorFitMetrics(display, options) {
   const effectiveKioskMode =
@@ -196,10 +198,12 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('kr.co.segnet.golfos.kiosk');
 }
 
-// 2. 격리된 전용 KIOSK 프로필 디렉토리 지정 (단말 설정/세션/하드웨어 권한 영구 보존)
-const userDataDir = process.platform === 'win32'
-  ? 'C:\\GolfOS\\kiosk_electron_profile'
-  : path.join(os.homedir(), '.golfos', 'kiosk_electron_profile');
+// 2. 격리된 전용 KIOSK 프로필 디렉토리 지정 (단말 설정/세션/하드웨어 권한 영구 보존; --office-test 시 별도 격리 프로필 사용)
+const userDataDir = isOfficeTestMode
+  ? path.join(os.homedir(), '.golfos', 'kiosk_office_test_profile')
+  : process.platform === 'win32'
+    ? 'C:\\GolfOS\\kiosk_electron_profile'
+    : path.join(os.homedir(), '.golfos', 'kiosk_electron_profile');
 const kioskLogDir = process.platform === 'win32'
   ? 'C:\\GolfOS\\logs'
   : path.join(os.homedir(), '.golfos', 'logs');
@@ -770,15 +774,51 @@ function createKioskWindow() {
     }
   };
 
-  mainWindow.webContents.on('dom-ready', applyMonitorZoomFit);
+  const applyOfficeTestMockVan = () => {
+    if (!isOfficeTestMode || !mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents
+      .executeJavaScript(
+        `(() => {
+          try {
+            if (window.localStorage && window.localStorage.getItem('VAN_MOCK') !== 'true') {
+              window.localStorage.setItem('VAN_MOCK', 'true');
+              window.location.reload();
+              return 'RELOADED_WITH_VAN_MOCK';
+            }
+            return 'VAN_MOCK_ALREADY_ON';
+          } catch (_) {
+            return 'SKIPPED';
+          }
+        })()`,
+        true
+      )
+      .catch(() => {});
+  };
+
+  mainWindow.webContents.on('dom-ready', () => {
+    applyMonitorZoomFit();
+    applyOfficeTestMockVan();
+  });
   mainWindow.webContents.on('did-finish-load', applyMonitorZoomFit);
   mainWindow.on('resize', applyMonitorZoomFit);
 
-  // 창 제목을 항상 GOLFOS KIOSK로 고정
+  if (isWindowedArg && !isKioskMode) {
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      const isReloadShortcut =
+        input.type === 'keyDown' &&
+        (input.key === 'F5' || ((input.meta || input.control) && input.key.toLowerCase() === 'r'));
+      if (isReloadShortcut && mainWindow && !mainWindow.isDestroyed()) {
+        event.preventDefault();
+        mainWindow.webContents.reloadIgnoringCache();
+      }
+    });
+  }
+
+  // 창 제목 고정 (--office-test 시 테스트 배지 명시)
   mainWindow.on('page-title-updated', (e) => {
     e.preventDefault();
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.setTitle('GOLFOS KIOSK');
+      mainWindow.setTitle(WINDOW_TITLE);
     }
   });
 

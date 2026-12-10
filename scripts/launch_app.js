@@ -17,8 +17,9 @@ const projectRoot = path.resolve(__dirname, '..');
 const siblingPosRoot = path.resolve(projectRoot, '..', 'LocalMaster_POS');
 
 const args = process.argv.slice(2);
-const isWindowed = args.includes('--window');
-const isKiosk = args.includes('--kiosk') || (!isWindowed && process.env.KIOSK_FULLSCREEN === 'true');
+const isOfficeTest = args.includes('--office-test');
+const isWindowed = args.includes('--window') || isOfficeTest;
+const isKiosk = !isOfficeTest && (args.includes('--kiosk') || (!isWindowed && process.env.KIOSK_FULLSCREEN === 'true'));
 const isDevOnly = args.includes('--dev');
 const isDryRun = args.includes('--dry-run');
 const isBrowserFallback = args.includes('--browser');
@@ -196,9 +197,12 @@ async function main() {
       targetUrl,
       ...(isKiosk ? ['--kiosk'] : []),
       ...(isWindowed ? ['--window'] : []),
+      ...(isOfficeTest ? ['--office-test'] : []),
       ...(isDevOnly ? ['--dev'] : []),
     ];
-    console.log(`[GOLFOS KIOSK] Launching Native Electron App Shell (GOLFOS KIOSK) -> ${targetUrl}`);
+    console.log(
+      `[GOLFOS KIOSK] Launching Native Electron App Shell (GOLFOS KIOSK${isOfficeTest ? ' · OFFICE-TEST MOCK VAN' : ''}) -> ${targetUrl}`
+    );
     const child = spawn(electronExe, electronArgs, {
       detached: true,
       stdio: 'ignore',
