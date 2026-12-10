@@ -6627,8 +6627,11 @@ class HybridAPIClient {
       if (!contentType.includes('audio')) return null;
       const blob = await res.blob();
       if (!blob || blob.size < 100) return null;
-      const rawSpeedApplied = Number(res.headers.get('X-TTS-Speed-Applied'));
-      const speedApplied = Number.isFinite(rawSpeedApplied) && rawSpeedApplied > 0 ? rawSpeedApplied : 1.0;
+      // Fail-Safe: 크로스오리진/프록시 환경에서 커스텀 헤더가 숨겨졌을 때 이중 배속(1.3x * 1.3x = 1.69x)을 원천 차단하기 위해
+      // 헤더 누락 시 요청 배속(clampedSpeed)이 이미 적용된 것으로 간주하고, 서버가 명시적으로 "1.00"을 보낸 경우에만 클라이언트 보정 수행.
+      const rawHeader = res.headers.get('X-TTS-Speed-Applied');
+      const parsedSpeed = rawHeader !== null && rawHeader.trim() !== '' ? Number(rawHeader) : NaN;
+      const speedApplied = Number.isFinite(parsedSpeed) && parsedSpeed > 0 ? parsedSpeed : clampedSpeed;
       return { blob, speedApplied };
     } catch {
       return null;

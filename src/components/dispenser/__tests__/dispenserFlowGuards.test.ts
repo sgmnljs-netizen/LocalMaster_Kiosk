@@ -9,10 +9,12 @@ import {
   buildDispenserCompleteSpeechText,
   buildDispenserPaymentDetails,
   clearDispenserVoiceGuideCache,
+  computeDispenserVoicePlaybackRate,
   DISPENSER_VOICE_SPEED,
   extractDispenserLocationLabelFromMeta,
   filterDailyDispenserProducts,
   isStoreTestMonitoringMode,
+  parseDispenserVoiceSpeedHeader,
   preloadDispenserVoiceGuide,
   resolveDailyBasketCount,
   resolveDailyProductPrice,
@@ -311,5 +313,17 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
       URL.createObjectURL = origCreate;
       URL.revokeObjectURL = origRevoke;
     }
+  });
+
+  it('DP-11: [이중 배속 차단] CORS 등으로 X-TTS-Speed-Applied 헤더가 누락되어도 1.69배속 이중 가속이 발생하지 않고, 명시적 1.00 응답에서만 1.30x 보정한다', () => {
+    expect(parseDispenserVoiceSpeedHeader(null, 1.3)).toBe(1.3);
+    expect(parseDispenserVoiceSpeedHeader('', 1.3)).toBe(1.3);
+    expect(parseDispenserVoiceSpeedHeader('1.30', 1.3)).toBe(1.3);
+    expect(parseDispenserVoiceSpeedHeader('1.00', 1.3)).toBe(1.0);
+
+    expect(computeDispenserVoicePlaybackRate(1.3, 1.3)).toBe(1.0);
+    expect(computeDispenserVoicePlaybackRate(1.0, 1.3)).toBe(1.3);
+    expect(computeDispenserVoicePlaybackRate(NaN, 1.3)).toBe(1.0);
+    expect(computeDispenserVoicePlaybackRate(0, 1.3)).toBe(1.0);
   });
 });

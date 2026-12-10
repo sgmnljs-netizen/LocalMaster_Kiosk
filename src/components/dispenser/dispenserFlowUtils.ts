@@ -5,6 +5,33 @@ export const DEFAULT_DISPENSER_LOCATION_LABEL = '볼 배급기';
 export const MAX_DISPENSER_LOCATION_LABEL_LEN = 40;
 export const DISPENSER_VOICE_SPEED = 1.3;
 
+/**
+ * 서버 응답 헤더(X-TTS-Speed-Applied) 파싱 헬퍼.
+ * 헤더가 CORS/프록시 등으로 누락된 경우 이중 배속(1.3x * 1.3x = 1.69x) 사고를 막기 위해 요청 배속(requestedSpeed)을 기본 적용한다.
+ */
+export function parseDispenserVoiceSpeedHeader(
+  rawHeader: string | null | undefined,
+  requestedSpeed = DISPENSER_VOICE_SPEED
+): number {
+  const parsed = rawHeader !== null && rawHeader !== undefined && rawHeader.trim() !== '' ? Number(rawHeader) : NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : requestedSpeed;
+}
+
+/**
+ * HTMLAudioElement playbackRate 보정치 계산.
+ * 서버가 명시적으로 targetSpeed보다 낮은 배속(예: ffmpeg 미설치 Windows 1.00)을 반환한 경우에만 상대 비율을 적용한다.
+ */
+export function computeDispenserVoicePlaybackRate(
+  speedApplied: number,
+  targetSpeed = DISPENSER_VOICE_SPEED
+): number {
+  if (!Number.isFinite(speedApplied) || speedApplied <= 0) return 1.0;
+  if (speedApplied < targetSpeed - 0.05) {
+    return Math.min(1.5, Math.max(1.0, Number((targetSpeed / speedApplied).toFixed(2))));
+  }
+  return 1.0;
+}
+
 export type DispenserVoiceGuideKind = 'daily' | 'member';
 export type DispenserVoiceGuideFetcher = (
   kind: DispenserVoiceGuideKind,
@@ -304,9 +331,10 @@ export function playDispenserVoiceGuide(opts: {
     try {
       const audio = new Audio(entry.blobUrl);
       activeAudio = audio;
-      // 서버에 ffmpeg가 없어 1.0x 원본으로 내려온 경우에도 브라우저 피치 보존 배속(1.3x)으로 자동 보정
-      if (entry.speedApplied < DISPENSER_VOICE_SPEED - 0.05) {
-        audio.playbackRate = DISPENSER_VOICE_SPEED;
+      // 서버에 ffmpeg가 없어 명시적으로 1.0x 원본으로 내려온 경우에만 브라우저 피치 보존 배속으로 상대 보정 (이중 가속 방지)
+      const playbackRate = computeDispenserVoicePlaybackRate(entry.speedApplied, DISPENSER_VOICE_SPEED);
+      if (playbackRate > 1.01) {
+        audio.playbackRate = playbackRate;
         if ('preservesPitch' in audio) {
           (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
         }
