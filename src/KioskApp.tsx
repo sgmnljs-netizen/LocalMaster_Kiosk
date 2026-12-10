@@ -25,7 +25,10 @@ import { PurchaseCompleteModal, CompletedPurchaseInfo } from './components/Purch
 import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode } from './services/api';
 const DispenserFlowModal = React.lazy(() => import('./components/dispenser/DispenserFlowModal'));
 const DispenserTopBanner = React.lazy(() => import('./components/dispenser/DispenserTopBanner'));
-import { extractDispenserLocationLabelFromMeta } from './components/dispenser/dispenserFlowUtils';
+import {
+  extractDispenserLocationLabelFromMeta,
+  isStoreTestMonitoringMode,
+} from './components/dispenser/dispenserFlowUtils';
 import type { CardApprovalResult } from './services/van/van_types';
 import { kioskVanClient } from './services/van/van_client';
 import { executeKioskAutoReversal } from './services/van/kioskPaymentReversal';
@@ -311,6 +314,7 @@ export default function KioskApp() {
   const [storeClosedReason, setStoreClosedReason] = useState<string | null>(null);
   const [storePrepareMin, setStorePrepareMin] = useState<number>(3);
   const [storeOperationMode, setStoreOperationMode] = useState<StoreOperationMode>(() => getCachedStoreOperationMode());
+  const [storeMonitoringMode, setStoreMonitoringMode] = useState<'LIVE' | 'TEST'>('LIVE');
   const [storeDispenserLocationLabel, setStoreDispenserLocationLabel] = useState<string | null>(null);
   const [showDispenserFlow, setShowDispenserFlow] = useState<boolean>(false);
   const [dispenserBannerPlcOnline, setDispenserBannerPlcOnline] = useState<boolean | null>(null);
@@ -704,6 +708,9 @@ export default function KioskApp() {
         }
         setCheckinPolicy(info.checkin_policy);
         setStoreOperationMode(info.operation_mode === 'BALL_DISPENSER' ? 'BALL_DISPENSER' : 'STANDARD');
+        setStoreMonitoringMode(
+          info.monitoring_mode === 'TEST' || isStoreTestMonitoringMode(info.meta_data) ? 'TEST' : 'LIVE'
+        );
         setStoreDispenserLocationLabel(
           info.dispenser_location_label ?? extractDispenserLocationLabelFromMeta(info.meta_data) ?? null
         );
@@ -5251,6 +5258,7 @@ export default function KioskApp() {
           <DispenserFlowModal
             faceTerminalEnabled={effectiveFaceTerminalEnabled}
             dispenserLocationLabel={storeDispenserLocationLabel}
+            isTestStoreMode={storeMonitoringMode === 'TEST'}
             storeOpenTime={storeOpenTime}
             storeCloseTime={storeCloseTime}
             isStore24h={isStore24h}

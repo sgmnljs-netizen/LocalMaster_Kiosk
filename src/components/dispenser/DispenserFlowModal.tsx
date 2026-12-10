@@ -36,6 +36,8 @@ import {
 export interface DispenserFlowModalProps {
   faceTerminalEnabled: boolean;
   dispenserLocationLabel?: string | null;
+  /** true: StoreInfo.meta_data.operation.monitoring_mode === 'TEST'(사무실 사전세팅 격리 매장) 전용 — LIVE 전환 시 자동 false */
+  isTestStoreMode?: boolean;
   storeOpenTime?: string | null;
   storeCloseTime?: string | null;
   isStore24h?: boolean;
@@ -65,6 +67,7 @@ type FlowStage =
 export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   faceTerminalEnabled,
   dispenserLocationLabel = null,
+  isTestStoreMode = false,
   storeOpenTime,
   storeCloseTime,
   isStore24h,
@@ -457,6 +460,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         basketCount={resolveDailyBasketCount(selectedDailyProduct)}
         price={unitPrice}
         dispenserLocationLabel={dispenserLocationLabel}
+        isTestStoreMode={isTestStoreMode}
         onCaptured={handleDailyFaceCaptured}
         onCancel={handleDailyFaceCancel}
       />

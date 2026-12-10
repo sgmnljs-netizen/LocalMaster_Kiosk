@@ -10,12 +10,14 @@ import {
   buildDispenserPaymentDetails,
   extractDispenserLocationLabelFromMeta,
   filterDailyDispenserProducts,
+  isStoreTestMonitoringMode,
   resolveDailyBasketCount,
   resolveDailyProductPrice,
   resolveDispenserLocationLabel,
 } from '../dispenserFlowUtils';
 import { DispenserFlowModal } from '../DispenserFlowModal';
 import { DispenserCompleteModal } from '../DispenserCompleteModal';
+import { DispenserDailyFaceCaptureModal } from '../DispenserDailyFaceCaptureModal';
 
 const storageMap = new Map<string, string>();
 (globalThis as unknown as { localStorage: Record<string, unknown> }).localStorage = {
@@ -221,5 +223,52 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     const flowSrc = fs.readFileSync(path.resolve(__dirname, '../DispenserFlowModal.tsx'), 'utf-8');
     expect(flowSrc).toContain('data-testid="dispenser-daily-usage-guide"');
     expect(flowSrc).not.toContain('1·2층 볼 배급기');
+  });
+
+  it('DP-09: [Fail-Closed] monitoring_mode==="TEST" 사전세팅 격리 매장에서만 임시 안면 촬영 건너뛰기 버튼이 노출되며 LIVE/미설정 매장에는 완전 차단된다', () => {
+    expect(isStoreTestMonitoringMode({ operation: { monitoring_mode: 'TEST' } })).toBe(true);
+    expect(isStoreTestMonitoringMode(JSON.stringify({ operation: { monitoring_mode: 'test' } }))).toBe(true);
+    expect(isStoreTestMonitoringMode({ operation: { monitoring_mode: 'LIVE' } })).toBe(false);
+    expect(isStoreTestMonitoringMode({ operation: {} })).toBe(false);
+    expect(isStoreTestMonitoringMode(undefined)).toBe(false);
+    expect(isStoreTestMonitoringMode('invalid-json')).toBe(false);
+
+    const liveHtml = renderToStaticMarkup(
+      React.createElement(DispenserDailyFaceCaptureModal, {
+        productName: '일일권 1 BOX',
+        basketCount: 1,
+        price: 10000,
+        isTestStoreMode: false,
+        onCaptured: () => {},
+        onCancel: () => {},
+      })
+    );
+    expect(liveHtml).not.toContain('dispenser-test-skip-face-btn');
+    expect(liveHtml).not.toContain('임시 촬영 건너뛰기');
+
+    const defaultHtml = renderToStaticMarkup(
+      React.createElement(DispenserDailyFaceCaptureModal, {
+        productName: '일일권 1 BOX',
+        basketCount: 1,
+        price: 10000,
+        onCaptured: () => {},
+        onCancel: () => {},
+      })
+    );
+    expect(defaultHtml).not.toContain('dispenser-test-skip-face-btn');
+
+    const testHtml = renderToStaticMarkup(
+      React.createElement(DispenserDailyFaceCaptureModal, {
+        productName: '일일권 1 BOX',
+        basketCount: 1,
+        price: 10000,
+        isTestStoreMode: true,
+        onCaptured: () => {},
+        onCancel: () => {},
+      })
+    );
+    expect(testHtml).toContain('dispenser-test-skip-face-btn');
+    expect(testHtml).toContain('TEST 사전세팅 모드 전용');
+    expect(testHtml).toContain('임시 촬영 건너뛰기');
   });
 });

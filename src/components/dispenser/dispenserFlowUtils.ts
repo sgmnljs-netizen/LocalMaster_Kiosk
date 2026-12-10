@@ -45,6 +45,30 @@ export function extractDispenserLocationLabelFromMeta(meta: unknown): string | u
 }
 
 /**
+ * StoreInfo.meta_data(JSON 문자열 또는 객체)에서 관제 격리 모드(operation.monitoring_mode === 'TEST') 판별.
+ * Fail-Closed: 명시적 'TEST' 이외(LIVE·미설정·파싱 실패)는 무조건 false를 반환하여 운영 매장 노출을 원천 차단한다.
+ */
+export function isStoreTestMonitoringMode(meta: unknown): boolean {
+  if (!meta) return false;
+  let parsed: Record<string, unknown> | null = null;
+  if (typeof meta === 'string') {
+    try {
+      const obj = JSON.parse(meta);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        parsed = obj as Record<string, unknown>;
+      }
+    } catch {
+      return false;
+    }
+  } else if (typeof meta === 'object' && !Array.isArray(meta)) {
+    parsed = meta as Record<string, unknown>;
+  }
+  const op = parsed?.operation;
+  if (!op || typeof op !== 'object' || Array.isArray(op)) return false;
+  return String((op as Record<string, unknown>).monitoring_mode || '').trim().toUpperCase() === 'TEST';
+}
+
+/**
  * 화면·영수증·음성 안내용 자연스러운 배급기 위치 문구 생성 (Zero-Hardcoding).
  * - 미설정 시 범용 기본값 '볼 배급기'
  * - '1·2층 끝'처럼 '배급기'가 빠진 위치명 입력 시 자동으로 '1·2층 끝 볼 배급기'로 보완

@@ -8,6 +8,8 @@ interface DispenserDailyFaceCaptureModalProps {
   basketCount: number;
   price: number;
   dispenserLocationLabel?: string | null;
+  /** true: monitoring_mode==='TEST'(사무실 사전세팅 격리 매장) 전용 임시 촬영 건너뛰기 허용 (LIVE 시 완전 비노출) */
+  isTestStoreMode?: boolean;
   onCaptured: (faceImageBase64: string) => void;
   onCancel: () => void;
 }
@@ -21,6 +23,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
   basketCount,
   price,
   dispenserLocationLabel,
+  isTestStoreMode = false,
   onCaptured,
   onCancel,
 }) => {
@@ -33,6 +36,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
 
   const cancelledRef = useRef<boolean>(false);
   const onCapturedRef = useRef(onCaptured);
+  const captureAbortCtrlRef = useRef<AbortController | null>(null);
+  const skipProceedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     onCapturedRef.current = onCaptured;
@@ -61,6 +66,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
     let captureFinished = false;
     // Why(SF-M06): 모달 닫기/재시도 시 진행 중인 Long-polling HTTP 요청을 즉시 중단(Abort)해 좀비 연결 고갈을 차단한다.
     const captureAbortCtrl = new AbortController();
+    captureAbortCtrlRef.current = captureAbortCtrl;
 
     const runCapture = async () => {
       if (cancelledRef.current) return;
@@ -159,9 +165,14 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
     return () => {
       cancelledRef.current = true;
       captureAbortCtrl.abort();
+      captureAbortCtrlRef.current = null;
       if (startTimer) window.clearTimeout(startTimer);
       if (countdownTimer) window.clearInterval(countdownTimer);
       if (proceedTimer) window.clearTimeout(proceedTimer);
+      if (skipProceedTimerRef.current) {
+        window.clearTimeout(skipProceedTimerRef.current);
+        skipProceedTimerRef.current = null;
+      }
       if (captureStarted && !captureFinished && !isDemoEnvironment()) {
         api.cancelFaceCaptureMode().catch((cancelErr) => {
           console.warn('[DispenserFaceCapture] Cleanup cancelFaceCaptureMode failed:', cancelErr);
@@ -458,6 +469,62 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
               >
                 <RefreshCw size={22} />
                 다시 촬영
+              </button>
+            </div>
+          )}
+
+          {isTestStoreMode && status !== 'CAPTURED' && (
+            <div
+              data-testid="dispenser-test-skip-face-panel"
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+                borderRadius: '22px',
+                border: '2px dashed #f59e0b',
+                background: '#fffbeb',
+                padding: '16px 22px',
+                boxSizing: 'border-box',
+              }}
+            >
+              <div style={{ textAlign: 'left', minWidth: 0 }}>
+                <div style={{ fontSize: '15px', fontWeight: 950, color: '#b45309' }}>
+                  TEST 사전세팅 모드 전용 (LIVE 개통 시 자동 비노출)
+                </div>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: '#78350f', marginTop: '2px', wordBreak: 'keep-all' }}>
+                  실물 안면단말기 미연결 환경에서 결제·완료 화면을 점검할 수 있습니다.
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="dispenser-test-skip-face-btn"
+                onClick={() => {
+                  if (!isTestStoreMode) return;
+                  cancelledRef.current = true;
+                  captureAbortCtrlRef.current?.abort();
+                  api.cancelFaceCaptureMode().catch(() => {});
+                  setPreviewSrc(`data:image/png;base64,${DEMO_PLACEHOLDER_FACE_B64}`);
+                  setStatus('CAPTURED');
+                  skipProceedTimerRef.current = window.setTimeout(() => {
+                    onCapturedRef.current(DEMO_PLACEHOLDER_FACE_B64);
+                  }, 250);
+                }}
+                style={{
+                  borderRadius: '16px',
+                  border: 'none',
+                  background: '#d97706',
+                  color: '#ffffff',
+                  padding: '14px 22px',
+                  fontSize: '19px',
+                  fontWeight: 950,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                임시 촬영 건너뛰기 →
               </button>
             </div>
           )}
