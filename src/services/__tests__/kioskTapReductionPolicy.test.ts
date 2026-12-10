@@ -161,13 +161,13 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       expect(bannerPolicy.faceApproachAutoWake).toBe(false);
     });
 
-    it('TR-04: 동반자 다중배정·볼배급기·파3 민감 직결 퍼널은 Fail-Closed로 2차 본인확인 팝업을 유지한다', () => {
+    it('TR-04: 동반자 다중배정·파3 민감 직결 퍼널은 Fail-Closed로 2차 본인확인 팝업을 유지하고, 볼배급기형(무차감 Valid 개방)은 2차 팝업을 생략한다', () => {
       expect(
         resolveKioskTapReductionPolicy(DEFAULT_KIOSK_SETTINGS, { isGroupAllocation: true }).requireAuthConfirmModal
       ).toBe(true);
       expect(
         resolveKioskTapReductionPolicy(DEFAULT_KIOSK_SETTINGS, { isDispenserMode: true }).requireAuthConfirmModal
-      ).toBe(true);
+      ).toBe(false);
       expect(
         resolveKioskTapReductionPolicy(DEFAULT_KIOSK_SETTINGS, { isPar3Mode: true }).requireAuthConfirmModal
       ).toBe(true);

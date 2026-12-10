@@ -21,7 +21,7 @@ import {
   type Product,
 } from '../../services/api';
 import type { CardApprovalResult } from '../../services/van/van_types';
-import { MemberAuth } from '../MemberAuth';
+import { MemberAuth, type AuthMode } from '../MemberAuth';
 import { PaymentTerminal } from '../PaymentTerminal';
 import { DispenserDailyFaceCaptureModal } from './DispenserDailyFaceCaptureModal';
 import { DispenserCompleteModal, type DispenserReceiptContext } from './DispenserCompleteModal';
@@ -38,6 +38,12 @@ export interface DispenserFlowModalProps {
   dispenserLocationLabel?: string | null;
   /** true: StoreInfo.meta_data.operation.monitoring_mode === 'TEST'(사무실 사전세팅 격리 매장) 전용 — LIVE 전환 시 자동 false */
   isTestStoreMode?: boolean;
+  /** false(기본): 인증 직후 불필요한 본인확인 팝업 생략 (2.5초 Lookback 과거 안면·중복 후보는 MemberAuth 내부 가드로 자동 유지) */
+  requireConfirmModal?: boolean;
+  autoSubmitPhone8?: boolean;
+  autoSubmitPhoneDelayMs?: number;
+  enabledAuthModes?: AuthMode[];
+  defaultAuthMode?: AuthMode;
   storeOpenTime?: string | null;
   storeCloseTime?: string | null;
   isStore24h?: boolean;
@@ -68,6 +74,11 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   faceTerminalEnabled,
   dispenserLocationLabel = null,
   isTestStoreMode = false,
+  requireConfirmModal = false,
+  autoSubmitPhone8 = true,
+  autoSubmitPhoneDelayMs = 400,
+  enabledAuthModes,
+  defaultAuthMode,
   storeOpenTime,
   storeCloseTime,
   isStore24h,
@@ -438,8 +449,13 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         }}
       >
         <MemberAuth
-          initialAuthMode={faceTerminalEnabled ? 'FACE' : 'PHONE_KEYPAD'}
+          initialAuthMode={defaultAuthMode || (faceTerminalEnabled ? 'FACE' : 'PHONE_KEYPAD')}
           faceTerminalEnabled={faceTerminalEnabled}
+          enabledAuthModes={enabledAuthModes}
+          defaultAuthMode={defaultAuthMode}
+          requireConfirmModal={requireConfirmModal}
+          autoSubmitPhone8={autoSubmitPhone8}
+          autoSubmitPhoneDelayMs={autoSubmitPhoneDelayMs}
           storeOpenTime={storeOpenTime}
           storeCloseTime={storeCloseTime}
           isStore24h={isStore24h}

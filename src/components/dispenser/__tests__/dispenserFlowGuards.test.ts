@@ -279,15 +279,15 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     expect(testHtml).toContain('임시 촬영 건너뛰기');
   });
 
-  it('DP-10: 아나운서급 TTS 음원 프리로드(1.3x)가 매장·위치별 캐시를 중복 호출 없이 1회만 요청한다', async () => {
+  it('DP-10: 아나운서급 TTS 음원 프리로드(1.2x)가 매장·위치별 캐시를 중복 호출 없이 1회만 요청한다', async () => {
     clearDispenserVoiceGuideCache();
-    expect(DISPENSER_VOICE_SPEED).toBe(1.3);
+    expect(DISPENSER_VOICE_SPEED).toBe(1.2);
 
     let fetchCount = 0;
     const fakeFetcher = async (_kind: 'daily' | 'member', speed?: number) => {
       fetchCount += 1;
-      expect(speed).toBe(1.3);
-      return { blob: new Blob(['RIFF_TEST_WAV'], { type: 'audio/wav' }), speedApplied: 1.3 };
+      expect(speed).toBe(1.2);
+      return { blob: new Blob(['RIFF_TEST_WAV'], { type: 'audio/wav' }), speedApplied: 1.2 };
     };
 
     const origCreate = URL.createObjectURL;
@@ -317,15 +317,20 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     }
   });
 
-  it('DP-11: [이중 배속 차단] CORS 등으로 X-TTS-Speed-Applied 헤더가 누락되어도 1.69배속 이중 가속이 발생하지 않고, 명시적 1.00 응답에서만 1.30x 보정한다', () => {
-    expect(parseDispenserVoiceSpeedHeader(null, 1.3)).toBe(1.3);
-    expect(parseDispenserVoiceSpeedHeader('', 1.3)).toBe(1.3);
-    expect(parseDispenserVoiceSpeedHeader('1.30', 1.3)).toBe(1.3);
-    expect(parseDispenserVoiceSpeedHeader('1.00', 1.3)).toBe(1.0);
+  it('DP-11: [이중 배속 차단] CORS 등으로 X-TTS-Speed-Applied 헤더가 누락되어도 이중 가속이 발생하지 않고, 명시적 1.00 응답에서만 1.20x 보정하며 DispenserFlowModal은 본인확인 팝업을 생략한다', () => {
+    expect(parseDispenserVoiceSpeedHeader(null, 1.2)).toBe(1.2);
+    expect(parseDispenserVoiceSpeedHeader('', 1.2)).toBe(1.2);
+    expect(parseDispenserVoiceSpeedHeader('1.20', 1.2)).toBe(1.2);
+    expect(parseDispenserVoiceSpeedHeader('1.00', 1.2)).toBe(1.0);
 
-    expect(computeDispenserVoicePlaybackRate(1.3, 1.3)).toBe(1.0);
-    expect(computeDispenserVoicePlaybackRate(1.0, 1.3)).toBe(1.3);
-    expect(computeDispenserVoicePlaybackRate(NaN, 1.3)).toBe(1.0);
-    expect(computeDispenserVoicePlaybackRate(0, 1.3)).toBe(1.0);
+    expect(computeDispenserVoicePlaybackRate(1.2, 1.2)).toBe(1.0);
+    expect(computeDispenserVoicePlaybackRate(1.0, 1.2)).toBe(1.2);
+    expect(computeDispenserVoicePlaybackRate(NaN, 1.2)).toBe(1.0);
+    expect(computeDispenserVoicePlaybackRate(0, 1.2)).toBe(1.0);
+
+    const flowSrc = fs.readFileSync(path.resolve(__dirname, '../DispenserFlowModal.tsx'), 'utf-8');
+    expect(flowSrc).toContain('requireConfirmModal = false');
+    expect(flowSrc).toContain('requireConfirmModal={requireConfirmModal}');
+    expect(flowSrc).toContain('autoSubmitPhone8={autoSubmitPhone8}');
   });
 });

@@ -35,7 +35,10 @@ export const PHONE_AUTO_SUBMIT_DELAY_MS = 400;
  * - 데모 환경(isDemoEnv): 1.2초 자동 안면인증에 의한 일일권 퍼널 납치 및 쇼룸 인트로 이탈을 차단하기 위해
  *   안전 기본값(BANNER / faceApproachAutoWake=false / skipDecisionModal=false / requireAuthConfirmModal=true)을 유지한다.
  * - 배리어프리 모드(KS X 9211): 시각/고령/촉각 키패드 사용자 제어권 보장을 위해 자동화 전환을 일괄 해제한다.
- * - 다중 타석(동반자)·볼배급기(0-Tap 차감)·파3(평문 번호 슬롯)는 Fail-Closed로 2차 본인확인 팝업을 유지한다.
+ * - 다중 타석(동반자)·파3(평문 번호 슬롯)는 Fail-Closed로 2차 본인확인 팝업을 유지한다.
+ * - 볼배급기형(BALL_DISPENSER) 매장도 키오스크 입실 배정 단계에서는 차감이 0건(used_count=0, 실제 배출은 1·2층 배급기
+ *   본인 안면인증 시에만 차감)이고 상품구매·라카연장은 후속 화면에 [회원 변경] 버튼이 있으므로 2차 팝업을 생략한다.
+ *   (단, 2.5초 Lookback 과거 안면 매칭·중복 후보·배리어프리·데모는 별도 안전 가드로 확인 팝업을 자동 유지)
  */
 export function resolveKioskTapReductionPolicy(
   settings: Pick<KioskSettings, 'introScreenMode' | 'faceApproachAutoWake' | 'skipDecisionModal'> | null | undefined,
@@ -44,7 +47,7 @@ export function resolveKioskTapReductionPolicy(
   const isDemoEnv = Boolean(options.isDemoEnv);
   const isBarrierFreeActive = Boolean(options.isBarrierFreeActive);
   const isSensitiveDirectFlow = Boolean(
-    options.isGroupAllocation || options.isDispenserMode || options.isPar3Mode
+    options.isGroupAllocation || options.isPar3Mode
   );
 
   const configuredIntro: KioskIntroScreenMode =

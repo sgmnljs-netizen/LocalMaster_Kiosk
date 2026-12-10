@@ -6609,13 +6609,13 @@ class HybridAPIClient {
 
   async fetchDispenserVoiceGuideWav(
     kind: 'daily' | 'member',
-    speed = 1.3,
+    speed = 1.2,
     signal?: AbortSignal
   ): Promise<{ blob: Blob; speedApplied: number } | null> {
     if (isDemoEnvironment()) return null;
     try {
       const storeCd = this.getStoreCd();
-      const clampedSpeed = Math.max(0.8, Math.min(1.6, Number(speed) || 1.3));
+      const clampedSpeed = Math.max(0.8, Math.min(1.6, Number(speed) || 1.2));
       const url = `${this.getBaseUrl()}/v1/dispenser/voice-guide?store_cd=${encodeURIComponent(storeCd)}&kind=${encodeURIComponent(kind)}&speed=${clampedSpeed.toFixed(2)}`;
       const res = await this.fetchDispenserWithDeviceKeyRecovery(url, storeCd, () => ({
         method: 'GET',

@@ -5277,6 +5277,15 @@ export default function KioskApp() {
             faceTerminalEnabled={effectiveFaceTerminalEnabled}
             dispenserLocationLabel={storeDispenserLocationLabel}
             isTestStoreMode={storeMonitoringMode === 'TEST'}
+            requireConfirmModal={tapPolicy.requireAuthConfirmModal}
+            autoSubmitPhone8={tapPolicy.autoSubmitPhone8}
+            autoSubmitPhoneDelayMs={tapPolicy.autoSubmitPhoneDelayMs}
+            enabledAuthModes={resolveEnabledAuthModesForPurpose(
+              settings.authMethods,
+              effectiveFaceTerminalEnabled,
+              'ALLOCATE_MEMBERSHIP'
+            )}
+            defaultAuthMode={settings.defaultAuthMode}
             storeOpenTime={storeOpenTime}
             storeCloseTime={storeCloseTime}
             isStore24h={isStore24h}

@@ -3,11 +3,11 @@ import type { CardApprovalResult } from '../../services/van/van_types';
 
 export const DEFAULT_DISPENSER_LOCATION_LABEL = '볼 배급기';
 export const MAX_DISPENSER_LOCATION_LABEL_LEN = 40;
-export const DISPENSER_VOICE_SPEED = 1.3;
+export const DISPENSER_VOICE_SPEED = 1.2;
 
 /**
  * 서버 응답 헤더(X-TTS-Speed-Applied) 파싱 헬퍼.
- * 헤더가 CORS/프록시 등으로 누락된 경우 이중 배속(1.3x * 1.3x = 1.69x) 사고를 막기 위해 요청 배속(requestedSpeed)을 기본 적용한다.
+ * 헤더가 CORS/프록시 등으로 누락된 경우 이중 배속 사고를 막기 위해 요청 배속(requestedSpeed)을 기본 적용한다.
  */
 export function parseDispenserVoiceSpeedHeader(
   rawHeader: string | null | undefined,
@@ -168,7 +168,7 @@ export function speakDispenserGuidance(text: string): () => void {
     synth.cancel();
     const utterance = new window.SpeechSynthesisUtterance(text.trim());
     utterance.lang = 'ko-KR';
-    utterance.rate = 1.25;
+    utterance.rate = 1.15;
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
 
@@ -282,7 +282,7 @@ export function preloadDispenserVoiceGuide(opts: {
 }
 
 /**
- * 아나운서급 Gemini 3.8 Flash TTS WAV(1.3x) 우선 재생 + 미가용/오프라인 시 브라우저 내장 음성 Fail-Open 폴백.
+ * 아나운서급 Gemini 3.8 Flash TTS WAV(1.2x) 우선 재생 + 미가용/오프라인 시 브라우저 내장 음성 Fail-Open 폴백.
  */
 export function playDispenserVoiceGuide(opts: {
   storeCd: string;
