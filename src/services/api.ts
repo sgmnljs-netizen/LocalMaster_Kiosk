@@ -659,6 +659,7 @@ export interface KioskStoreInfo {
   photo_url?: string;
   bay_number_order?: BayNumberOrder;
   operation_mode?: StoreOperationMode;
+  dispenser_location_label?: string;
   meta_data?: KioskStoreMetaData | string | null;
 }
 
@@ -2395,6 +2396,11 @@ class HybridAPIClient {
               String(data.operation_mode || baseOp.operation_mode || 'STANDARD').trim().toUpperCase() === 'BALL_DISPENSER'
                 ? 'BALL_DISPENSER'
                 : 'STANDARD',
+            dispenser_location_label:
+              typeof (parsedMeta.dispenser as { location_label?: unknown } | undefined)?.location_label === 'string' &&
+              String((parsedMeta.dispenser as { location_label?: string }).location_label).trim()
+                ? String((parsedMeta.dispenser as { location_label?: string }).location_label).trim().slice(0, 40)
+                : undefined,
             meta_data: data.meta_data
           };
         }
@@ -2483,6 +2489,13 @@ class HybridAPIClient {
           .toUpperCase() === 'BALL_DISPENSER'
           ? 'BALL_DISPENSER'
           : 'STANDARD',
+      dispenser_location_label:
+        cached.meta_data && typeof cached.meta_data === 'object'
+          ? (() => {
+              const rawLbl = (cached.meta_data as { dispenser?: { location_label?: unknown } }).dispenser?.location_label;
+              return typeof rawLbl === 'string' && rawLbl.trim() ? rawLbl.trim().slice(0, 40) : undefined;
+            })()
+          : undefined,
       meta_data: cached.meta_data || { integration: { face_terminal_yn: true } }
     };
   }

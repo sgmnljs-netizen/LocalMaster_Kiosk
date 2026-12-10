@@ -33,6 +33,7 @@ import {
 import type { Bay, KioskMenuConfig } from '../../services/api';
 import { isBayTrulyAvailableForKiosk } from '../../utils/bayStatusGuard';
 import { KioskLiveClock } from '../KioskLiveClock';
+import { resolveDispenserLocationLabel } from '../dispenser/dispenserFlowUtils';
 
 const TRANSLATIONS = {
   KO: {
@@ -136,6 +137,7 @@ interface KioskMainDashboardProps {
   kioskMenuConfigs?: KioskMenuConfig[];
   menuOverrides?: KioskMenuVisibilityMap;
   operationMode?: 'STANDARD' | 'BALL_DISPENSER';
+  dispenserLocationLabel?: string | null;
   parkingConfig?: KioskParkingConfig | null;
   onOpenParking?: () => void;
   faceSelfEnrollEnabled?: boolean;
@@ -819,6 +821,7 @@ export default function KioskMainDashboard({
   kioskMenuConfigs,
   menuOverrides,
   operationMode = 'STANDARD',
+  dispenserLocationLabel = null,
   parkingConfig,
   onOpenParking,
   faceSelfEnrollEnabled = false,
@@ -1091,8 +1094,8 @@ export default function KioskMainDashboard({
     : null;
   const heroDescText = isDispenserMode
     ? lang === 'KO'
-      ? '배정 완료 후 1·2층 볼 배급기 안면인식으로 바로 연습을 시작합니다.'
-      : 'After check-in, scan your face at the 1F/2F ball dispenser to start.'
+      ? `배정 완료 후 ${resolveDispenserLocationLabel(dispenserLocationLabel)} 안면인식으로 바로 연습을 시작합니다.`
+      : 'After check-in, scan your face at the ball dispenser to start.'
     : heroMenu?.description || t.practiceTeeboxSub;
   const heroActionText = isDispenserMode
     ? lang === 'KO'

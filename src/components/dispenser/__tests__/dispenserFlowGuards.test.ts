@@ -5,10 +5,14 @@ import fs from 'fs';
 import path from 'path';
 import type { Product } from '../../../services/api';
 import {
+  appendKoreanParticleRo,
+  buildDispenserCompleteSpeechText,
   buildDispenserPaymentDetails,
+  extractDispenserLocationLabelFromMeta,
   filterDailyDispenserProducts,
   resolveDailyBasketCount,
   resolveDailyProductPrice,
+  resolveDispenserLocationLabel,
 } from '../dispenserFlowUtils';
 import { DispenserFlowModal } from '../DispenserFlowModal';
 import { DispenserCompleteModal } from '../DispenserCompleteModal';
@@ -141,5 +145,81 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     expect(appSrc).toContain('showDispenserFlow\n        ? 90000');
     expect(appSrc).toContain("if (step !== 'PAYMENT' && step !== 'PAR3_ALLOCATION' && !showDispenserFlow)");
     expect(appSrc).toContain('onVanBusyChange={setVanBusyState}');
+  });
+
+  it('DP-07: 매장별 볼 배급기 위치 안내 문구(location_label) 정규화·조사 결합·음성 안내 문구 생성이 범용 Zero-Hardcoding으로 동작한다', () => {
+    expect(resolveDispenserLocationLabel(undefined)).toBe('볼 배급기');
+    expect(resolveDispenserLocationLabel('   ')).toBe('볼 배급기');
+    expect(resolveDispenserLocationLabel('1·2층 끝')).toBe('1·2층 끝 볼 배급기');
+    expect(resolveDispenserLocationLabel('  1·2층   끝에 위치한 볼 배급기  ')).toBe(
+      '1·2층 끝에 위치한 볼 배급기'
+    );
+    expect(
+      extractDispenserLocationLabelFromMeta(
+        JSON.stringify({ dispenser: { location_label: '1·2층 끝에 위치한 볼 배급기' } })
+      )
+    ).toBe('1·2층 끝에 위치한 볼 배급기');
+    expect(extractDispenserLocationLabelFromMeta({ dispenser: { location_label: '  ' } })).toBeUndefined();
+    expect(extractDispenserLocationLabelFromMeta('not-json')).toBeUndefined();
+
+    expect(appendKoreanParticleRo('볼 배급기')).toBe('볼 배급기로');
+    expect(appendKoreanParticleRo('1·2층 끝')).toBe('1·2층 끝으로');
+    expect(appendKoreanParticleRo('중앙 홀')).toBe('중앙 홀로');
+
+    expect(
+      buildDispenserCompleteSpeechText({
+        locationLabel: '1·2층 끝에 위치한 볼 배급기',
+        isDailyPurchase: true,
+      })
+    ).toBe(
+      '결제가 완료되었습니다. 1·2층 끝에 위치한 볼 배급기에서 얼굴을 인증하고 볼을 받아 이용해 주세요.'
+    );
+    expect(
+      buildDispenserCompleteSpeechText({
+        locationLabel: null,
+        isDailyPurchase: false,
+      })
+    ).toBe('입실 배정이 완료되었습니다. 볼 배급기에서 얼굴을 인증하고 볼을 받아 이용해 주세요.');
+  });
+
+  it('DP-08: DispenserCompleteModal이 기본 범용 문구와 매장 커스텀 위치 문구를 동적 렌더링하며, DispenserFlowModal에 결제 전 3단계 동선 배너를 포함한다', () => {
+    const basePass = {
+      pass_id: 'pass-2',
+      store_cd: 'S1438',
+      member_no: 'G261210ABCD',
+      member_name: '일일방문객',
+      prod_nm: '일일권 1 BOX',
+      pass_type: 'DAILY_TEMP' as const,
+      issue_date_kst: '2026-12-10',
+      total_quota: 1,
+      used_count: 0,
+      remaining_count: 1,
+      status_cd: 'ACTIVE' as const,
+    };
+
+    const defaultHtml = renderToStaticMarkup(
+      React.createElement(DispenserCompleteModal, {
+        passInfo: basePass,
+        onDone: () => {},
+      })
+    );
+    expect(defaultHtml).toContain('볼 배급기로 이동해 주세요');
+    expect(defaultHtml).not.toContain('1·2층');
+
+    const customHtml = renderToStaticMarkup(
+      React.createElement(DispenserCompleteModal, {
+        passInfo: basePass,
+        dispenserLocationLabel: '1·2층 끝에 위치한 볼 배급기',
+        isDailyPurchase: true,
+        onDone: () => {},
+      })
+    );
+    expect(customHtml).toContain('일일권 결제 · 입실 배정 완료');
+    expect(customHtml).toContain('1·2층 끝에 위치한 볼 배급기로 이동해 주세요');
+    expect(customHtml).toContain('1·2층 끝에 위치한 볼 배급기 배출구 아래에 바구니를 먼저 올려 주세요.');
+
+    const flowSrc = fs.readFileSync(path.resolve(__dirname, '../DispenserFlowModal.tsx'), 'utf-8');
+    expect(flowSrc).toContain('data-testid="dispenser-daily-usage-guide"');
+    expect(flowSrc).not.toContain('1·2층 볼 배급기');
   });
 });

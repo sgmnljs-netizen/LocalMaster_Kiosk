@@ -5,8 +5,10 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Camera,
   CreditCard,
   Loader2,
+  MapPin,
   Ticket,
   UserCheck,
   X,
@@ -28,10 +30,12 @@ import {
   filterDailyDispenserProducts,
   resolveDailyBasketCount,
   resolveDailyProductPrice,
+  resolveDispenserLocationLabel,
 } from './dispenserFlowUtils';
 
 export interface DispenserFlowModalProps {
   faceTerminalEnabled: boolean;
+  dispenserLocationLabel?: string | null;
   storeOpenTime?: string | null;
   storeCloseTime?: string | null;
   isStore24h?: boolean;
@@ -60,6 +64,7 @@ type FlowStage =
 
 export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   faceTerminalEnabled,
+  dispenserLocationLabel = null,
   storeOpenTime,
   storeCloseTime,
   isStore24h,
@@ -68,6 +73,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   onExecuteAutoReversal,
   onClose,
 }) => {
+  const locationPhrase = resolveDispenserLocationLabel(dispenserLocationLabel);
   const [stage, setStage] = useState<FlowStage>('CHOICE');
   const [authMember, setAuthMember] = useState<Member | null>(null);
   const [eligibleItems, setEligibleItems] = useState<DispenserEligibleItem[]>([]);
@@ -181,7 +187,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   const issueForItem = useCallback(async (memberNo: string, itemId?: number) => {
     if (issuingItemRef.current) return;
     issuingItemRef.current = true;
-    setLoadingText('1·2층 볼 배급기 입실 배정을 진행하고 있습니다...');
+    setLoadingText(`${locationPhrase} 입실 배정을 진행하고 있습니다...`);
     setStage('PROCESSING');
     try {
       const res = await api.issueDispenserPass(memberNo, itemId);
@@ -217,9 +223,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         const res = await api.getDispenserEligibleItems(member.member_no);
         if (!mountedRef.current) return;
         if (res.items.length === 0) {
-          void api.writeKioskLog('DISPENSER_NO_ELIGIBLE_ITEM', '1·2층 볼 배급 적격 이용권 없음', member.member_no);
+          void api.writeKioskLog('DISPENSER_NO_ELIGIBLE_ITEM', '볼 배급 적격 이용권 없음', member.member_no);
           setErrorMessage(
-            '1·2층 볼 배급에 사용할 수 있는 유효한 골프 이용권이 없습니다.\n(기간 만료·휴회·잔여 소진 또는 3층 전용권은 이용 불가)'
+            `${locationPhrase}에 사용할 수 있는 유효한 골프 이용권이 없습니다.\n(기간 만료·휴회·잔여 소진 또는 이용 불가 구역 전용권)`
           );
           setStage('ERROR');
           return;
@@ -301,7 +307,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       const actualPaid = payResult?.amount ?? price;
 
       onVanBusyChange?.(true);
-      setLoadingText('결제 확인 및 1·2층 볼 배급기 임시 안면 등록 중입니다...');
+      setLoadingText(`결제 확인 및 ${locationPhrase} 임시 안면 등록 중입니다...`);
       setStage('PROCESSING');
 
       try {
@@ -450,6 +456,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         productName={selectedDailyProduct.prod_nm}
         basketCount={resolveDailyBasketCount(selectedDailyProduct)}
         price={unitPrice}
+        dispenserLocationLabel={dispenserLocationLabel}
         onCaptured={handleDailyFaceCaptured}
         onCancel={handleDailyFaceCancel}
       />
@@ -476,7 +483,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         <PaymentTerminal
           productName={selectedDailyProduct.prod_nm}
           productCode={selectedDailyProduct.prod_cd}
-          productSpecSummary={`1·2층 볼 배급 ${resolveDailyBasketCount(selectedDailyProduct)}회 (당일 유효)`}
+          productSpecSummary={`볼 배급 ${resolveDailyBasketCount(selectedDailyProduct)}회 (당일 유효)`}
           amount={unitPrice}
           productCategory="DAILY"
           vatYn={selectedDailyProduct.vat_yn}
@@ -513,6 +520,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         passInfo={completedPass}
         reused={isReusedPass}
         receiptContext={completedReceipt}
+        dispenserLocationLabel={dispenserLocationLabel}
+        isDailyPurchase={Boolean(completedReceipt) || completedPass.pass_type === 'DAILY_TEMP'}
         onDone={onClose}
       />
     );
@@ -520,7 +529,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
 
   const headerBadgeText =
     stage === 'CHOICE'
-      ? '1·2층 자유타석 입실 배정'
+      ? '자유타석 입실 배정'
       : stage === 'ASSET_SELECT'
         ? '보유 이용권 선택'
         : stage === 'DAILY_PRODUCT_SELECT'
@@ -542,11 +551,11 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
 
   const headerSubText =
     stage === 'CHOICE'
-      ? '회원권 배정 또는 비회원 일일권 구매 후 1·2층 볼 배급기에서 바로 이용합니다.'
+      ? `회원권 배정 또는 비회원 일일권 구매 후 ${locationPhrase}에서 바로 이용합니다.`
       : stage === 'ASSET_SELECT'
-        ? '선택하신 이용권으로 오늘 1·2층 볼 배급 권한을 즉시 열어드립니다.'
+        ? `선택하신 이용권으로 오늘 ${locationPhrase} 이용 권한을 즉시 열어드립니다.`
         : stage === 'DAILY_PRODUCT_SELECT'
-          ? '상품 선택 후 1초 임시 안면 촬영과 카드 결제가 순서대로 진행됩니다.'
+          ? `결제 후 ${locationPhrase}에서 얼굴을 인증하면 볼이 자동 배출됩니다.`
           : '';
 
   return (
@@ -793,7 +802,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                     wordBreak: 'keep-all',
                   }}
                 >
-                  {'안면인식 또는 휴대폰 번호로 인증 후\n1·2층 볼 배급기 즉시 이용'}
+                  {`안면인식 또는 휴대폰 번호로 인증 후\n${locationPhrase} 즉시 이용`}
                 </span>
               </div>
 
@@ -900,7 +909,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                     wordBreak: 'keep-all',
                   }}
                 >
-                  {'1초 임시 안면 촬영 후 카드 결제하면\n1·2층 볼 배급기 바로 이용'}
+                  {`1초 임시 안면 촬영 후 카드 결제하면\n${locationPhrase} 바로 이용`}
                 </span>
               </div>
 
@@ -1037,7 +1046,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
 
         {/* STAGE 3: 일일권 상품 선택 */}
         {stage === 'DAILY_PRODUCT_SELECT' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
             {dailyProducts.map((prod) => {
               const price =
                 prod.sale_price && prod.sale_price > 0 ? prod.sale_price : prod.standard_price;
@@ -1132,6 +1142,117 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                 </button>
               );
             })}
+            </div>
+
+            {/* 결제 전 3단계 이용 동선 안내 배너 (범용 SSOT 위치 문구 자동 바인딩) */}
+            <div
+              data-testid="dispenser-daily-usage-guide"
+              style={{
+                borderRadius: '24px',
+                border: '2px solid #a7f3d0',
+                background: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)',
+                padding: '20px 24px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr auto 1fr auto 1.35fr',
+                  alignItems: 'center',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '12px',
+                      background: '#ffffff',
+                      border: '1.5px solid #6ee7b7',
+                      color: '#047857',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Camera size={18} strokeWidth={2.4} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#059669' }}>STEP 1</div>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                      1초 얼굴 촬영
+                    </div>
+                  </div>
+                </div>
+                <ArrowRight size={18} strokeWidth={2.6} style={{ color: '#10b981', flexShrink: 0 }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '12px',
+                      background: '#ffffff',
+                      border: '1.5px solid #6ee7b7',
+                      color: '#047857',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <CreditCard size={18} strokeWidth={2.4} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#059669' }}>STEP 2</div>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                      카드 결제
+                    </div>
+                  </div>
+                </div>
+                <ArrowRight size={18} strokeWidth={2.6} style={{ color: '#10b981', flexShrink: 0 }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '12px',
+                      background: '#059669',
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <MapPin size={18} strokeWidth={2.5} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#059669' }}>STEP 3 · 볼 수령</div>
+                    <div style={{ fontSize: '16px', fontWeight: 950, color: '#064e3b', wordBreak: 'keep-all', lineHeight: 1.25 }}>
+                      {locationPhrase}에서 얼굴 인증
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                style={{
+                  borderTop: '1px solid #bbf7d0',
+                  paddingTop: '10px',
+                  fontSize: '16px',
+                  fontWeight: 800,
+                  color: '#065f46',
+                  lineHeight: 1.4,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                ※ 결제 완료 후 <strong>{locationPhrase}</strong>에 바구니를 놓고 얼굴을 비추시면 볼이 자동 배출됩니다. (당일 영업 종료 후 얼굴 정보 자동 삭제)
+              </div>
+            </div>
           </div>
         )}
 

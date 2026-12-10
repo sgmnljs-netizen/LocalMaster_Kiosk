@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2 } from 'lucide-react';
+import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2 } from 'lucide-react';
+import {
+  buildDispenserCompleteSpeechText,
+  speakDispenserGuidance,
+} from './dispenser/dispenserFlowUtils';
 import {
   useKioskSettings,
   KioskSettings,
@@ -43,6 +47,7 @@ interface KioskSettingsModalProps {
   faceTerminalEnabled?: boolean;
   hasKioskFaceTerminal?: boolean;
   operationMode?: 'STANDARD' | 'BALL_DISPENSER';
+  dispenserLocationLabel?: string | null;
 }
 
 interface TerminalDeviceItem {
@@ -85,6 +90,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   faceTerminalEnabled = true,
   hasKioskFaceTerminal = false,
   operationMode = 'STANDARD',
+  dispenserLocationLabel = null,
 }) => {
   const { settings, updateSettings } = useKioskSettings();
 
@@ -139,6 +145,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   );
   const [formReceiptPrintMode, setFormReceiptPrintMode] = useState<KioskReceiptPrintMode>(
     normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK')
+  );
+  const [formDispenserVoiceGuideEnabled, setFormDispenserVoiceGuideEnabled] = useState<boolean>(
+    settings.dispenserVoiceGuideEnabled !== false
   );
   const [formParkingConfig, setFormParkingConfig] = useState<KioskParkingConfig>(() =>
     sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG)
@@ -235,6 +244,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setFormFaceApproachAutoWake(settings.faceApproachAutoWake !== false);
       setFormSkipDecisionModal(settings.skipDecisionModal !== false);
       setFormReceiptPrintMode(normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'));
+      setFormDispenserVoiceGuideEnabled(settings.dispenserVoiceGuideEnabled !== false);
       setFormParkingConfig(sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG));
       setIsParkingTestOpen(false);
       setParkingSessionMsg(null);
@@ -451,6 +461,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       faceApproachAutoWake: formFaceApproachAutoWake,
       skipDecisionModal: formSkipDecisionModal,
       receiptPrintMode: formReceiptPrintMode,
+      dispenserVoiceGuideEnabled: formDispenserVoiceGuideEnabled,
       parkingConfig: sanitizeKioskParkingConfig(formParkingConfig, DEFAULT_PARKING_CONFIG),
     };
 
@@ -1668,6 +1679,74 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     })}
                   </div>
                 </div>
+
+                {operationMode === 'BALL_DISPENSER' && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      paddingTop: '12px',
+                      borderTop: '1px solid #e2e8f0',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Volume2 size={15} color="#059669" />
+                        <span>볼 배급기 입실·일일권 결제 완료 음성 안내</span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                        ON 시 완료 화면에서 설정된 배급기 위치 문구를 키오스크 스피커로 자동 안내합니다. (위치 문구는 파트너센터 [기기 설정]에서 변경)
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        data-testid="test-dispenser-voice-btn"
+                        onClick={() => {
+                          speakDispenserGuidance(
+                            buildDispenserCompleteSpeechText({
+                              locationLabel: dispenserLocationLabel,
+                              isDailyPurchase: true,
+                            })
+                          );
+                        }}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: '10px',
+                          fontSize: '11.5px',
+                          fontWeight: 800,
+                          border: '1px solid #cbd5e1',
+                          background: '#ffffff',
+                          color: '#334155',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        테스트 듣기
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="toggle-dispenser-voice-guide"
+                        onClick={() => setFormDispenserVoiceGuideEnabled((prev) => !prev)}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: '10px',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          border: formDispenserVoiceGuideEnabled ? '1px solid #059669' : '1px solid #cbd5e1',
+                          background: formDispenserVoiceGuideEnabled ? '#059669' : '#ffffff',
+                          color: formDispenserVoiceGuideEnabled ? '#ffffff' : '#475569',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {formDispenserVoiceGuideEnabled ? 'ON (사용)' : 'OFF (무음)'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Section E: 공식 옵션 — 외부 주차할인 웹 팝업 연동 */}

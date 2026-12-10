@@ -170,6 +170,8 @@ export interface KioskSettings {
   skipDecisionModal?: boolean;
   /** 결제 영수증(카드 매출전표) 출력 방식: ASK(완료 화면 선택 출력, 기본) | AUTO(자동 출력) | OFF(미출력). 배정표·라카확인증은 기본 자동 출력 */
   receiptPrintMode?: KioskReceiptPrintMode;
+  /** 볼 배급기(BALL_DISPENSER) 모드 입실/일일권 결제 완료 시 내장 한국어 음성 안내 자동 재생 여부 (기본값: true) */
+  dispenserVoiceGuideEnabled?: boolean;
 }
 
 export const DEFAULT_AUTH_METHODS: KioskAuthMethodsConfig = {
@@ -394,6 +396,7 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   faceApproachAutoWake: true,
   skipDecisionModal: true,
   receiptPrintMode: 'ASK',
+  dispenserVoiceGuideEnabled: true,
 };
 
 const STORAGE_KEY = 'lm-kiosk-settings';
@@ -583,6 +586,12 @@ export function getKioskSettings(): KioskSettings {
         parsed.receiptPrintMode ?? parsed.receipt_print_mode,
         DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
       ),
+      dispenserVoiceGuideEnabled:
+        typeof parsed.dispenserVoiceGuideEnabled === 'boolean'
+          ? parsed.dispenserVoiceGuideEnabled
+          : typeof parsed.dispenser_voice_guide_enabled === 'boolean'
+            ? parsed.dispenser_voice_guide_enabled
+            : DEFAULT_KIOSK_SETTINGS.dispenserVoiceGuideEnabled ?? true,
     };
   } catch {
     return cloneDefaultKioskSettings();
@@ -847,6 +856,10 @@ export function saveKioskSettings(
       settings.receiptPrintMode ?? current.receiptPrintMode,
       current.receiptPrintMode ?? DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
     ),
+    dispenserVoiceGuideEnabled:
+      typeof (settings.dispenserVoiceGuideEnabled ?? current.dispenserVoiceGuideEnabled) === 'boolean'
+        ? Boolean(settings.dispenserVoiceGuideEnabled ?? current.dispenserVoiceGuideEnabled)
+        : true,
   };
   if (typeof localStorage !== 'undefined') {
     try {
@@ -970,6 +983,7 @@ export async function pushKioskDeviceSettingsToServer(
       face_approach_auto_wake: settings.faceApproachAutoWake !== false,
       skip_decision_modal: settings.skipDecisionModal !== false,
       receipt_print_mode: normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'),
+      dispenser_voice_guide_enabled: settings.dispenserVoiceGuideEnabled !== false,
       parking_config: sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG),
     };
     if (newAdminPin && /^\d{4}$/.test(newAdminPin)) {
@@ -1116,6 +1130,11 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     const rawReceiptMode = srv.receiptPrintMode ?? srv.receipt_print_mode;
     if (typeof rawReceiptMode === 'string' && rawReceiptMode.trim()) {
       patch.receiptPrintMode = normalizeReceiptPrintMode(rawReceiptMode, current.receiptPrintMode);
+    }
+    if (typeof srv.dispenserVoiceGuideEnabled === 'boolean') {
+      patch.dispenserVoiceGuideEnabled = srv.dispenserVoiceGuideEnabled;
+    } else if (typeof srv.dispenser_voice_guide_enabled === 'boolean') {
+      patch.dispenserVoiceGuideEnabled = srv.dispenser_voice_guide_enabled;
     }
 
     // 실제 변경된 필드가 없을 때는 saveKioskSettings(및 kiosk-settings-changed 이벤트) 발화를 생략해 10초 폴링 리렌더 폭주 방지

@@ -25,6 +25,7 @@ import { PurchaseCompleteModal, CompletedPurchaseInfo } from './components/Purch
 import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode } from './services/api';
 const DispenserFlowModal = React.lazy(() => import('./components/dispenser/DispenserFlowModal'));
 const DispenserTopBanner = React.lazy(() => import('./components/dispenser/DispenserTopBanner'));
+import { extractDispenserLocationLabelFromMeta } from './components/dispenser/dispenserFlowUtils';
 import type { CardApprovalResult } from './services/van/van_types';
 import { kioskVanClient } from './services/van/van_client';
 import { executeKioskAutoReversal } from './services/van/kioskPaymentReversal';
@@ -310,6 +311,7 @@ export default function KioskApp() {
   const [storeClosedReason, setStoreClosedReason] = useState<string | null>(null);
   const [storePrepareMin, setStorePrepareMin] = useState<number>(3);
   const [storeOperationMode, setStoreOperationMode] = useState<StoreOperationMode>(() => getCachedStoreOperationMode());
+  const [storeDispenserLocationLabel, setStoreDispenserLocationLabel] = useState<string | null>(null);
   const [showDispenserFlow, setShowDispenserFlow] = useState<boolean>(false);
   const [dispenserBannerPlcOnline, setDispenserBannerPlcOnline] = useState<boolean | null>(null);
   const [checkinPolicy, setCheckinPolicy] = useState<string>('CHECKIN_REQUIRED');
@@ -702,6 +704,9 @@ export default function KioskApp() {
         }
         setCheckinPolicy(info.checkin_policy);
         setStoreOperationMode(info.operation_mode === 'BALL_DISPENSER' ? 'BALL_DISPENSER' : 'STANDARD');
+        setStoreDispenserLocationLabel(
+          info.dispenser_location_label ?? extractDispenserLocationLabelFromMeta(info.meta_data) ?? null
+        );
         setLogoUrl(info.logo_url);
         setPhotoUrl(info.photo_url);
 
@@ -3664,6 +3669,7 @@ export default function KioskApp() {
         faceTerminalEnabled={faceTerminalEnabled}
         hasKioskFaceTerminal={hasKioskFaceTerminal}
         operationMode={storeOperationMode}
+        dispenserLocationLabel={storeDispenserLocationLabel}
       />
 
       {/* 🚗 공식 외부 주차할인 웹 팝업 모달 (설정 ON 시 메인 버튼으로 호출) */}
@@ -3720,6 +3726,7 @@ export default function KioskApp() {
                   openTime={storeOpenTime}
                   closeTime={storeCloseTime}
                   is24h={isStore24h}
+                  dispenserLocationLabel={storeDispenserLocationLabel}
                 />
               </Suspense>
             ) : (
@@ -3886,6 +3893,7 @@ export default function KioskApp() {
                 }
                 kioskMenuConfigs={kioskMenuConfigs}
                 operationMode={storeOperationMode}
+                dispenserLocationLabel={storeDispenserLocationLabel}
                 parkingConfig={
                   isDemoRuntime
                     ? DEFAULT_PARKING_CONFIG
@@ -5242,6 +5250,7 @@ export default function KioskApp() {
         <Suspense fallback={null}>
           <DispenserFlowModal
             faceTerminalEnabled={effectiveFaceTerminalEnabled}
+            dispenserLocationLabel={storeDispenserLocationLabel}
             storeOpenTime={storeOpenTime}
             storeCloseTime={storeCloseTime}
             isStore24h={isStore24h}

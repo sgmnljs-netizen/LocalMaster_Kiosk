@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { ChevronRight, Clock, Flag, ScanFace, Tablet } from 'lucide-react';
 import { api } from '../../services/api';
 import { KioskLiveClock } from '../KioskLiveClock';
+import { resolveDispenserLocationLabel } from './dispenserFlowUtils';
 
 interface DispenserTopBannerProps {
   lang: 'KO' | 'EN';
   openTime?: string;
   closeTime?: string;
   is24h?: boolean;
+  dispenserLocationLabel?: string | null;
 }
 
 const PLC_POLL_INTERVAL_MS = 30000;
@@ -17,7 +19,9 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
   openTime = '06:00',
   closeTime = '23:00',
   is24h = false,
+  dispenserLocationLabel = null,
 }) => {
+  const locationPhrase = resolveDispenserLocationLabel(dispenserLocationLabel);
   const [plcOnline, setPlcOnline] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -54,7 +58,7 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
           {
             no: 'STEP 02',
             title: '볼 배급기',
-            sub: '1·2층 안면 인식',
+            sub: '안면 인식 볼 수령',
             Icon: ScanFace,
           },
           {
@@ -74,7 +78,7 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
           {
             no: 'STEP 02',
             title: 'Ball Dispenser',
-            sub: '1F · 2F Face Scan',
+            sub: 'Face Scan Pickup',
             Icon: ScanFace,
           },
           {
@@ -182,8 +186,8 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
             />
             {isHealthy
               ? lang === 'KO'
-                ? '1·2층 배급기 정상'
-                : '1F · 2F Ready'
+                ? '볼 배급기 정상'
+                : 'Dispenser Ready'
               : lang === 'KO'
                 ? '배급기 점검 중'
                 : 'Dispenser Check'}
@@ -297,8 +301,8 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
         }}
       >
         {lang === 'KO'
-          ? '1·2층 어느 배급기에서나 안면인식 즉시 볼이 배출됩니다.'
-          : 'Scan your face at either 1F or 2F dispenser to receive balls immediately.'}
+          ? `${locationPhrase}에서 안면인식 즉시 볼이 배출됩니다.`
+          : 'Scan your face at the ball dispenser to receive balls immediately.'}
       </div>
     </section>
   );

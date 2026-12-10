@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, RefreshCw, ShieldAlert, X } from 'lucide-react';
 import { api, isDemoEnvironment } from '../../services/api';
+import { resolveDispenserLocationLabel } from './dispenserFlowUtils';
 
 interface DispenserDailyFaceCaptureModalProps {
   productName: string;
   basketCount: number;
   price: number;
+  dispenserLocationLabel?: string | null;
   onCaptured: (faceImageBase64: string) => void;
   onCancel: () => void;
 }
@@ -18,9 +20,11 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
   productName,
   basketCount,
   price,
+  dispenserLocationLabel,
   onCaptured,
   onCancel,
 }) => {
+  const locationPhrase = resolveDispenserLocationLabel(dispenserLocationLabel);
   const [status, setStatus] = useState<'PREPARING' | 'SCANNING' | 'CAPTURED' | 'TIMEOUT'>('PREPARING');
   const [remainingSec, setRemainingSec] = useState<number>(MAX_CAPTURE_WAIT_SEC);
   const [previewSrc, setPreviewSrc] = useState<string>('');
@@ -407,7 +411,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 wordBreak: 'keep-all',
               }}
             >
-              1·2층 볼 배급기에서 얼굴 인증만으로 볼을 바로 받으실 수 있습니다.
+              {locationPhrase}에서 얼굴 인증만으로 볼을 바로 받으실 수 있습니다.
               <br />
               촬영된 얼굴은 오늘 영업 종료(자정) 후 자동 삭제됩니다.
             </p>

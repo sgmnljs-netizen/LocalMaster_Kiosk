@@ -1,10 +1,17 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, MapPin, Printer, RefreshCw, Ticket } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, CheckCircle2, MapPin, Printer, RefreshCw, Ticket, Volume2 } from 'lucide-react';
 import { api, type DispenserPassSummary, type KioskStoreInfo } from '../../services/api';
 import { kioskHardwareBridge } from '../../services/hardware/services/HardwareBridgeClient';
 import { useKioskSettings, normalizeReceiptPrintMode } from '../../stores/kioskSettings';
 import { maskDisplayName } from '../../utils/masking';
 import { TimeMaster } from '../../utils/timeMaster';
+import {
+  appendKoreanParticleRo,
+  buildDispenserCompleteSpeechText,
+  isBrowserSpeechSynthesisSupported,
+  resolveDispenserLocationLabel,
+  speakDispenserGuidance,
+} from './dispenserFlowUtils';
 
 export interface DispenserReceiptContext {
   saleId?: string;
@@ -23,6 +30,8 @@ interface DispenserCompleteModalProps {
   passInfo: DispenserPassSummary;
   reused?: boolean;
   receiptContext?: DispenserReceiptContext | null;
+  dispenserLocationLabel?: string | null;
+  isDailyPurchase?: boolean;
   onDone: () => void;
 }
 
@@ -32,11 +41,29 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
   passInfo,
   reused = false,
   receiptContext = null,
+  dispenserLocationLabel = null,
+  isDailyPurchase,
   onDone,
 }) => {
   const { settings } = useKioskSettings();
   const autoPrintReceipt = settings.autoPrintReceipt ?? true;
   const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
+  const voiceGuideEnabled = settings.dispenserVoiceGuideEnabled !== false;
+  const isDaily = isDailyPurchase ?? (Boolean(receiptContext) || passInfo.pass_type === 'DAILY_TEMP');
+  const locationPhrase = useMemo(
+    () => resolveDispenserLocationLabel(dispenserLocationLabel),
+    [dispenserLocationLabel]
+  );
+  const speechText = useMemo(
+    () =>
+      buildDispenserCompleteSpeechText({
+        locationLabel: locationPhrase,
+        isDailyPurchase: isDaily,
+      }),
+    [locationPhrase, isDaily]
+  );
+  const canSpeak = isBrowserSpeechSynthesisSupported();
+  const cancelSpeechRef = useRef<(() => void) | null>(null);
   const [countdown, setCountdown] = useState<number>(AUTO_CLOSE_SEC);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [receiptPrinted, setReceiptPrinted] = useState<boolean>(false);
@@ -73,7 +100,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       const quotaSummary =
         passInfo.total_quota === null || passInfo.total_quota === undefined
           ? '당일 무제한 볼 배급'
-          : `1·2층 볼 배급 ${passInfo.total_quota}회 (당일 유효)`;
+          : `볼 배급 ${passInfo.total_quota}회 (당일 유효)`;
 
       const res = await kioskHardwareBridge.printReceipt({
         sale_id: receiptContext.saleId || `SALE-${safeApprNo}`,
@@ -118,7 +145,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 terminal_id: receiptContext.terminalId || settings.terminalId || api.getTerminalId(),
               }
             : undefined,
-        footer_message: `${quotaSummary}\n임시번호: ${passInfo.member_no} (소진 시 안면 자동 파기)`,
+        footer_message: `${quotaSummary}\n※ ${locationPhrase}에서 얼굴 인증 후 볼 수령\n임시번호: ${passInfo.member_no} (소진 시 안면 자동 파기)`,
       });
 
       if (res?.success) {
@@ -146,7 +173,21 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       isPrintingRef.current = false;
       setIsPrinting(false);
     }
-  }, [passInfo.member_name, passInfo.member_no, passInfo.prod_nm, passInfo.total_quota, receiptContext, settings.deviceName, settings.terminalId]);
+  }, [locationPhrase, passInfo.member_name, passInfo.member_no, passInfo.prod_nm, passInfo.total_quota, receiptContext, settings.deviceName, settings.terminalId]);
+
+  const handleReplayVoice = useCallback(() => {
+    cancelSpeechRef.current?.();
+    cancelSpeechRef.current = speakDispenserGuidance(speechText);
+  }, [speechText]);
+
+  useEffect(() => {
+    if (!voiceGuideEnabled) return;
+    cancelSpeechRef.current = speakDispenserGuidance(speechText);
+    return () => {
+      cancelSpeechRef.current?.();
+      cancelSpeechRef.current = null;
+    };
+  }, [voiceGuideEnabled, speechText]);
 
   useEffect(() => {
     if (!receiptContext) return;
@@ -218,7 +259,11 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
             <CheckCircle2 size={58} style={{ color: '#d1fae5', flexShrink: 0 }} />
             <div>
               <p style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#d1fae5' }}>
-                {reused ? '당일 배급권 확인 완료' : '입실 배정 완료'}
+                {reused
+                  ? '당일 배급권 확인 완료'
+                  : isDaily
+                    ? '일일권 결제 · 입실 배정 완료'
+                    : '입실 배정 완료'}
               </p>
               <h2
                 style={{
@@ -273,11 +318,38 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               padding: '28px 34px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#065f46' }}>
-              <MapPin size={32} style={{ color: '#059669' }} />
-              <h3 style={{ margin: 0, fontSize: '29px', fontWeight: 950, letterSpacing: '-0.6px' }}>
-                1층 · 2층 볼 배급기 이용 안내
-              </h3>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', color: '#065f46' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                <MapPin size={32} style={{ color: '#059669', flexShrink: 0 }} />
+                <h3 style={{ margin: 0, fontSize: '29px', fontWeight: 950, letterSpacing: '-0.6px', wordBreak: 'keep-all' }}>
+                  {appendKoreanParticleRo(locationPhrase)} 이동해 주세요
+                </h3>
+              </div>
+              {canSpeak && voiceGuideEnabled && (
+                <button
+                  type="button"
+                  data-testid="dispenser-replay-voice-btn"
+                  onClick={handleReplayVoice}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    borderRadius: '999px',
+                    border: '2px solid #6ee7b7',
+                    background: '#ffffff',
+                    padding: '10px 18px',
+                    fontSize: '18px',
+                    fontWeight: 900,
+                    color: '#047857',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Volume2 size={20} />
+                  음성 다시 듣기
+                </button>
+              )}
             </div>
             <ol
               style={{
@@ -293,7 +365,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               }}
             >
               {[
-                '1·2층 볼 배급기 배출구 아래에 바구니를 먼저 올려 주세요.',
+                `${locationPhrase} 배출구 아래에 바구니를 먼저 올려 주세요.`,
                 '안면인식기 화면의 [인증]을 누르고 얼굴을 비춰 주세요.',
                 '신호음에 맞춰 볼이 자동 배출되면 빈 타석에서 연습하세요.',
               ].map((stepText, idx) => (
