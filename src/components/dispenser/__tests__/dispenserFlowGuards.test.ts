@@ -95,7 +95,7 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
           pass_id: 'pass-1',
           store_cd: 'JG001',
           member_no: 'G261125ABCD',
-          member_name: '일일방문객',
+          member_name: '일일방문객(ABCD)',
           prod_nm: '1일 볼 2바구니',
           pass_type: 'DAILY_TEMP',
           issue_date_kst: '2026-11-25',
@@ -114,7 +114,9 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
       })
     );
     expect(completeHtml).toContain('입실 배정 완료');
-    expect(completeHtml).toContain('오늘 가능 횟수: 0 / 2회');
+    expect(completeHtml).toContain('일일 고객님, 준비되었습니다!');
+    expect(completeHtml).not.toContain('일****');
+    expect(completeHtml).toContain('오늘 남은 횟수: 2 / 2회');
     expect(completeHtml).toContain('영수증 출력');
   });
 

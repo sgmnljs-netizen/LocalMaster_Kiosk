@@ -224,10 +224,22 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
     }
   }, [countdown, isPrinting, triggerDoneOnce]);
 
+  const remainingQuota =
+    passInfo.remaining_count !== null && passInfo.remaining_count !== undefined
+      ? Math.max(0, Number(passInfo.remaining_count))
+      : Math.max(0, Number(passInfo.total_quota || 0) - Number(passInfo.used_count || 0));
+
   const quotaText =
     passInfo.total_quota === null || passInfo.total_quota === undefined
       ? '오늘 무제한 이용 가능'
-      : `오늘 가능 횟수: ${passInfo.used_count} / ${passInfo.total_quota}회`;
+      : `오늘 남은 횟수: ${remainingQuota} / ${passInfo.total_quota}회`;
+
+  const rawMemberName = (passInfo.member_name || '').trim();
+  const isGenericDailyGuest =
+    isDaily && (!rawMemberName || /^(일일방문객|비회원|일일타석 고객|일일 고객|방문 고객)(\s*\([^)]*\))?$/i.test(rawMemberName));
+  const greetingHeadline = isGenericDailyGuest
+    ? '일일 고객님, 준비되었습니다!'
+    : `${maskDisplayName(rawMemberName, '회원')} 님, 준비되었습니다!`;
 
   return (
     <div
@@ -285,7 +297,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   lineHeight: 1.2,
                 }}
               >
-                {maskDisplayName(passInfo.member_name, '회원')} 님, 준비되었습니다!
+                {greetingHeadline}
               </h2>
             </div>
           </div>

@@ -103,6 +103,8 @@ describe('W3-KSK-utils: 바코드·층수·마스킹·자격판별·시간마스
       expect(maskDisplayName('동반자 1')).toBe('동반자 1');
       expect(maskDisplayName('비회원 2')).toBe('비회원 2');
       expect(maskDisplayName('일일방문객')).toBe('일일방문객');
+      expect(maskDisplayName('일일방문객(A3F2)')).toBe('일일방문객(A3F2)');
+      expect(maskDisplayName('Christopher')).toBe('C***r');
       expect(maskDisplayName('', '회원')).toBe('회원');
       expect(maskDisplayName(null, '고객')).toBe('고객');
     });

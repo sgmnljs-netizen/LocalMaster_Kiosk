@@ -12,11 +12,13 @@ export const maskName = (name?: string | null): string => {
   const chars = Array.from(trimmed);
   if (chars.length === 1) return chars[0];
   if (chars.length === 2) return `${chars[0]}*`;
-  return `${chars[0]}${'*'.repeat(chars.length - 2)}${chars[chars.length - 1]}`;
+  // 장문 이름(외국인·괄호 접미사 등)도 과도한 '*********' 대신 최대 '***' 3자로 깔끔하게 마스킹
+  const starCount = Math.min(chars.length - 2, 3);
+  return `${chars[0]}${'*'.repeat(starCount)}${chars[chars.length - 1]}`;
 };
 
 const GENERIC_NON_PII_DISPLAY_NAME_RE =
-  /^(비회원|회원|고객|일일방문객|일일타석 고객|동반자 회원|동반자\s*\d+|비회원\s*\d+|Guest(\s*\d+)?|Member|Customer)$/i;
+  /^(비회원|회원|고객|일일방문객|일일타석 고객|일일 고객|방문 고객|동반자 회원|동반자\s*\d+|비회원\s*\d+|Guest(\s*\d+)?|Member|Customer)(\s*\([A-Z0-9_-]{1,12}\))?$/i;
 
 /**
  * 공용 키오스크 화면 표시용 이름 마스킹 (멱등 · 비회원/동반자 플레이스홀더 보존)
