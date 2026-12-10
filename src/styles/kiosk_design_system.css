@@ -1708,6 +1708,118 @@ body {
   transform: scale(0.97);
 }
 
+/* ✨ 공용 회원 본인인증(MemberAuth) 4대 탭 GPU 애니메이션 & 손맛 인터랙션 */
+@keyframes authFaceScanBeam {
+  0%, 100% {
+    transform: translateY(-92px);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translateY(92px);
+    opacity: 1;
+  }
+}
+
+@keyframes authFaceBracketPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes authBleWaveExpand {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.62);
+  }
+}
+
+@keyframes authQrScanBeam {
+  0%, 100% {
+    transform: translateY(-74px);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translateY(74px);
+    opacity: 1;
+  }
+}
+
+.auth-face-scan-beam {
+  position: absolute;
+  top: 50%;
+  left: -24%;
+  width: 148%;
+  height: 3.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, #34d399 50%, transparent 100%);
+  box-shadow: 0 0 18px 4px rgba(52, 211, 153, 0.55);
+  pointer-events: none;
+  animation: authFaceScanBeam 2.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.auth-face-bracket-active {
+  animation: authFaceBracketPulse 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.auth-ble-wave-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(16, 185, 129, 0.58);
+  pointer-events: none;
+  animation: authBleWaveExpand 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.auth-ble-wave-ring-delayed {
+  animation-delay: 1.2s;
+}
+
+.auth-qr-scan-beam {
+  position: absolute;
+  top: 50%;
+  left: 10%;
+  right: 10%;
+  height: 3.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, #10b981 50%, transparent 100%);
+  box-shadow: 0 0 14px 3px rgba(16, 185, 129, 0.55);
+  pointer-events: none;
+  animation: authQrScanBeam 2.0s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.auth-keypad-clear-key:not(:disabled):active,
+.auth-keypad-clear-key.is-pressed {
+  transform: translateY(3px) scale(0.95);
+  background: #fee2e2 !important;
+  border-color: #ef4444 !important;
+  color: #b91c1c !important;
+}
+
+.auth-keypad-del-key:not(:disabled):active,
+.auth-keypad-del-key.is-pressed {
+  transform: translateY(3px) scale(0.95);
+  background: #cbd5e1 !important;
+  border-color: #64748b !important;
+  color: #0f172a !important;
+}
+
+.auth-tab-slider {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kiosk-receipt-ask-pulse-btn,
   .kiosk-receipt-ask-pulse-btn::before,
@@ -1716,10 +1828,21 @@ body {
   .kiosk-signup-input-invite,
   .kiosk-signup-terms-invite,
   .kiosk-signup-terms-invite::before,
+  .kiosk-signup-num-key,
+  .kiosk-signup-num-key:active,
+  .kiosk-signup-num-key.is-pressed,
   .kiosk-signup-cta-ready,
   .kiosk-signup-cta-ready::before,
-  .kiosk-signup-cta-shimmer-track::after {
+  .kiosk-signup-cta-shimmer-track::after,
+  .auth-face-scan-beam,
+  .auth-face-bracket-active,
+  .auth-ble-wave-ring,
+  .auth-qr-scan-beam {
     animation: none !important;
+  }
+
+  .auth-tab-slider {
+    transition-duration: 0.01ms !important;
   }
 }
 

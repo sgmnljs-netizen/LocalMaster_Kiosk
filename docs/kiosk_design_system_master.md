@@ -62,6 +62,7 @@
 - **크리스탈 라이트 블러(Crystal Light Blur) 배경 투과 강제**:
   - `MemberAuth`, `DecisionModal`(배정 방식 선택 팝업), `MemberRegister`(즉석 회원가입), `DispenserCompleteModal`(볼 배급 완료) 등 주요 모달은 `position: 'fixed'`, `inset: 0`, `zIndex: 9000~9060` 오버레이로 감싸되,
   - 배경 투명도는 **`background: 'rgba(15, 23, 42, 0.38~0.42)'`** 및 **`backdropFilter: 'blur(3px~6px)'`**로 표준화하며, 뒤의 메인 대시보드·현황판 실물이 은은하게 비치도록 유지합니다 (`Why`: 고령·신규 고객이 어두운 전면 암전 배경으로 인해 현재 화면 맥락을 잃거나 다른 앱으로 이탈한 것처럼 느끼는 위화감을 방지).
+  - `KioskApp.tsx`에서는 타석 배정 퍼널 배경(`isPracticeBackdrop`)과 메인 대시보드 블러 배경(`isMainShellBackdrop`: `MAIN_DASHBOARD` + 비-타석 직진입 `MEMBER_REGISTER` 및 `EXTEND_LOCKER`·`CHECKIN_RESERVATION`·`MOVE_BAY` 등 `PURCHASE_PRODUCT` 제외 `MEMBER_AUTH`)을 **상호 배타 분리**하고, `.kiosk-terminal-area-luxury`의 `flex`/`height`/`padding`·상단 시계 억제 조건을 `isMainShellBackdrop`으로 통일하며 비활성 배경(`isMainBackdropInert`)에 `aria-hidden="true"`·`pointerEvents: 'none'`을 강제합니다 (`Why`: `PracticeSelect` 이중 마운트, `1920px` 하단 밀림, 상단 시계 중복 노출 차단).
 - **상단 전광판(TopTeeboxDashboard) 선택 타석 블루 펄스 점등 (Halo Pulse)**:
   - 타석이 선택되면 상단 전광판의 해당 타석 칩이 **애플 딥 블루(`#0071e3`)**로 점등되며, `0 0 0 3px #ffffff, 0 0 0 6px #0071e3` 더블 링 테두리와 `scale(1.12)` 및 부드러운 펄스 애니메이션(`selectedBayHaloPulse`)이 활성화되어 팝업 뒤에서도 선택 타석이 즉시 눈에 띕니다.
 - **본인 인증(MemberAuth) 모달 2중 안심 배지 & 상단 배정 컨텍스트 티켓 바 (Double Assurance + Context Ticket)**:
@@ -73,23 +74,22 @@
 - **회원 이름 확인 모달 (`detectedMember`) Apple HIG 초대형 고대비 프리뷰**:
   - AI `Sparkles` 아이콘·중복 이용권 요약 띠·이모지 장식을 전면 제거하고 모달 폭을 **`920px`**로 확대하며, **`[{마스킹 이름}] 회원님` (`56px`)** + **`본인이 맞으신가요?` (`32px`)**, 중앙 **`detected-member-allocation-preview`**(`즉시 배정`/`대기 예약 · 약 N분 대기` 배지 + `48px` `{층} · {NN}번 타석` + 이용권 선택 전 단계이므로 종료 시각 대신 **`46px` `HH:mm` + `28px` `즉시 시작` / `대기 시작`**) 및 하단 **`96px` 3D 택타일 `[예, 맞습니다!]`(`.decision-tactile-btn.kiosk-confirm-tactile-btn`) / `[아니오]` 필 버튼**을 적용합니다.
   - 보유 이용권 선택 모달(`AssetSelectModal.tsx`)도 Apple HIG 순백색 **`1,008px`** 시트(`46px` 헤드라인 + 1줄 컨텍스트 + **1장 보유 시에도 미선택 시작** + 단일 `480×296` / 다중 **2열 `458×286` `1.6:1` 신용카드 직사각형 비율** · `30px` 상품명 · `25px` 잔여 가치 · `3단 정형 스노우 푸터` · `LESSON` 오차감 및 기소진 0회권 차단 + **1단계 미선택 카드 유리 광택 스윕(`asset-card-pulse-hint`) ➔ 2단계 카드 선택 즉시 하단 `108px` 확정 CTA 루미너스 비콘(`asset-cta-ready`) 바통 터치** + `44px` 최종 타석·시간 독)로 일원화하며, `AllocationCompleteModal.tsx`는 **`920px` 디지털 배정표** + 풀와이드 **`96px` 단일 `[확인]` 버튼**으로 마감합니다(`Why`: 배정표는 모달 오픈 시 자동 인쇄되며, 용지 소진·재출력 대응은 프런트포스 전담이므로 키오스크 불필요 `[영수증 재출력]` 버튼을 제거해 오터치와 감열지 중복 낭비를 차단).
-- **내부 콘텐츠 패널 높이 단일화 (Uniform 750px Workspace)**:
-  - 스마트 태그(`SMART_TAG`), 전화번호 키패드(`PHONE_KEYPAD`), 안면 인식(`FACE`), QR 스캔(`QR_SCAN`) 4대 인증 탭의 내부 작업 공간 높이를 **`height: 750px` (minHeight: 750px)**로 100% 일원화.
-- **전화번호 3×4 키패드 황금비율 복원 (+44% 수직 확장)**:
-  - 숫자 키패드 버튼: `height: 68px` ➔ **`height: 98px` (+44% 확장)**.
-  - 가로:세로 종횡비: 기존 납작한 4:1 호떡 형태에서 **2.73:1 두툼한 터치 캡슐**로 완전 복원.
-  - 폰트 크기: 숫자 `30px ➔ 36px`, C/DEL `20px ➔ 24px` UltraBold.
-  - 번호 디스플레이: `height: 84px ➔ 100px`, 폰트 `34px ➔ 42px` 등폭 숫자(`tabular-nums`).
-  - 메인 조회 버튼: `height: 68px ➔ 84px`, 폰트 `22px ➔ 26px` UltraBold.
-- **앱 스마트 체크인 패널 (NFC 완전 배제 및 모바일 앱 2-Step 가이드)**:
-  - 오프라인 하드웨어 리더기 태그(NFC) 안내 및 접촉 문구를 100% 완전 제거.
-  - 기종 무관(Android / iPhone 공통) 앱 스마트 체크인 2단계 원터치 가이드 구축:
-    - `STEP 1 [📱 골포스 앱 실행]`: 스마트폰에서 골포스(GOLFOS) 앱을 실행해 주세요.
-    - `STEP 2 [⚡ [스마트 체크인] 터치]`: 홈 화면 상단의 [스마트 체크인] 버튼을 누르면 즉시 무선 인식됩니다.
-    - 안심 팁 캡슐: `"💡 키오스크 기기에 스마트폰을 대지 않아도 무선으로 안전하게 자동 인식됩니다."`
-  - 중앙 비주얼: 140px 딥 포레스트 그린 배지 내 스마트폰 아이콘 유지, 탭 전환 시 750px 고정 워크스페이스 유지.
-- **안면 인식 패널 시각적 밸런스**:
-  - 뷰포트 높이 `560px` 대형화로 27인치 세로형 FHD 공간 완전 장악.
+- **내부 콘텐츠 패널 높이 단일화 (Uniform 750px Workspace) & 1~4종 가변 슬라이딩 필 탭 바**:
+  - 스마트 태그(`SMART_TAG`), 전화번호 키패드(`PHONE_KEYPAD`), 안면 인식(`FACE`), QR 스캔(`QR_SCAN`) 4대 인증 탭의 내부 작업 공간 높이를 **`height: 750px` (minHeight: 750px)**로 100% 일원화하며, 모달 카드 외곽은 순백(`#ffffff`) + 상단 은은한 민트 빛무리(인라인 멀티 `background`)로 `DispenserCompleteModal`·`MemberRegister`와 에디토리얼 패밀리룩을 통일합니다.
+  - **1~4종 동적 탭 바 (`member-auth-tab-bar` / `member-auth-single-mode-strip`)**:
+    - 2~4종 활성 시 `gap: 0` 이너 트랙 + `gridTemplateColumns: repeat(N, 1fr)` + GPU `.auth-tab-slider`(`translateX(activeTabIndex * 100%)`, `isolation: isolate`)로 `0.00px` 정밀 슬라이딩 필을 구현하고, 4탭 동시 활성(`isSubModal=true` `880px` 포함) 시 `whiteSpace: 'nowrap'` 및 압축 폰트(`16px`/`19px`)로 2줄 깨짐을 차단합니다.
+    - 1종 단독 활성 시에도 탭 바 대신 동일 높이(`88px` / `isSubModal` `78px`) 상태 스트립(`member-auth-single-mode-strip`)을 유지해 Top-Y 무변위(`0.0000px`)를 보장합니다.
+- **전화번호 3×4 3D 햅틱 키패드 황금비율 (+44% 수직 확장) & `4-4` 실시간 도트**:
+  - 숫자 키패드 버튼: `height: 98px` (`2.73:1` 두툼한 터치 캡슐, `.kiosk-signup-num-key` 3D 물리 눌림·에메랄드 글로우 플래시 적용; 구형 정적 `.keypad-num-btn` 폐기), `C`/`DEL`은 `.kiosk-signup-tactile` + 시맨틱 로즈(`.auth-keypad-clear-key`)/슬레이트(`.auth-keypad-del-key`)로 분리하며 조회·확정 중 `disabled={isSearching || isAuthConfirmed}`로 입력 경합을 원천 차단합니다.
+  - 번호 디스플레이(`member-auth-phone-display`): `height: 100px`, 좌측 라벨 하단 `4-4` 8자리 실시간 도트 트레일(`member-auth-phone-dots`) + 우측 `42px`(`isSubModal` `36px`) 등폭 숫자 팝(`.kiosk-signup-digit-pop`).
+  - 메인 조회 버튼: `height: 84px`, 폰트 `26px` UltraBold, 8자리 완성 시 에메랄드 Shimmer 점등(`autoSubmitPhone8` 직전 깜빡임 방지).
+- **앱 스마트 체크인 패널 (NFC 완전 배제 · 2중 무선 BLE 파동 · Zero-Emoji)**:
+  - 오프라인 하드웨어 리더기 태그(NFC) 안내 및 접촉 문구·이모지(`💡`)를 100% 완전 제거(Lucide `<Wifi>`·`<Smartphone>` 아이콘 대체).
+  - 기종 무관(Android / iPhone 공통) 앱 스마트 체크인 2단계 원터치 가이드 구축 (`STEP 1 골포스 앱 실행` ➔ `STEP 2 [스마트 체크인] 터치`).
+  - 중앙 비주얼: `140px` 딥 포레스트 그린 배지 주변에 2중 무선 BLE 파동 링(`.auth-ble-wave-ring`, `.auth-ble-wave-ring-delayed`)을 배치해 무선 자동 인식 상태를 직관적으로 표현하며 `750px` 고정 워크스페이스를 유지합니다.
+- **안면 인식 & QR 스캔 다크 스튜디오 뷰파인더 (`0ms` BUG-M06 & `prefers-reduced-motion`)**:
+  - `FACE` 뷰포트 높이 `560px` 다크 스튜디오에 우상단 실시간 상태·카운트다운 칩, 4코너 호흡 브래킷(`.auth-face-bracket-active`), GPU `transform` 전용 에메랄드 스캔 빔(`.auth-face-scan-beam`, 구형 인디고 `face-scanner` 제거)을 적용하며, 매칭 완료 시 `0ms` 즉시 확정(BUG-M06) 원칙을 절대 보존합니다.
+  - `QR_SCAN` 카드에도 4코너 에메랄드 브래킷과 상하 레이저 스캔 빔(`.auth-qr-scan-beam`)을 적용하며, 모든 인증·키패드 애니메이션 클래스는 `@media (prefers-reduced-motion: reduce)`에서 일괄 정지합니다.
 
 ---
 
@@ -97,6 +97,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-10 | v9.10 | 공용 회원 본인인증(`MemberAuth`) 4대 탭 UX · 3D 키패드 · 블러 배경 고도화 | `MemberAuth.tsx` 순백 민트 빛무리 쉘 + 1~4종 `0.00px` 슬라이딩 필 탭 바(`isSubModal` 880px 4탭 `nowrap`·단일탭 `88px`/`78px` 스트립) + `PHONE_KEYPAD` 3D 햅틱 키패드(`.kiosk-signup-num-key`)·`4-4` 8도트·조회 중 경합 차단 + `FACE` GPU 에메랄드 스캔 빔(`0ms` BUG-M06 보존) + `SMART_TAG` 2중 BLE 파동·Zero-Emoji + `QR_SCAN` 레이저 빔 + `prefers-reduced-motion` 전수 제어; `KioskApp.tsx` `isPracticeBackdrop`↔`isMainShellBackdrop` 상호 배타 분리 및 시계·레이아웃 중복 차단 (`memberAuthVisualGuards.test.ts` 6건 추가, `124/124` 통과) |
 | 2026-12-10 | v9.9 | 순백 에디토리얼 모달 · 영수증 블루 두근두근 통일 · 순차 바통 터치 규약화 | 모달 전면 다크/원색 헤더 띠 및 암전 배경 금지(순백 카드 + 상단 은은한 민트 빛무리 + 크리스탈 블러 `0.38~0.42`/`3~6px` 투과 의무화), 전 완료 모달(`DispenserCompleteModal` 포함) 영수증 출력 `.kiosk-receipt-ask-pulse-btn` 블루 두근두근 역할 색상 통일, `MemberRegister` 순차 바통 터치(이름 호흡 ➔ 약관 두근두근 ➔ 최종 Shimmer+하트비트 CTA) 및 비범용 앱/타석 홍보문구 배제 원칙 명문화 |
 | 2026-12-07 | v9.8 | 메인 대시보드 1+2 와이드 벤토 & 메인/부가 구분선 | `KioskMainDashboard` 3열 축소 폐기 ➔ 항상 2열 대형(`34px`) + 홀수 1순위 가로 풀폭 와이드(`202px`, 테마별 글로우·우측 `244×66px` 3D CTA), 메인 Hero(`324px`) ↔ 서브 간 상하 여백 및 `회원 · 부가 서비스` 헤어라인 분리, `isDenseSubGrid`(4개+ 서브) 오버플로우 방어 |
 | 2026-11-17 | v9.7 | 메인 대시보드 시각 위계·3D CTA 통일 | `KioskMainDashboard`·`KioskApp` 지점 Eyebrow 중앙 통합(`MapPin`), Hero `.dashboard-hero-tactile-btn`(에메랄드 3D·실시간 가용 N석)·`.dashboard-hero-snow-btn`, 서브 `.dashboard-sub-cta`·`h3` 수평 정렬, 회원가입 `.dashboard-signup-cta` 3순위 시각 분리 및 Zero-Emoji 통일 |

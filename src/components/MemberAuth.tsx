@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, User, X, Check, ArrowRight, Smartphone, QrCode, Delete, Hash, CreditCard } from 'lucide-react';
+import { Camera, User, X, Check, ArrowRight, Smartphone, QrCode, Delete, Hash, CreditCard, Wifi } from 'lucide-react';
 import { api, isDemoEnvironment, Member, Bay } from '../services/api';
 import { useHardwareScanner } from '../services/hardware/hooks/useHardwareScanner';
 import {
@@ -284,6 +284,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [isAuthConfirmed, setIsAuthConfirmed] = useState(false);
   const [phoneDigits, setPhoneDigits] = useState('');
+  const [lastPressedKey, setLastPressedKey] = useState<string | null>(null);
+  const [keypadPopTick, setKeypadPopTick] = useState<number>(0);
   
   // 1초 본인 확인 팝업용 회원 감지 상태 (3번 방어책)
   const [detectedMember, setDetectedMember] = useState<Member | null>(null);
@@ -300,6 +302,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const faceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const authTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAutoSubmittedPhoneRef = useRef<string | null>(null);
   const faceAbortControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef<boolean>(true);
@@ -383,6 +386,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       if (autoSubmitTimerRef.current) {
         clearTimeout(autoSubmitTimerRef.current);
         autoSubmitTimerRef.current = null;
+      }
+      if (keyFlashTimerRef.current) {
+        clearTimeout(keyFlashTimerRef.current);
+        keyFlashTimerRef.current = null;
       }
       const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
       if (clearOpts) {
@@ -647,10 +654,22 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const effectiveSuffix8 = extractPhoneSuffix8(phoneDigits);
   const isPhoneReadyToSubmit = effectiveSuffix8.length === 8;
 
+  // 키패드 터치 글로우 플래시 (언마운트·탭전환 시 타이머 정리)
+  const triggerKeypadFlash = (keyId: string) => {
+    setLastPressedKey(keyId);
+    if (keyFlashTimerRef.current) clearTimeout(keyFlashTimerRef.current);
+    keyFlashTimerRef.current = setTimeout(() => {
+      setLastPressedKey(null);
+      keyFlashTimerRef.current = null;
+    }, 180);
+  };
+
   // 전화번호 키패드 입력 제어 핸들러 (실제 8자리 미만 번호 수정 시에만 자동조회 시도 이력 초기화 -> 중복후보/9번째 오입력 무한 루프 차단)
   const handleKeypadDigit = (digit: string) => {
-    if (isAuthConfirmed) return;
+    if (isAuthConfirmed || isSearching) return;
     if (effectiveSuffix8.length >= 8) return;
+    triggerKeypadFlash(digit);
+    setKeypadPopTick((t) => t + 1);
     lastAutoSubmittedPhoneRef.current = null;
     setPhoneDigits((prev) => {
       const currSuffix = extractPhoneSuffix8(prev);
@@ -666,6 +685,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   };
 
   const handleKeypadClear = () => {
+    if (isAuthConfirmed || isSearching) return;
+    triggerKeypadFlash('C');
+    setKeypadPopTick((t) => t + 1);
     if (autoSubmitTimerRef.current) {
       clearTimeout(autoSubmitTimerRef.current);
       autoSubmitTimerRef.current = null;
@@ -676,6 +698,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   };
 
   const handleKeypadBackspace = () => {
+    if (isAuthConfirmed || isSearching) return;
+    triggerKeypadFlash('DEL');
+    setKeypadPopTick((t) => t + 1);
     if (autoSubmitTimerRef.current) {
       clearTimeout(autoSubmitTimerRef.current);
       autoSubmitTimerRef.current = null;
@@ -849,6 +874,11 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
     if (faceTimerRef.current) clearInterval(faceTimerRef.current);
     if (authTimeoutRef.current) clearTimeout(authTimeoutRef.current);
+    if (keyFlashTimerRef.current) {
+      clearTimeout(keyFlashTimerRef.current);
+      keyFlashTimerRef.current = null;
+    }
+    setLastPressedKey(null);
 
     if (authMode === 'FACE') {
       triggerFaceScan();
@@ -865,6 +895,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
       if (faceTimerRef.current) clearInterval(faceTimerRef.current);
       if (authTimeoutRef.current) clearTimeout(authTimeoutRef.current);
+      if (keyFlashTimerRef.current) {
+        clearTimeout(keyFlashTimerRef.current);
+        keyFlashTimerRef.current = null;
+      }
       if (faceAbortControllerRef.current) {
         faceAbortControllerRef.current.abort();
         faceAbortControllerRef.current = null;
@@ -925,6 +959,12 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     onSwitchToDaily();
   };
 
+  const orderedActiveModes = (['SMART_TAG', 'PHONE_KEYPAD', 'QR_SCAN', 'FACE'] as const).filter((m) =>
+    activeAuthModes.includes(m)
+  );
+  const activeTabIndex = Math.max(0, orderedActiveModes.indexOf(authMode));
+  const is4Tabs = orderedActiveModes.length >= 4;
+
   return (
     <div
       style={{
@@ -943,6 +983,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     >
     <div 
       className="premium-glass-card" 
+      data-testid="member-auth-modal-card"
       style={{
         width: isSubModal ? '880px' : '1000px',
         maxWidth: 'calc(100% - 32px)',
@@ -951,10 +992,11 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         boxSizing: 'border-box',
         margin: '0 auto',
         padding: isSubModal ? '34px 36px' : '38px 44px',
-        background: '#ffffff',
+        background:
+          'radial-gradient(ellipse 85% 28% at 50% 0%, rgba(16, 185, 129, 0.09) 0%, rgba(255, 255, 255, 0) 68%), #ffffff',
         borderRadius: '36px',
-        border: '1.5px solid #e2e8f0',
-        boxShadow: '0 28px 70px rgba(0, 0, 0, 0.09), 0 4px 18px rgba(0, 0, 0, 0.04)',
+        border: '1.5px solid rgba(15, 23, 42, 0.08)',
+        boxShadow: '0 28px 80px rgba(15, 23, 42, 0.22), 0 4px 18px rgba(15, 23, 42, 0.06)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -1008,12 +1050,12 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         <button 
           onClick={onCancel}
           disabled={isAuthConfirmed}
-          className="keypad-num-btn"
+          className="kiosk-signup-tactile"
           style={{
             height: '52px',
-            background: '#f1f5f9',
-            border: '1px solid #cbd5e1',
-            color: '#1e293b',
+            background: '#f8fafc',
+            border: '1.5px solid #e2e8f0',
+            color: '#334155',
             padding: '0 24px',
             borderRadius: '999px',
             cursor: 'pointer',
@@ -1023,6 +1065,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             alignItems: 'center',
             gap: '8px',
             flexShrink: 0,
+            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
           }}
         >
           <X size={20} strokeWidth={2.6} />
@@ -1154,124 +1197,151 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         </button>
       )}
 
-      {/* 인증 모드 전환 탭 (스페이스 블랙 솔리드 활성 탭 + 에메랄드 아이콘 포인트) */}
-      <div style={{ 
-        display: 'grid', 
-        gridTemplateColumns: `repeat(${activeAuthModes.length}, 1fr)`, 
-        gap: '12px',
-        background: '#f1f5f9',
-        padding: '8px',
-        borderRadius: '22px',
-        border: '1px solid #e2e8f0',
-      }}>
-        {activeAuthModes.includes('SMART_TAG') && (
-          <button
-            onClick={() => { setAuthMode('SMART_TAG'); setErrorMsg(''); }}
+      {/* 인증 모드 전환 탭 (1~4종 동적 슬라이딩 필 · gap:0 0.00px 정밀 정렬 · 단일 수단 동일 높이 유지) */}
+      {orderedActiveModes.length <= 1 ? (
+        <div
+          data-testid="member-auth-single-mode-strip"
+          style={{
+            height: isSubModal ? '78px' : '88px',
+            background: '#f8fafc',
+            padding: '0 24px',
+            borderRadius: '22px',
+            border: '1.5px solid #e2e8f0',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '12px',
+            boxSizing: 'border-box',
+          }}
+        >
+          <span
             style={{
-              height: isSubModal ? '62px' : '72px',
-              padding: '0 14px',
-              fontSize: isSubModal ? '19px' : '22px',
-              fontWeight: 800,
-              borderRadius: '16px',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              justifyContent: 'center',
               gap: '10px',
-              border: authMode === 'SMART_TAG' ? '1px solid #111827' : '1px solid transparent',
-              cursor: 'pointer',
-              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-              color: authMode === 'SMART_TAG' ? '#ffffff' : '#64748b',
-              background: authMode === 'SMART_TAG' ? '#111827' : 'transparent',
-              boxShadow: authMode === 'SMART_TAG' ? '0 8px 20px rgba(17, 24, 39, 0.2)' : 'none',
-              letterSpacing: '-0.4px',
+              padding: '10px 22px',
+              borderRadius: '999px',
+              background: '#0f172a',
+              color: '#ffffff',
+              fontSize: isSubModal ? '19px' : '21px',
+              fontWeight: 850,
+              letterSpacing: '-0.3px',
+              boxShadow: '0 6px 16px rgba(15, 23, 42, 0.16)',
             }}
           >
-            <Smartphone size={26} strokeWidth={2.5} style={{ color: authMode === 'SMART_TAG' ? '#34d399' : '#64748b' }} />
-            앱 스마트 체크인
-          </button>
-        )}
+            {authMode === 'SMART_TAG' && <Smartphone size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
+            {authMode === 'PHONE_KEYPAD' && <Hash size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
+            {authMode === 'QR_SCAN' && <QrCode size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
+            {authMode === 'FACE' && <Camera size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
+            <span>
+              {authMode === 'SMART_TAG'
+                ? '앱 스마트 체크인'
+                : authMode === 'PHONE_KEYPAD'
+                  ? '전화번호 입력'
+                  : authMode === 'QR_SCAN'
+                    ? '출입 QR 스캔'
+                    : '안면 인식'}
+            </span>
+          </span>
+        </div>
+      ) : (
+        <div
+          data-testid="member-auth-tab-bar"
+          style={{
+            background: '#f1f5f9',
+            padding: '8px',
+            borderRadius: '22px',
+            border: '1px solid #e2e8f0',
+            isolation: 'isolate',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            style={{
+              position: 'relative',
+              display: 'grid',
+              gridTemplateColumns: `repeat(${orderedActiveModes.length}, 1fr)`,
+              gap: 0,
+            }}
+          >
+            {/* 0.00px 정밀 슬라이딩 다크 슬레이트 필 */}
+            <div
+              aria-hidden="true"
+              className="auth-tab-slider"
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: `calc(100% / ${orderedActiveModes.length})`,
+                transform: `translateX(${activeTabIndex * 100}%)`,
+                borderRadius: '16px',
+                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                boxShadow: '0 8px 20px rgba(15, 23, 42, 0.22)',
+                pointerEvents: 'none',
+                zIndex: 1,
+              }}
+            />
 
-        {activeAuthModes.includes('PHONE_KEYPAD') && (
-          <button
-            onClick={() => { setAuthMode('PHONE_KEYPAD'); setErrorMsg(''); }}
-            style={{
-              height: isSubModal ? '62px' : '72px',
-              padding: '0 14px',
-              fontSize: isSubModal ? '19px' : '22px',
-              fontWeight: 800,
-              borderRadius: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px',
-              border: authMode === 'PHONE_KEYPAD' ? '1px solid #111827' : '1px solid transparent',
-              cursor: 'pointer',
-              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-              color: authMode === 'PHONE_KEYPAD' ? '#ffffff' : '#64748b',
-              background: authMode === 'PHONE_KEYPAD' ? '#111827' : 'transparent',
-              boxShadow: authMode === 'PHONE_KEYPAD' ? '0 8px 20px rgba(17, 24, 39, 0.2)' : 'none',
-              letterSpacing: '-0.4px',
-            }}
-          >
-            <Hash size={26} strokeWidth={2.5} style={{ color: authMode === 'PHONE_KEYPAD' ? '#34d399' : '#64748b' }} />
-            전화번호 입력
-          </button>
-        )}
-
-        {activeAuthModes.includes('QR_SCAN') && (
-          <button
-            onClick={() => { setAuthMode('QR_SCAN'); setErrorMsg(''); }}
-            style={{
-              height: isSubModal ? '62px' : '72px',
-              padding: '0 14px',
-              fontSize: isSubModal ? '19px' : '22px',
-              fontWeight: 800,
-              borderRadius: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px',
-              border: authMode === 'QR_SCAN' ? '1px solid #111827' : '1px solid transparent',
-              cursor: 'pointer',
-              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-              color: authMode === 'QR_SCAN' ? '#ffffff' : '#64748b',
-              background: authMode === 'QR_SCAN' ? '#111827' : 'transparent',
-              boxShadow: authMode === 'QR_SCAN' ? '0 8px 20px rgba(17, 24, 39, 0.2)' : 'none',
-              letterSpacing: '-0.4px',
-            }}
-          >
-            <QrCode size={26} strokeWidth={2.5} style={{ color: authMode === 'QR_SCAN' ? '#34d399' : '#64748b' }} />
-            출입 QR 스캔
-          </button>
-        )}
-
-        {activeAuthModes.includes('FACE') && (
-          <button
-            onClick={() => { setAuthMode('FACE'); setErrorMsg(''); }}
-            style={{
-              height: isSubModal ? '62px' : '72px',
-              padding: '0 14px',
-              fontSize: isSubModal ? '19px' : '22px',
-              fontWeight: 800,
-              borderRadius: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px',
-              border: authMode === 'FACE' ? '1px solid #111827' : '1px solid transparent',
-              cursor: 'pointer',
-              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-              color: authMode === 'FACE' ? '#ffffff' : '#64748b',
-              background: authMode === 'FACE' ? '#111827' : 'transparent',
-              boxShadow: authMode === 'FACE' ? '0 8px 20px rgba(17, 24, 39, 0.2)' : 'none',
-              letterSpacing: '-0.4px',
-            }}
-          >
-            <Camera size={26} strokeWidth={2.5} style={{ color: authMode === 'FACE' ? '#34d399' : '#64748b' }} />
-            안면 인식
-          </button>
-        )}
-      </div>
+            {orderedActiveModes.map((mode) => {
+              const isSelected = authMode === mode;
+              const iconSize = is4Tabs ? (isSubModal ? 18 : 20) : (isSubModal ? 22 : 25);
+              const tabLabel =
+                mode === 'SMART_TAG'
+                  ? '앱 스마트 체크인'
+                  : mode === 'PHONE_KEYPAD'
+                    ? '전화번호 입력'
+                    : mode === 'QR_SCAN'
+                      ? '출입 QR 스캔'
+                      : '안면 인식';
+              const TabIcon =
+                mode === 'SMART_TAG'
+                  ? Smartphone
+                  : mode === 'PHONE_KEYPAD'
+                    ? Hash
+                    : mode === 'QR_SCAN'
+                      ? QrCode
+                      : Camera;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  className="kiosk-signup-tactile"
+                  onClick={() => { setAuthMode(mode); setErrorMsg(''); }}
+                  style={{
+                    position: 'relative',
+                    zIndex: 2,
+                    height: isSubModal ? '62px' : '72px',
+                    padding: is4Tabs ? '0 8px' : '0 14px',
+                    fontSize: is4Tabs ? (isSubModal ? '16px' : '19px') : (isSubModal ? '19px' : '22px'),
+                    fontWeight: isSelected ? 900 : 800,
+                    borderRadius: '16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: is4Tabs ? '6px' : '10px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    transition: 'color 0.2s ease',
+                    color: isSelected ? '#ffffff' : '#64748b',
+                    background: 'transparent',
+                    letterSpacing: '-0.4px',
+                    whiteSpace: 'nowrap',
+                    minWidth: 0,
+                  }}
+                >
+                  <TabIcon
+                    size={iconSize}
+                    strokeWidth={2.5}
+                    style={{ color: isSelected ? '#34d399' : '#64748b', flexShrink: 0 }}
+                  />
+                  <span>{tabLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 탭 콘텐츠 영역 (750px 고정 워크스페이스로 탭 전환 시 높낮이 요동 원천 차단) */}
       <div style={{ 
@@ -1350,7 +1420,41 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               transition: 'all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)'
             }}
           >
-            {/* 4개의 코너 가이드 마커 (에메랄드 통일) */}
+            {/* 상단 우측 실시간 스캔 상태 & 카운트다운 칩 */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '22px',
+                right: '24px',
+                zIndex: 4,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '7px 14px',
+                borderRadius: '999px',
+                background: faceScanning && !faceMatchResult ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255, 255, 255, 0.08)',
+                border: faceScanning && !faceMatchResult ? '1px solid rgba(52, 211, 153, 0.45)' : '1px solid rgba(255, 255, 255, 0.14)',
+                color: faceScanning && !faceMatchResult ? '#6ee7b7' : '#cbd5e1',
+                fontSize: '15px',
+                fontWeight: 800,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  background: faceScanning && !faceMatchResult ? '#34d399' : '#94a3b8',
+                  boxShadow: faceScanning && !faceMatchResult ? '0 0 10px #34d399' : 'none',
+                }}
+              />
+              <span>
+                {faceScanning && !faceMatchResult ? `스캔 중 · ${faceCountdown}초` : '대기 중'}
+              </span>
+            </div>
+
+            {/* 4개의 코너 가이드 마커 (에메랄드 호흡 브래킷) */}
             {[
               { top: '28px', left: '28px', borderTop: '4px solid', borderLeft: '4px solid' },
               { top: '28px', right: '28px', borderTop: '4px solid', borderRight: '4px solid' },
@@ -1359,13 +1463,14 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             ].map((pos, idx) => (
               <div 
                 key={idx}
+                className={faceScanning && !faceMatchResult ? 'auth-face-bracket-active' : undefined}
                 style={{
                   position: 'absolute',
                   width: '52px',
                   height: '52px',
-                  borderColor: '#10b981',
+                  borderColor: '#34d399',
                   borderRadius: '12px',
-                  opacity: faceScanning && !faceMatchResult ? 0.9 : 0.45,
+                  opacity: faceScanning && !faceMatchResult ? 0.92 : 0.45,
                   transition: 'all 0.3s ease',
                   ...pos
                 }}
@@ -1377,13 +1482,15 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               style={{
                 width: isSubModal ? '190px' : '230px',
                 height: isSubModal ? '190px' : '230px',
-                border: `2.5px dashed ${faceMatchResult ? 'transparent' : 'rgba(52, 211, 153, 0.45)'}`,
+                border: `2.5px dashed ${faceMatchResult ? 'transparent' : 'rgba(52, 211, 153, 0.55)'}`,
                 borderRadius: '50%',
                 position: 'relative',
+                overflow: 'hidden',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(16, 185, 129, 0.06)',
+                background: 'rgba(16, 185, 129, 0.07)',
+                boxShadow: faceScanning && !faceMatchResult ? '0 0 28px rgba(16, 185, 129, 0.18)' : 'none',
                 transition: 'all 0.3s ease',
                 zIndex: 2,
               }}
@@ -1397,21 +1504,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 }} 
               />
               
-              {/* 스캔 빔 애니메이션 */}
+              {/* GPU 가속 에메랄드 스캔 빔 */}
               {faceScanning && !faceMatchResult && (
-                <div 
-                  style={{
-                    position: 'absolute',
-                    width: '160%',
-                    height: '4px',
-                    background: 'linear-gradient(90deg, transparent, #34d399, transparent)',
-                    boxShadow: '0 0 20px 4px rgba(52, 211, 153, 0.45)',
-                    top: '0%',
-                    left: '-30%',
-                    animation: 'face-scanner 2s infinite cubic-bezier(0.4, 0, 0.2, 1)',
-                    opacity: 0.9
-                  }}
-                />
+                <div className="auth-face-scan-beam" aria-hidden="true" />
               )}
             </div>
             
@@ -1426,7 +1521,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               {faceScanning && !faceMatchResult ? `단말기 정면을 응시해 주세요 (${faceCountdown}초)` : '정면을 응시해 주세요'}
             </p>
 
-            {/* 매칭 결과 축하 레이어 */}
+            {/* 매칭 결과 축하 레이어 (방어적 분기 · 0ms BUG-M06 즉시 완료 원칙 불변) */}
             {faceMatchResult && (
               <div 
                 style={{
@@ -1463,7 +1558,11 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 <p style={{ fontSize: '24px', color: '#34d399', fontWeight: 800, margin: 0 }}>
                   {faceMatchResult.masked_name || buildMaskedName(faceMatchResult.member_name)} 회원
                 </p>
-                <p style={{ fontSize: '18px', color: '#cbd5e1', fontWeight: 600, margin: 0 }}>본인 확인 창으로 이동합니다...</p>
+                <p style={{ fontSize: '18px', color: '#cbd5e1', fontWeight: 600, margin: 0 }}>
+                  {requireConfirmModal || faceMatchResult.face_matched_via_lookback
+                    ? '본인 확인 창으로 이동합니다...'
+                    : '인증 완료! 다음 화면으로 이동합니다...'}
+                </p>
               </div>
             )}
           </div>
@@ -1471,8 +1570,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           {/* 재시도 버튼 (스페이스 블랙 솔리드 버튼) */}
           {!faceScanning && !faceMatchResult && (
             <button
+              type="button"
               onClick={triggerFaceScan}
-              className="kiosk-btn kiosk-btn-primary"
+              className="kiosk-btn kiosk-btn-primary kiosk-signup-tactile"
               style={{
                 width: '100%',
                 height: '76px',
@@ -1483,10 +1583,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '12px',
-                background: '#111827',
+                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
                 color: '#ffffff',
                 border: 'none',
-                boxShadow: '0 10px 24px rgba(17, 24, 39, 0.2)',
+                boxShadow: '0 10px 24px rgba(15, 23, 42, 0.22)',
                 cursor: 'pointer',
                 letterSpacing: '-0.4px'
               }}
@@ -1519,19 +1619,23 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             boxSizing: 'border-box',
           }}
         >
-          {/* 딥 포레스트 그린 원형 배지 (140x140px) */}
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {/* 딥 포레스트 그린 원형 배지 (140x140px) + 2중 무선 BLE 파동 링 */}
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '140px', height: '140px' }}>
+            <span className="auth-ble-wave-ring" aria-hidden="true" />
+            <span className="auth-ble-wave-ring auth-ble-wave-ring-delayed" aria-hidden="true" />
             <div 
               style={{
+                position: 'relative',
+                zIndex: 2,
                 width: '140px',
                 height: '140px',
                 borderRadius: '50%',
-                background: '#064e3b',
-                border: '4px solid rgba(16, 185, 129, 0.35)',
+                background: 'linear-gradient(145deg, #065f46 0%, #064e3b 100%)',
+                border: '4px solid rgba(52, 211, 153, 0.45)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 16px 36px rgba(6, 78, 59, 0.25)',
+                boxShadow: '0 16px 36px rgba(6, 78, 59, 0.28)',
               }}
             >
               <Smartphone size={64} strokeWidth={2.3} style={{ color: '#34d399' }} />
@@ -1543,19 +1647,19 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               골포스 앱에서 <span style={{ color: '#059669' }}>[스마트 체크인]</span>을 눌러주세요
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', width: '100%' }}>
-              <div style={{ background: '#ffffff', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1px solid #e2e8f0', textAlign: 'left', boxShadow: '0 4px 14px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
+              <div style={{ background: '#ffffff', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid #e2e8f0', textAlign: 'left', boxShadow: '0 6px 18px rgba(15, 23, 42, 0.04)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ background: '#111827', color: '#ffffff', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 1</span>
-                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#111827' }}>골포스 앱 실행</span>
+                  <span style={{ background: '#0f172a', color: '#ffffff', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 1</span>
+                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#0f172a' }}>골포스 앱 실행</span>
                 </div>
                 <div style={{ fontSize: '18px', color: '#475569', fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
-                  스마트폰에서 <b style={{ color: '#111827' }}>골포스(GOLFOS) 앱</b>을 실행해 주세요.
+                  스마트폰에서 <b style={{ color: '#0f172a' }}>골포스(GOLFOS) 앱</b>을 실행해 주세요.
                 </div>
               </div>
-              <div style={{ background: '#ffffff', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1px solid #e2e8f0', textAlign: 'left', boxShadow: '0 4px 14px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
+              <div style={{ background: '#ffffff', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid #a7f3d0', textAlign: 'left', boxShadow: '0 6px 18px rgba(5, 150, 105, 0.06)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ background: '#059669', color: '#ffffff', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 2</span>
-                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#111827' }}>[스마트 체크인] 터치</span>
+                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#0f172a' }}>[스마트 체크인] 터치</span>
                 </div>
                 <div style={{ fontSize: '18px', color: '#475569', fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
                   홈 화면의 <b style={{ color: '#059669' }}>[스마트 체크인]</b> 버튼을 누르면 즉시 자동 인증됩니다.
@@ -1567,18 +1671,18 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '8px',
+              gap: '9px',
               padding: '12px 24px',
               background: '#ffffff',
-              border: '1px solid #e2e8f0',
+              border: '1.5px solid #e2e8f0',
               borderRadius: '999px',
               color: '#475569',
               fontSize: '16px',
               fontWeight: 700,
               margin: '0 auto',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
             }}>
-              <span>💡</span>
+              <Wifi size={18} strokeWidth={2.5} style={{ color: '#059669', flexShrink: 0 }} aria-hidden="true" />
               <span>키오스크 기기에 스마트폰을 대지 않아도 무선으로 안전하게 자동 인식됩니다.</span>
             </div>
           </div>
@@ -1603,52 +1707,107 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             boxSizing: 'border-box',
           }}
         >
-          {/* 휴대폰 번호 디스플레이 창 (높이 100px & 42px 대형 등폭 숫자로 흔들림 원천 차단) */}
-          <div style={{
-            width: '100%',
-            height: '100px',
-            background: '#ffffff',
-            borderRadius: '22px',
-            border: '2px solid #111827',
-            padding: '0 28px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            boxSizing: 'border-box',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ fontSize: '22px', color: '#475569', fontWeight: 800 }}>
-                휴대폰 번호 (010 제외 8자리)
-              </span>
-              {isPhoneReadyToSubmit && (
-                <span style={{
-                  background: '#d1fae5',
-                  color: '#065f46',
-                  fontSize: '15px',
-                  fontWeight: 800,
-                  padding: '5px 12px',
-                  borderRadius: '999px',
-                }}>
-                  조회 가능
-                </span>
-              )}
-            </div>
-            <span style={{
-              fontSize: '42px',
-              fontWeight: 900,
-              color: '#111827',
-              letterSpacing: '2px',
-              fontVariantNumeric: 'tabular-nums',
-              lineHeight: 1,
-              display: 'inline-flex',
+          {/* 휴대폰 번호 디스플레이 창 (높이 100px · 좌측 라벨+4-4 도트 2단 · 우측 42px/36px 숫자 팝) */}
+          <div
+            data-testid="member-auth-phone-display"
+            style={{
+              width: '100%',
+              height: '100px',
+              background: isPhoneReadyToSubmit ? '#f0fdf4' : '#ffffff',
+              borderRadius: '22px',
+              border: isPhoneReadyToSubmit ? '2px solid #10b981' : '2px solid #0f172a',
+              padding: '0 26px',
+              display: 'flex',
+              justifyContent: 'space-between',
               alignItems: 'center',
-            }}>
+              gap: '16px',
+              boxShadow: isPhoneReadyToSubmit
+                ? '0 0 0 4px rgba(16, 185, 129, 0.14)'
+                : '0 4px 14px rgba(15, 23, 42, 0.04)',
+              transition: 'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
+              boxSizing: 'border-box',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'nowrap' }}>
+                <span style={{ fontSize: isSubModal ? '19px' : '21px', color: '#475569', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                  휴대폰 번호 (010 제외 8자리)
+                </span>
+                {isPhoneReadyToSubmit && (
+                  <span
+                    className="kiosk-signup-check-pop"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      background: '#d1fae5',
+                      color: '#065f46',
+                      fontSize: '14px',
+                      fontWeight: 900,
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Check size={13} strokeWidth={3.5} />
+                    조회 가능
+                  </span>
+                )}
+              </div>
+              {/* 4-4 실시간 8자리 에메랄드 진행 도트 */}
+              <div
+                data-testid="member-auth-phone-dots"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                aria-hidden="true"
+              >
+                {[0, 1, 2, 3, -1, 4, 5, 6, 7].map((slot) => {
+                  if (slot < 0) {
+                    return (
+                      <span
+                        key="sep"
+                        style={{ width: '8px', height: '2px', borderRadius: '999px', background: '#cbd5e1', margin: '0 2px' }}
+                      />
+                    );
+                  }
+                  const filled = effectiveSuffix8.length > slot;
+                  return (
+                    <span
+                      key={slot}
+                      style={{
+                        width: filled ? '9px' : '7px',
+                        height: filled ? '9px' : '7px',
+                        borderRadius: '50%',
+                        background: filled ? '#10b981' : '#cbd5e1',
+                        boxShadow: filled ? '0 0 8px rgba(16, 185, 129, 0.6)' : 'none',
+                        transition: 'all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+            <span
+              key={keypadPopTick}
+              className={effectiveSuffix8 ? 'kiosk-signup-digit-pop' : undefined}
+              style={{
+                fontSize: isSubModal ? '36px' : '42px',
+                fontWeight: 900,
+                color: '#0f172a',
+                letterSpacing: '1.8px',
+                fontVariantNumeric: 'tabular-nums',
+                lineHeight: 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
               {effectiveSuffix8 ? (
                 formatHpDisplay(phoneDigits)
               ) : (
                 <>
                   <span>010-</span>
-                  <span style={{ fontSize: '26px', color: '#94a3b8', letterSpacing: '-0.3px', marginLeft: '6px' }}>
+                  <span style={{ fontSize: isSubModal ? '22px' : '26px', color: '#94a3b8', letterSpacing: '-0.3px', marginLeft: '6px' }}>
                     뒷 8자리 입력
                   </span>
                 </>
@@ -1656,68 +1815,97 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             </span>
           </div>
 
-          {/* 3x4 텐키 키패드 (높이 98px 대형 캡슐 버튼, 가로세로 2.8:1 이상적 비율) */}
+          {/* 3x4 3D 햅틱 텐키 키패드 (높이 98px 황금비율 보존 · 숫자키 에메랄드 글로우 / C·DEL 시맨틱 분리) */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
             gap: '14px',
             width: '100%'
           }}>
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'DEL'].map((k) => (
-              <button
-                key={k}
-                type="button"
-                className="keypad-num-btn"
-                onClick={() => {
-                  if (k === 'C') handleKeypadClear();
-                  else if (k === 'DEL') handleKeypadBackspace();
-                  else handleKeypadDigit(k);
-                }}
-                style={{
-                  height: '98px',
-                  fontSize: k === 'C' || k === 'DEL' ? '24px' : '36px',
-                  fontWeight: 800,
-                  borderRadius: '22px',
-                  border: '1px solid #cbd5e1',
-                  background: k === 'C' ? '#fef2f2' : k === 'DEL' ? '#e2e8f0' : '#ffffff',
-                  color: k === 'C' ? '#dc2626' : '#111827',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 3px 8px rgba(0,0,0,0.04)',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {k === 'DEL' ? <Delete size={32} strokeWidth={2.5} /> : k === 'C' ? '전체지움' : k}
-              </button>
-            ))}
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'DEL'].map((k) => {
+              const isClearKey = k === 'C';
+              const isDelKey = k === 'DEL';
+              const isPressed = lastPressedKey === k;
+              const keyClass = isClearKey
+                ? `kiosk-signup-tactile auth-keypad-clear-key${isPressed ? ' is-pressed' : ''}`
+                : isDelKey
+                  ? `kiosk-signup-tactile auth-keypad-del-key${isPressed ? ' is-pressed' : ''}`
+                  : `kiosk-signup-num-key${isPressed ? ' is-pressed' : ''}`;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  disabled={isSearching || isAuthConfirmed}
+                  className={keyClass}
+                  onClick={() => {
+                    if (isClearKey) handleKeypadClear();
+                    else if (isDelKey) handleKeypadBackspace();
+                    else handleKeypadDigit(k);
+                  }}
+                  style={{
+                    height: '98px',
+                    fontSize: isClearKey || isDelKey ? '24px' : '36px',
+                    fontWeight: 850,
+                    borderRadius: '22px',
+                    border: isClearKey ? '1.5px solid #fecaca' : isDelKey ? '1.5px solid #cbd5e1' : '1.5px solid #e2e8f0',
+                    background: isClearKey ? '#fef2f2' : isDelKey ? '#f1f5f9' : '#ffffff',
+                    color: isClearKey ? '#dc2626' : isDelKey ? '#334155' : '#0f172a',
+                    cursor: isSearching || isAuthConfirmed ? 'not-allowed' : 'pointer',
+                    opacity: isSearching || isAuthConfirmed ? 0.65 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: isClearKey
+                      ? '0 4px 0 #fecaca'
+                      : isDelKey
+                        ? '0 4px 0 #cbd5e1'
+                        : '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {isDelKey ? <Delete size={32} strokeWidth={2.5} /> : isClearKey ? '전체지움' : k}
+                </button>
+              );
+            })}
           </div>
 
-          {/* 회원 조회 확인 버튼 */}
+          {/* 회원 조회 확인 버튼 (8자리 완성 시 에메랄드 그라데이션 + Shimmer 점등 · autoSubmitPhone8 깜빡임 배제) */}
           <button
             type="button"
             onClick={handleKeypadSubmit}
             disabled={isSearching || !isPhoneReadyToSubmit}
+            className={isPhoneReadyToSubmit && !isSearching ? 'kiosk-signup-tactile' : undefined}
             style={{
+              position: 'relative',
+              overflow: 'hidden',
               width: '100%',
               height: '84px',
               borderRadius: '22px',
-              background: isPhoneReadyToSubmit ? '#064e3b' : '#cbd5e1',
+              background: isPhoneReadyToSubmit
+                ? 'linear-gradient(135deg, #10b981 0%, #059669 55%, #047857 100%)'
+                : '#cbd5e1',
               color: '#ffffff',
               fontSize: '26px',
-              fontWeight: 800,
-              border: 'none',
-              cursor: isPhoneReadyToSubmit ? 'pointer' : 'not-allowed',
-              boxShadow: isPhoneReadyToSubmit ? '0 10px 24px rgba(6, 78, 59, 0.25)' : 'none',
+              fontWeight: 900,
+              border: isPhoneReadyToSubmit ? '1.5px solid rgba(167, 243, 208, 0.65)' : 'none',
+              cursor: isPhoneReadyToSubmit && !isSearching ? 'pointer' : 'not-allowed',
+              boxShadow: isPhoneReadyToSubmit
+                ? '0 12px 28px rgba(5, 150, 105, 0.30), inset 0 2px 0 rgba(255, 255, 255, 0.25)'
+                : 'none',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '10px',
-              letterSpacing: '-0.4px'
+              letterSpacing: '-0.4px',
+              transition: 'background 0.22s ease, box-shadow 0.22s ease',
             }}
           >
-            {isSearching ? '조회 중...' : '회원 조회하기'}
+            {isPhoneReadyToSubmit && !isSearching && (
+              <span className="kiosk-signup-cta-shimmer-track" aria-hidden="true" />
+            )}
+            <span style={{ position: 'relative', zIndex: 1 }}>
+              {isSearching ? '조회 중...' : '회원 조회하기'}
+            </span>
           </button>
         </div>
       )}
@@ -1743,39 +1931,60 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             boxSizing: 'border-box',
           }}
         >
-          {/* 스캐너 가이드 프레임 (220x220px) */}
+          {/* 스캐너 가이드 프레임 (220x220px · 4코너 브래킷 + GPU 상하 레이저 스캔 빔) */}
           <div style={{
             width: '220px',
             height: '220px',
             borderRadius: '28px',
-            border: '3.5px dashed #059669',
+            border: '2px solid #a7f3d0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             background: '#ffffff',
-            boxShadow: '0 12px 28px rgba(6, 78, 59, 0.1)',
-            position: 'relative'
+            boxShadow: '0 14px 32px rgba(6, 78, 59, 0.12)',
+            position: 'relative',
+            overflow: 'hidden',
           }}>
-            <QrCode size={110} style={{ color: '#064e3b' }} />
-            <div style={{
-              position: 'absolute',
-              top: '50%',
-              left: '12%',
-              right: '12%',
-              height: '4px',
-              background: '#10b981',
-              boxShadow: '0 0 12px #10b981',
-              animation: 'pulse 1.5s infinite'
-            }} />
+            {[
+              { top: '14px', left: '14px', borderTop: '4px solid #059669', borderLeft: '4px solid #059669', borderTopLeftRadius: '10px' },
+              { top: '14px', right: '14px', borderTop: '4px solid #059669', borderRight: '4px solid #059669', borderTopRightRadius: '10px' },
+              { bottom: '14px', left: '14px', borderBottom: '4px solid #059669', borderLeft: '4px solid #059669', borderBottomLeftRadius: '10px' },
+              { bottom: '14px', right: '14px', borderBottom: '4px solid #059669', borderRight: '4px solid #059669', borderBottomRightRadius: '10px' },
+            ].map((pos, idx) => (
+              <span
+                key={idx}
+                aria-hidden="true"
+                style={{ position: 'absolute', width: '26px', height: '26px', ...pos }}
+              />
+            ))}
+            <QrCode size={108} style={{ color: '#064e3b' }} />
+            <div className="auth-qr-scan-beam" aria-hidden="true" />
           </div>
 
-          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '720px' }}>
-            <h3 style={{ fontSize: isSubModal ? '26px' : '32px', fontWeight: 900, color: '#111827', margin: 0, letterSpacing: '-0.6px' }}>
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '720px', alignItems: 'center' }}>
+            <h3 style={{ fontSize: isSubModal ? '26px' : '32px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.6px' }}>
               모바일 출입 QR을 하단 스캐너에 비춰주세요
             </h3>
             <p style={{ fontSize: '20px', color: '#475569', margin: 0, fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
               골포스 회원 전용 앱의 <b style={{ color: '#059669' }}>[출입용 QR 티켓]</b> 또는 카카오톡 알림톡 QR을 키오스크 하단 바코드 리더기에 인식시켜 주세요.
             </p>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 20px',
+                borderRadius: '999px',
+                background: '#ecfdf5',
+                border: '1px solid #a7f3d0',
+                color: '#047857',
+                fontSize: '16px',
+                fontWeight: 800,
+              }}
+            >
+              <QrCode size={18} strokeWidth={2.5} aria-hidden="true" />
+              <span>하단 바코드·QR 리더기 스캔 대기 중</span>
+            </span>
           </div>
         </div>
       )}
@@ -1850,6 +2059,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 <button
                   key={cand.member_no}
                   type="button"
+                  className="kiosk-signup-tactile"
                   onClick={() => {
                     duplicateCandidatesCountRef.current = 0;
                     setDuplicateCandidates([]);
@@ -1867,7 +2077,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                     cursor: 'pointer',
                     fontSize: '24px',
                     fontWeight: 800,
-                    color: '#0f172a'
+                    color: '#0f172a',
+                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)',
                   }}
                 >
                   <span>
@@ -1882,6 +2093,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
 
             <button
               type="button"
+              className="kiosk-signup-tactile"
               onClick={() => setDuplicateCandidates([])}
               style={{
                 width: '100%',

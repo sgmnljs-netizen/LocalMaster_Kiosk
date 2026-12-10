@@ -3495,7 +3495,20 @@ export default function KioskApp() {
   const effectiveParkingForTopBanner = isDemoRuntime
     ? DEFAULT_PARKING_CONFIG
     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
-  const isMainShellBackdrop = step === 'MAIN_DASHBOARD' || step === 'MEMBER_REGISTER';
+  // Why: 타석 배정 퍼널(연습타석배정/일일권/회원권) 진행 중에는 PracticeSelect가 배경을 소유하므로
+  // 메인 대시보드(isMainShellBackdrop)와 상호 배타적으로 분리해 이중 마운트·시계 중복을 원천 차단한다.
+  const isPracticeBackdrop =
+    step === 'PRACTICE_SELECT' ||
+    (completedAllocationInfo !== null && step !== 'TEEBOX_MAP') ||
+    (feedbackCountdown !== null && step !== 'TEEBOX_MAP') ||
+    (((purpose as string) === 'ALLOCATE_MEMBERSHIP' || (purpose as string) === 'ALLOCATE_DAILY') &&
+      (step === 'MEMBER_AUTH' || step === 'MEMBER_REGISTER' || step === 'ASSET_SELECT' || step === 'PRODUCT_SHOP'));
+  const isMainShellBackdrop =
+    step === 'MAIN_DASHBOARD' ||
+    (!isPracticeBackdrop &&
+      (step === 'MEMBER_REGISTER' ||
+        (step === 'MEMBER_AUTH' && purpose !== 'PURCHASE_PRODUCT')));
+  const isMainBackdropInert = isMainShellBackdrop && step !== 'MAIN_DASHBOARD';
   const showDockedFaceTopBanner = Boolean(
     isMainShellBackdrop &&
       completedAllocationInfo === null &&
@@ -3720,53 +3733,62 @@ export default function KioskApp() {
       {/* B. 본격 조작 화면 템플릿 */}
       {step !== 'INTRO' && (
         <>
-          {/* step === 'MAIN_DASHBOARD' (및 MEMBER_REGISTER 블러 배경)일 때 상단 종합 현황판 노출 */}
+          {/* step === 'MAIN_DASHBOARD' (및 비-타석/비-상품경유 MEMBER_AUTH·MEMBER_REGISTER 블러 배경)일 때 상단 종합 현황판 노출 */}
           {isMainShellBackdrop && (
-            showDockedFaceTopBanner ? (
-              <FaceSelfEnrollTopNoticeBoard
-                lang={lang}
-                docked={true}
-                storeLabel={storeName}
-                onReturnToIntro={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
-                compact={Boolean(effectiveParkingForTopBanner?.enabled && effectiveParkingForTopBanner?.url)}
-                dispenserInfo={
-                  storeOperationMode === 'BALL_DISPENSER'
-                    ? {
-                        openTime: storeOpenTime,
-                        closeTime: storeCloseTime,
-                        is24h: isStore24h,
-                        plcOnline: dispenserBannerPlcOnline,
-                      }
-                    : undefined
-                }
-                onStartEnroll={() => {
-                  setPurpose(null);
-                  setAuthMember(null);
-                  setStep('FACE_SELF_ENROLL');
-                }}
-              />
-            ) : storeOperationMode === 'BALL_DISPENSER' ? (
-              <Suspense fallback={null}>
-                <DispenserTopBanner
+            <div
+              aria-hidden={isMainBackdropInert || undefined}
+              style={{
+                width: '100%',
+                flexShrink: 0,
+                pointerEvents: isMainBackdropInert ? 'none' : undefined,
+              }}
+            >
+              {showDockedFaceTopBanner ? (
+                <FaceSelfEnrollTopNoticeBoard
                   lang={lang}
-                  openTime={storeOpenTime}
-                  closeTime={storeCloseTime}
-                  is24h={isStore24h}
-                  dispenserLocationLabel={storeDispenserLocationLabel}
+                  docked={true}
+                  storeLabel={storeName}
+                  onReturnToIntro={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
+                  compact={Boolean(effectiveParkingForTopBanner?.enabled && effectiveParkingForTopBanner?.url)}
+                  dispenserInfo={
+                    storeOperationMode === 'BALL_DISPENSER'
+                      ? {
+                          openTime: storeOpenTime,
+                          closeTime: storeCloseTime,
+                          is24h: isStore24h,
+                          plcOnline: dispenserBannerPlcOnline,
+                        }
+                      : undefined
+                  }
+                  onStartEnroll={() => {
+                    setPurpose(null);
+                    setAuthMember(null);
+                    setStep('FACE_SELF_ENROLL');
+                  }}
                 />
-              </Suspense>
-            ) : (
-              <TopTeeboxDashboard bays={bays} onBayClick={handleMiniBayClick} lang={lang} bayNumberOrder={bayNumberOrder} />
-            )
+              ) : storeOperationMode === 'BALL_DISPENSER' ? (
+                <Suspense fallback={null}>
+                  <DispenserTopBanner
+                    lang={lang}
+                    openTime={storeOpenTime}
+                    closeTime={storeCloseTime}
+                    is24h={isStore24h}
+                    dispenserLocationLabel={storeDispenserLocationLabel}
+                  />
+                </Suspense>
+              ) : (
+                <TopTeeboxDashboard bays={bays} onBayClick={handleMiniBayClick} lang={lang} bayNumberOrder={bayNumberOrder} />
+              )}
+            </div>
           )}
 
-          {/* 메인 기능 터미널 구역 (대시보드일 때는 가변 flex, 나머지 단계일 때는 1920px 전체화면으로 가변 확장) */}
+          {/* 메인 기능 터미널 구역 (메인 대시보드/블러 배경일 때는 가변 flex, 나머지 단계일 때는 1920px 전체화면으로 가변 확장) */}
           <div 
             className="kiosk-terminal-area-luxury" 
             style={{ 
-              flex: step === 'MAIN_DASHBOARD' ? 1 : undefined,
-              height: step === 'MAIN_DASHBOARD' ? 'auto' : '1920px', 
-              padding: step === 'MAIN_DASHBOARD'
+              flex: isMainShellBackdrop ? 1 : undefined,
+              height: isMainShellBackdrop ? 'auto' : '1920px', 
+              padding: isMainShellBackdrop
                 ? showDockedFaceTopBanner
                   ? '14px 30px 26px 30px'
                   : '22px 30px 26px 30px'
@@ -3780,9 +3802,9 @@ export default function KioskApp() {
           >
             
             {/* 최상단 지점 및 세션 네비게이션 헤더 (메인 대시보드 전광판·도킹 공지 보드·볼배급기 상단 배너 노출 시 시계는 상단 보드에 통합해 중복 차단) */}
-            {step !== 'PRACTICE_SELECT' && (step !== 'MAIN_DASHBOARD' || (settings.topDashboardMode === 'HIDDEN' && !showDockedFaceTopBanner && storeOperationMode !== 'BALL_DISPENSER')) && (
+            {step !== 'PRACTICE_SELECT' && (!isMainShellBackdrop || (settings.topDashboardMode === 'HIDDEN' && !showDockedFaceTopBanner && storeOperationMode !== 'BALL_DISPENSER')) && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                {step === 'MAIN_DASHBOARD' ? (
+                {isMainShellBackdrop ? (
                   <div
                     style={{
                       cursor: tapPolicy.introScreenMode !== 'SKIP' ? 'pointer' : 'default',
@@ -3897,7 +3919,18 @@ export default function KioskApp() {
                 📥 STEP 1: 메인 메뉴 대시보드 (2026 Premium Bento Box)
                 ---------------------------------------------------------------- */}
             {isMainShellBackdrop && completedAllocationInfo === null && feedbackCountdown === null && (
-              <KioskMainDashboard 
+              <div
+                aria-hidden={isMainBackdropInert || undefined}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  flex: 1,
+                  width: '100%',
+                  minHeight: 0,
+                  pointerEvents: isMainBackdropInert ? 'none' : undefined,
+                }}
+              >
+                <KioskMainDashboard 
                 lang={lang}
                 bays={bays}
                 storeName={storeName}
@@ -4002,6 +4035,7 @@ export default function KioskApp() {
                   }
                 }}
               />
+              </div>
             )}
 
             {/* ----------------------------------------------------------------
@@ -4269,11 +4303,7 @@ export default function KioskApp() {
                 📥 STEP 2.7: 연습타석배정 (실시간 현황판 + 층별 상세 그리드 및 분기)
                 - 배정 퍼널 진행 중 및 배정 완료 5초 확인 동안 100% 배경에 상시 유지
                 ---------------------------------------------------------------- */}
-            {(step === 'PRACTICE_SELECT' || 
-              (completedAllocationInfo !== null && step !== 'TEEBOX_MAP') || 
-              (feedbackCountdown !== null && step !== 'TEEBOX_MAP') ||
-              (((purpose as string) === 'ALLOCATE_MEMBERSHIP' || (purpose as string) === 'ALLOCATE_DAILY') && 
-               (step === 'MEMBER_AUTH' || step === 'MEMBER_REGISTER' || step === 'ASSET_SELECT' || step === 'PRODUCT_SHOP'))) && (
+            {isPracticeBackdrop && (
               <PracticeSelect
                 bays={bays}
                 lang={lang}
