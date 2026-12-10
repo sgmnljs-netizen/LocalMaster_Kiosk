@@ -51,7 +51,7 @@ const TRANSLATIONS = {
     lockerExtend: '라카 연장',
     lockerExtendSub: '이용 중인 개인 사물함(라카)의 만료 기간을 즉시 연장 결제합니다.',
     signUp: '회원가입',
-    signUpSub: '휴대폰 번호 인증으로 손쉽게 신규 회원 등록합니다.',
+    signUpSub: '처음 방문하셨나요? 이름과 휴대폰 번호로 바로 가입하세요.',
   },
   EN: {
     welcome: 'Please select a service',
@@ -2031,9 +2031,9 @@ export default function KioskMainDashboard({
                   : isUltraDenseLayout || hasParkingBanner
                     ? '14px 26px'
                     : '18px 30px',
-                background: '#ffffff',
+                background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.58) 0%, #ffffff 36%)',
                 borderRadius: '28px',
-                border: '1.5px solid #e2e8f0',
+                border: '1.5px solid #dbeafe',
                 boxShadow: '0 10px 26px rgba(15, 23, 42, 0.055), inset 0 1px 0 #ffffff',
                 cursor: 'pointer',
               }}
@@ -2087,7 +2087,7 @@ export default function KioskMainDashboard({
                         }}
                       >
                         <Zap size={13} strokeWidth={2.6} fill="#0071e3" aria-hidden="true" />
-                        <span>{lang === 'KO' ? '3초 간편등록' : 'Quick Join'}</span>
+                        <span>{lang === 'KO' ? '30초 간편가입' : 'Quick Join'}</span>
                       </span>
                     )}
                   </div>
@@ -2103,9 +2103,11 @@ export default function KioskMainDashboard({
                   >
                     {lang === 'KO'
                       ? isSplitRow3
-                        ? '휴대폰 번호 3초 간편 가입'
-                        : (signupMenu.description || '휴대폰 번호 인증으로 손쉽게 신규 회원 등록합니다.')
-                      : 'Register in 3 seconds to assign your teebox.'}
+                        ? '이름·번호로 30초 간편 가입'
+                        : ((!signupMenu.description || signupMenu.description === '휴대폰 번호 인증으로 손쉽게 신규 회원 등록합니다.')
+                            ? '처음 방문하셨나요? 이름과 휴대폰 번호로 바로 가입하세요.'
+                            : signupMenu.description)
+                      : 'Register in 30 seconds with your name and mobile number.'}
                   </p>
                 </div>
               </div>
