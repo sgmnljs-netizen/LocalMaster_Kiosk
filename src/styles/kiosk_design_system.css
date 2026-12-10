@@ -1619,6 +1619,48 @@ body {
   transform: scale(0.975);
 }
 
+@keyframes signupTermsHeartbeat {
+  0%, 100% {
+    transform: scale(1);
+  }
+  16% {
+    transform: scale(1.018);
+  }
+  30% {
+    transform: scale(1);
+  }
+  44% {
+    transform: scale(1.015);
+  }
+  64% {
+    transform: scale(1);
+  }
+}
+
+.kiosk-signup-terms-invite {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+  animation: signupTermsHeartbeat 1.85s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kiosk-signup-terms-invite::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2.5px solid rgba(16, 185, 129, 0.76);
+  pointer-events: none;
+  z-index: -1;
+  animation: receiptAskRingRipple 1.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.kiosk-signup-terms-invite:active {
+  animation: none;
+  transform: scale(0.975);
+}
+
 .kiosk-signup-cta-ready {
   position: relative;
   overflow: visible;
@@ -1672,6 +1714,8 @@ body {
   .kiosk-signup-digit-pop,
   .kiosk-signup-check-pop,
   .kiosk-signup-input-invite,
+  .kiosk-signup-terms-invite,
+  .kiosk-signup-terms-invite::before,
   .kiosk-signup-cta-ready,
   .kiosk-signup-cta-ready::before,
   .kiosk-signup-cta-shimmer-track::after {

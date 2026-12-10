@@ -431,6 +431,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   const isHpValid = /^01[016789]\d{7,8}$/.test(cleanHpDigits);
   const isTermsValid = privacyAgree;
   const completedStepCount = (isNameValid ? 1 : 0) + (isHpValid ? 1 : 0) + (isTermsValid ? 1 : 0);
+  const isTermsTurn = isNameValid && isHpValid && !privacyAgree;
   const isFormReady = isNameValid && isHpValid && isTermsValid;
   const progressPct = isFaceEnrollStep ? 100 : Math.round((completedStepCount / 3) * 100);
 
@@ -1126,64 +1127,91 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
                 {/* 약관 동의 그룹 */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
-                  {/* ⚡ 1터치 전체 동의 대형 글로우 카드 */}
+                  {/* ⚡ 1터치 전체 동의 대형 글로우 카드 (이름·번호 완료 시 바통 터치 두근두근 강조) */}
                   <button
                     type="button"
+                    data-testid="member-register-all-agree-btn"
                     onClick={() => {
                       if (activeField === 'NAME') setActiveField(null);
                       const nextState = !(privacyAgree && marketingAgree);
                       setPrivacyAgree(nextState);
                       setMarketingAgree(nextState);
                     }}
-                    className="kiosk-signup-tactile"
+                    className={`kiosk-signup-tactile${isTermsTurn ? ' kiosk-signup-terms-invite' : ''}`}
                     style={{
                       width: '100%',
                       padding: '16px 20px',
                       borderRadius: '18px',
                       border: (privacyAgree && marketingAgree)
-                        ? '2px solid #10b981'
-                        : '1.5px solid #cbd5e1',
+                        ? '2px solid #059669'
+                        : isTermsTurn
+                          ? '2px solid #059669'
+                          : '1.5px solid #a7f3d0',
                       background: (privacyAgree && marketingAgree)
                         ? 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)'
-                        : '#f8fafc',
-                      color: (privacyAgree && marketingAgree) ? '#065f46' : '#0f172a',
+                        : isTermsTurn
+                          ? 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)'
+                          : '#f0fdf4',
+                      color: (privacyAgree && marketingAgree) || isTermsTurn ? '#065f46' : '#0f172a',
                       fontSize: '18px',
                       fontWeight: 900,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '14px',
+                      justifyContent: 'space-between',
+                      gap: '12px',
                       cursor: 'pointer',
-                      boxShadow: (privacyAgree && marketingAgree)
-                        ? '0 8px 20px rgba(16, 185, 129, 0.16)'
-                        : '0 2px 6px rgba(15, 23, 42, 0.03)',
+                      boxShadow: isTermsTurn
+                        ? '0 10px 24px rgba(5, 150, 105, 0.24)'
+                        : (privacyAgree && marketingAgree)
+                          ? '0 8px 20px rgba(16, 185, 129, 0.16)'
+                          : '0 3px 10px rgba(16, 185, 129, 0.08)',
                     }}
                   >
-                    <div
-                      key={`all-agree-${privacyAgree && marketingAgree ? 'on' : 'off'}`}
-                      className={(privacyAgree && marketingAgree) ? 'kiosk-signup-check-pop' : undefined}
-                      style={{
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '9px',
-                        backgroundColor: (privacyAgree && marketingAgree) ? '#059669' : '#ffffff',
-                        border: (privacyAgree && marketingAgree) ? 'none' : '2px solid #cbd5e1',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#ffffff',
-                        flexShrink: 0,
-                        boxShadow: (privacyAgree && marketingAgree)
-                          ? '0 4px 10px rgba(5, 150, 105, 0.35)'
-                          : 'none',
-                      }}
-                    >
-                      {(privacyAgree && marketingAgree) && <Check size={17} strokeWidth={3.5} />}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '13px', minWidth: 0 }}>
+                      <div
+                        key={`all-agree-${privacyAgree && marketingAgree ? 'on' : 'off'}`}
+                        className={(privacyAgree && marketingAgree) ? 'kiosk-signup-check-pop' : undefined}
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '9px',
+                          backgroundColor: (privacyAgree && marketingAgree) ? '#059669' : '#ffffff',
+                          border: (privacyAgree && marketingAgree) ? 'none' : '2px solid #10b981',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#ffffff',
+                          flexShrink: 0,
+                          boxShadow: (privacyAgree && marketingAgree)
+                            ? '0 4px 10px rgba(5, 150, 105, 0.35)'
+                            : 'none',
+                        }}
+                      >
+                        {(privacyAgree && marketingAgree) && <Check size={17} strokeWidth={3.5} />}
+                      </div>
+                      <span style={{ letterSpacing: '-0.3px', textAlign: 'left' }}>
+                        {lang === 'EN'
+                          ? '⚡ Agree to All Terms (Required + Optional)'
+                          : '⚡ 전체 약관 동의 (필수 + 선택 혜택 알림)'}
+                      </span>
                     </div>
-                    <span style={{ letterSpacing: '-0.3px' }}>
-                      {lang === 'EN'
-                        ? '⚡ Agree to All Terms (Required + Optional)'
-                        : '⚡ 전체 약관 동의 (필수 + 선택 혜택 알림)'}
-                    </span>
+                    {isTermsTurn && (
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          padding: '5px 12px',
+                          borderRadius: '999px',
+                          background: '#059669',
+                          color: '#ffffff',
+                          fontSize: '13.5px',
+                          fontWeight: 900,
+                          letterSpacing: '-0.2px',
+                          boxShadow: '0 4px 10px rgba(5, 150, 105, 0.3)',
+                        }}
+                      >
+                        {lang === 'EN' ? 'Tap!' : '터치!'}
+                      </span>
+                    )}
                   </button>
 
                   {/* [필수] 개인정보 수집 및 이용 동의 */}
