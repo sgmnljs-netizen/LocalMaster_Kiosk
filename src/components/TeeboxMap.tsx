@@ -32,7 +32,7 @@ interface TeeboxMapProps {
   justAllocatedBayNo?: number | null;
   feedbackCountdown?: number | null;
   onCancelCountdown?: () => void;
-  onBaySelected: (bayNo: number, sourceBayNo?: number) => void;
+  onBaySelected: (bayNo: number, sourceBayNo?: number) => Promise<boolean | void> | boolean | void;
   onCancel: () => void;
   onGoPractice?: () => void;
   onReauthenticate?: () => void;
@@ -98,6 +98,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
   const [countdown, setCountdown] = useState<number>(60); // 선점 락 카운트다운 (1분)
   const hasAutoFocusedFloorRef = useRef(false);
   const isLockingRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const baysRef = useRef(bays);
+  baysRef.current = bays;
 
   const effMemberNo = member?.member_no || memberNo;
   const effMemberName = (member?.member_name || memberName || '').trim();
@@ -148,7 +151,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       const activeRes = practiceReservations[0];
       const activeResBayNo = Number(activeRes?.bay_no ?? activeRes?.resource_no ?? 0);
       if (activeRes && activeResBayNo > 0) {
-        const matchedBay = bays.find(b => Number(b.bay_no) === activeResBayNo);
+        const matchedBay = baysRef.current.find(b => Number(b.bay_no) === activeResBayNo);
         const isPhysicallyOwnedByMe = isBayOwnedWithActiveSession(matchedBay, effMemberNo, effMemberName);
 
         if (isPhysicallyOwnedByMe && matchedBay) {
@@ -178,11 +181,13 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       } else {
         setFallbackMoveBay(null);
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('[TeeboxMap] Move mode reservation lookup failed:', err);
+    });
     return () => {
       mounted = false;
     };
-  }, [isMoveMode, effMemberNo, effMemberName, effAuthChannel, bays]);
+  }, [isMoveMode, effMemberNo, effMemberName, effAuthChannel]);
 
   // [BUG-V01] 이동 모드 시 현재 회원이 점유/예약 중인 타석 정밀 검색
   // 1순위: 본인 member_no(또는 member_no 미존재 시 성명)로 실제 가동 중인 타석 (고장/점검 전환 활성 세션 포함, 동명이인 타인 member_no 절대 배제)
@@ -309,7 +314,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
 
   // 컴포넌트 실제 언마운트 시에만 미확정 선점 타석 자동 해제 Cleanup Guard
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (selectedBayNoRef.current !== null && !isConfirmedRef.current) {
         api.releaseBay(selectedBayNoRef.current).catch(err => console.error('TeeboxMap cleanup release failed:', err));
       }
@@ -372,6 +379,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       if (selectedBayNo !== null) {
         await safeReleaseSelectedBay(selectedBayNo, (no) => api.releaseBay(no));
         setSelectedBayNo(null);
+        if (!isMountedRef.current) return;
       }
 
       isConfirmedRef.current = false;
@@ -380,6 +388,16 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
 
       try {
         const success = await api.preoccupyBay(bay.bay_no);
+        // Why(SF-H04): preoccupyBay 통신 중 화면이 언마운트되면 cleanup 시점엔 selectedBayNoRef가 null이었으므로
+        // 3분 유령 PRE_OCCUPIED 잠금을 남기지 않도록 응답 직후 즉시 보상 해제(releaseBay)를 호출한다.
+        if (!isMountedRef.current) {
+          if (success) {
+            void api.releaseBay(bay.bay_no).catch((err) => {
+              console.warn('[TeeboxMap] Unmount preoccupy rollback failed:', err);
+            });
+          }
+          return;
+        }
         if (success) {
           setSelectedBayNo(bay.bay_no);
         } else {
@@ -392,6 +410,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           );
         }
       } catch {
+        if (!isMountedRef.current) return;
         setErrorMsg(
           api.resolvePreoccupyFailureMessage(
             '이미 다른 고객님이 선택 중인 타석입니다. 다른 타석을 선택해 주세요.',
@@ -400,8 +419,10 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           )
         );
       } finally {
-        setPreoccupyLoading(false);
-        onRefreshBays(); // 즉시 상태 갱신
+        if (isMountedRef.current) {
+          setPreoccupyLoading(false);
+          onRefreshBays(); // 즉시 상태 갱신
+        }
       }
     } finally {
       isLockingRef.current = false;
@@ -412,11 +433,21 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
   const handleConfirm = useCallback(async () => {
     if (selectedBayNo !== null && !isConfirmedRef.current && !isLockingRef.current) {
       isConfirmedRef.current = true;
+      let confirmed = false;
       try {
-        await onBaySelected(selectedBayNo, currentBay?.bay_no);
-      } catch (err) {
-        isConfirmedRef.current = false;
-        throw err;
+        const result = await onBaySelected(selectedBayNo, currentBay?.bay_no);
+        confirmed = result !== false;
+      } finally {
+        // Why(SF-H05): onBaySelected가 false/예외로 미전환 종료 시 isConfirmedRef와 로컬 선점 선택을 즉시 해제해
+        // 재시도 불가 고착 및 이미 해제된 타석의 이중 releaseBay를 차단한다. 성공(confirmed=true) 시 확정 상태 유지 + 로컬 선택 정리로
+        // 완료 모달 뒤 언마운트/타이머 경로에서 방금 이동 완료된 타석을 releaseBay하는 회귀를 원천 차단한다.
+        selectedBayNoRef.current = null;
+        if (isMountedRef.current) {
+          setSelectedBayNo(null);
+        }
+        if (!confirmed) {
+          isConfirmedRef.current = false;
+        }
       }
     }
   }, [selectedBayNo, onBaySelected, currentBay?.bay_no]);
@@ -424,30 +455,28 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
   const getBayFloorNo = (b: Bay): number => parseNullableFloorNumber(b.floor_no ?? b.floor) ?? 1;
 
   // 🔄 [구역 카테고리 동적 격리] 명시적 매칭 구역(selectedZoneIds)이 있으면 최우선 반영(ROOM 등 포함), 미지정 시 기본 연습타석(PAR3/ROOM 제외) 표출 및 매장 타석 가로 배열 방향(ASC/DESC) 정렬
+  const isBayInVisibleZone = (b: Bay): boolean => {
+    const zCode = String(b.zone_code || b.zoneCode || '');
+    if (zCode.toUpperCase() === 'PAR3') return false;
+    if (selectedZoneIds && selectedZoneIds.length > 0) {
+      return selectedZoneIds.some(zid =>
+        String(zid).toUpperCase() === zCode.toUpperCase() ||
+        String(zid).toUpperCase() === String(b.category_id || '').toUpperCase()
+      );
+    }
+    if (zCode.toUpperCase() === 'ROOM') return false;
+    return true;
+  };
+
   const floorBays = sortBaysByNumber(
-    bays.filter(b => {
-      const zCode = String(b.zone_code || b.zoneCode || '');
-      if (zCode.toUpperCase() === 'PAR3') return false;
-
-      if (selectedZoneIds && selectedZoneIds.length > 0) {
-        const match = selectedZoneIds.some(zid => 
-          String(zid).toUpperCase() === zCode.toUpperCase() || 
-          String(zid).toUpperCase() === String(b.category_id || '').toUpperCase()
-        );
-        if (!match) return false;
-      } else if (zCode.toUpperCase() === 'ROOM') {
-        return false;
-      }
-
-      return getBayFloorNo(b) === activeFloor;
-    }),
+    bays.filter(b => isBayInVisibleZone(b) && getBayFloorNo(b) === activeFloor),
     effectiveBayOrder
   );
 
   const availableFloors = Array.from(
     new Set(
       bays
-        .filter(b => String(b.zone_code || b.zoneCode || '').toUpperCase() !== 'PAR3')
+        .filter(isBayInVisibleZone)
         .map(b => getBayFloorNo(b))
     )
   ).sort((a, b) => a - b);
@@ -736,51 +765,54 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
         </div>
       ) : (
         <>
-          {/* 타석 이동(MOVE_BAY) 전용 오버레이 헤더 패널 */}
-          {isMoveMode && (
-            <>
-              {isGlobalPaused ? (
-                <div
-                  style={{
-                    background: '#fef2f2',
-                    border: '1.5px solid #fecaca',
-                    borderRadius: '20px',
-                    padding: '20px 24px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <ShieldAlert size={26} style={{ color: '#dc2626' }} />
-                    </div>
-                    <div>
-                      <h3 style={{ fontSize: '19px', fontWeight: 900, color: '#991b1b', margin: 0 }}>
-                        ⏸️ 매장 볼회수(전체 일시정지) 중 타석 {isMoveMode ? '이동' : '배정'} 제한
-                      </h3>
-                      <p style={{ fontSize: '14px', color: '#b91c1c', margin: '4px 0 0 0', fontWeight: 600 }}>
-                        현재 매장 볼회수(전체 일시정지)가 진행 중입니다. 볼회수 종료 후 타석 {isMoveMode ? '이동' : '배정'}을 이용해 주세요.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={onCancel}
-                    style={{
-                      padding: '12px 22px',
-                      borderRadius: '999px',
-                      background: '#1d1d1f',
-                      color: '#ffffff',
-                      border: 'none',
-                      fontWeight: 800,
-                      fontSize: '14px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    메인으로 복귀
-                  </button>
+          {/* 매장 전체 볼회수(일시정지) 배너 — 타석 이동·신규 배정 모드 모두 노출 (SF-M03) */}
+          {isGlobalPaused && (
+            <div
+              style={{
+                background: '#fef2f2',
+                border: '1.5px solid #fecaca',
+                borderRadius: '20px',
+                padding: '20px 24px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <ShieldAlert size={26} style={{ color: '#dc2626' }} />
                 </div>
-              ) : isTimeRestricted ? (
+                <div>
+                  <h3 style={{ fontSize: '19px', fontWeight: 900, color: '#991b1b', margin: 0 }}>
+                    ⏸️ 매장 볼회수(전체 일시정지) 중 타석 {isMoveMode ? '이동' : '배정'} 제한
+                  </h3>
+                  <p style={{ fontSize: '14px', color: '#b91c1c', margin: '4px 0 0 0', fontWeight: 600 }}>
+                    현재 매장 볼회수(전체 일시정지)가 진행 중입니다. 볼회수 종료 후 타석 {isMoveMode ? '이동' : '배정'}을 이용해 주세요.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={onCancel}
+                style={{
+                  padding: '12px 22px',
+                  borderRadius: '999px',
+                  background: '#1d1d1f',
+                  color: '#ffffff',
+                  border: 'none',
+                  fontWeight: 800,
+                  fontSize: '14px',
+                  cursor: 'pointer'
+                }}
+              >
+                메인으로 복귀
+              </button>
+            </div>
+          )}
+
+          {/* 타석 이동(MOVE_BAY) 전용 오버레이 헤더 패널 */}
+          {isMoveMode && !isGlobalPaused && (
+            <>
+              {isTimeRestricted ? (
                 <div
                   style={{
                     background: '#fef2f2',

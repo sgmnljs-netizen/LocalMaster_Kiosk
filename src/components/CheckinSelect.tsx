@@ -118,11 +118,14 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
       resourceType: targetRes?.resource_type || 'BAY',
       startTime: targetRes?.start_time,
     });
+    let didSucceed = false;
     try {
       const res = await api.verifyKioskCheckin(memberNo, resId, authChannel);
       if (res.success) {
+        // Why(SF-M04): resourceType이 'BAY'가 아닌 파3/룸(PAR3-1 등) 예약 번호에서 숫자를 강제 추출하면 31번 타석으로 오표시되므로 BAY일 때만 숫자 파싱한다.
+        const resourceType = String(targetRes?.resource_type || 'BAY').toUpperCase();
         const rawNo = String(targetRes?.resource_no || '1').trim();
-        const numericNo = parseInt(rawNo.replace(/[^0-9]/g, ''), 10);
+        const numericNo = resourceType === 'BAY' ? parseInt(rawNo.replace(/[^0-9]/g, ''), 10) : NaN;
         const resolvedBayNo = res.bay_no || (!isNaN(numericNo) ? numericNo : rawNo) || 1;
         onCheckinSuccess(
           resolvedBayNo,
@@ -134,24 +137,31 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
           res.checkin_mode,
           res.hardware_success
         );
+        didSucceed = true;
       } else {
         // [BUG-C03] 백엔드 거부(점검 중 409, 미결제 400 등) 시 CHK 상태라도 에러를 삼키지 않고 즉시 표시
         const chkErrMsg = res.message || (lang === 'KO' ? '체크인 승인 처리 중 오류가 발생했습니다.' : 'Checkin failed.');
         setErrorMsg(chkErrMsg);
-        api.writeKioskLog('CHECKIN_ERROR', `예약 체크인 거부 (${resId}): ${chkErrMsg}`, memberNo).catch(() => {});
+        api.writeKioskLog('CHECKIN_ERROR', `예약 체크인 거부 (${resId}): ${chkErrMsg}`, memberNo).catch((logErr) => {
+          console.warn('[CheckinSelect] Reject log write failed:', logErr);
+        });
       }
     } catch (err) {
       console.error('Checkin verify error:', err);
       const netErrMsg = lang === 'KO' ? '체크인 처리 중 서버 통신 에러가 발생했습니다.' : 'Server connection error.';
       setErrorMsg(netErrMsg);
-      api.writeKioskLog('CHECKIN_ERROR', `예약 체크인 통신 오류 (${resId}): ${String(err)}`, memberNo).catch(() => {});
+      api.writeKioskLog('CHECKIN_ERROR', `예약 체크인 통신 오류 (${resId}): ${String(err)}`, memberNo).catch((logErr) => {
+        console.warn('[CheckinSelect] Network error log write failed:', logErr);
+      });
     } finally {
-      verifyingRef.current = null;
-      setProcessingResId(null);
+      if (!didSucceed) {
+        verifyingRef.current = null;
+        setProcessingResId(null);
+      }
     }
   };
 
-  const nowHhMm = TimeMaster.formatKstDateTime(new Date()).slice(11, 16);
+  const nowHhMm = TimeMaster.formatKstDateTime(TimeMaster.getSyncedDate()).slice(11, 16);
 
   return (
     <div
@@ -236,6 +246,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
             )}
             <button
               type="button"
+              disabled={loading}
               onClick={loadReservations}
               style={{
                 height: '48px',
@@ -244,7 +255,8 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 background: '#f5f5f7',
                 border: '1px solid #d2d2d7',
                 color: '#1d1d1f',
-                cursor: 'pointer',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.6 : 1,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
@@ -362,10 +374,11 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 const startFormatted = formatResTime(res.start_time) || '00:00';
                 const isFutureTime = startFormatted > nowHhMm;
 
-                // [BUG-C06] 4단계 상태 명확 구분
-                const isActiveSession = ['PREPARE', 'USE', 'RUN', 'IN_USE'].includes(res.status_cd);
-                const isPreCheckedInWait = res.status_cd === 'CHK' && isFutureTime;
-                const isReadyToEnter = res.status_cd === 'CHK' && !isFutureTime;
+                // [BUG-C06 & SF-M04] 대소문자 무관 정규화로 4단계 상태 명확 구분
+                const statusUpper = String(res.status_cd || '').toUpperCase();
+                const isActiveSession = ['PREPARE', 'USE', 'RUN', 'IN_USE'].includes(statusUpper);
+                const isPreCheckedInWait = statusUpper === 'CHK' && isFutureTime;
+                const isReadyToEnter = statusUpper === 'CHK' && !isFutureTime;
                 const isTicketPrintState = isActiveSession || isPreCheckedInWait;
 
                 const badgeLabel = isActiveSession

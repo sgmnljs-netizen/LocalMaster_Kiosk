@@ -20,7 +20,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
         position: 'fixed',
         inset: 0,
         backgroundColor: '#fbfbfd',
-        zIndex: 99990,
+        zIndex: 99997,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

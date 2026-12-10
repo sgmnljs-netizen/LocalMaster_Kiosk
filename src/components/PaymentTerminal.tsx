@@ -81,6 +81,10 @@ export function computeKioskDiscountBreakdown(params: {
   return { gradeDiscountAmt, couponDiscountAmt, targetPayAmt };
 }
 
+export function shouldTransitionToReceiptAfterFulfillment(result: void | boolean): boolean {
+  return result !== false;
+}
+
 interface PaymentTerminalProps {
   productName: string;
   productCode?: string | null;
@@ -125,7 +129,7 @@ interface PaymentTerminalProps {
     couponDiscount?: number;
     installmentMonths?: number;
     cardApproval?: CardApprovalResult 
-  }) => void | Promise<void>;
+  }) => void | boolean | Promise<void | boolean>;
   onCancel: () => void;
   /** 완료 후 미언마운트 시 파괴적 취소(releaseBay/cancelHold) 없이 메인으로 복귀하는 안전 탈출 콜백 */
   onCompleteExit?: () => void;
@@ -243,11 +247,21 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     };
   }, [vanState, payStep, isPreflightPending, onVanBusyChange]);
 
-  const completePaymentOnce = useCallback((payload: PaymentSuccessPayload): void | Promise<void> => {
+  const completePaymentOnce = useCallback(async (payload: PaymentSuccessPayload): Promise<boolean> => {
     lastPayResultRef.current = payload;
-    if (hasCompletedRef.current) return;
+    if (hasCompletedRef.current) return true;
     hasCompletedRef.current = true;
-    return onPaymentSuccess(payload);
+    try {
+      const result = await Promise.resolve(onPaymentSuccess(payload));
+      if (!shouldTransitionToReceiptAfterFulfillment(result)) {
+        hasCompletedRef.current = false;
+        return false;
+      }
+      return true;
+    } catch (err) {
+      hasCompletedRef.current = false;
+      throw err;
+    }
   }, [onPaymentSuccess]);
 
   // 🎟️ 쿠폰 관련 상태 (보유 쿠폰 목록 자동 조회 + 수기 번호 입력 + 터치 화상키보드)
@@ -256,6 +270,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const [appliedCoupon, setAppliedCoupon] = useState<KioskCouponItem | null>(null);
   const [couponError, setCouponError] = useState('');
   const [isVerifyingCoupon, setIsVerifyingCoupon] = useState(false);
+  const isVerifyingCouponRef = useRef(false);
   const [memberCoupons, setMemberCoupons] = useState<KioskCouponItem[]>([]);
   const [isLoadingMemberCoupons, setIsLoadingMemberCoupons] = useState(false);
 
@@ -374,8 +389,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   });
 
   const POINT_USE_UNIT = 1000;
-  const maxUsablePoints = Math.floor(Math.min(Math.max(0, memberPoint), targetPayAmt) / POINT_USE_UNIT) * POINT_USE_UNIT;
-  const clampedUsedPoints = Math.floor(Math.min(usedPoints, maxUsablePoints) / POINT_USE_UNIT) * POINT_USE_UNIT;
+  const safeMemberPoint = Number.isFinite(Number(memberPoint)) ? Math.max(0, Number(memberPoint)) : 0;
+  const maxUsablePoints = Math.floor(Math.min(safeMemberPoint, targetPayAmt) / POINT_USE_UNIT) * POINT_USE_UNIT;
+  const clampedUsedPoints = Math.floor(Math.min(Math.max(0, Number.isFinite(usedPoints) ? usedPoints : 0), maxUsablePoints) / POINT_USE_UNIT) * POINT_USE_UNIT;
   const finalCardAmt = Math.max(0, targetPayAmt - clampedUsedPoints);
   const canSelectInstallment = finalCardAmt >= MIN_INSTALLMENT_AMOUNT;
   const effectiveInstallmentMonths = canSelectInstallment ? installmentMonths : 0;
@@ -392,9 +408,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
   // 🎟️ 쿠폰 검증 핸들러
   const handleVerifyCoupon = async (codeToVerify?: string) => {
-    // Why(H-06): 2단계 단말기 대기(isReadyToPay) 또는 VAN 승인 처리(isProcessing) 중 바코드 스캐너 오작동으로
-    // 진행 중인 결제가 강제 취소·상태 역전되는 경합을 원천 차단한다.
-    if (isReadyToPay || isProcessing) {
+    // Why(H-06 & M-04): 2단계 단말기 대기(isReadyToPay), VAN 승인 처리(isProcessing), 또는 동시 쿠폰 검증(isVerifyingCouponRef) 중
+    // 연타/바코드 스캐너 재진입으로 시리얼 쿠폰 중복 등록 및 상태 역전이 발생하는 경합을 원천 차단한다.
+    if (isReadyToPay || isProcessing || isVerifyingCouponRef.current) {
       return;
     }
     const targetCode = (codeToVerify || couponCode).trim();
@@ -402,6 +418,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       setCouponError('쿠폰 번호를 입력해 주세요.');
       return;
     }
+    isVerifyingCouponRef.current = true;
     setCouponError('');
     setIsVerifyingCoupon(true);
     try {
@@ -516,6 +533,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       setAppliedCoupon(null);
       setCouponError(err instanceof Error && err.message ? err.message : '유효하지 않거나 이미 사용된 쿠폰입니다.');
     } finally {
+      isVerifyingCouponRef.current = false;
       setIsVerifyingCoupon(false);
     }
   };
@@ -536,11 +554,11 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   // 📟 통합 하드웨어 바코드 스캐너 훅 (USB HID 및 브릿지 데몬)
   useHardwareScanner({
     onScan: (scannedCode) => {
-      if (!scannedCode || isReadyToPay || isProcessing) return;
+      if (!scannedCode || isReadyToPay || isProcessing || isVerifyingCouponRef.current) return;
       setCouponCode(scannedCode);
       handleVerifyCoupon(scannedCode);
     },
-    enabled: payStep === 'INSERT_CARD' && !isReadyToPay && !isProcessing,
+    enabled: payStep === 'INSERT_CARD' && !isReadyToPay && !isProcessing && !isVerifyingCoupon,
   });
 
   // 포인트 전액 사용 퀵 핸들러 (1,000P 단위 고정 절사)
@@ -567,7 +585,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     const effectiveInst = actualPayAmt >= MIN_INSTALLMENT_AMOUNT ? instMonths : 0;
 
     if (actualPayAmt === 0) {
-      setPayStep('PRINT_RECEIPT');
+      // Why(B-01): 0원 결제(전액 포인트/100% 쿠폰)도 백엔드 이행 완료 전 PRINT_RECEIPT로 조기 전환하면
+      //            처리 중/실패 상태에서 완료 영수증 표출 및 조기 이탈(onCompleteExit) 사고가 발생하므로 PROCESSING으로 대기한다.
+      setPayStep('PROCESSING');
       const generatedTradeDate = TimeMaster.formatKstDateTime(TimeMaster.getSyncedDate());
       const generatedAppNo = ptsUsed > 0 && !appliedCoupon
         ? `POINT-${String(Math.floor(10000000 + Math.random() * 90000000))}`
@@ -576,16 +596,36 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       setAppNo(generatedAppNo);
       setCardIssuer(appliedCoupon ? '할인쿠폰 감면 결제' : '포인트 전액 결제');
       setMaskedCard(appliedCoupon ? '100% 할인 적용' : '100% 포인트 차감');
-      completePaymentOnce({ 
-        apprNo: generatedAppNo, 
-        tradeDate: generatedTradeDate, 
-        amount: 0,
-        usedPoints: ptsUsed,
-        discountAmount: totalDiscount,
-        couponNo: appliedCoupon?.coupon_no,
-        couponDiscount: couponDiscountAmt,
-        installmentMonths: 0
-      });
+      try {
+        const fulfilled = await completePaymentOnce({ 
+          apprNo: generatedAppNo, 
+          tradeDate: generatedTradeDate, 
+          amount: 0,
+          usedPoints: ptsUsed,
+          discountAmount: totalDiscount,
+          couponNo: appliedCoupon?.coupon_no,
+          couponDiscount: couponDiscountAmt,
+          installmentMonths: 0
+        });
+        if (!isMountedRef.current) return;
+        if (shouldTransitionToReceiptAfterFulfillment(fulfilled)) {
+          setPayStep('PRINT_RECEIPT');
+        } else {
+          isPayRequested.current = false;
+          setIsReadyToPay(false);
+          setPayStep('INSERT_CARD');
+        }
+      } catch (err: unknown) {
+        if (!isMountedRef.current) return;
+        isPayRequested.current = false;
+        setIsReadyToPay(false);
+        setPayStep('INSERT_CARD');
+        setErrorMsg(
+          err instanceof Error && err.message
+            ? err.message
+            : '결제 처리 중 오류가 발생했습니다. 다시 시도해 주세요.'
+        );
+      }
       return;
     }
 
@@ -795,23 +835,27 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             return;
           }
         }
-        // Why(M-03 & AUD-H01): 부모 2PC 콜백 완료를 await한 뒤에도 언마운트되지 않았으면 PRINT_RECEIPT로 전환해
-        // 커밋 중 KioskBottomBar 깜빡임을 막으면서도 부모 조기리턴 시 PROCESSING+isVanBusy 영구 먹통을 원천 방지한다.
-        await Promise.resolve(
-          completePaymentOnce({ 
-            apprNo: normalizedAuthCode || res.auth_code, 
-            tradeDate: res.approved_at, 
-            amount: actualPayAmt, 
-            usedPoints: ptsUsed,
-            discountAmount: totalDiscount,
-            couponNo: appliedCoupon?.coupon_no,
-            couponDiscount: couponDiscountAmt,
-            installmentMonths: res.installment_months ?? effectiveInst,
-            cardApproval: committedApproval,
-          })
-        );
+        // Why(M-03, AUD-H01 & B-01): 부모 2PC 콜백 완료를 await하되, 백엔드 이행 실패·자동 망취소(false 반환) 시에는
+        // PRINT_RECEIPT(완료 영수증·게이트 바코드)로 절대 전환하지 않고 INSERT_CARD 상태로 안전 복귀한다.
+        const fulfilled = await completePaymentOnce({ 
+          apprNo: normalizedAuthCode || res.auth_code, 
+          tradeDate: res.approved_at, 
+          amount: actualPayAmt, 
+          usedPoints: ptsUsed,
+          discountAmount: totalDiscount,
+          couponNo: appliedCoupon?.coupon_no,
+          couponDiscount: couponDiscountAmt,
+          installmentMonths: res.installment_months ?? effectiveInst,
+          cardApproval: committedApproval,
+        });
         if (isMountedRef.current) {
-          setPayStep('PRINT_RECEIPT');
+          if (shouldTransitionToReceiptAfterFulfillment(fulfilled)) {
+            setPayStep('PRINT_RECEIPT');
+          } else {
+            isPayRequested.current = false;
+            setIsReadyToPay(false);
+            setPayStep('INSERT_CARD');
+          }
         }
       } catch (err: unknown) {
         const backendReason = err instanceof Error && err.message ? err.message : 'Webhook failed';
@@ -875,6 +919,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const handleUserCancel = () => {
     execGenRef.current += 1;
     setIsPreflightPending(false);
+    isPayRequested.current = false;
     isSilentCancelRef.current = true;
     cancelPayment();
     onCancel();
@@ -1456,7 +1501,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     <div>
                       <span style={{ fontSize: '14px', color: '#86868b', fontWeight: 700 }}>보유 포인트</span>
                       <div style={{ fontSize: '22px', fontWeight: 900, color: '#1d1d1f', marginTop: '2px' }}>
-                        {memberPoint.toLocaleString()} P
+                        {safeMemberPoint.toLocaleString()} P
                       </div>
                     </div>
                     <div style={{ width: '1px', height: '30px', background: '#e5e5ea' }} />
@@ -1468,7 +1513,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     </div>
                   </div>
 
-                  {memberPoint >= POINT_USE_UNIT && targetPayAmt >= POINT_USE_UNIT ? (
+                  {safeMemberPoint >= POINT_USE_UNIT && targetPayAmt >= POINT_USE_UNIT ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <button
                         type="button"

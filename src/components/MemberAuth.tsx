@@ -552,7 +552,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   // 🛡️ 바코드/QR 하드웨어 스캐너 전역 자동 감지 (QR_SCAN 활성 및 목적 허용 시에만 동작, 모달/검색/라카/상품구매 중 차단)
   useHardwareScanner({
     onScan: (scanned) => {
-      console.log('[MemberAuth] Hardware QR/Barcode scanned:', scanned);
+      console.log(`[MemberAuth] Hardware QR/Barcode scanned (redacted, len=${scanned.length})`);
       handleSmartTagDetected(scanned, undefined, undefined, 'QR');
     },
     enabled:
@@ -1798,7 +1798,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 999999,
+            zIndex: 99996,
             margin: 0,
             padding: 0
           }}
@@ -1934,7 +1934,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                zIndex: 999999,
+                zIndex: 99996,
                 margin: 0,
                 padding: '24px',
                 boxSizing: 'border-box',

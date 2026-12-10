@@ -99,11 +99,9 @@ describe('Kiosk Signup Core & Validation Scenarios (R01 ~ R06)', () => {
     expect(res.member?.discount_rate).toBe(5.0);
     expect(res.member?.point_rate).toBe(2.0);
 
-    // LocalStorage 캐시 동기화 확인
+    // Why(H-07): 비데모 공용 키오스크 운영 환경에서는 신규 회원의 평문 PII를 localStorage['LM_MEMBERS']에 영속하지 않는다.
     const cachedMembers = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]');
-    expect(cachedMembers.length).toBe(1);
-    expect(cachedMembers[0].member_no).toBe('M0101');
-    expect(cachedMembers[0].hp).toBe('010-8888-9999');
+    expect(cachedMembers.length).toBe(0);
   });
 
   // --------------------------------------------------------------------------

@@ -79,8 +79,16 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
       await cancelBtn.click();
       await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
 
-      // 5. Member Auth Screen (Product Shop entry)
+      // 5. Product Shop Screen (guest-accessible direct entry)
       await page.locator('text=회원권/상품 구매').first().click();
+      await page.waitForTimeout(500);
+      await sentinel.assertKioskViewportFit('Kiosk Product Shop');
+
+      await backBtn.first().click();
+      await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
+
+      // 6. Member Auth Screen (Check-in entry)
+      await page.locator('text=예약 타석 체크인').first().click();
       await expect(page.getByRole('heading', { name: /회원\s*(본인\s*)?인증/ })).toBeVisible({ timeout: 5000 });
       await page.waitForTimeout(400);
       await sentinel.assertKioskViewportFit('Kiosk Member Auth');
@@ -254,20 +262,18 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
         await page.waitForTimeout(300);
       }
 
-      // 2nd click -> 500 fault: UI must still remain interactive and allow returning home
+      // 2nd click -> 500 fault: fetchWithPaymentRetry retries (1s+2s+4s) then clears overlay; UI must remain interactive
       await bayTile15.click();
-      await page.waitForTimeout(700);
-      if (await okBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await okBtn.click();
-        await page.waitForTimeout(300);
-      }
-
       const backHome = page
         .locator('button:has-text("처음으로")')
         .or(page.locator('button:has-text("이전 단계")'))
         .or(page.locator('button:has-text("이전으로")'))
         .first();
-      await expect(backHome).toBeVisible({ timeout: 5000 });
+      await expect(backHome).toBeVisible({ timeout: 12000 });
+      if (await okBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+        await okBtn.click();
+        await page.waitForTimeout(300);
+      }
       await backHome.click();
       await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
 
@@ -285,6 +291,36 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
     });
 
     try {
+      await page.route(/\/v1\/kiosk\/device-settings(?:\?.*)?$/i, async (route) => {
+        if (route.request().method().toUpperCase() === 'GET') {
+          const response = await route.fetch();
+          const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+          const prevSettings =
+            json.settings && typeof json.settings === 'object'
+              ? (json.settings as Record<string, unknown>)
+              : {};
+          const prevAuth =
+            prevSettings.authMethods && typeof prevSettings.authMethods === 'object'
+              ? (prevSettings.authMethods as Record<string, unknown>)
+              : {};
+          await route.fulfill({
+            response,
+            json: {
+              ...json,
+              settings: {
+                ...prevSettings,
+                authMethods: {
+                  ...prevAuth,
+                  PHONE_KEYPAD: true,
+                },
+              },
+            },
+          });
+          return;
+        }
+        await route.continue();
+      });
+
       await page.route(/\/v1\/kiosk\/member(?:\?.*)?$/i, async (route) => {
         if (route.request().method().toUpperCase() === 'GET') {
           await route.fulfill({
@@ -299,7 +335,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
 
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
-      await page.locator('text=회원권/상품 구매').first().click();
+      await page.locator('text=예약 타석 체크인').first().click();
 
       const keypadTab = page.locator('button:has-text("전화번호")').first();
       await expect(keypadTab).toBeVisible({ timeout: 5000 });

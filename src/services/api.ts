@@ -1344,8 +1344,28 @@ initializeEdgeDB();
 // 🔗 Hybrid API Client Implementation
 // --------------------------------------------------------------------------
 
-const _safeReadStorage = (key: string): string | null =>
-  typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+const _safeReadStorage = (key: string): string | null => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * 콘솔 로그 PII·인증토큰 평문 유출 차단 마스킹 유틸 (H-06)
+ */
+export function maskAuthQueryForLog(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '(empty)';
+  const digits = s.replace(/\D/g, '');
+  if (digits.length >= 7 && digits.length <= 12 && /^[\d-\s+]+$/.test(s)) {
+    return `PHONE(***${digits.slice(-2)},len=${digits.length})`;
+  }
+  const prefixMatch = s.match(/^([A-Za-z_-]{2,14})[:-]/);
+  const prefix = prefixMatch ? prefixMatch[1].toUpperCase() : 'TOKEN';
+  return `${prefix}(redacted,len=${s.length})`;
+}
 
 const MIDDLEWARE_URL = import.meta.env.VITE_MIDDLEWARE_URL || _safeReadStorage('LM_MIDDLEWARE_URL') || 'http://127.0.0.1:5001';
 const KIOSK_WS_KEY = import.meta.env.VITE_KIOSK_WS_KEY || _safeReadStorage('LM_KIOSK_WS_KEY') || 'kiosk-ws-key-2025';
@@ -1358,6 +1378,8 @@ class HybridAPIClient {
   private wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private wsPingTimer: ReturnType<typeof setInterval> | null = null;
   private bayUpdateListeners: Array<(data: Bay) => void> = [];
+  private mwConsecutiveFailureCount: number = 0;
+  private pendingBayReleasePromises: Map<number, Promise<void>> = new Map();
 
   private clearWsPingTimer(): void {
     if (this.wsPingTimer) {
@@ -1769,6 +1791,7 @@ class HybridAPIClient {
   // 미들웨어 통합 제어 센터 헬스체크
   async getMiddlewareStatus(): Promise<{ online: boolean; status: string }> {
     if (isDemoEnvironment()) {
+      this.mwConsecutiveFailureCount = 0;
       return { online: true, status: 'ONLINE' };
     }
 
@@ -1778,10 +1801,25 @@ class HybridAPIClient {
         headers: this.getSecureHeaders()
       });
       if (res.ok) {
+        this.mwConsecutiveFailureCount = 0;
         return await res.json();
+      }
+      // Why(M-01/HIGH-1): 4xx(인증/설정 오류)는 하드웨어 미들웨어 장애와 분리하고,
+      //                   5xx 서버 오류만 연속 3회 이상 누적 시 오프라인 안전 차단으로 전환한다.
+      if (res.status >= 500) {
+        this.mwConsecutiveFailureCount += 1;
+        if (this.mwConsecutiveFailureCount >= 3) {
+          return { online: false, status: 'OFFLINE_ERROR' };
+        }
+      } else {
+        console.warn(`[Kiosk Middleware] Non-5xx status ignored for offline lock: HTTP ${res.status}`);
       }
       return { online: true, status: 'ONLINE' };
     } catch {
+      this.mwConsecutiveFailureCount += 1;
+      if (this.mwConsecutiveFailureCount >= 3) {
+        return { online: false, status: 'OFFLINE_ERROR' };
+      }
       return { online: true, status: 'ONLINE' };
     }
   }
@@ -2468,11 +2506,23 @@ class HybridAPIClient {
     return info.checkin_policy;
   }
 
+  // 공용 단말기 세션 종료 시 운영 모드 잔류 회원 PII 캐시 소거 (H-07)
+  clearLocalMemberPiiCache(): void {
+    if (isDemoEnvironment()) return;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('LM_MEMBERS');
+      }
+    } catch {
+      // ignore storage access errors
+    }
+  }
+
   // 1. 회원 조회 (QR 또는 휴대폰 번호)
   async getMember(query: string): Promise<Member | null> {
     const strictOnline = isStrictOnlineStoreRuntime();
     const isConnected = isDemoEnvironment() ? false : (strictOnline ? true : await this.checkConnection());
-    console.log(`[LM_KIOSK] Auth Query: "${query}". Network Connection: ${isConnected ? 'ONLINE' : 'OFFLINE(EdgeDB)'}`);
+    console.log(`[LM_KIOSK] Auth Query: "${maskAuthQueryForLog(query)}". Network Connection: ${isConnected ? 'ONLINE' : 'OFFLINE(EdgeDB)'}`);
     
     // Normalize QR/NFC/BLE prefix if present (e.g. GOLFOS_MEMBER_M260501 / GOLFOS-QR:M260501:A7K9M2 / QR-M260501 -> M260501)
     const rawTrimmed = query.trim();
@@ -2493,14 +2543,17 @@ class HybridAPIClient {
         if (res.ok) {
           const member = await res.json();
           if (member) {
-            try {
-              const cached = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
-              const idx = cached.findIndex(m => m.member_no === member.member_no);
-              if (idx >= 0) cached[idx] = { ...cached[idx], ...member };
-              else cached.push(member);
-              localStorage.setItem('LM_MEMBERS', JSON.stringify(cached));
-            } catch {
-              // ignore cache write error
+            // Why(H-07): 공용 키오스크 운영 환경에서는 비마스킹 고객 PII(성명·전화번호)를 localStorage['LM_MEMBERS']에 영구 누적하지 않는다.
+            if (isDemoEnvironment()) {
+              try {
+                const cached = safeReadLocalJsonArray<Member>('LM_MEMBERS');
+                const idx = cached.findIndex(m => m.member_no === member.member_no);
+                if (idx >= 0) cached[idx] = { ...cached[idx], ...member };
+                else cached.push(member);
+                safeWriteLocalJson('LM_MEMBERS', cached);
+              } catch {
+                // ignore cache write error
+              }
             }
             return member as Member;
           }
@@ -2538,7 +2591,9 @@ class HybridAPIClient {
           });
         } else if (res.status === 404) {
           return null;
-        } else if (strictOnline && res.status >= 500) {
+        } else if (res.status >= 500) {
+          // Why(K5/H-07): 비데모 온라인 조회에서 백엔드 5xx를 빈 LM_MEMBERS로 폴백하면
+          //               서버 장애(503)가 "등록되지 않은 회원"으로 오안내되므로 즉시 통신 오류로 전파한다.
           duplicateErr = Object.assign(new Error('서버와 일시적으로 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.'), {
             status: 503,
             networkError: true,
@@ -2561,7 +2616,7 @@ class HybridAPIClient {
     }
 
     // Edge DB 모드
-    const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
+    const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
     const cleanSearch = searchTarget.replace(/[^0-9]/g, '');
     const parseValidYmd8 = (raw: unknown): string | null => {
       if (typeof raw !== 'string') return null;
@@ -2764,7 +2819,7 @@ class HybridAPIClient {
       }
     }
 
-    let bays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]') as Bay[];
+    let bays = safeReadLocalJsonArray<Bay>('LM_BAYS');
     if (!Array.isArray(bays) || bays.length === 0) {
       bays = isDemoEnvironment() ? generateDefault50Bays() : [];
     }
@@ -2872,6 +2927,18 @@ class HybridAPIClient {
   async preoccupyBays(bayNos: number[]): Promise<boolean> {
     this.lastPreoccupyError = null;
     if (!bayNos || bayNos.length === 0) return false;
+    // Why(A2-H01): 결제 취소 직후 동일 타석을 즉시 재선택할 때 선행 releaseBays 요청이
+    //              후행 preoccupyBays 뒤에 도착해 신규 선점 락을 해제하는 레이스를 차단한다.
+    const pendingReleases = Array.from(
+      new Set(
+        bayNos
+          .map((bNo) => this.pendingBayReleasePromises.get(Number(bNo)))
+          .filter((p): p is Promise<void> => Boolean(p))
+      )
+    );
+    if (pendingReleases.length > 0) {
+      await Promise.allSettled(pendingReleases);
+    }
     const isConnected = !isDemoEnvironment();
     const storeCd = this.getStoreCd();
     const terminalId = this.getTerminalId();
@@ -3124,43 +3191,64 @@ class HybridAPIClient {
 
   async releaseBays(bayNos: number[]): Promise<void> {
     if (!bayNos || bayNos.length === 0) return;
+    const uniqueBayNos = Array.from(new Set(bayNos.map((n) => Number(n)).filter((n) => Number.isFinite(n))));
+    if (uniqueBayNos.length === 0) return;
     const isConnected = !isDemoEnvironment();
     const storeCd = this.getStoreCd();
     const terminalId = this.getTerminalId();
-    
-    if (isConnected) {
-      try {
-        await fetchWithPaymentRetry(
-          `${this.getBaseUrl()}/bays/release`,
-          {
-            method: 'POST',
-            headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({
-              bay_nos: bayNos,
-              terminal_id: terminalId
-            })
-          },
-          {
-            label: '타석 선점 해제',
-            idempotencyKey: buildAttemptIdempotencyKey(`RELEASE_${storeCd}_${terminalId}_${bayNos.join('-')}`),
-          }
-        );
-      } catch (err) {
-        console.error('Backend release failed:', err);
-      }
-    }
 
-    // 로컬 캐시(LM_BAYS) 및 Edge DB의 본인 선점 락도 즉시 해제 동기화
-    const bays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]') as Bay[];
-    bayNos.forEach(bayNo => {
-      const targetIdx = bays.findIndex(b => b.bay_no === bayNo);
-      if (targetIdx !== -1 && bays[targetIdx].status === 'PRE_OCCUPIED' && bays[targetIdx].lock_terminal_id === terminalId) {
-        bays[targetIdx].status = 'AVAILABLE';
-        bays[targetIdx].lock_terminal_id = null;
-        bays[targetIdx].lock_expired_at = null;
+    const releaseWork: Promise<void> = (async () => {
+      if (isConnected) {
+        try {
+          await fetchWithPaymentRetry(
+            `${this.getBaseUrl()}/bays/release`,
+            {
+              method: 'POST',
+              headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({
+                bay_nos: uniqueBayNos,
+                terminal_id: terminalId
+              })
+            },
+            {
+              label: '타석 선점 해제',
+              idempotencyKey: buildAttemptIdempotencyKey(`RELEASE_${storeCd}_${terminalId}_${uniqueBayNos.join('-')}`),
+            }
+          );
+        } catch (err) {
+          console.error('Backend release failed:', err);
+        }
       }
+
+      // 로컬 캐시(LM_BAYS) 및 Edge DB의 본인 선점 락도 즉시 해제 동기화 (H-01: 캐시 오류 격리)
+      try {
+        const bays = safeReadLocalJsonArray<Bay>('LM_BAYS');
+        uniqueBayNos.forEach(bayNo => {
+          const targetIdx = bays.findIndex(b => b.bay_no === bayNo);
+          if (targetIdx !== -1 && bays[targetIdx].status === 'PRE_OCCUPIED' && bays[targetIdx].lock_terminal_id === terminalId) {
+            bays[targetIdx].status = 'AVAILABLE';
+            bays[targetIdx].lock_terminal_id = null;
+            bays[targetIdx].lock_expired_at = null;
+          }
+        });
+        safeWriteLocalJson('LM_BAYS', bays);
+      } catch (cacheErr) {
+        console.warn('[releaseBays] local cache sync skipped:', cacheErr);
+      }
+    })();
+
+    uniqueBayNos.forEach((bNo) => {
+      this.pendingBayReleasePromises.set(bNo, releaseWork);
     });
-    localStorage.setItem('LM_BAYS', JSON.stringify(bays));
+    try {
+      await releaseWork;
+    } finally {
+      uniqueBayNos.forEach((bNo) => {
+        if (this.pendingBayReleasePromises.get(bNo) === releaseWork) {
+          this.pendingBayReleasePromises.delete(bNo);
+        }
+      });
+    }
   }
 
   /**
@@ -3409,32 +3497,38 @@ class HybridAPIClient {
           PaymentOutboxManager.removeByAuthCode(effectiveBayAuthCode, storeCd);
           const data = await res.json();
           const effDuration = data.duration_min ?? durationMin;
-          const bays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]') as Bay[];
-          const targetIdx = bays.findIndex(b => b.bay_no === bayNo);
-          if (targetIdx !== -1) {
-            if (data.is_chained) {
-              if (bays[targetIdx].status === 'PRE_OCCUPIED') {
+          // Why(H-01): 백엔드 HTTP 200 커밋 성공 직후 로컬 캐시 손상/QuotaExceeded 예외가 바깥 catch로 전파되면
+          //            정상 확정 배정을 실패로 오판해 VAN 자동 망취소를 발동하는 치명적 사고가 발생하므로 격리한다.
+          try {
+            const bays = safeReadLocalJsonArray<Bay>('LM_BAYS');
+            const targetIdx = bays.findIndex(b => b.bay_no === bayNo);
+            if (targetIdx !== -1) {
+              if (data.is_chained) {
+                if (bays[targetIdx].status === 'PRE_OCCUPIED') {
+                  bays[targetIdx].status = 'OCCUPIED';
+                }
+                bays[targetIdx].next_res_start_time = data.start_time || bays[targetIdx].next_res_start_time;
+                bays[targetIdx].next_res_name = guestName || memberNo || '손님';
+                bays[targetIdx].next_res_checkin_status = 'COMPLETED';
+                bays[targetIdx].lock_terminal_id = null;
+                bays[targetIdx].lock_expired_at = null;
+              } else {
+                const end = new Date();
+                end.setMinutes(end.getMinutes() + effDuration);
+                const end_time = data.end_time || `${String(end.getHours()).padStart(2, '0')}${String(end.getMinutes()).padStart(2, '0')}`;
                 bays[targetIdx].status = 'OCCUPIED';
+                bays[targetIdx].member_no = memberNo || null;
+                bays[targetIdx].current_user_name = guestName || memberNo || '손님';
+                bays[targetIdx].end_time = end_time;
+                bays[targetIdx].duration_min = effDuration;
+                bays[targetIdx].minutes_left = effDuration;
+                bays[targetIdx].lock_terminal_id = null;
+                bays[targetIdx].lock_expired_at = null;
               }
-              bays[targetIdx].next_res_start_time = data.start_time || bays[targetIdx].next_res_start_time;
-              bays[targetIdx].next_res_name = guestName || memberNo || '손님';
-              bays[targetIdx].next_res_checkin_status = 'COMPLETED';
-              bays[targetIdx].lock_terminal_id = null;
-              bays[targetIdx].lock_expired_at = null;
-            } else {
-              const end = new Date();
-              end.setMinutes(end.getMinutes() + effDuration);
-              const end_time = data.end_time || `${String(end.getHours()).padStart(2, '0')}${String(end.getMinutes()).padStart(2, '0')}`;
-              bays[targetIdx].status = 'OCCUPIED';
-              bays[targetIdx].member_no = memberNo || null;
-              bays[targetIdx].current_user_name = guestName || memberNo || '손님';
-              bays[targetIdx].end_time = end_time;
-              bays[targetIdx].duration_min = effDuration;
-              bays[targetIdx].minutes_left = effDuration;
-              bays[targetIdx].lock_terminal_id = null;
-              bays[targetIdx].lock_expired_at = null;
+              safeWriteLocalJson('LM_BAYS', bays);
             }
-            localStorage.setItem('LM_BAYS', JSON.stringify(bays));
+          } catch (cacheErr) {
+            console.warn('[allocateBay] post-commit local cache sync skipped:', cacheErr);
           }
           return { 
             success: true, 
@@ -4437,67 +4531,56 @@ class HybridAPIClient {
       return;
     }
 
-    const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
-    let mIdx = members.findIndex(m => m.member_no === cleanMemberNo);
+    if (isDemoEnvironment()) {
+      const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
+      let mIdx = members.findIndex(m => m.member_no === cleanMemberNo);
 
-    if (mIdx === -1) {
-      const newMember: Member = {
-        member_no: cleanMemberNo,
-        member_name: '김골프',
-        hp: '010-1234-5678',
-        email: '',
-        member_grade: '일반',
-        grade_cd: 'GENERAL',
-        status_cd: 'ACTIVE',
-        total_point: 0,
-        discount_rate: 0
-      };
-      members.push(newMember);
-      mIdx = members.length - 1;
-    }
-
-    if (mIdx !== -1) {
-      members[mIdx].recent_product_nm = targetProd.prod_nm;
-      
-      if (targetProd.days) {
-        const exp = new Date(syncedToday.getTime());
-        exp.setDate(exp.getDate() + targetProd.days);
-        members[mIdx].expiry_date = TimeMaster.getKstYmd(exp);
-        members[mIdx].remain_days = targetProd.days;
+      if (mIdx === -1) {
+        const newMember: Member = {
+          member_no: cleanMemberNo,
+          member_name: '김골프',
+          hp: '010-1234-5678',
+          email: '',
+          member_grade: '일반',
+          grade_cd: 'GENERAL',
+          status_cd: 'ACTIVE',
+          total_point: 0,
+          discount_rate: 0
+        };
+        members.push(newMember);
+        mIdx = members.length - 1;
       }
-      safeWriteLocalJson('LM_MEMBERS', members);
 
-      const sales = safeReadLocalJsonArray<unknown>('LM_SALES');
-      sales.push({
-        sale_id: `S-${Date.now()}`,
-        sale_dt: TimeMaster.getKstYmd(syncedToday).replace(/-/g, ''),
-        total_amt: payAmt,
-        pay_amt: payAmt,
-        pay_method: 'CARD',
-        items: targetProd.prod_nm,
-        status: 'COMPLETED'
-      });
-      const trimmedSales = sales.length > MAX_LOCAL_SALES_CACHE ? sales.slice(-MAX_LOCAL_SALES_CACHE) : sales;
-      safeWriteLocalJson('LM_SALES', trimmedSales);
+      if (mIdx !== -1) {
+        members[mIdx].recent_product_nm = targetProd.prod_nm;
+        
+        if (targetProd.days) {
+          const exp = new Date(syncedToday.getTime());
+          exp.setDate(exp.getDate() + targetProd.days);
+          members[mIdx].expiry_date = TimeMaster.getKstYmd(exp);
+          members[mIdx].remain_days = targetProd.days;
+        }
+        safeWriteLocalJson('LM_MEMBERS', members);
+      }
     }
+
+    const sales = safeReadLocalJsonArray<unknown>('LM_SALES');
+    sales.push({
+      sale_id: `S-${Date.now()}`,
+      sale_dt: TimeMaster.getKstYmd(syncedToday).replace(/-/g, ''),
+      total_amt: payAmt,
+      pay_amt: payAmt,
+      pay_method: 'CARD',
+      items: targetProd.prod_nm,
+      status: 'COMPLETED'
+    });
+    const trimmedSales = sales.length > MAX_LOCAL_SALES_CACHE ? sales.slice(-MAX_LOCAL_SALES_CACHE) : sales;
+    safeWriteLocalJson('LM_SALES', trimmedSales);
   }
 
-  // 9. 라카 목록 가져오기
+  // 9. 라카 목록 가져오기 (로컬 캐시/데모 폴백 전용 — 온라인 회원 조회는 getMemberLockers 사용, M-02 미존재 404 경로 제거)
   async getLockers(): Promise<Locker[]> {
-    const isConnected = !isDemoEnvironment() && (await this.checkConnection());
-    if (isConnected) {
-      try {
-        const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/lockers?store_cd=${encodeURIComponent(this.getStoreCd())}`, {
-          headers: this.getSecureHeaders()
-        });
-        if (res.ok) {
-          return await res.json() as Locker[];
-        }
-      } catch (err) {
-        console.error('Failed to fetch lockers from backend:', err);
-      }
-    }
-    return JSON.parse(localStorage.getItem('LM_LOCKERS') || '[]') as Locker[];
+    return safeReadLocalJsonArray<Locker>('LM_LOCKERS');
   }
   
   // 9-1. 특정 회원의 라카 가져오기
@@ -4792,7 +4875,7 @@ class HybridAPIClient {
       safeWriteLocalJson('LM_LOCKERS', lockers);
 
       const targetMemberNo = lockers[lIdx].member_no || memberNo;
-      if (targetMemberNo) {
+      if (targetMemberNo && isDemoEnvironment()) {
         const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
         const mIdx = members.findIndex(m => m.member_no === targetMemberNo);
         if (mIdx !== -1) {
@@ -5026,14 +5109,13 @@ class HybridAPIClient {
           created.face_registered = Boolean(created.face_registered);
           created.face_vector_id = faceVectorId;
           created.store_cd = storeCd;
-          try {
-            const members = JSON.parse(localStorage.getItem('LM_MEMBERS') || '[]') as Member[];
+          // Why(H-07/MEDIUM-2): 공용 키오스크 운영 모드에서는 신규 가입 회원의 평문 PII를 localStorage['LM_MEMBERS']에 영속하지 않는다.
+          if (isDemoEnvironment()) {
+            const members = safeReadLocalJsonArray<Member>('LM_MEMBERS');
             const existingIdx = members.findIndex(m => m.member_no === created.member_no);
             if (existingIdx >= 0) members[existingIdx] = created;
             else members.push(created);
-            localStorage.setItem('LM_MEMBERS', JSON.stringify(members));
-          } catch {
-            // ignore cache error
+            safeWriteLocalJson('LM_MEMBERS', members);
           }
           await this.writeKioskLog('MEMBER_REGISTER', `신규 회원 등록 성공 (백엔드): ${maskDisplayName(cleanName)} (${maskHp(hp)})`, created.member_no);
           return { success: true, member: created, message: '회원가입이 성공적으로 완료되었습니다.' };
@@ -6090,10 +6172,14 @@ class HybridAPIClient {
             PaymentOutboxManager.removeEntry(walId);
             PaymentOutboxManager.removeByAuthCode(resolvedAuthCode, storeCd);
           }
-          // 백엔드 처리 성공 시 Edge DB HOLD 캐시 정제
-          const holds = JSON.parse(localStorage.getItem('LM_HOLD_RESERVATIONS') || '[]') as EdgeHoldReservation[];
-          const filtered = holds.filter((h) => h.res_id !== resId);
-          localStorage.setItem('LM_HOLD_RESERVATIONS', JSON.stringify(filtered));
+          // 백엔드 처리 성공 시 Edge DB HOLD 캐시 정제 (H-01: 캐시 손상/QuotaExceeded가 커밋 성공을 오판·망취소하지 않도록 격리)
+          try {
+            const holds = safeReadLocalJsonArray<EdgeHoldReservation>('LM_HOLD_RESERVATIONS');
+            const filtered = holds.filter((h) => h.res_id !== resId);
+            safeWriteLocalJson('LM_HOLD_RESERVATIONS', filtered);
+          } catch (cacheErr) {
+            console.warn('[processPaymentWebhook] post-commit hold cache cleanup skipped:', cacheErr);
+          }
           return { success: data.success !== false, message: data.message || '결제 및 배정이 확정되었습니다.' };
         } else {
           const errData = await res.json().catch(() => ({ detail: `결제 확정 웹훅 처리 실패 (HTTP ${res.status})` }));

@@ -55,6 +55,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
     let proceedTimer: number | null = null;
     let captureStarted = false;
     let captureFinished = false;
+    // Why(SF-M06): 모달 닫기/재시도 시 진행 중인 Long-polling HTTP 요청을 즉시 중단(Abort)해 좀비 연결 고갈을 차단한다.
+    const captureAbortCtrl = new AbortController();
 
     const runCapture = async () => {
       if (cancelledRef.current) return;
@@ -90,10 +92,14 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
       }, 1000);
 
       try {
-        const res = await api.detectFaceCamera();
+        const res = await api.detectFaceCamera(
+          undefined,
+          captureAbortCtrl.signal,
+          (MAX_CAPTURE_WAIT_SEC + 2) * 1000
+        );
         captureFinished = true;
         if (countdownTimer) window.clearInterval(countdownTimer);
-        if (cancelledRef.current) return;
+        if (cancelledRef.current || res.aborted) return;
 
         if (res.detected && res.imageBase64) {
           const cleanB64 = res.imageBase64.includes(',')
@@ -117,7 +123,9 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
         );
         setErrorDetail('얼굴이 감지되지 않았습니다. 단말기 카메라 정면에 서서 다시 시도해 주세요.');
         setStatus('TIMEOUT');
-        api.cancelFaceCaptureMode().catch(() => {});
+        api.cancelFaceCaptureMode().catch((cancelErr) => {
+          console.warn('[DispenserFaceCapture] Timeout cancelFaceCaptureMode failed:', cancelErr);
+        });
       } catch (err) {
         captureFinished = true;
         if (countdownTimer) window.clearInterval(countdownTimer);
@@ -133,7 +141,9 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
         );
         setErrorDetail(msg);
         setStatus('TIMEOUT');
-        api.cancelFaceCaptureMode().catch(() => {});
+        api.cancelFaceCaptureMode().catch((cancelErr) => {
+          console.warn('[DispenserFaceCapture] Error cancelFaceCaptureMode failed:', cancelErr);
+        });
       }
     };
 
@@ -144,11 +154,14 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
 
     return () => {
       cancelledRef.current = true;
+      captureAbortCtrl.abort();
       if (startTimer) window.clearTimeout(startTimer);
       if (countdownTimer) window.clearInterval(countdownTimer);
       if (proceedTimer) window.clearTimeout(proceedTimer);
       if (captureStarted && !captureFinished && !isDemoEnvironment()) {
-        api.cancelFaceCaptureMode().catch(() => {});
+        api.cancelFaceCaptureMode().catch((cancelErr) => {
+          console.warn('[DispenserFaceCapture] Cleanup cancelFaceCaptureMode failed:', cancelErr);
+        });
       }
     };
   }, [attemptKey]);

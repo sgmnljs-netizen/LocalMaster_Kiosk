@@ -411,23 +411,40 @@ export function getDefaultApiUrl(): string {
 }
 
 export function normalizeApiUrl(rawUrl?: string): string {
-  let base = (rawUrl || '').trim().replace(/\/+$/, '');
-  if (base) {
+  const raw = (rawUrl || '').trim();
+  let normalizedOriginPath = '';
+  if (raw) {
     try {
-      const parsed = new URL(base);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        base = '';
+      const parsed = new URL(raw);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        const cleanPath = parsed.pathname.replace(/\/+$/, '').replace(/(\/api)+$/i, '');
+        normalizedOriginPath = `${parsed.origin}${cleanPath}`;
       }
     } catch {
-      if (!/^https?:\/\//i.test(base)) {
-        base = '';
-      }
+      // Why(A2-M01): 'http://', 잘못된 포트('http://host:abc'), 공백 포함 문자열 등
+      //              유효하지 않은 URL은 무조건 안전 기본값으로 폴백한다.
+      normalizedOriginPath = '';
     }
   }
-  if (!base) {
-    base = getDefaultApiUrl();
+  if (!normalizedOriginPath) {
+    const fallbackRaw = getDefaultApiUrl().trim().replace(/\/+$/, '');
+    try {
+      const parsedFallback = new URL(fallbackRaw);
+      const cleanFallbackPath = parsedFallback.pathname.replace(/\/+$/, '').replace(/(\/api)+$/i, '');
+      normalizedOriginPath = `${parsedFallback.origin}${cleanFallbackPath}`;
+    } catch {
+      normalizedOriginPath = 'http://127.0.0.1:8000';
+    }
   }
-  return base.endsWith('/api') ? base : `${base}/api`;
+  return `${normalizedOriginPath}/api`;
+}
+
+/**
+ * Why(R2-H-04): 설정 UI에 '/api' 접미사를 포함해 입력해도 '/api/api/v1/kiosk/...' 404가 나지 않도록
+ *               오리진(+선택적 리버스프록시 경로, '/api'·쿼리·해시 제거)으로 일원화한다.
+ */
+export function normalizeApiOrigin(rawUrl?: string): string {
+  return normalizeApiUrl(rawUrl).replace(/\/api$/i, '');
 }
 
 function cloneDefaultKioskSettings(overrides?: Partial<KioskSettings>): KioskSettings {
@@ -721,6 +738,10 @@ export function verifyOfflineAdminOrEngineerPin(
 // 인메모리 관리자 세션 토큰 (절대 localStorage에 영구 기록하지 않음)
 let kioskAdminSessionToken: string | null = null;
 let pendingOfflineVerifiedPin: string | null = null;
+// Why(A2-H05): 설정 저장(PUT push 또는 매장 전환 bootstrap→push) 진행 중
+//              백그라운드 hydrate(GET)가 방금 저장한 설정을 구 서버 값으로 덮어쓰는 레이스를 차단한다.
+let activeDeviceSettingsPushCount = 0;
+let deviceSettingsPushEpoch = 0;
 
 export function setKioskAdminSessionToken(token: string | null, offlinePinFallback?: string | null): void {
   kioskAdminSessionToken = typeof token === 'string' && token.trim() ? token.trim() : null;
@@ -873,14 +894,18 @@ export function saveKioskSettings(
 
 export async function pushKioskDeviceSettingsToServer(
   settings: KioskSettings,
-  newAdminPin?: string
+  newAdminPin?: string,
+  explicitSessionToken?: string | null,
+  explicitOfflinePin?: string | null
 ): Promise<boolean> {
-  // 모달 닫힘(clearKioskAdminSession)보다 먼저 동기적으로 세션 토큰 스냅샷 캡처
-  let sessionToken = kioskAdminSessionToken;
-  const capturedOfflinePin = pendingOfflineVerifiedPin;
+  // 모달 닫힘(clearKioskAdminSession)보다 먼저 동기적으로 세션 토큰·오프라인 PIN 스냅샷 캡처
+  let sessionToken = explicitSessionToken || kioskAdminSessionToken;
+  const capturedOfflinePin = explicitOfflinePin ?? pendingOfflineVerifiedPin;
   if (typeof window === 'undefined') return false;
+  activeDeviceSettingsPushCount += 1;
+  deviceSettingsPushEpoch += 1;
   try {
-    const baseUrl = (settings.apiUrl || getDefaultApiUrl()).trim().replace(/\/+$/, '');
+    const baseUrl = normalizeApiOrigin(settings.apiUrl || getDefaultApiUrl());
     const storeCd = (settings.storeCode || localStorage.getItem('LM_STORE_CD') || '').trim();
     if (!storeCd) return false;
 
@@ -960,20 +985,22 @@ export async function pushKioskDeviceSettingsToServer(
   } catch (err) {
     console.warn('[kioskSettings] Failed to push device settings to server:', err);
     return false;
+  } finally {
+    activeDeviceSettingsPushCount = Math.max(0, activeDeviceSettingsPushCount - 1);
   }
 }
 
 export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSettings | null> {
   if (typeof window === 'undefined') return null;
+  if (activeDeviceSettingsPushCount > 0) return null;
+  const startPushEpoch = deviceSettingsPushEpoch;
   try {
     const current = getKioskSettings();
-    const baseUrl = (
+    const baseUrl = normalizeApiOrigin(
       window.location.port === '8000'
         ? window.location.origin
         : current.apiUrl || getDefaultApiUrl()
-    )
-      .trim()
-      .replace(/\/+$/, '');
+    );
     const storeCd = (localStorage.getItem('LM_STORE_CD') || current.storeCode || '').trim();
     if (!storeCd) return null;
 
@@ -988,8 +1015,23 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     );
     if (!res.ok) return null;
     const data = await res.json();
-    const latestStoreCd = (localStorage.getItem('LM_STORE_CD') || getKioskSettings().storeCode || '').trim();
-    if (latestStoreCd && latestStoreCd !== storeCd) {
+    if (activeDeviceSettingsPushCount > 0 || deviceSettingsPushEpoch !== startPushEpoch) {
+      return null;
+    }
+    const latestSettings = getKioskSettings();
+    let latestStoredStoreCd = '';
+    try {
+      latestStoredStoreCd = localStorage.getItem('LM_STORE_CD') || '';
+    } catch {
+      latestStoredStoreCd = '';
+    }
+    const latestStoreCd = (latestStoredStoreCd || latestSettings.storeCode || '').trim();
+    const latestBaseUrl = normalizeApiOrigin(
+      window.location.port === '8000'
+        ? window.location.origin
+        : latestSettings.apiUrl || getDefaultApiUrl()
+    );
+    if ((latestStoreCd && latestStoreCd !== storeCd) || latestBaseUrl !== baseUrl) {
       return null;
     }
     if (!data?.has_saved_settings || !data?.settings || typeof data.settings !== 'object') {
@@ -1104,6 +1146,12 @@ export interface BootstrapKioskOptions {
   apiUrlOverride?: string;
   /** 명시적 대상 매장코드 우선 지정 (401 자가치유 / 매장 전환 시 타 매장 폴백 차단) */
   storeCodeOverride?: string;
+  /** Why(R2-M-03): 설정 저장 직후 강제 부트스트랩 시 사용자가 입력한 VAN TID/포트/벤더·기기명 보존 */
+  preserveUserHardwareFields?: boolean;
+  /** Why(A2-H03/H04): 모달 종료 600ms 타이머 이후에도 안전하게 순차 push에 전달할 스냅샷 토큰·오프라인 PIN */
+  capturedSessionToken?: string | null;
+  capturedOfflinePin?: string | null;
+  onSessionTokenAcquired?: (token: string) => void;
 }
 
 export async function bootstrapLocalKioskSettings(
@@ -1112,9 +1160,10 @@ export async function bootstrapLocalKioskSettings(
   if (typeof window === 'undefined') return null;
   const host = window.location?.hostname || '';
   const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
-  let sessionToken = getKioskAdminSessionToken();
+  let sessionToken = options?.capturedSessionToken || getKioskAdminSessionToken();
+  const capturedOfflinePin = options?.capturedOfflinePin ?? pendingOfflineVerifiedPin;
   const canAttemptLanBootstrap = Boolean(
-    options?.allowAuthenticatedLan && (sessionToken || pendingOfflineVerifiedPin)
+    options?.allowAuthenticatedLan && (sessionToken || capturedOfflinePin)
   );
 
   if (!isLoopback && !canAttemptLanBootstrap) return null;
@@ -1133,18 +1182,17 @@ export async function bootstrapLocalKioskSettings(
     return bootstrapPromise;
   }
 
-  bootstrapPromise = (async () => {
+  let activePromise: Promise<KioskSettings | null> | null = null;
+  activePromise = (async () => {
     try {
-      const explicitOverride = (options?.apiUrlOverride || '').trim().replace(/\/+$/, '');
-      const baseUrl = (
+      const explicitOverride = (options?.apiUrlOverride || '').trim();
+      const baseUrl = normalizeApiOrigin(
         explicitOverride
           ? explicitOverride
           : window.location?.port === '8000'
             ? window.location.origin
             : current.apiUrl || getDefaultApiUrl()
-      )
-        .trim()
-        .replace(/\/+$/, '');
+      );
       const explicitStoreOverride = (options?.storeCodeOverride || '').trim();
       const targetPreferredStore = explicitStoreOverride || devUrlStoreCd;
       if (targetPreferredStore) {
@@ -1160,7 +1208,7 @@ export async function bootstrapLocalKioskSettings(
       const query = effectiveQueryStoreCd ? `?store_cd=${encodeURIComponent(effectiveQueryStoreCd)}` : '';
 
       // 초기 잘못된 apiUrl로 인해 오프라인 폴백으로 PIN 인증한 직후 새 2-Tier 서버 주소로 부트스트랩할 때 세션 토큰 자동 교환
-      if (!sessionToken && pendingOfflineVerifiedPin && options?.allowAuthenticatedLan) {
+      if (!sessionToken && capturedOfflinePin && options?.allowAuthenticatedLan) {
         try {
           const verifyRes = await fetch(`${baseUrl}/api/v1/kiosk/verify-admin-pin`, {
             method: 'POST',
@@ -1168,7 +1216,7 @@ export async function bootstrapLocalKioskSettings(
             body: JSON.stringify({
               store_cd: effectiveQueryStoreCd || DEFAULT_KIOSK_SETTINGS.storeCode,
               device_id: current.deviceId,
-              pin: pendingOfflineVerifiedPin,
+              pin: capturedOfflinePin,
             }),
             signal: AbortSignal.timeout(2500),
           });
@@ -1176,8 +1224,13 @@ export async function bootstrapLocalKioskSettings(
             const verifyData = await verifyRes.json();
             if (verifyData?.valid && verifyData?.pin_session_token) {
               sessionToken = String(verifyData.pin_session_token);
-              kioskAdminSessionToken = sessionToken;
-              pendingOfflineVerifiedPin = null;
+              options?.onSessionTokenAcquired?.(sessionToken);
+              // Why(A2-H04): 모달 종료(clearKioskAdminSession)로 pendingOfflineVerifiedPin이 이미 null이 된 뒤
+              //              지연 응답이 도착해도 전역 kioskAdminSessionToken을 부활시키지 않는다.
+              if (pendingOfflineVerifiedPin === capturedOfflinePin && pendingOfflineVerifiedPin !== null) {
+                kioskAdminSessionToken = sessionToken;
+                pendingOfflineVerifiedPin = null;
+              }
             }
           }
         } catch {
@@ -1200,16 +1253,18 @@ export async function bootstrapLocalKioskSettings(
       const data = await res.json();
       if (!data?.store_cd) return null;
 
+      const latestLocal = getKioskSettings();
+      const preserveHw = options?.preserveUserHardwareFields === true;
       return saveKioskSettings(
         {
           apiUrl: baseUrl,
           storeCode: data.store_cd || effectiveQueryStoreCd || current.storeCode,
           deviceKey: data.device_key || current.deviceKey,
-          deviceId: data.device_id || current.deviceId,
-          deviceName: data.device_name || current.deviceName,
-          terminalId: data.terminal_id || current.terminalId,
-          vcatPort: data.vcat_port || current.vcatPort,
-          providerType: data.provider_type || current.providerType,
+          deviceId: preserveHw && latestLocal.deviceId ? latestLocal.deviceId : data.device_id || current.deviceId,
+          deviceName: preserveHw && latestLocal.deviceName ? latestLocal.deviceName : data.device_name || current.deviceName,
+          terminalId: preserveHw && latestLocal.terminalId ? latestLocal.terminalId : data.terminal_id || current.terminalId,
+          vcatPort: preserveHw && latestLocal.vcatPort ? latestLocal.vcatPort : data.vcat_port || current.vcatPort,
+          providerType: preserveHw && latestLocal.providerType ? latestLocal.providerType : data.provider_type || current.providerType,
           ...(typeof (data.bay_number_order ?? data.bayNumberOrder) === 'string'
             ? {
                 bayNumberOrder: normalizeBayNumberOrder(
@@ -1224,11 +1279,68 @@ export async function bootstrapLocalKioskSettings(
     } catch {
       return null;
     } finally {
-      bootstrapPromise = null;
+      if (bootstrapPromise === activePromise) {
+        bootstrapPromise = null;
+      }
     }
   })();
 
-  return bootstrapPromise;
+  bootstrapPromise = activePromise;
+  return activePromise;
+}
+
+/**
+ * Why(A2-H03/H04/H05/R2-M03): 매장코드 전환 저장 시
+ * 1) 모달 600ms 닫힘(clearKioskAdminSession) 전에 토큰·오프라인 PIN을 동기 캡처하고,
+ * 2) 전체 bootstrap→push 구간 동안 activeDeviceSettingsPushCount를 점유해 KioskApp hydrate 롤백을 차단하며,
+ * 3) 사용자가 입력한 VAN TID/포트/벤더를 보존한 채 새 deviceKey를 확보한 뒤 서버로 순차 push한다.
+ */
+export function runStoreSwitchBootstrapAndPush(params: {
+  updated: Partial<KioskSettings>;
+  apiUrlOverride: string;
+  storeCodeOverride: string;
+  newAdminPin?: string;
+  applyLocalSettings: () => void;
+}): Promise<boolean> {
+  const capturedToken = kioskAdminSessionToken;
+  const capturedOfflinePin = pendingOfflineVerifiedPin;
+  activeDeviceSettingsPushCount += 1;
+  deviceSettingsPushEpoch += 1;
+  params.applyLocalSettings();
+
+  return (async () => {
+    try {
+      let acquiredToken: string | null = capturedToken;
+      const booted = await bootstrapLocalKioskSettings({
+        force: true,
+        allowAuthenticatedLan: true,
+        apiUrlOverride: params.apiUrlOverride,
+        storeCodeOverride: params.storeCodeOverride,
+        preserveUserHardwareFields: true,
+        capturedSessionToken: capturedToken,
+        capturedOfflinePin,
+        onSessionTokenAcquired: (tok) => {
+          acquiredToken = tok;
+        },
+      });
+      const mergedSettings: KioskSettings = {
+        ...getKioskSettings(),
+        ...params.updated,
+        deviceKey: booted?.deviceKey || params.updated.deviceKey || '',
+      };
+      return await pushKioskDeviceSettingsToServer(
+        mergedSettings,
+        params.newAdminPin,
+        acquiredToken || capturedToken,
+        capturedOfflinePin
+      );
+    } catch (err) {
+      console.warn('[kioskSettings] Sequential store switch sync failed:', err);
+      return false;
+    } finally {
+      activeDeviceSettingsPushCount = Math.max(0, activeDeviceSettingsPushCount - 1);
+    }
+  })();
 }
 
 export function useKioskSettings() {

@@ -72,6 +72,36 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
       window.localStorage.clear();
       window.sessionStorage.clear();
     });
+    // 매장 로컬 DB에서 PHONE_KEYPAD가 꺼져 있더라도 골든 패스 키패드 시나리오가 결정론적으로 동작하도록 테스트 세션 응답만 보강
+    await page.route(/\/v1\/kiosk\/device-settings(?:\?.*)?$/i, async (route) => {
+      if (route.request().method().toUpperCase() === 'GET') {
+        const response = await route.fetch();
+        const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+        const prevSettings =
+          json.settings && typeof json.settings === 'object'
+            ? (json.settings as Record<string, unknown>)
+            : {};
+        const prevAuth =
+          prevSettings.authMethods && typeof prevSettings.authMethods === 'object'
+            ? (prevSettings.authMethods as Record<string, unknown>)
+            : {};
+        await route.fulfill({
+          response,
+          json: {
+            ...json,
+            settings: {
+              ...prevSettings,
+              authMethods: {
+                ...prevAuth,
+                PHONE_KEYPAD: true,
+              },
+            },
+          },
+        });
+        return;
+      }
+      await route.continue();
+    });
   });
 
   test('Pass 1: 회원 인증 기반 연습타석 배정 완료 (Member Allocation)', async ({ page }) => {
@@ -289,25 +319,34 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
 
-    // 2. 메인 대시보드에서 [회원권/상품 구매] 클릭
+    // 2. 메인 대시보드에서 [회원권/상품 구매] 클릭 (회원·비회원 공용 상품 매대 직행)
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
     const shopMenuCard = page.locator('text=회원권/상품 구매').first();
     await expect(shopMenuCard).toBeVisible({ timeout: 5000 });
     await shopMenuCard.click();
 
-    // 3. 회원 인증 (전화번호 키패드 인증)
-    await authenticateWithKeypad(page, '01012345678');
-
-    // 5. ProductShop 상품 매대 화면 표출 확인
+    // 3. ProductShop 상품 매대 화면 표출 확인 (비회원 진입 시 먼저 매대 탐색 후 상품 선택 시 필요 인증 유도)
     await expect(
       page.locator('text=회원권 및 정기 서비스 구매')
         .or(page.locator('button:has-text("선택 및 결제")'))
+        .first()
     ).toBeVisible({ timeout: 10000 });
 
-    // 첫 번째 상품 [선택 및 결제] 버튼 클릭
+    // 회원권 탭이 노출되어 있으면 선택 후 첫 상품 [선택 및 결제] 클릭
+    const membershipTab = page.locator('button:has-text("회원권")').first();
+    if (await membershipTab.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await membershipTab.click();
+    }
+
     const buyBtn = page.locator('button:has-text("선택 및 결제")').first();
     await expect(buyBtn).toBeVisible({ timeout: 5000 });
     await buyBtn.click();
+
+    // 4. 회원 전용 상품(회원권/쿠폰 등) 선택 시 회원 인증 모달 표출 -> 전화번호 키패드 인증 완료
+    const authHeading = page.getByRole('heading', { name: /회원\s*(본인\s*)?인증/ });
+    if (await authHeading.isVisible({ timeout: 2500 }).catch(() => false)) {
+      await authenticateWithKeypad(page, '01012345678');
+    }
 
     // 5-1. 2-Step 결제 확인 화면에서 [카드 결제 시작] 버튼 명시적 터치
     const shopStartPayBtn = page.locator('button:has-text("결제 시작")').first();
@@ -376,10 +415,15 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
 
   test('Pass 7: 모바일 사전 예약 타석 무인 체크인 전체 라이프사이클 (Check-in Golden Path)', async ({ page }) => {
     // 0. 당일 예약 레코드 DB 세팅 및 이전 테스트 영향 완전 격리 (당일 언제든 얼리 체크인 가능 검증: 2300 ~ 2350)
+    //    매장 체크인 정책(checkin_policy)은 테스트 동안만 CHECKIN_REQUIRED로 설정 후 finally에서 원복
     const todayKst = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
       .format(new Date()).replace(/[^0-9]/g, '');
+    const origCheckinPolicy = execSync(
+      `sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "SELECT COALESCE(checkin_policy, 'IMMEDIATE_AUTO_START') FROM store_info WHERE store_cd = 'H01-SE-001';"`
+    ).toString().trim() || 'IMMEDIATE_AUTO_START';
 
     execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "
+      UPDATE store_info SET checkin_policy = 'CHECKIN_REQUIRED' WHERE store_cd = 'H01-SE-001';
       DELETE FROM reservation_master WHERE res_id LIKE 'KSK_%' OR (resource_type = 'BAY' AND resource_no IN ('11', '14', '15', '18'));
       DELETE FROM checkin_master WHERE res_id LIKE 'KSK_%' OR resource_no IN ('11', '14', '15', '18');
       UPDATE usage_master SET status_cd = 'FINISHED' WHERE facility_type = 'BAY' AND facility_no IN (11, 14, 15, 18) AND status_cd IN ('RUN', 'ACTIVE', 'IN_USE');
@@ -387,49 +431,54 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
       INSERT INTO reservation_master (res_id, store_cd, resource_type, resource_no, member_no, guest_nm, hp_no, res_date, start_time, end_time, duration_min, prepare_min, lesson_type, max_capacity, res_type, status_cd, payment_status, payment_mode, companion_count, transfer_cnt, created_at, updated_at) VALUES ('KSK_CHK_001', 'H01-SE-001', 'BAY', '11', 'M260501', '김골프', '010-1234-5678', '${todayKst}', '2300', '2359', 50, 0, 'PRIVATE', 1, 'SLOT', 'RSV', 'PAID', 'OFFLINE', 0, 0, datetime('now'), datetime('now'));
     "`);
 
-    // 1. 대기 화면 진입
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('text=화면을 터치하여 시작하세요')).toBeVisible({ timeout: 10000 });
-    await page.locator('text=화면을 터치하여 시작하세요').click();
+    try {
+      // 1. 대기 화면 진입
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('text=화면을 터치하여 시작하세요')).toBeVisible({ timeout: 10000 });
+      await page.locator('text=화면을 터치하여 시작하세요').click();
 
-    // 2. 메인 대시보드에서 [예약 타석 체크인] 클릭
-    await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
-    const checkinBtn = page.locator('text=예약 타석 체크인').first();
-    await expect(checkinBtn).toBeVisible({ timeout: 5000 });
-    await checkinBtn.click();
+      // 2. 메인 대시보드에서 [예약 타석 체크인] 클릭
+      await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
+      const checkinBtn = page.locator('text=예약 타석 체크인').first();
+      await expect(checkinBtn).toBeVisible({ timeout: 5000 });
+      await checkinBtn.click();
 
-    // 3. 회원 인증 (전화번호 키패드 인증)
-    await authenticateWithKeypad(page, '01012345678');
+      // 3. 회원 인증 (전화번호 키패드 인증)
+      await authenticateWithKeypad(page, '01012345678');
 
-    // 4. 사전 예약 타석 체크인 화면 (CheckinSelect) 표출 확인
-    await expect(page.locator('text=사전 예약 타석 체크인')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('text=11번 타석')).toBeVisible({ timeout: 5000 });
+      // 4. 사전 예약 타석 체크인 화면 (CheckinSelect) 표출 확인
+      await expect(page.locator('text=사전 예약 타석 체크인')).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('text=11번 타석')).toBeVisible({ timeout: 5000 });
 
-    // 5. [체크인] 클릭
-    const doCheckinBtn = page.locator('button:has-text("체크인")').first();
-    await expect(doCheckinBtn).toBeVisible({ timeout: 5000 });
-    await doCheckinBtn.click();
+      // 5. [체크인] 클릭
+      const doCheckinBtn = page.locator('button:has-text("체크인")').first();
+      await expect(doCheckinBtn).toBeVisible({ timeout: 5000 });
+      await doCheckinBtn.click();
 
-    // 6. 배정 완료 배정표/사전체크인 확인표 모달 표출 확인
-    await expect(page.locator('text=/사전 체크인 접수 확인표|골프 타석 배정표/')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=/배정 위치|배정 타석/')).toBeVisible();
+      // 6. 배정 완료 배정표/사전체크인 확인표 모달 표출 확인
+      await expect(page.locator('text=/사전 체크인 접수 확인표|골프 타석 배정표/')).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('text=/배정 위치|배정 타석/')).toBeVisible();
 
-    const confirmBtn = page.locator('button:has-text("확인")').last();
-    if (await confirmBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await confirmBtn.click({ force: true });
+      const confirmBtn = page.locator('button:has-text("확인")').last();
+      if (await confirmBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await confirmBtn.click({ force: true });
+      }
+
+      // 7. 메인 대시보드 복귀 확인
+      await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 10000 });
+
+      // 8. 백엔드 DB 상태 교차 검증 (Zero-Assumption: reservation_master status_cd = 'CHK'/'PREPARE', checkin_master COMPLETED)
+      const resStatus = execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "SELECT status_cd FROM reservation_master WHERE res_id = 'KSK_CHK_001';"`)
+        .toString().trim();
+      expect(['CHK', 'PREPARE', 'USE']).toContain(resStatus);
+
+      const checkinStatus = execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "SELECT status_cd FROM checkin_master WHERE res_id = 'KSK_CHK_001';"`)
+        .toString().trim();
+      expect(checkinStatus).toBe('COMPLETED');
+    } finally {
+      const safePolicy = origCheckinPolicy.replace(/[^A-Z0-9_]/gi, '') || 'IMMEDIATE_AUTO_START';
+      execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "UPDATE store_info SET checkin_policy = '${safePolicy}' WHERE store_cd = 'H01-SE-001';"`);
     }
-
-    // 7. 메인 대시보드 복귀 확인
-    await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 10000 });
-
-    // 8. 백엔드 DB 상태 교차 검증 (Zero-Assumption: reservation_master status_cd = 'CHK'/'PREPARE', checkin_master COMPLETED)
-    const resStatus = execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "SELECT status_cd FROM reservation_master WHERE res_id = 'KSK_CHK_001';"`)
-      .toString().trim();
-    expect(['CHK', 'PREPARE', 'USE']).toContain(resStatus);
-
-    const checkinStatus = execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "SELECT status_cd FROM checkin_master WHERE res_id = 'KSK_CHK_001';"`)
-      .toString().trim();
-    expect(checkinStatus).toBe('COMPLETED');
   });
 
   test('Pass 8: 키패드 전화번호 조회 및 취소/예외 방어 (Keypad Search & Safe Cancel Guard)', async ({ page }) => {

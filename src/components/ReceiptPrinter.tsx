@@ -282,7 +282,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
         inset: 0,
         background: 'rgba(0, 0, 0, 0.7)',
         backdropFilter: 'blur(10px)',
-        zIndex: 999999,
+        zIndex: 99996,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

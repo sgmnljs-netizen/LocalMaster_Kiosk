@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -421,6 +422,16 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           res.message || '안면 등록에 실패했습니다. 카메라 정면을 바라보고 다시 촬영해 주세요.'
         );
         setCapturePhase('FAILED');
+      } catch (submitErr: unknown) {
+        // Why(SF-M08): selfEnrollMemberFace 예기치 못한 예외가 runCapture 카메라 catch로 전파되거나 ENROLLING 상태에 영구 고착되지 않도록 격리한다.
+        if (!captureCancelledRef.current) {
+          setCaptureError(
+            submitErr instanceof Error && submitErr.message
+              ? submitErr.message
+              : '안면 등록 처리 중 오류가 발생했습니다. 다시 시도해 주세요.'
+          );
+          setCapturePhase('FAILED');
+        }
       } finally {
         isSubmittingRef.current = false;
       }
@@ -998,100 +1009,118 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             )}
           </button>
 
-          {/* 가족 공용 번호 다중 후보 선택 오버레이 */}
-          {duplicateCandidates && duplicateCandidates.length > 0 && (
-            <div
-              data-testid="face-self-enroll-duplicate-modal"
-              style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'rgba(15, 23, 42, 0.55)',
-                backdropFilter: 'blur(8px)',
-                zIndex: 999999,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '32px',
-              }}
-            >
+          {/* 가족 공용 번호 다중 후보 선택 오버레이 (Why A2-L01: 부모 zIndex:9000 스택 탈출 및 전역 차단/점검 99997+ 아래 99996 정렬) */}
+          {duplicateCandidates && duplicateCandidates.length > 0 && (() => {
+            let portalZoom = 1;
+            try {
+              const containerEl = typeof document !== 'undefined' ? (document.querySelector('.kiosk-container') as HTMLElement | null) : null;
+              const inlineZoom = containerEl?.style?.zoom ? parseFloat(containerEl.style.zoom) : NaN;
+              const savedZoom = typeof localStorage !== 'undefined' ? parseFloat(localStorage.getItem('kiosk_zoom_scale') || '1') : 1;
+              portalZoom =
+                Number.isFinite(inlineZoom) && inlineZoom > 0
+                  ? inlineZoom
+                  : Number.isFinite(savedZoom) && savedZoom > 0
+                    ? savedZoom
+                    : 1;
+            } catch {
+              portalZoom = 1;
+            }
+            const dupNode = (
               <div
+                data-testid="face-self-enroll-duplicate-modal"
                 style={{
-                  width: '100%',
-                  maxWidth: '700px',
-                  backgroundColor: '#ffffff',
-                  borderRadius: '34px',
-                  padding: '36px 40px',
-                  boxShadow: '0 24px 60px rgba(0, 0, 0, 0.28)',
+                  position: 'fixed',
+                  inset: 0,
+                  backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                  backdropFilter: 'blur(8px)',
+                  zoom: portalZoom,
+                  zIndex: 99996,
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '20px',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '32px',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
-                    본인 계정을 선택해 주세요
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setDuplicateCandidates(null)}
-                    style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '999px',
-                      background: '#f1f5f9',
-                      border: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <X size={24} />
-                  </button>
-                </div>
-                <p style={{ fontSize: '18px', color: '#475569', margin: 0, fontWeight: 600 }}>
-                  동일한 휴대폰 번호로 등록된 회원이 여러 명 있습니다.
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {duplicateCandidates.map((cand) => (
+                <div
+                  style={{
+                    width: '100%',
+                    maxWidth: '700px',
+                    backgroundColor: '#ffffff',
+                    borderRadius: '34px',
+                    padding: '36px 40px',
+                    boxShadow: '0 24px 60px rgba(0, 0, 0, 0.28)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '20px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                      본인 계정을 선택해 주세요
+                    </h3>
                     <button
-                      key={cand.member_no}
                       type="button"
-                      onClick={() => {
-                        setDuplicateCandidates(null);
-                        void executeMemberLookup(cand.member_no);
-                      }}
+                      onClick={() => setDuplicateCandidates(null)}
                       style={{
-                        minHeight: '84px',
-                        padding: '16px 24px',
-                        borderRadius: '22px',
-                        background: '#f8fafc',
-                        border: '2px solid #cbd5e1',
+                        width: '48px',
+                        height: '48px',
+                        borderRadius: '999px',
+                        background: '#f1f5f9',
+                        border: 'none',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
+                        justifyContent: 'center',
                         cursor: 'pointer',
-                        textAlign: 'left',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                        <UserCheck size={28} style={{ color: '#059669' }} />
-                        <div>
-                          <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a' }}>
-                            {maskDisplayName(cand.masked_name || cand.member_name)} 회원님
-                          </div>
-                          <div style={{ fontSize: '17px', color: '#64748b', fontWeight: 600 }}>
-                            {maskHp(cand.hp)}
+                      <X size={24} />
+                    </button>
+                  </div>
+                  <p style={{ fontSize: '18px', color: '#475569', margin: 0, fontWeight: 600 }}>
+                    동일한 휴대폰 번호로 등록된 회원이 여러 명 있습니다.
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {duplicateCandidates.map((cand) => (
+                      <button
+                        key={cand.member_no}
+                        type="button"
+                        onClick={() => {
+                          setDuplicateCandidates(null);
+                          void executeMemberLookup(cand.member_no);
+                        }}
+                        style={{
+                          minHeight: '84px',
+                          padding: '16px 24px',
+                          borderRadius: '22px',
+                          background: '#f8fafc',
+                          border: '2px solid #cbd5e1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                          <UserCheck size={28} style={{ color: '#059669' }} />
+                          <div>
+                            <div style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a' }}>
+                              {maskDisplayName(cand.masked_name || cand.member_name)} 회원님
+                            </div>
+                            <div style={{ fontSize: '17px', color: '#64748b', fontWeight: 600 }}>
+                              {maskHp(cand.hp)}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <ArrowRight size={24} style={{ color: '#059669' }} />
-                    </button>
-                  ))}
+                        <ArrowRight size={24} style={{ color: '#059669' }} />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+            return typeof document !== 'undefined' ? createPortal(dupNode, document.body) : dupNode;
+          })()}
         </div>
       )}
 

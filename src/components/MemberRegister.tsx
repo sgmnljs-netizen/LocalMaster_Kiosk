@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ShieldAlert, Sparkles, UserPlus, X, Camera } from 'lucide-react';
 import { api, Member } from '../services/api';
 import { VirtualKeyboard } from './VirtualKeyboard';
@@ -1125,67 +1126,87 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         />
       )}
 
-      {/* 약관 전문 열람 팝업 모달 */}
-      {modalTerms && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.65)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '24px'
-        }}>
+      {/* 약관 전문 열람 팝업 모달 (Why H-05/HIGH-2: KioskBottomBar 99990 위 · 전역 차단/관리자 모달 99998~100050 아래 99995로 계층 고정 + zoomScale 동기화) */}
+      {modalTerms && (() => {
+        const containerEl = typeof document !== 'undefined' ? (document.querySelector('.kiosk-container') as HTMLElement | null) : null;
+        const inlineZoom = containerEl?.style?.zoom ? parseFloat(containerEl.style.zoom) : NaN;
+        let savedZoom = 1;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            savedZoom = parseFloat(localStorage.getItem('kiosk_zoom_scale') || '1');
+          }
+        } catch {
+          savedZoom = 1;
+        }
+        const portalZoom =
+          Number.isFinite(inlineZoom) && inlineZoom > 0
+            ? inlineZoom
+            : Number.isFinite(savedZoom) && savedZoom > 0
+              ? savedZoom
+              : 1;
+        const modalNode = (
           <div style={{
-            background: '#ffffff',
-            borderRadius: '24px',
-            maxWidth: '680px',
-            width: '100%',
-            maxHeight: '80vh',
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(10px)',
             display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
-            overflow: 'hidden'
+            alignItems: 'center',
+            justifyContent: 'center',
+            zoom: portalZoom,
+            zIndex: 99995,
+            padding: '24px'
           }}>
-            <div style={{ padding: '24px', borderBottom: '1px solid #e5e5ea', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: '22px', fontWeight: 900, color: '#1d1d1f', margin: 0 }}>{modalTerms.title}</h3>
-              <button
-                type="button"
-                onClick={() => setModalTerms(null)}
-                style={{ padding: '8px', borderRadius: '50%', border: 'none', background: '#f5f5f7', cursor: 'pointer' }}
-              >
-                <X size={20} color="#1d1d1f" />
-              </button>
-            </div>
-            <div style={{ padding: '24px', overflowY: 'auto', fontSize: '15px', lineHeight: 1.6, color: '#333336', whiteSpace: 'pre-wrap' }}>
-              {modalTerms.content}
-            </div>
-            <div style={{ padding: '16px 24px', borderTop: '1px solid #e5e5ea', display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                onClick={() => setModalTerms(null)}
-                style={{
-                  padding: '12px 28px',
-                  borderRadius: '999px',
-                  background: '#1d1d1f',
-                  color: '#ffffff',
-                  fontWeight: 800,
-                  fontSize: '16px',
-                  border: 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                {lang === 'EN' ? 'Close' : '확인 및 닫기'}
-              </button>
+            <div style={{
+              background: '#ffffff',
+              borderRadius: '24px',
+              maxWidth: '680px',
+              width: '100%',
+              maxHeight: '80vh',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
+              overflow: 'hidden'
+            }}>
+              <div style={{ padding: '24px', borderBottom: '1px solid #e5e5ea', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontSize: '22px', fontWeight: 900, color: '#1d1d1f', margin: 0 }}>{modalTerms.title}</h3>
+                <button
+                  type="button"
+                  onClick={() => setModalTerms(null)}
+                  style={{ padding: '8px', borderRadius: '50%', border: 'none', background: '#f5f5f7', cursor: 'pointer' }}
+                >
+                  <X size={20} color="#1d1d1f" />
+                </button>
+              </div>
+              <div style={{ padding: '24px', overflowY: 'auto', fontSize: '15px', lineHeight: 1.6, color: '#333336', whiteSpace: 'pre-wrap' }}>
+                {modalTerms.content}
+              </div>
+              <div style={{ padding: '16px 24px', borderTop: '1px solid #e5e5ea', display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={() => setModalTerms(null)}
+                  style={{
+                    padding: '12px 28px',
+                    borderRadius: '999px',
+                    background: '#1d1d1f',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    fontSize: '16px',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {lang === 'EN' ? 'Close' : '확인 및 닫기'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+        return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
+      })()}
     </div>
   );
 };

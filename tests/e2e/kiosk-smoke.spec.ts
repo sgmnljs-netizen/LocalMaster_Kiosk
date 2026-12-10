@@ -72,13 +72,35 @@ test.describe('Layer 1: 키오스크 스모크 크롤러 (Smoke Crawler)', () =>
     await cancelBtn.click();
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
 
-    // 2) 회원권/상품 구매 메뉴 진입 -> 비로그인 시 회원 인증(스마트폰 태그/안면 인식) 진입 확인
+    // 2) 회원권/상품 구매 메뉴 진입 -> 비회원/회원 공용 상품 매대(ProductShop) 직행 확인
     await expect(page.locator('text=회원권/상품 구매').first()).toBeVisible({ timeout: 5000 });
     await page.locator('text=회원권/상품 구매').first().click();
+    await expect(
+      page.locator('text=회원권 및 정기 서비스 구매')
+        .or(page.locator('button:has-text("선택 및 결제")'))
+        .or(page.locator('text=상품 구매'))
+        .first()
+    ).toBeVisible({ timeout: 10000 });
+
+    const backBtnShop = page
+      .locator('button:has-text("처음으로")')
+      .or(page.locator('button:has-text("이전 단계")'))
+      .or(page.locator('button:has-text("이전으로")'))
+      .first();
+    await expect(backBtnShop).toBeVisible({ timeout: 5000 });
+    await backBtnShop.click();
+    await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
+
+    // 3) 예약 타석 체크인 메뉴 진입 -> 회원 인증(스마트폰 태그/안면 인식) 진입 확인
+    await expect(page.locator('text=예약 타석 체크인').first()).toBeVisible({ timeout: 5000 });
+    await page.locator('text=예약 타석 체크인').first().click();
     await expect(page.getByRole('heading', { name: /회원\s*(본인\s*)?인증/ })).toBeVisible({ timeout: 5000 });
 
     // 돌아가기
-    const backBtnAuth = page.locator('button:has-text("돌아가기")').first();
+    const backBtnAuth = page
+      .locator('button:has-text("돌아가기")')
+      .or(page.locator('button:has-text("처음으로")'))
+      .first();
     if (await backBtnAuth.isVisible()) {
       await backBtnAuth.click();
       await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });

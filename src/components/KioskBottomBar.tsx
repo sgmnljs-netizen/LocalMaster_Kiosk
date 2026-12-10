@@ -76,7 +76,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
         bottom: 0,
         width: '100%',
         zoom: zoomScale,
-        zIndex: 99999,
+        zIndex: 99990,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

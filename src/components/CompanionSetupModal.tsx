@@ -165,7 +165,21 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
   const [dailyPrice, setDailyPrice] = useState<number>(defaultDailyPrice || 15000);
   const [dailyProdCd, setDailyProdCd] = useState<string | undefined>(undefined);
   const [dailyVatYn, setDailyVatYn] = useState<string>('Y');
+  const [dailyBusinessMeta, setDailyBusinessMeta] = useState<{
+    businessUnitType: string;
+    businessMerchantId: string;
+    proId?: string | number;
+  }>({
+    businessUnitType: 'MAIN',
+    businessMerchantId: 'MAIN',
+    proId: undefined,
+  });
+  const [productsLoaded, setProductsLoaded] = useState<boolean>(false);
   const [companionMembers, setCompanionMembers] = useState<Record<number, Member>>({});
+  const isSubmittingRef = React.useRef<boolean>(false);
+  const searchSeqRef = React.useRef<number>(0);
+  const activeBayIdxRef = React.useRef<number>(activeBayIdx);
+  activeBayIdxRef.current = activeBayIdx;
 
   const isLeaderQrRestricted =
     leaderMember?.auth_channel === 'QR' && getKioskSettings().qrCouponOnlyMode !== false;
@@ -179,6 +193,23 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
       : Number(leaderDefaultAsset?.duration_min) > 0
         ? Number(leaderDefaultAsset?.duration_min)
         : 60;
+  const [dailyDurationMin, setDailyDurationMin] = useState<number>(effectiveDurationMin);
+  // Why(SF-H06/SF-M05): 동반자 회원 검색(getMemberByHp) 진행 중 api.getProducts()가 완료될 때
+  // 구 렌더 클로저의 dailyProdCd=undefined/구 단가(15000)/구 메타가 슬롯을 덮어쓰지 않도록 최신 Ref로 동기화한다.
+  const dailyMetaRef = React.useRef({
+    dailyPrice,
+    dailyProdCd,
+    dailyVatYn,
+    dailyDurationMin,
+    dailyBusinessMeta,
+  });
+  dailyMetaRef.current = {
+    dailyPrice,
+    dailyProdCd,
+    dailyVatYn,
+    dailyDurationMin,
+    dailyBusinessMeta,
+  };
 
   // 각 타석별 배정 설정 상태
   const [targets, setTargets] = useState<CompanionTargetItem[]>(() => {
@@ -249,8 +280,27 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
         setDailyProdCd(resolvedProdCd);
       }
       setDailyVatYn(resolvedVatYn);
+      setDailyDurationMin(matchedDur);
+      setDailyBusinessMeta({
+        businessUnitType: resolvedUnitType,
+        businessMerchantId: resolvedMerchantId,
+        proId: resolvedProId,
+      });
       if (resolvedPrice > 0) {
         setDailyPrice(resolvedPrice);
+      }
+      dailyMetaRef.current = {
+        dailyPrice: resolvedPrice > 0 ? resolvedPrice : dailyMetaRef.current.dailyPrice,
+        dailyProdCd: resolvedProdCd ?? dailyMetaRef.current.dailyProdCd,
+        dailyVatYn: resolvedVatYn,
+        dailyDurationMin: matchedDur,
+        dailyBusinessMeta: {
+          businessUnitType: resolvedUnitType,
+          businessMerchantId: resolvedMerchantId,
+          proId: resolvedProId,
+        },
+      };
+      if (resolvedPrice > 0) {
         setTargets((prev) =>
           prev.map((t) =>
             t.ticketType === 'DAILY'
@@ -262,14 +312,20 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                   businessUnitType: resolvedUnitType,
                   businessMerchantId: resolvedMerchantId,
                   proId: resolvedProId,
-                  durationMin: t.durationMin > 0 ? t.durationMin : matchedDur,
-                  ticketName: `일일 타석권 ${t.durationMin > 0 ? t.durationMin : matchedDur}분`,
+                  durationMin: matchedDur,
+                  ticketName: `일일 타석권 ${matchedDur}분`,
                 }
               : t
           )
         );
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('[CompanionSetupModal] Failed to load daily products:', err);
+    }).finally(() => {
+      if (mounted) {
+        setProductsLoaded(true);
+      }
+    });
     return () => {
       mounted = false;
     };
@@ -332,28 +388,33 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
     return `010-${suffix.slice(0, 4)}-${suffix.slice(4, 8)}`;
   };
 
-  const applyResolvedCompanionMember = (member: Member) => {
-    const slotBayNo = targets[activeBayIdx]?.bayNo;
+  const targetsRef = React.useRef(targets);
+  targetsRef.current = targets;
+
+  const applyResolvedCompanionMember = (member: Member, targetIdx: number) => {
+    const latestTargets = targetsRef.current;
+    const latestDaily = dailyMetaRef.current;
+    const slotBayNo = latestTargets[targetIdx]?.bayNo;
     const targetBay = bays.find(b => b.bay_no === slotBayNo);
     if (slotBayNo !== undefined) {
       setCompanionMembers(prev => ({ ...prev, [slotBayNo]: member }));
     }
     const memberHpClean = (member.hp || '').replace(/[^0-9]/g, '');
-    const alreadyAssignedSlot = targets.find(
+    const alreadyAssignedSlot = latestTargets.find(
       (t, i) =>
-        i !== activeBayIdx &&
+        i !== targetIdx &&
         (t.memberNo === member.member_no ||
           (!t.memberNo && memberHpClean && (t.hp || '').replace(/[^0-9]/g, '') === memberHpClean))
     );
     const validAsset = getFirstAssignableAsset(member, targetBay, isLeaderQrRestricted);
     const parsedId = validAsset ? Number(validAsset.member_item_id || validAsset.id) : undefined;
-    const assetLogic = String(validAsset?.logic_type || '').toUpperCase();
+    const assetLogic = String(validAsset?.logic_type || validAsset?.pass_type || '').toUpperCase();
     const assetRemCnt = Number(validAsset?.rem_count ?? validAsset?.remain_cnt ?? 0);
     const isCountAsset = (assetLogic === 'COUNT' || assetLogic === 'COUPON') || assetRemCnt > 0;
 
     // 동일 회원이 이미 다른 슬롯에 등록되어 있고 횟수권 다회 보유자가 아닌 경우 회원권 중복 차감 차단
     const usedCountForSameAsset = parsedId
-      ? targets.filter((t, i) => i !== activeBayIdx && t.ticketType === 'MEMBERSHIP' && t.memberItemId === parsedId).length
+      ? latestTargets.filter((t, i) => i !== targetIdx && t.ticketType === 'MEMBERSHIP' && t.memberItemId === parsedId).length
       : 0;
     const canUseMembership = Boolean(
       validAsset &&
@@ -362,9 +423,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
     );
     const companionAssetDur = Number(validAsset?.duration_min);
     const resolvedCompanionDur =
-      canUseMembership && companionAssetDur > 0 ? companionAssetDur : effectiveDurationMin;
+      canUseMembership && companionAssetDur > 0 ? companionAssetDur : latestDaily.dailyDurationMin;
 
-    updateTarget(activeBayIdx, {
+    updateTarget(targetIdx, {
       isGuest: false,
       memberNo: member.member_no,
       memberName: member.member_name,
@@ -373,9 +434,12 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
       memberItemId: canUseMembership ? parsedId : undefined,
       ticketName: canUseMembership && validAsset ? resolveAssetTicketName(validAsset) : `일일 타석권 ${resolvedCompanionDur}분`,
       durationMin: resolvedCompanionDur,
-      price: canUseMembership ? 0 : dailyPrice,
-      prodCd: canUseMembership ? undefined : dailyProdCd,
-      vatYn: canUseMembership ? undefined : dailyVatYn,
+      price: canUseMembership ? 0 : latestDaily.dailyPrice,
+      prodCd: canUseMembership ? undefined : latestDaily.dailyProdCd,
+      vatYn: canUseMembership ? undefined : latestDaily.dailyVatYn,
+      businessUnitType: canUseMembership ? undefined : latestDaily.dailyBusinessMeta.businessUnitType,
+      businessMerchantId: canUseMembership ? undefined : latestDaily.dailyBusinessMeta.businessMerchantId,
+      proId: canUseMembership ? undefined : latestDaily.dailyBusinessMeta.proId,
     });
     if (alreadyAssignedSlot && !canUseMembership) {
       setSearchError(lang === 'KO' ? '이미 다른 타석에 선택된 회원권이므로 일일 타석권 결제로 자동 설정되었습니다.' : 'Membership already used in another slot; set to Daily Pass.');
@@ -385,15 +449,22 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
   };
 
   const handleSelectCompanionCandidate = async (candidate: Member) => {
+    if (searchLoading) return;
+    const reqSeq = ++searchSeqRef.current;
+    const targetIdx = activeBayIdxRef.current;
     setSearchError('');
     setSearchLoading(true);
     try {
       const fullMember = await api.getMember(candidate.member_no);
-      applyResolvedCompanionMember(fullMember || candidate);
+      if (searchSeqRef.current !== reqSeq || activeBayIdxRef.current !== targetIdx) return;
+      applyResolvedCompanionMember(fullMember || candidate, targetIdx);
     } catch (err: unknown) {
+      if (searchSeqRef.current !== reqSeq) return;
       setSearchError(err instanceof Error && err.message ? err.message : '동반 회원 선택 처리 중 오류가 발생했습니다.');
     } finally {
-      setSearchLoading(false);
+      if (searchSeqRef.current === reqSeq) {
+        setSearchLoading(false);
+      }
     }
   };
 
@@ -408,18 +479,22 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
       return;
     }
     const cleanHp = `010${suffix8}`;
+    const reqSeq = ++searchSeqRef.current;
+    const targetIdx = activeBayIdxRef.current;
     setSearchError('');
     setCompanionCandidates([]);
     setSearchLoading(true);
 
     try {
       const member = await api.getMemberByHp(cleanHp);
+      if (searchSeqRef.current !== reqSeq || activeBayIdxRef.current !== targetIdx) return;
       if (member) {
-        applyResolvedCompanionMember(member);
+        applyResolvedCompanionMember(member, targetIdx);
       } else {
         setSearchError(lang === 'KO' ? '일치하는 회원을 찾을 수 없습니다. 번호를 다시 확인하거나 비회원으로 진행해주세요.' : 'Member not found.');
       }
     } catch (err: unknown) {
+      if (searchSeqRef.current !== reqSeq) return;
       const lookupErr = err as {
         message?: string;
         inactive?: boolean;
@@ -442,14 +517,25 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
         setSearchError(lookupErr?.message || (lang === 'KO' ? '회원 검색 중 오류가 발생했습니다.' : 'Failed to search member.'));
       }
     } finally {
-      setSearchLoading(false);
+      if (searchSeqRef.current === reqSeq) {
+        setSearchLoading(false);
+      }
     }
   };
 
   // 최종 확정 전 슬롯 무결성 검증
   const handleConfirmAll = () => {
-    // 이용권별 총 사용 횟수 초과 검증
+    // Why(SF-H06): 더블탭 중복 제출 및 일일권 상품 카탈로그(prodCd/단가/TID메타) 로드 완료 전 성급한 결제 진입 차단
+    if (isSubmittingRef.current) return;
+    const hasDailyTarget = targets.some((t) => t.ticketType === 'DAILY');
+    if (hasDailyTarget && !productsLoaded) {
+      setSearchError(lang === 'KO' ? '매장 일일권 상품 정보를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.' : 'Loading daily pass pricing. Please wait.');
+      return;
+    }
+
+    // 이용권별 총 사용 횟수 및 요청 시간(TIME) 초과 검증
     const usageByItemId = new Map<number, number>();
+    const requestedMinByItemId = new Map<number, number>();
     for (const t of targets) {
       if (t.ticketType === 'MEMBERSHIP') {
         if (!t.memberItemId || !t.memberNo) {
@@ -457,35 +543,52 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
           return;
         }
         usageByItemId.set(t.memberItemId, (usageByItemId.get(t.memberItemId) || 0) + 1);
+        requestedMinByItemId.set(
+          t.memberItemId,
+          (requestedMinByItemId.get(t.memberItemId) || 0) + Math.max(0, Number(t.durationMin || 0))
+        );
       }
     }
 
-    // 대표자 및 동반자 자산과 대조하여 기간권 중복 사용 또는 횟수권 초과 사용 검증
+    // 대표자 및 동반자 자산과 대조하여 기간권 중복 사용, 시간권 잔여분 초과, 횟수권 초과 사용 검증
     const allKnownAssets = [
       ...(leaderMember.assets || []),
       ...Object.values(companionMembers).flatMap(m => m?.assets || [])
     ];
     for (const [itemId, usedCount] of usageByItemId.entries()) {
+      const matchedAsset = allKnownAssets.find(
+        a => Number(a.member_item_id || a.id) === itemId
+      );
+      if (!matchedAsset) continue;
+      const logicType = String(matchedAsset.logic_type || matchedAsset.pass_type || '').toUpperCase();
+      if (logicType === 'TIME') {
+        const remMin = Number(matchedAsset.remain_min ?? matchedAsset.remain_cnt ?? matchedAsset.rem_count ?? 0);
+        const totalRequestedMin = requestedMinByItemId.get(itemId) || 0;
+        if (remMin <= 0 || totalRequestedMin > remMin) {
+          setSearchError(`보유하신 시간권의 잔여 시간(${remMin}분)보다 많은 시간(${totalRequestedMin}분)을 차감할 수 없습니다.`);
+          return;
+        }
+      }
       if (usedCount > 1) {
-        const matchedAsset = allKnownAssets.find(
-          a => Number(a.member_item_id || a.id) === itemId
-        );
-        if (matchedAsset) {
-          const logicType = String(matchedAsset.logic_type || '').toUpperCase();
-          const remCnt = Number(matchedAsset.rem_count ?? matchedAsset.remain_cnt ?? 0);
-          if ((logicType === 'PERIOD' || logicType === 'MEMBERSHIP') && remCnt <= 0) {
-            setSearchError('기간제 정기 회원권은 1인 1타석만 배정 가능합니다. 동반자 타석은 횟수권 또는 일일 타석권을 선택해 주세요.');
-            return;
-          }
-          if (remCnt > 0 && usedCount > remCnt) {
-            setSearchError(`보유하신 이용권의 잔여 횟수(${remCnt}회)보다 많은 타석(${usedCount}석)에 적용할 수 없습니다.`);
-            return;
-          }
+        const remCnt = Number(matchedAsset.rem_count ?? matchedAsset.remain_cnt ?? 0);
+        if ((logicType === 'PERIOD' || logicType === 'MEMBERSHIP' || logicType === 'MEMBERSHIP_PERIOD') && remCnt <= 0) {
+          setSearchError('기간제 정기 회원권은 1인 1타석만 배정 가능합니다. 동반자 타석은 횟수권 또는 일일 타석권을 선택해 주세요.');
+          return;
+        }
+        if (logicType !== 'TIME' && remCnt > 0 && usedCount > remCnt) {
+          setSearchError(`보유하신 이용권의 잔여 횟수(${remCnt}회)보다 많은 타석(${usedCount}석)에 적용할 수 없습니다.`);
+          return;
         }
       }
     }
 
-    onConfirm(targets);
+    isSubmittingRef.current = true;
+    try {
+      onConfirm(targets);
+    } catch (err) {
+      isSubmittingRef.current = false;
+      throw err;
+    }
   };
 
   const currentTarget = targets[activeBayIdx];
@@ -500,6 +603,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
     a => Number(a.member_item_id || a.id) === Number(currentTarget?.memberItemId)
   ) || currentAssignableAssets[0];
   const totalPrice = targets.reduce((sum, t) => sum + t.price, 0);
+  const hasDailyTarget = targets.some((t) => t.ticketType === 'DAILY');
 
   return (
     <div 
@@ -512,7 +616,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '24px'
+        padding: '24px',
+        paddingBottom: '116px',
+        boxSizing: 'border-box'
       }}
     >
       <div 
@@ -525,7 +631,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: '90vh',
+          maxHeight: 'calc(100vh - 140px)',
           border: '1px solid rgba(255, 255, 255, 0.2)'
         }}
       >
@@ -606,9 +712,12 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                   type="button"
                   key={t.bayNo}
                   onClick={() => {
+                    searchSeqRef.current += 1;
                     setActiveBayIdx(idx);
                     setSearchError('');
                     setSearchHp('');
+                    setCompanionCandidates([]);
+                    setSearchLoading(false);
                   }}
                   style={{
                     flex: 1,
@@ -681,9 +790,14 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                           memberItemId: undefined,
                           memberName: `비회원 ${activeBayIdx}`,
                           ticketType: 'DAILY',
+                          durationMin: dailyDurationMin,
+                          ticketName: `일일 타석권 ${dailyDurationMin}분`,
                           price: dailyPrice,
                           prodCd: dailyProdCd,
                           vatYn: dailyVatYn,
+                          businessUnitType: dailyBusinessMeta.businessUnitType,
+                          businessMerchantId: dailyBusinessMeta.businessMerchantId,
+                          proId: dailyBusinessMeta.proId,
                         });
                       }}
                       style={{
@@ -896,10 +1010,14 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                       updateTarget(activeBayIdx, {
                         ticketType: 'DAILY',
                         memberItemId: undefined,
+                        durationMin: dailyDurationMin,
                         price: dailyPrice,
                         prodCd: dailyProdCd,
                         vatYn: dailyVatYn,
-                        ticketName: `일일 타석권 ${currentTarget.durationMin}분`,
+                        businessUnitType: dailyBusinessMeta.businessUnitType,
+                        businessMerchantId: dailyBusinessMeta.businessMerchantId,
+                        proId: dailyBusinessMeta.proId,
+                        ticketName: `일일 타석권 ${dailyDurationMin}분`,
                       })
                     }
                     style={{
@@ -916,7 +1034,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                       <CreditCard size={18} color="#1d1d1f" />
                       <span>일일 타석권 결제</span>
                     </div>
-                    <div style={{ fontSize: '13px', color: '#1d1d1f', fontWeight: 800, marginTop: '4px' }}>{dailyPrice.toLocaleString()} 원 ({currentTarget.durationMin}분 이용)</div>
+                    <div style={{ fontSize: '13px', color: '#1d1d1f', fontWeight: 800, marginTop: '4px' }}>{dailyPrice.toLocaleString()} 원 ({dailyDurationMin}분 이용)</div>
                   </button>
                 </div>
               </div>
@@ -995,6 +1113,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
             </button>
             <button
               type="button"
+              disabled={hasDailyTarget && !productsLoaded}
               onClick={handleConfirmAll}
               className={`decision-tactile-btn kiosk-action-tactile-btn ${totalPrice > 0 ? 'decision-btn-blue' : 'decision-btn-emerald'}`}
               style={{
@@ -1003,10 +1122,16 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                 padding: '0 30px',
                 fontSize: '19px',
                 whiteSpace: 'nowrap',
+                opacity: hasDailyTarget && !productsLoaded ? 0.55 : 1,
+                cursor: hasDailyTarget && !productsLoaded ? 'not-allowed' : 'pointer',
               }}
             >
               <span style={{ position: 'relative', zIndex: 2 }}>
-                {totalPrice > 0 ? '일괄 결제 진행' : '다중 배정 확정'}
+                {hasDailyTarget && !productsLoaded
+                  ? '상품 정보 확인 중...'
+                  : totalPrice > 0
+                    ? '일괄 결제 진행'
+                    : '다중 배정 확정'}
               </span>
               <ArrowRight size={20} strokeWidth={2.6} className="decision-btn-arrow" style={{ position: 'relative', zIndex: 2 }} />
             </button>

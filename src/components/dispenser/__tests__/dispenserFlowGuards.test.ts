@@ -118,7 +118,7 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     expect(src).toContain('clearDailyBiometricState');
     // 자동 망취소(onExecuteAutoReversal) 호출은 mountedRef 반환보다 먼저 수행되어야 함
     const reversalIdx = src.indexOf('await onExecuteAutoReversal(');
-    const catchMountedIdx = src.indexOf('if (!mountedRef.current) return;', reversalIdx);
+    const catchMountedIdx = src.indexOf('if (!mountedRef.current) return false;', reversalIdx);
     expect(reversalIdx).toBeGreaterThan(0);
     expect(catchMountedIdx).toBeGreaterThan(reversalIdx);
   });

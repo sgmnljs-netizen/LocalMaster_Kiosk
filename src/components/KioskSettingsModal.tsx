@@ -24,6 +24,8 @@ import {
   resolveDefaultVanPort,
   resolveVanStatusEndpointPath,
   clearKioskAdminSession,
+  normalizeApiOrigin,
+  runStoreSwitchBootstrapAndPush,
   bootstrapLocalKioskSettings,
   saveKioskSettings,
 } from '../stores/kioskSettings';
@@ -423,6 +425,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
     const deviceKeyUnchanged = formDeviceKey.trim() === (settings.deviceKey || '').trim();
     // 매장코드를 변경하면서 구 매장 기기키를 그대로 둔 경우 타 매장 401 차단을 막기 위해 즉시 비우고 재동기화
     const effectiveDeviceKey = storeCodeChanged && deviceKeyUnchanged ? '' : formDeviceKey.trim();
+    const normalizedApiOrigin = normalizeApiOrigin(formApiUrl);
 
     const updated: Partial<KioskSettings> = {
       deviceId: cleanDeviceId,
@@ -430,7 +433,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       providerType: normalizedProvider,
       terminalId: cleanTerminalId,
       vcatPort: cleanVcatPort,
-      apiUrl: formApiUrl.trim(),
+      apiUrl: normalizedApiOrigin,
       storeCode: cleanStoreCd,
       deviceKey: effectiveDeviceKey,
       isMaintenanceMode: formIsMaintenance,
@@ -464,16 +467,22 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       terminalId: cleanTerminalId,
     });
 
-    updateSettings(updated, {
-      syncRemote: true,
-      newAdminPin: trimmedNewPin.length === 4 ? trimmedNewPin : undefined,
-    });
+    const newPinValue = trimmedNewPin.length === 4 ? trimmedNewPin : undefined;
     if (storeCodeChanged && deviceKeyUnchanged) {
-      void bootstrapLocalKioskSettings({
-        force: true,
-        allowAuthenticatedLan: true,
-        apiUrlOverride: formApiUrl.trim(),
+      // Why(A2-H03/H05/M04): activeDeviceSettingsPushCount 점유 + 토큰/오프라인 PIN 동기 캡처 + 로컬 PIN 다이제스트 갱신 후 순차 bootstrap→push
+      void runStoreSwitchBootstrapAndPush({
+        updated,
+        apiUrlOverride: normalizedApiOrigin,
         storeCodeOverride: cleanStoreCd,
+        newAdminPin: newPinValue,
+        applyLocalSettings: () => {
+          updateSettings(updated, { syncRemote: false, newAdminPin: newPinValue });
+        },
+      });
+    } else {
+      updateSettings(updated, {
+        syncRemote: true,
+        newAdminPin: newPinValue,
       });
     }
     setSaveSuccess(true);
@@ -485,6 +494,40 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       clearKioskAdminSession();
       onClose();
     }, 600);
+  };
+
+  // Why(A2-M05): 4개 재실행/종료 버튼을 try/catch/finally 단일 핸들러로 통합해 예외 시 버튼 영구 잠금 차단
+  const handleControlKioskApp = async (action: 'RESTART' | 'EXIT') => {
+    if (isControllingApp) return;
+    setIsControllingApp(true);
+    if (action === 'RESTART') {
+      setConfirmExitKiosk(false);
+    }
+    setAppControlStatus(
+      action === 'RESTART'
+        ? '키오스크 프로그램을 재실행하는 중입니다...'
+        : '키오스크 프로그램을 종료하고 바탕화면으로 이동합니다...'
+    );
+    try {
+      const res = await api.controlKioskApp(action);
+      if (res.success) {
+        clearKioskAdminSession();
+      } else if (action === 'EXIT') {
+        setConfirmExitKiosk(false);
+      }
+      setAppControlStatus(res.message);
+    } catch (err) {
+      if (action === 'EXIT') {
+        setConfirmExitKiosk(false);
+      }
+      setAppControlStatus(
+        err instanceof Error && err.message
+          ? `제어 요청 실패: ${err.message}`
+          : '키오스크 프로그램 제어 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setIsControllingApp(false);
+    }
   };
 
   return (
@@ -2118,15 +2161,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     type="button"
                     data-testid="settings-restart-kiosk-btn"
                     disabled={isControllingApp}
-                    onClick={async () => {
-                      setIsControllingApp(true);
-                      setConfirmExitKiosk(false);
-                      setAppControlStatus('키오스크 프로그램을 재실행하는 중입니다...');
-                      clearKioskAdminSession();
-                      const res = await api.controlKioskApp('RESTART');
-                      setAppControlStatus(res.message);
-                      setIsControllingApp(false);
-                    }}
+                    onClick={() => void handleControlKioskApp('RESTART')}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -2217,14 +2252,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         type="button"
                         data-testid="settings-confirm-exit-kiosk-btn"
                         disabled={isControllingApp}
-                        onClick={async () => {
-                          setIsControllingApp(true);
-                          setAppControlStatus('키오스크 프로그램을 종료하고 바탕화면으로 이동합니다...');
-                          clearKioskAdminSession();
-                          const res = await api.controlKioskApp('EXIT');
-                          setAppControlStatus(res.message);
-                          setIsControllingApp(false);
-                        }}
+                        onClick={() => void handleControlKioskApp('EXIT')}
                         style={{
                           padding: '9px 14px',
                           borderRadius: '10px',
@@ -2417,14 +2445,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   type="button"
                   data-testid="settings-footer-confirm-exit-btn"
                   disabled={isControllingApp}
-                  onClick={async () => {
-                    setIsControllingApp(true);
-                    setAppControlStatus('키오스크 프로그램을 종료하고 바탕화면으로 이동합니다...');
-                    clearKioskAdminSession();
-                    const res = await api.controlKioskApp('EXIT');
-                    setAppControlStatus(res.message);
-                    setIsControllingApp(false);
-                  }}
+                  onClick={() => void handleControlKioskApp('EXIT')}
                   style={{
                     padding: '7px 14px',
                     borderRadius: '8px',
@@ -2439,6 +2460,24 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   종료 확인
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Why(A2-M05): 타 탭에서도 푸터 재실행/종료 결과·오류 메시지를 즉시 확인할 수 있도록 푸터 배너 노출 */}
+          {appControlStatus && (
+            <div
+              data-testid="settings-footer-app-control-status"
+              style={{
+                padding: '9px 14px',
+                borderRadius: '10px',
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                color: '#0f172a',
+                fontSize: '12px',
+                fontWeight: 700,
+              }}
+            >
+              {appControlStatus}
             </div>
           )}
 
@@ -2476,15 +2515,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 type="button"
                 data-testid="settings-footer-restart-kiosk-btn"
                 disabled={isControllingApp}
-                onClick={async () => {
-                  setIsControllingApp(true);
-                  setConfirmExitKiosk(false);
-                  setAppControlStatus('키오스크 프로그램을 재실행하는 중입니다...');
-                  clearKioskAdminSession();
-                  const res = await api.controlKioskApp('RESTART');
-                  setAppControlStatus(res.message);
-                  setIsControllingApp(false);
-                }}
+                onClick={() => void handleControlKioskApp('RESTART')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',

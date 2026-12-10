@@ -309,6 +309,10 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
   // 타석 터치 - 단일 및 다중 원자적 선점(Pre-emption) 락 시도
   const handleBayTouch = async (bayNo: number) => {
     if (isLockingRef.current || preoccupyLoading) return;
+    // Why(MEDIUM-3): 부모가 PRACTICE_SELECT를 유지한 채(예: 거절/복귀) 새 타석을 터치할 때 이전 isConfirmedRef 고착을 해제한다.
+    if (!isParentFlowConfirmed) {
+      isConfirmedRef.current = false;
+    }
     const bay = practiceBays.find(b => b.bay_no === bayNo) || bays.find(b => b.bay_no === bayNo);
     if (!bay) return;
 
@@ -351,10 +355,17 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         await handleReleaseAll();
         return;
       }
-      // 🛡️ [BUG-P01 Fix] 기존에 빈 타석을 선점한 상태에서 사용 중 타석(연속 대기 배정)으로 변경 시 이전 빈 타석 선점 락 즉시 해제
+      // 🛡️ [BUG-P01 / MEDIUM-3 Fix] 기존에 빈 타석을 선점한 상태에서 사용 중 타석(연속 대기 배정)으로 변경 시 동기 락 하에 이전 빈 타석 선점 락 즉시 해제
       if (selectedBayNo !== null && selectedBayNo !== bayNo && !chainedInfo) {
-        await api.releaseBay(selectedBayNo).catch(console.error);
-        onRefreshBays();
+        isLockingRef.current = true;
+        setPreoccupyLoading(true);
+        try {
+          await api.releaseBay(selectedBayNo).catch(console.error);
+        } finally {
+          isLockingRef.current = false;
+          setPreoccupyLoading(false);
+          onRefreshBays();
+        }
       }
       // 🛡️ [SSOT 시간 동기화] 배정 분기 모달 입장 시각은 차기 대기 시작 시각(+1분 구분 텀·브레이크 이월 포함)으로 전 퍼널 통일
       const totalWaitMin = Math.max(1, TimeMaster.getTotalWaitMinutes(bay));
@@ -388,18 +399,19 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         await handleReleaseAll();
         return;
       }
-      if (selectedBayNo !== null && !chainedInfo) {
-        await api.releaseBay(selectedBayNo).catch(console.error);
-        setSelectedBayNo(null);
-        setSelectedBayNos([]);
-      }
-      setChainedInfo(null);
-
+      // Why(H-03): 기존 선택 타석 해제(releaseBay) 대기 중 50ms 연타로 동시 preoccupyBay가 진입하는 레이스 창을 차단한다.
       setErrorMsg('');
       isLockingRef.current = true;
       setPreoccupyLoading(true);
 
       try {
+        if (selectedBayNo !== null && !chainedInfo) {
+          await api.releaseBay(selectedBayNo).catch(console.error);
+          setSelectedBayNo(null);
+          setSelectedBayNos([]);
+        }
+        setChainedInfo(null);
+
         const success = await api.preoccupyBay(bayNo);
         if (success) {
           setSelectedBayNo(bayNo);
@@ -447,12 +459,19 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         return;
       }
       
-      // 이미 선택된 타석이면 선택 해제 (네트워크/만료 예외 발생 시에도 로컬 선택 해제 보장)
+      // 이미 선택된 타석이면 선택 해제 (네트워크/만료 예외 발생 시에도 로컬 선택 해제 보장 + H-03 동기 락 보호)
       if (selectedBayNos.includes(bayNo)) {
+        isLockingRef.current = true;
+        setPreoccupyLoading(true);
         const nextList = selectedBayNos.filter(n => n !== bayNo);
-        await api.releaseBay(bayNo).catch(err => console.warn('[PracticeSelect] companion releaseBay fallback:', err));
-        setSelectedBayNos(nextList);
-        onRefreshBays();
+        try {
+          await api.releaseBay(bayNo).catch(err => console.warn('[PracticeSelect] companion releaseBay fallback:', err));
+          setSelectedBayNos(nextList);
+        } finally {
+          isLockingRef.current = false;
+          setPreoccupyLoading(false);
+          onRefreshBays();
+        }
         return;
       }
 
@@ -507,22 +526,31 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
     }
   };
 
-  // 선점 전체 수동 해제
+  // 선점 전체 수동 해제 (Why MEDIUM-3: 해제 비동기 대기 중 50ms 연타 동시 선점/해제 경합 차단)
   const handleReleaseAll = async () => {
+    if (isLockingRef.current) return;
     const activeList = allocMode === 'SINGLE' ? (selectedBayNo !== null ? [selectedBayNo] : []) : selectedBayNos;
     if (activeList.length > 0) {
-      if (!chainedInfo) {
-        await api.releaseBays(activeList).catch(console.error);
+      isLockingRef.current = true;
+      setPreoccupyLoading(true);
+      try {
+        if (!chainedInfo) {
+          await api.releaseBays(activeList).catch(console.error);
+        }
+        setSelectedBayNo(null);
+        setSelectedBayNos([]);
+        setChainedInfo(null);
+      } finally {
+        isLockingRef.current = false;
+        setPreoccupyLoading(false);
+        onRefreshBays();
       }
-      setSelectedBayNo(null);
-      setSelectedBayNos([]);
-      setChainedInfo(null);
-      onRefreshBays();
     }
   };
 
   // 선택 완료 버튼 클릭 -> 분기 의사결정 모달 노출 또는 인증 직행 / 동반자 설정
   const handleConfirmClick = () => {
+    if (isConfirmedRef.current || isLockingRef.current) return;
     if (allocMode === 'SINGLE' && selectedBayNo !== null) {
       if (skipDecisionModal) {
         isConfirmedRef.current = true;
@@ -541,6 +569,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
 
   // 최종 분기 선택 완료 (회원권 배정 vs 일일권 결제)
   const handleDecisionConfirm = (type: 'MEMBERSHIP' | 'DAILY') => {
+    if (isConfirmedRef.current || isLockingRef.current) return;
     if (selectedBayNo === null) return;
     isConfirmedRef.current = true;
     setShowDecisionModal(false);

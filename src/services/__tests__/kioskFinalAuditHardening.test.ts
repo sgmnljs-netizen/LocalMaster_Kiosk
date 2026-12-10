@@ -51,9 +51,10 @@ describe('[Final Deep Audit] DEFECT-01 ~ DEFECT-07 & LOW-02/03 회귀 방어 검
     // Layer 1: zIndex 100000 & KioskBottomBar 숨김
     expect(kioskAppSrc).toContain('data-testid="closing-prompt-modal"');
     expect(kioskAppSrc).toContain("position: 'fixed', inset: 0, zIndex: 100000");
-    expect(kioskAppSrc).toContain(
-      'hidden={isVanBusy || paymentRetryStatus.active || Boolean(closingPromptModal?.isVisible)}'
-    );
+    expect(kioskAppSrc).toContain('isVanBusy ||');
+    expect(kioskAppSrc).toContain('paymentRetryStatus.active ||');
+    expect(kioskAppSrc).toContain('Boolean(closingPromptModal?.isVisible)');
+    expect(kioskAppSrc).toContain("(isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER')");
 
     // Layer 2: handleGoBack PRODUCT_SHOP / ASSET_SELECT 진입 시 모달 파기 & 세대 증가
     const productShopBackIdx = kioskAppSrc.indexOf("} else if (step === 'PRODUCT_SHOP') {");
@@ -78,7 +79,7 @@ describe('[Final Deep Audit] DEFECT-01 ~ DEFECT-07 & LOW-02/03 회귀 방어 검
     const orphanGuardIdx = kioskAppSrc.indexOf('if (!hasCustomModal) {');
     const orphanSlice = kioskAppSrc.slice(orphanGuardIdx, orphanGuardIdx + 1350);
     expect(orphanSlice).toContain('await executeAutoReversal(');
-    expect(orphanSlice).toContain('return;');
+    expect(orphanSlice).toContain('return false;');
   });
 
   it('DEFECT-02: MemberAuth.onAuthError는 수동 부분 초기화 대신 resetKioskSessionState(MAIN_DASHBOARD)를 원자 호출한다', () => {

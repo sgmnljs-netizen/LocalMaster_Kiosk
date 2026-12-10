@@ -96,7 +96,11 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const isSubmittingRef = useRef(false);
 
-  const effDiscountRate = discountRate ?? member?.discount_rate ?? 0;
+  // Why(SF-H08): 백엔드/캐시에서 소수(0.1) 형태로 전달되는 등급 할인율을 백분율(10%)로 정규화해 결제 단말과 100% 일치시킨다.
+  const rawDiscount = Number(discountRate ?? member?.discount_rate ?? 0);
+  const effDiscountRate = Number.isFinite(rawDiscount)
+    ? (rawDiscount > 0 && rawDiscount < 1 ? rawDiscount * 100 : rawDiscount)
+    : 0;
 
   const loadLockerData = async (isCancelled?: () => boolean) => {
     setLoading(true);
@@ -277,6 +281,10 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
     <div 
       style={{
         width: '1000px',
+        maxWidth: '100%',
+        maxHeight: 'calc(100vh - 160px)',
+        overflowY: 'auto',
+        boxSizing: 'border-box',
         margin: '0 auto',
         padding: '52px 56px',
         display: 'flex',
@@ -608,15 +616,18 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                 const renewalWindow = evaluateLockerRenewalWindow(prod, selectedLockerDiffDays, lang);
                 const canExtend = myLockers.length > 0 && renewalWindow.canRenewNow;
                 const extendDays = resolveLockerExtendDays(prod);
+                const stdPrice = Number(prod.standard_price ?? 0);
+                const safeStdPrice = Number.isFinite(stdPrice) ? stdPrice : 0;
+                const salePrice = Number(prod.sale_price ?? 0);
                 const effectivePrice =
-                  prod.sale_price !== undefined && prod.sale_price !== null && prod.sale_price > 0
-                    ? prod.sale_price
-                    : prod.standard_price;
+                  Number.isFinite(salePrice) && salePrice > 0
+                    ? salePrice
+                    : safeStdPrice;
                 const finalPrice =
                   effDiscountRate > 0
                     ? Math.max(0, effectivePrice - Math.round(effectivePrice * (effDiscountRate / 100)))
                     : effectivePrice;
-                const hasSaleDiscount = prod.standard_price > finalPrice;
+                const hasSaleDiscount = safeStdPrice > finalPrice;
                 const projected = myLockers.length > 0 ? computeProjectedEndYmd(selectedLockerObj, extendDays) : null;
                 
                 return (
@@ -702,7 +713,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px', flexShrink: 0 }}>
                       {hasSaleDiscount && (
                         <span style={{ fontSize: '14px', color: '#86868b', textDecoration: 'line-through', fontWeight: 600 }}>
-                          {prod.standard_price.toLocaleString()}{isEn ? ' KRW' : '원'}
+                          {safeStdPrice.toLocaleString()}{isEn ? ' KRW' : '원'}
                         </span>
                       )}
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px' }}>

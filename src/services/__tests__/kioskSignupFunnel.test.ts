@@ -351,9 +351,9 @@ describe('Kiosk Signup Funnel & Session Defense Specialist (R06, R07, R08)', () 
       expect(res.member?.member_name).toBe('백엔드가입');
       expect(res.member?.discount_rate).toBe(10);
 
-      // 로컬 스토리지 캐시 동기화 확인
+      // Why(H-07): 비데모 공용 키오스크 운영 환경에서는 신규 회원의 평문 PII를 localStorage['LM_MEMBERS']에 영속하지 않는다.
       const cached = JSON.parse(storageMap.get('LM_MEMBERS') || '[]');
-      expect(cached.some((m: any) => m.member_no === 'M_BACKEND_01')).toBe(true);
+      expect(cached.some((m: any) => m.member_no === 'M_BACKEND_01')).toBe(false);
     });
   });
 

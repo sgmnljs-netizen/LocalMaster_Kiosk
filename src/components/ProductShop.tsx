@@ -738,13 +738,17 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             zoneLabelMap,
             hasActiveMembership,
           });
-          const effectiveSalePrice =
-            prod.sale_price !== undefined && prod.sale_price !== null && prod.sale_price > 0
-              ? prod.sale_price
-              : prod.standard_price;
-          const hasSaleDiscount = prod.standard_price > effectiveSalePrice;
-          const hasGradeDiscount = Boolean(discountRate && discountRate > 0);
-          const gradeDiscountAmt = hasGradeDiscount ? Math.round(effectiveSalePrice * (discountRate! / 100)) : 0;
+          const safeStandardPrice = Number.isFinite(Number(prod.standard_price))
+            ? Math.max(0, Number(prod.standard_price))
+            : 0;
+          const safeSalePrice = Number.isFinite(Number(prod.sale_price))
+            ? Number(prod.sale_price)
+            : 0;
+          const effectiveSalePrice = safeSalePrice > 0 ? safeSalePrice : safeStandardPrice;
+          const hasSaleDiscount = safeStandardPrice > effectiveSalePrice;
+          const safeDiscountRate = Number.isFinite(Number(discountRate)) ? Math.max(0, Math.min(100, Number(discountRate))) : 0;
+          const hasGradeDiscount = safeDiscountRate > 0;
+          const gradeDiscountAmt = hasGradeDiscount ? Math.round(effectiveSalePrice * (safeDiscountRate / 100)) : 0;
           const finalPrice = Math.max(0, effectiveSalePrice - gradeDiscountAmt);
           const hasAnyDiscount = hasSaleDiscount || hasGradeDiscount;
           const priceFormatted = finalPrice.toLocaleString();

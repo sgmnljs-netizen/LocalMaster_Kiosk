@@ -34,6 +34,8 @@ export interface DispenserFlowModalProps {
   storeOpenTime?: string | null;
   storeCloseTime?: string | null;
   isStore24h?: boolean;
+  /** true: KioskSettingsModal·AdminPinModal·ErrorModal·무조작 경고 등 상위 오버레이 활성 시 배경 Escape 닫힘 차단 (M-06) */
+  isForegroundBlocked?: boolean;
   onVanBusyChange?: (busy: boolean) => void;
   onExecuteAutoReversal: (
     cardApproval: CardApprovalResult | undefined,
@@ -60,6 +62,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   storeOpenTime,
   storeCloseTime,
   isStore24h,
+  isForegroundBlocked = false,
   onVanBusyChange,
   onExecuteAutoReversal,
   onClose,
@@ -245,13 +248,52 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       installmentMonths?: number;
       cardApproval?: CardApprovalResult;
     }) => {
-      if (dailyPaymentSubmittingRef.current) return;
-      if (!selectedDailyProduct || !capturedFaceB64) {
-        setErrorMessage('일일권 정보 또는 안면 촬영 데이터가 유실되었습니다.');
-        setStage('ERROR');
-        return;
-      }
+      if (dailyPaymentSubmittingRef.current) return false;
       dailyPaymentSubmittingRef.current = true;
+      try {
+      if (!selectedDailyProduct || !capturedFaceB64) {
+        // Why(SF-M06): VAN 카드 승인 완료 직후 상품/안면 버퍼가 비정상 유실된 경우에도 미매칭 결제를 남기지 않도록
+        // dailyPaymentSubmittingRef 뮤텍스 및 예외 격리 하에서 자동 망취소·감사 로그를 즉시 완료한다.
+        let reversalSuffix = '';
+        if (payResult?.cardApproval) {
+          onVanBusyChange?.(true);
+          const apprCode =
+            payResult.apprNo ||
+            payResult.cardApproval.auth_code ||
+            payResult.cardApproval.apprNo ||
+            '-';
+          const revAmt = payResult.amount || 0;
+          try {
+            const rev = await onExecuteAutoReversal(
+              payResult.cardApproval,
+              revAmt,
+              '일일권 상품/안면 데이터 유실 자동 망취소',
+              {
+                vatYn: selectedDailyProduct?.vat_yn,
+                prodCd: selectedDailyProduct?.prod_cd,
+              }
+            );
+            void api.writeKioskLog(
+              rev.success ? 'DISPENSER_AUTO_REVERSAL_OK' : 'DISPENSER_AUTO_REVERSAL_FAIL',
+              `자동 망취소 ${rev.success ? '성공' : '실패'} (appr=${apprCode}, amt=${revAmt}): ${rev.message} | 원인=일일권 상품/안면 데이터 유실`,
+              'DAILY_GUEST'
+            );
+            reversalSuffix = `\n\n[자동 결제 취소] ${rev.message}`;
+          } catch (revErr) {
+            const revErrMsg = revErr instanceof Error ? revErr.message : '자동 결제 취소 처리 중 오류가 발생했습니다.';
+            void api.writeKioskLog(
+              'DISPENSER_AUTO_REVERSAL_FAIL',
+              `자동 망취소 예외 (appr=${apprCode}, amt=${revAmt}): ${revErrMsg} | 원인=일일권 상품/안면 데이터 유실`,
+              'DAILY_GUEST'
+            );
+            reversalSuffix = `\n\n[자동 결제 취소 실패] ${revErrMsg}`;
+          }
+        }
+        if (!mountedRef.current) return false;
+        setErrorMessage(`일일권 정보 또는 안면 촬영 데이터가 유실되었습니다.${reversalSuffix}`);
+        setStage('ERROR');
+        return false;
+      }
       const productSnapshot = selectedDailyProduct;
       const faceSnapshot = capturedFaceB64;
       const price = resolveDailyProductPrice(productSnapshot);
@@ -271,7 +313,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           paymentDetails,
         });
         if (res.pass) {
-          if (!mountedRef.current) return;
+          if (!mountedRef.current) return true;
           // 결제 및 임시 안면 전송 완료 즉시 브라우저 메모리의 생체 이미지 버퍼 파기
           setCapturedFaceB64('');
           setCompletedPass(res.pass);
@@ -294,7 +336,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           });
           setIsReusedPass(false);
           setStage('COMPLETE');
-          return;
+          return true;
         }
         throw new Error(res.message || '일일권 배급권 생성 응답이 올바르지 않습니다.');
       } catch (err) {
@@ -330,10 +372,12 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           );
           reversalSuffix = `\n\n[자동 결제 취소] ${rev.message}`;
         }
-        if (!mountedRef.current) return;
+        if (!mountedRef.current) return false;
         setCapturedFaceB64('');
         setErrorMessage(`${baseErr}${reversalSuffix}`);
         setStage('ERROR');
+        return false;
+      }
       } finally {
         dailyPaymentSubmittingRef.current = false;
       }
@@ -351,16 +395,17 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
     setStage('DAILY_PRODUCT_SELECT');
   }, []);
 
-  // ESC key support in dev/kiosk admin debug
+  // ESC key support in dev/kiosk admin debug (M-06: 상위 오버레이 활성 시 배경 모달 Escape 관통 닫힘 차단)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isForegroundBlocked) return;
       if (e.key === 'Escape' && stage === 'CHOICE') {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, stage]);
+  }, [onClose, stage, isForegroundBlocked]);
 
   if (stage === 'MEMBER_AUTH') {
     return (

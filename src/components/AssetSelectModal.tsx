@@ -526,42 +526,54 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               }}
             >
               <CreditCard size={48} strokeWidth={1.8} style={{ color: '#cbd5e1' }} />
-              <div>
-                {isQrCouponOnly && (authMember.qr_restricted_period_count || 0) > 0
-                  ? '사용 가능한 쿠폰(횟수권·시간권)이 없습니다.'
-                  : (lang === 'KO' 
-                      ? '해당 타석에서 사용할 수 있는 이용권이 없습니다.' 
-                      : 'No active pass items found for this zone.')}
-              </div>
-              {isQrCouponOnly && (authMember.qr_restricted_period_count || 0) > 0 && (
-                <div
-                  data-testid="qr-period-pass-restricted-banner"
-                  style={{
-                    fontSize: '15px',
-                    color: '#92400e',
-                    background: '#fffbeb',
-                    border: '1.5px solid #fcd34d',
-                    padding: '14px 20px',
-                    borderRadius: '16px',
-                    textAlign: 'left',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  <ShieldAlert size={24} style={{ color: '#d97706', flexShrink: 0 }} />
-                  <div>
-                    <strong>QR 인증은 쿠폰(횟수권·시간권) 전용입니다.</strong><br />
-                    본인 전용 일반 정기권({authMember.qr_restricted_period_count}건)은 <strong>[AI 안면인식]</strong> 또는 <strong>[앱 스마트 체크인]</strong>으로 인증해 주세요.
-                  </div>
-                </div>
-              )}
               {(() => {
+                const qrRestrictedPeriodCount =
+                  authMember.qr_restricted_period_count ||
+                  (isQrCouponOnly
+                    ? (authMember.assets || []).filter(a => !isLessonAsset(a) && isPeriodMembershipAsset(a)).length
+                    : 0);
+                return (
+                  <>
+                    <div>
+                      {isQrCouponOnly && qrRestrictedPeriodCount > 0
+                        ? '사용 가능한 쿠폰(횟수권·시간권)이 없습니다.'
+                        : (lang === 'KO'
+                            ? '해당 타석에서 사용할 수 있는 이용권이 없습니다.'
+                            : 'No active pass items found for this zone.')}
+                    </div>
+                    {isQrCouponOnly && qrRestrictedPeriodCount > 0 && (
+                      <div
+                        data-testid="qr-period-pass-restricted-banner"
+                        style={{
+                          fontSize: '15px',
+                          color: '#92400e',
+                          background: '#fffbeb',
+                          border: '1.5px solid #fcd34d',
+                          padding: '14px 20px',
+                          borderRadius: '16px',
+                          textAlign: 'left',
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        <ShieldAlert size={24} style={{ color: '#d97706', flexShrink: 0 }} />
+                        <div>
+                          <strong>QR 인증은 쿠폰(횟수권·시간권) 전용입니다.</strong><br />
+                          본인 전용 일반 정기권({qrRestrictedPeriodCount}건)은 <strong>[AI 안면인식]</strong> 또는 <strong>[앱 스마트 체크인]</strong>으로 인증해 주세요.
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+              {(() => {
+                // Why(SF-M07): QR 쿠폰 전용 인증 시 개인 정기권은 상단 전용 안내 배너로 통합 안내하므로 unassignableReasons에서 중복/노출을 제외한다.
                 const unassignableReasons = (authMember.assets || [])
-                  .filter(a => !isLessonAsset(a) && a.is_assignable === false && a.unassignable_reason)
+                  .filter(a => !(isQrCouponOnly && isPeriodMembershipAsset(a)) && !isLessonAsset(a) && a.is_assignable === false && a.unassignable_reason)
                   .map(a => `• ${a.prod_nm || a.item_name}: ${a.unassignable_reason}`);
                 if (unassignableReasons.length === 0) return null;
                 return (
@@ -608,7 +620,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 }}
               >
               {validAssets.map((asset, assetIdx) => {
-                const parsedItemId = parseInt(asset.member_item_id, 10);
+                const parsedItemId = Number(asset.member_item_id);
                 const isAssetSelected = selectedAssetId === parsedItemId;
                 const assetDurationMin = asset.duration_min ?? DEFAULT_SESSION_MIN;
                 const isExceedingBayLimit = typeof bayMaxMin === 'number' && bayMaxMin > 0 && assetDurationMin > bayMaxMin;

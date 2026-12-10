@@ -24,15 +24,15 @@ export interface KioskLayoutViolation {
 const DEFAULT_IGNORED_CONSOLE_PATTERNS: RegExp[] = [
   /favicon/i,
   // Local hardware bridge / VCAT / face-reader probes may be offline in headless QA
-  /127\.0\.0\.1:(?:18080|8090|8091|5001|8890)/i,
-  /localhost:(?:18080|8090|8091|5001|8890)/i,
-  /ERR_CONNECTION_REFUSED.*(?:18080|8090|8091|5001|8890)/i,
+  /127\.0\.0\.1:(?:18080|8090|8091|9099|9188|27015|1515|10000|5001|8890)/i,
+  /localhost:(?:18080|8090|8091|9099|9188|27015|1515|10000|5001|8890)/i,
+  /ERR_CONNECTION_REFUSED.*(?:18080|8090|8091|9099|9188|27015|1515|10000|5001|8890)/i,
 ];
 
 const DEFAULT_IGNORED_HTTP_URLS: RegExp[] = [
   /\/favicon\.ico$/i,
-  /127\.0\.0\.1:(?:18080|8090|8091|5001|8890)/i,
-  /localhost:(?:18080|8090|8091|5001|8890)/i,
+  /127\.0\.0\.1:(?:18080|8090|8091|9099|9188|27015|1515|10000|5001|8890)/i,
+  /localhost:(?:18080|8090|8091|9099|9188|27015|1515|10000|5001|8890)/i,
 ];
 
 export class KioskRuntimeSentinel {
@@ -44,7 +44,11 @@ export class KioskRuntimeSentinel {
   private readonly allowedHttpRules: AllowedHttpRule[];
 
   private readonly onPageError: (err: Error) => void;
-  private readonly onConsole: (msg: { type: () => string; text: () => string }) => void;
+  private readonly onConsole: (msg: {
+    type: () => string;
+    text: () => string;
+    location?: () => { url?: string };
+  }) => void;
   private readonly onResponse: (res: Response) => void;
   private readonly onRequest: (req: Request) => void;
 
@@ -61,6 +65,8 @@ export class KioskRuntimeSentinel {
 
     this.onConsole = (msg) => {
       if (msg.type() !== 'error') return;
+      const locUrl = msg.location?.()?.url || '';
+      if (locUrl && DEFAULT_IGNORED_HTTP_URLS.some((re) => re.test(locUrl))) return;
       const text = msg.text();
       if (this.allowedConsolePatterns.some((re) => re.test(text))) return;
       this.consoleErrors.push(text);

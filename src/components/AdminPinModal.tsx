@@ -55,6 +55,42 @@ export function parseAdminPinLockoutSeconds(
   return Number.isFinite(parsed) && parsed > 0 ? Math.min(3600, Math.floor(parsed)) : safeFallback;
 }
 
+// Why(H-04): 모달 닫기/재오픈으로 5회 실패 잠금이 초기화되는 브루트포스 우회를 차단하기 위해
+//            런타임 모듈 스코프에 실패 횟수·잠금 만료 시각을 영속 유지한다.
+const persistedAdminPinLockout: { failCount: number; lockoutUntil: number | null } = {
+  failCount: 0,
+  lockoutUntil: null,
+};
+
+export function getPersistedAdminPinLockoutState(nowMs: number = Date.now()): {
+  failCount: number;
+  lockoutUntil: number | null;
+} {
+  if (persistedAdminPinLockout.lockoutUntil !== null && nowMs >= persistedAdminPinLockout.lockoutUntil) {
+    persistedAdminPinLockout.failCount = 0;
+    persistedAdminPinLockout.lockoutUntil = null;
+  }
+  return { ...persistedAdminPinLockout };
+}
+
+export function recordAdminPinFailure(nowMs: number = Date.now()): {
+  failCount: number;
+  lockoutUntil: number | null;
+} {
+  const current = getPersistedAdminPinLockoutState(nowMs);
+  const nextFail = current.failCount + 1;
+  persistedAdminPinLockout.failCount = nextFail;
+  if (nextFail >= 5) {
+    persistedAdminPinLockout.lockoutUntil = nowMs + 30000;
+  }
+  return { ...persistedAdminPinLockout };
+}
+
+export function resetAdminPinLockoutStateForTest(): void {
+  persistedAdminPinLockout.failCount = 0;
+  persistedAdminPinLockout.lockoutUntil = null;
+}
+
 export const AdminPinModal: React.FC<AdminPinModalProps> = ({
   isOpen,
   onClose,
@@ -63,12 +99,13 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
   const { settings, updateSettings } = useKioskSettings();
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [failCount, setFailCount] = useState(0);
-  const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
+  const [failCount, setFailCount] = useState(() => getPersistedAdminPinLockoutState().failCount);
+  const [lockoutUntil, setLockoutUntil] = useState<number | null>(() => getPersistedAdminPinLockoutState().lockoutUntil);
   const [isVerifying, setIsVerifying] = useState(false);
   const isOpenRef = useRef<boolean>(isOpen);
   const pinRef = useRef<string>('');
   const isVerifyingRef = useRef<boolean>(false);
+  const verifyGenRef = useRef<number>(0);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -90,15 +127,23 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      verifyGenRef.current += 1;
       pinRef.current = '';
       isVerifyingRef.current = false;
       setPin('');
-      setErrorMsg('');
-      setFailCount(0);
-      setLockoutUntil(null);
+      const persisted = getPersistedAdminPinLockoutState(Date.now());
+      setFailCount(persisted.failCount);
+      setLockoutUntil(persisted.lockoutUntil);
+      if (persisted.lockoutUntil && Date.now() < persisted.lockoutUntil) {
+        const rem = Math.ceil((persisted.lockoutUntil - Date.now()) / 1000);
+        setErrorMsg(`PIN 5회 오류로 잠금되었습니다. (${rem}초 후 재시도)`);
+      } else {
+        setErrorMsg('');
+      }
       setIsVerifying(false);
       resetIdleTimer();
     } else {
+      verifyGenRef.current += 1;
       pinRef.current = '';
       isVerifyingRef.current = false;
       if (idleTimerRef.current) {
@@ -127,9 +172,14 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
     const timer = setInterval(() => {
       const rem = Math.ceil((lockoutUntil - Date.now()) / 1000);
       if (rem <= 0) {
+        // Why(LOW-1): 잠금 만료 직후(<500ms) 이미 신규 실패가 기록된 경우 해당 failCount를 덮어쓰지 않는다.
+        if (persistedAdminPinLockout.lockoutUntil === lockoutUntil) {
+          persistedAdminPinLockout.failCount = 0;
+          persistedAdminPinLockout.lockoutUntil = null;
+          setFailCount(0);
+          setErrorMsg('');
+        }
         setLockoutUntil(null);
-        setFailCount(0);
-        setErrorMsg('');
       } else {
         setErrorMsg(`PIN 5회 오류로 잠금되었습니다. (${rem}초 후 재시도)`);
       }
@@ -189,8 +239,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
   if (!isOpen) return null;
 
   const applyPinFailure = () => {
-    const nextFail = failCount + 1;
+    const nextState = recordAdminPinFailure(Date.now());
+    const nextFail = nextState.failCount;
     setFailCount(nextFail);
+    setLockoutUntil(nextState.lockoutUntil);
     if (failDelayTimerRef.current) {
       clearTimeout(failDelayTimerRef.current);
     }
@@ -198,9 +250,9 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
       failDelayTimerRef.current = null;
       if (!isOpenRef.current) return;
       if (nextFail >= 5) {
-        const until = Date.now() + 30000;
+        const until = persistedAdminPinLockout.lockoutUntil ?? Date.now() + 30000;
         setLockoutUntil(until);
-        setErrorMsg('PIN 5회 오류로 잠금되었습니다. (30초 후 재시도)');
+        setErrorMsg(`PIN 5회 오류로 잠금되었습니다. (${Math.max(1, Math.ceil((until - Date.now()) / 1000))}초 후 재시도)`);
       } else {
         setErrorMsg(`관리자 PIN 번호가 일치하지 않습니다. (${nextFail}/5)`);
       }
@@ -212,8 +264,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
   const handleNumClick = async (num: string) => {
     resetIdleTimer();
     if (!isOpenRef.current || isVerifyingRef.current || isVerifying) return;
-    if (lockoutUntil && Date.now() < lockoutUntil) {
-      const rem = Math.ceil((lockoutUntil - Date.now()) / 1000);
+    const activeLockoutUntil = persistedAdminPinLockout.lockoutUntil ?? lockoutUntil;
+    if (activeLockoutUntil && Date.now() < activeLockoutUntil) {
+      const rem = Math.ceil((activeLockoutUntil - Date.now()) / 1000);
+      setLockoutUntil(activeLockoutUntil);
       setErrorMsg(`PIN 5회 오류로 잠금되었습니다. (${rem}초 후 재시도)`);
       return;
     }
@@ -224,11 +278,12 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
     setErrorMsg('');
 
     if (nextPin.length === 4) {
+      const requestGen = ++verifyGenRef.current;
       isVerifyingRef.current = true;
       setIsVerifying(true);
       try {
         const res = await api.verifyAdminPin(nextPin);
-        if (!isOpenRef.current) return;
+        if (!isOpenRef.current || verifyGenRef.current !== requestGen) return;
         if (!res.offline) {
           if (res.valid) {
             setKioskAdminSessionToken(res.pin_session_token || null, null);
@@ -245,6 +300,8 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             pinRef.current = '';
             setPin('');
             setErrorMsg('');
+            persistedAdminPinLockout.failCount = 0;
+            persistedAdminPinLockout.lockoutUntil = null;
             setFailCount(0);
             setLockoutUntil(null);
             onSuccess();
@@ -254,8 +311,11 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             }
             if (res.locked) {
               const remSec = parseAdminPinLockoutSeconds(res.message);
+              const until = Date.now() + remSec * 1000;
+              persistedAdminPinLockout.failCount = 5;
+              persistedAdminPinLockout.lockoutUntil = until;
               setFailCount(5);
-              setLockoutUntil(Date.now() + remSec * 1000);
+              setLockoutUntil(until);
               setErrorMsg(res.message || `PIN 5회 오류로 잠금되었습니다. (${remSec}초 후 재시도)`);
               pinRef.current = '';
               setPin('');
@@ -278,6 +338,8 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
           pinRef.current = '';
           setPin('');
           setErrorMsg('');
+          persistedAdminPinLockout.failCount = 0;
+          persistedAdminPinLockout.lockoutUntil = null;
           setFailCount(0);
           setLockoutUntil(null);
           onSuccess();
@@ -285,9 +347,11 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
           applyPinFailure();
         }
       } finally {
-        isVerifyingRef.current = false;
-        if (isOpenRef.current) {
-          setIsVerifying(false);
+        if (verifyGenRef.current === requestGen) {
+          isVerifyingRef.current = false;
+          if (isOpenRef.current) {
+            setIsVerifying(false);
+          }
         }
       }
     }
@@ -350,6 +414,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
         {/* 닫기 버튼 */}
         <button
           onClick={() => {
+            if (isVerifyingRef.current) return;
             handleClear();
             onClose();
           }}
