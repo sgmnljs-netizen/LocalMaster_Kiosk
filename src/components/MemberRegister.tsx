@@ -479,23 +479,23 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          background: '#ffffff',
+          backgroundColor: '#ffffff',
+          backgroundImage:
+            'radial-gradient(ellipse 85% 32% at 50% 0%, rgba(16, 185, 129, 0.10) 0%, rgba(255, 255, 255, 0) 68%)',
           borderRadius: '36px',
-          boxShadow:
-            '0 32px 90px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+          border: '1px solid rgba(15, 23, 42, 0.08)',
+          boxShadow: '0 32px 90px rgba(15, 23, 42, 0.28), 0 4px 18px rgba(15, 23, 42, 0.06)',
           fontFamily: '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
         }}
       >
-        {/* 1. VIP 라운지 다크 에메랄드-차콜 헤더 + 실시간 3단계 체크 게이지 */}
+        {/* 1. 골포스 순백 에디토리얼 헤더 (DispenserCompleteModal · 메인 대시보드 100% 패밀리룩) */}
         <div
           style={{
-            background:
-              'radial-gradient(ellipse 70% 120% at 12% 0%, rgba(16, 185, 129, 0.28) 0%, rgba(15, 23, 42, 0) 60%), linear-gradient(135deg, #0b1b18 0%, #0f2622 48%, #0f172a 100%)',
-            padding: '28px 42px 24px 42px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            padding: '32px 42px 22px 42px',
+            borderBottom: '1px solid #f1f5f9',
             display: 'flex',
             flexDirection: 'column',
-            gap: '20px',
+            gap: '18px',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
@@ -509,9 +509,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  border: '1.5px solid rgba(253, 230, 138, 0.45)',
                   boxShadow:
-                    '0 8px 22px rgba(16, 185, 129, 0.36), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+                    '0 8px 20px rgba(5, 150, 105, 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
                   flexShrink: 0,
                 }}
               >
@@ -521,11 +520,11 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                   <h2
                     style={{
-                      fontSize: '34px',
+                      fontSize: '36px',
                       fontWeight: 950,
-                      color: '#ffffff',
+                      color: '#0f172a',
                       margin: 0,
-                      letterSpacing: '-0.9px',
+                      letterSpacing: '-1px',
                       lineHeight: 1.15,
                     }}
                   >
@@ -536,21 +535,21 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
-                      fontSize: '14px',
+                      fontSize: '14.5px',
                       fontWeight: 900,
-                      color: '#fde68a',
-                      background: 'rgba(251, 191, 36, 0.14)',
+                      color: '#047857',
+                      background: '#ecfdf5',
                       padding: '5px 13px',
                       borderRadius: '999px',
-                      border: '1px solid rgba(253, 230, 138, 0.34)',
+                      border: '1px solid #a7f3d0',
                       letterSpacing: '-0.2px',
                     }}
                   >
-                    <Zap size={14} fill="#fde68a" color="#fde68a" />
+                    <Zap size={14} fill="#059669" color="#059669" />
                     {lang === 'EN' ? 'Quick 30s' : '30초 간편 가입'}
                   </span>
                 </div>
-                <p style={{ fontSize: '16px', color: '#94a3b8', margin: '5px 0 0 0', fontWeight: 600, letterSpacing: '-0.2px' }}>
+                <p style={{ fontSize: '16.5px', color: '#64748b', margin: '5px 0 0 0', fontWeight: 600, letterSpacing: '-0.2px' }}>
                   {isFaceEnrollStep
                     ? (lang === 'EN'
                         ? 'Step 2 of 2 · Look at the camera to finish Face ID setup'
@@ -567,25 +566,36 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
               onClick={onCancel}
               className="kiosk-signup-tactile"
               style={{
-                background: 'rgba(255, 255, 255, 0.09)',
-                border: '1px solid rgba(255, 255, 255, 0.16)',
-                color: '#e2e8f0',
+                background: '#f8fafc',
+                border: '1.5px solid #e2e8f0',
+                color: '#334155',
                 padding: '11px 24px',
                 borderRadius: '999px',
                 cursor: 'pointer',
                 fontSize: '16px',
                 fontWeight: 800,
                 flexShrink: 0,
+                boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
               }}
             >
               {lang === 'EN' ? 'Cancel' : '취소'}
             </button>
           </div>
 
-          {/* 실시간 3단계 체크 스텝 & 프로그레스 트랙 */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {/* 밝고 산뜻한 3단계 실시간 체크 게이지 바 */}
+          <div
+            style={{
+              background: '#f8fafc',
+              border: '1.5px solid #e2e8f0',
+              borderRadius: '18px',
+              padding: '12px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '9px',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                 {progressSteps.map((st, idx) => (
                   <React.Fragment key={st.key}>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
@@ -601,10 +611,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           justifyContent: 'center',
                           fontSize: '12px',
                           fontWeight: 900,
-                          background: st.done ? '#10b981' : 'rgba(255, 255, 255, 0.10)',
-                          color: st.done ? '#052e16' : '#94a3b8',
-                          border: st.done ? '1px solid #6ee7b7' : '1px solid rgba(255, 255, 255, 0.14)',
-                          boxShadow: st.done ? '0 0 12px rgba(16, 185, 129, 0.55)' : 'none',
+                          background: st.done ? '#059669' : '#ffffff',
+                          color: st.done ? '#ffffff' : '#64748b',
+                          border: st.done ? '1px solid #059669' : '1.5px solid #cbd5e1',
+                          boxShadow: st.done ? '0 3px 10px rgba(5, 150, 105, 0.30)' : 'none',
                           transition: 'all 0.22s ease',
                         }}
                       >
@@ -614,7 +624,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         style={{
                           fontSize: '15px',
                           fontWeight: st.done ? 900 : 700,
-                          color: st.done ? '#d1fae5' : '#94a3b8',
+                          color: st.done ? '#047857' : '#64748b',
                           transition: 'color 0.2s ease',
                         }}
                       >
@@ -627,7 +637,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           width: '26px',
                           height: '2px',
                           borderRadius: '999px',
-                          background: st.done ? 'rgba(52, 211, 153, 0.7)' : 'rgba(255, 255, 255, 0.12)',
+                          background: st.done ? '#10b981' : '#e2e8f0',
                           transition: 'background 0.25s ease',
                         }}
                       />
@@ -642,9 +652,9 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   fontWeight: 900,
                   padding: '4px 12px',
                   borderRadius: '999px',
-                  background: isFormReady ? 'rgba(251, 191, 36, 0.18)' : 'rgba(255, 255, 255, 0.08)',
-                  border: isFormReady ? '1px solid rgba(253, 230, 138, 0.45)' : '1px solid rgba(255, 255, 255, 0.12)',
-                  color: isFormReady ? '#fde68a' : '#cbd5e1',
+                  background: isFormReady ? '#ecfdf5' : '#ffffff',
+                  border: isFormReady ? '1px solid #6ee7b7' : '1px solid #e2e8f0',
+                  color: isFormReady ? '#047857' : '#475569',
                   transition: 'all 0.25s ease',
                 }}
               >
@@ -659,7 +669,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 width: '100%',
                 height: '5px',
                 borderRadius: '999px',
-                background: 'rgba(255, 255, 255, 0.10)',
+                background: '#e2e8f0',
                 overflow: 'hidden',
               }}
             >
@@ -668,10 +678,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   width: `${progressPct}%`,
                   height: '100%',
                   borderRadius: '999px',
-                  background: isFormReady
-                    ? 'linear-gradient(90deg, #10b981 0%, #34d399 65%, #fde68a 100%)'
-                    : 'linear-gradient(90deg, #059669 0%, #34d399 100%)',
-                  boxShadow: progressPct > 0 ? '0 0 12px rgba(52, 211, 153, 0.65)' : 'none',
+                  background: 'linear-gradient(90deg, #10b981 0%, #059669 100%)',
+                  boxShadow: progressPct > 0 ? '0 0 10px rgba(16, 185, 129, 0.45)' : 'none',
                   transition: 'width 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
@@ -682,12 +690,11 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         {/* 2. 본문 영역 */}
         <div
           style={{
-            padding: '28px 42px 34px 42px',
+            padding: '26px 42px 34px 42px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '22px',
-            background:
-              'radial-gradient(ellipse 80% 45% at 50% 0%, rgba(16, 185, 129, 0.04) 0%, rgba(255, 255, 255, 0) 70%), #ffffff',
+            gap: '20px',
+            background: '#ffffff',
           }}
         >
           {/* 에러 배너 */}

@@ -3495,8 +3495,9 @@ export default function KioskApp() {
   const effectiveParkingForTopBanner = isDemoRuntime
     ? DEFAULT_PARKING_CONFIG
     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
+  const isMainShellBackdrop = step === 'MAIN_DASHBOARD' || step === 'MEMBER_REGISTER';
   const showDockedFaceTopBanner = Boolean(
-    step === 'MAIN_DASHBOARD' &&
+    isMainShellBackdrop &&
       completedAllocationInfo === null &&
       feedbackCountdown === null &&
       (storeOperationMode === 'BALL_DISPENSER' || settings.topDashboardMode === 'HIDDEN') &&
@@ -3719,8 +3720,8 @@ export default function KioskApp() {
       {/* B. 본격 조작 화면 템플릿 */}
       {step !== 'INTRO' && (
         <>
-          {/* step === 'MAIN_DASHBOARD' 일 때만 상단 종합 현황판 노출 (TOP_BANNER 도킹 안면등록 공지 보드 ↔ BALL_DISPENSER 배급기 안내 배너 1:1 교체) */}
-          {step === 'MAIN_DASHBOARD' && (
+          {/* step === 'MAIN_DASHBOARD' (및 MEMBER_REGISTER 블러 배경)일 때 상단 종합 현황판 노출 */}
+          {isMainShellBackdrop && (
             showDockedFaceTopBanner ? (
               <FaceSelfEnrollTopNoticeBoard
                 lang={lang}
@@ -3895,7 +3896,7 @@ export default function KioskApp() {
             {/* ----------------------------------------------------------------
                 📥 STEP 1: 메인 메뉴 대시보드 (2026 Premium Bento Box)
                 ---------------------------------------------------------------- */}
-            {step === 'MAIN_DASHBOARD' && completedAllocationInfo === null && feedbackCountdown === null && (
+            {isMainShellBackdrop && completedAllocationInfo === null && feedbackCountdown === null && (
               <KioskMainDashboard 
                 lang={lang}
                 bays={bays}
@@ -4186,15 +4187,14 @@ export default function KioskApp() {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                background:
-                  'radial-gradient(ellipse 85% 55% at 50% 10%, rgba(16, 185, 129, 0.22) 0%, rgba(15, 23, 42, 0.90) 56%, rgba(9, 15, 26, 0.96) 100%)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
+                backgroundColor: 'rgba(15, 23, 42, 0.42)',
+                backdropFilter: 'blur(6px)',
+                WebkitBackdropFilter: 'blur(6px)',
                 zIndex: 9000,
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'center', 
-                padding: '32px 20px'
+                padding: '28px 20px'
               }}>
                 <MemberRegister
                   onRegisterSuccess={handleRegisterSuccess}
