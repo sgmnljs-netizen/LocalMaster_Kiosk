@@ -120,6 +120,34 @@ export function isZoneCompatibleWithAllowedCategories(
   return false;
 }
 
+const KIOSK_NON_ASSIGNABLE_STATUSES = new Set([
+  'PAUSED',
+  'HOLD',
+  'SUSPENDED',
+  'EXPIRED',
+  'CANCEL',
+  'CANCELED',
+  'CANCELLED',
+  'CNL',
+  'REFUND',
+  'REFUNDED',
+  'CONVERTED',
+  'REVOKED',
+  'EXHAUSTED',
+  'INACTIVE',
+  'STOP',
+  'CLOSED',
+]);
+
+export function isNonAssignableKioskAssetStatus(
+  asset: Pick<MemberAsset, 'status' | 'status_cd'> | null | undefined
+): boolean {
+  const statusUpper = String(asset?.status || asset?.status_cd || '')
+    .trim()
+    .toUpperCase();
+  return Boolean(statusUpper && KIOSK_NON_ASSIGNABLE_STATUSES.has(statusUpper));
+}
+
 /**
  * [SSOT] 선택한 타석 및 인증 채널(QR 쿠폰 전용 모드 포함) 기준 유효 배정 가능 이용권 필터링
  * - AssetSelectModal, KioskApp, MemberAuth(본인 확인 프리뷰)에서 100% 동일 규약 공유
@@ -141,6 +169,7 @@ export function filterValidAssignableAssets(
   return authMember.assets.filter((asset) => {
     if (isQrCouponOnly && isPeriodMembershipAsset(asset)) return false;
     if (asset.is_assignable === false) return false;
+    if (isNonAssignableKioskAssetStatus(asset)) return false;
     // 프로 레슨 이용권(LESSON)은 키오스크 무인 연습타석 셀프 배정 목록에서 제외하여 오차감 방지
     if (isLessonAsset(asset)) return false;
     const startDigits = normalizeYmdDigits(asset.start_date);
@@ -245,12 +274,25 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
     todayDigits,
   });
 
-  // 배정 불가(제약 위반 및 층 불일치) 이용권 목록 (레슨권 LESSON, 기소진 0회 일일/횟수권, QR 쿠폰 전용 모드 시 개인 정기권 제외)
+  // 배정 불가(제약 위반 및 층 불일치) 이용권 목록 (레슨권 LESSON, 종결/비배정 상태, 기소진 0회 일일/횟수권, QR 쿠폰 전용 모드 시 개인 정기권 제외)
   const disabledAssets = (authMember.assets || []).flatMap(asset => {
     if (isLessonAsset(asset)) {
       return [];
     }
     if (isQrCouponOnly && isPeriodMembershipAsset(asset)) {
+      return [];
+    }
+    if (isNonAssignableKioskAssetStatus(asset)) {
+      const stU = String(asset.status || asset.status_cd || '').trim().toUpperCase();
+      // 휴회/일시정지(PAUSED/HOLD/SUSPENDED)만 사유가 있을 때 안내 카드로 표시하고,
+      // 전환완료(CONVERTED)·환불·취소·만료·소진 등 종결 자산은 키오스크 선택 목록에서 완전 제외한다.
+      if (
+        (stU === 'PAUSED' || stU === 'HOLD' || stU === 'SUSPENDED') &&
+        asset.is_assignable === false &&
+        Boolean(asset.unassignable_reason)
+      ) {
+        return [asset];
+      }
       return [];
     }
     if (asset.is_assignable === false && Boolean(asset.unassignable_reason)) {
@@ -531,7 +573,13 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 const qrRestrictedPeriodCount =
                   authMember.qr_restricted_period_count ||
                   (isQrCouponOnly
-                    ? (authMember.assets || []).filter(a => !isLessonAsset(a) && isPeriodMembershipAsset(a)).length
+                    ? (authMember.assets || []).filter(
+                        a =>
+                          !isLessonAsset(a) &&
+                          a.is_assignable !== false &&
+                          !isNonAssignableKioskAssetStatus(a) &&
+                          isPeriodMembershipAsset(a)
+                      ).length
                     : 0);
                 return (
                   <>

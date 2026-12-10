@@ -13,6 +13,7 @@ import { PaymentOutboxManager } from '../services/paymentResilience';
 import { useKioskSettings, resolveEnabledAuthModesForPurpose, resolveDefaultVanPort } from '../stores/kioskSettings';
 import { sanitizeVanPort } from '../hooks/useKioskVanPayment';
 import { isKioskChannelProduct } from '../utils/kioskPurchaseEligibility';
+import { isNonAssignableKioskAssetStatus } from './AssetSelectModal';
 
 interface Par3AllocationProps {
   memberNo?: string;
@@ -271,7 +272,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
     return (m?.assets || []).filter((a) => {
       if (isQrRestricted && isPeriodMembershipAsset(a)) return false;
-      if (a.is_assignable === false) return false;
+      if (a.is_assignable === false || isNonAssignableKioskAssetStatus(a)) return false;
       if (typeof a.remain_days === 'number' && a.remain_days < 0) return false;
 
       // [BUG-P3-02] 파3 이용 가능 카테고리 필터링 (일반 타석 전용 BAY 이용권 오노출 차단)

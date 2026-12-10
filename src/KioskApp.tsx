@@ -20,7 +20,7 @@ import { CompanionSetupModal, CompanionTargetItem } from './components/Companion
 import { ErrorMessageModal, ErrorModalData } from './components/ErrorMessageModal';
 import { CheckinSelect } from './components/CheckinSelect';
 import { AllocationCompleteModal } from './components/AllocationCompleteModal';
-import { AssetSelectModal, resolveDefaultSelectedAssetId } from './components/AssetSelectModal';
+import { AssetSelectModal, isNonAssignableKioskAssetStatus, resolveDefaultSelectedAssetId } from './components/AssetSelectModal';
 import { PurchaseCompleteModal, CompletedPurchaseInfo } from './components/PurchaseCompleteModal';
 import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode } from './services/api';
 const DispenserFlowModal = React.lazy(() => import('./components/dispenser/DispenserFlowModal'));
@@ -638,6 +638,7 @@ export default function KioskApp() {
   const hasActivePeriodMembership = React.useMemo(() => {
     if (!authMember?.assets) return false;
     return authMember.assets.some((a) => {
+      if (a.is_assignable === false || isNonAssignableKioskAssetStatus(a)) return false;
       const lt = String(a.logic_type || 'PERIOD').toUpperCase();
       return (lt === 'PERIOD' || lt === 'MEMBERSHIP') && (a.remain_days === undefined || a.remain_days >= 0);
     });
@@ -1693,12 +1694,17 @@ export default function KioskApp() {
     // 회원인증의 목적에 따라 다음 단계로 지능형 라우팅
     if (purpose === 'ALLOCATE_MEMBERSHIP') {
       const isQrCouponOnly = member.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false;
-      // [P1-1] 회원권 타석 배정 검증: 유효 기간(remain_days >= 0) 또는 기간제/횟수제 유효 이용권 존재 시 허용
-      // 단, QR 쿠폰 전용 모드에서는 일반 기간권 잔여일(hasValidDays)만으로 통과시키지 않고 실제 사용 가능한 횟수/시간권 존재 여부를 검증
-      const hasValidDays = !isQrCouponOnly && Boolean(member.expiry_date && member.remain_days !== undefined && member.remain_days >= 0);
+      // [P1-1 / H-11] 회원권 타석 배정 검증:
+      // assets 배열이 존재하면 hasValidAsset 단일 판정으로 전환완료(CONVERTED)·해지·만료 자산이
+      // 구형 요약 필드(member.expiry_date / remain_days)로 우회 통과하지 않도록 차단한다.
+      const hasExplicitAssets = Array.isArray(member.assets) && member.assets.length > 0;
+      const hasValidDays =
+        !isQrCouponOnly &&
+        !hasExplicitAssets &&
+        Boolean(member.expiry_date && member.remain_days !== undefined && member.remain_days >= 0);
       const hasValidAsset = Boolean(
-        member.assets && member.assets.length > 0 && member.assets.some(a => {
-          if (a.is_assignable === false) return false;
+        hasExplicitAssets && member.assets!.some(a => {
+          if (a.is_assignable === false || isNonAssignableKioskAssetStatus(a)) return false;
           const logicType = (a.logic_type || '').toUpperCase();
           if (logicType === 'PERIOD' || logicType === 'MEMBERSHIP') {
             if (isQrCouponOnly) return false;
