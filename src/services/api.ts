@@ -136,6 +136,10 @@ export interface MemberAsset {
   allowed_floors?: number[];
   is_assignable?: boolean;
   unassignable_reason?: string;
+  is_couple_shared?: boolean;
+  is_co_member_view?: boolean;
+  owner_member_name?: string | null;
+  co_member_name?: string | null;
 }
 
 export interface KioskCompanionItem {
@@ -593,6 +597,10 @@ export interface DispenserEligibleItem {
   total_count: number;
   daily_limit_count?: number | null;
   computed_quota: number | null;
+  is_couple_shared?: boolean;
+  is_co_member_view?: boolean;
+  owner_member_name?: string | null;
+  co_member_name?: string | null;
 }
 
 export interface DispenserPassSummary {

@@ -85,13 +85,18 @@ describe('🎯 FrontHunter Round 3 (2026-12-10) 8대 서브 퍼널 심층 결함
     expect(src).toContain('dailyBusinessMeta');
     expect(src).toContain('businessUnitType: dailyBusinessMeta.businessUnitType');
 
-    // SF-H07: matchedDur 일치 적용 + MEMBERSHIP_PERIOD & TIME 검증 보강
+    // SF-H07 + CP-03: matchedDur 일치 적용 + handleConfirmAll → validateCompanionTicketUsage 위임 + MEMBERSHIP_PERIOD / TIME / 2인 공용 동시 배정 차단 검증
     expect(src).toContain('dailyDurationMin');
     const confirmAllIdx = src.indexOf('const handleConfirmAll = () => {');
     const confirmAllEnd = src.indexOf('onConfirm(targets);', confirmAllIdx);
     const confirmAllSlice = src.slice(confirmAllIdx, confirmAllEnd);
-    expect(confirmAllSlice).toContain("'MEMBERSHIP_PERIOD'");
-    expect(confirmAllSlice).toContain("logicType === 'TIME'");
+    expect(confirmAllSlice).toContain('validateCompanionTicketUsage(targets, allKnownAssets)');
+    const validatorIdx = src.indexOf('export const validateCompanionTicketUsage =');
+    const validatorEnd = src.indexOf('export const filterCompanionAssignableAssets =', validatorIdx);
+    const validatorSlice = src.slice(validatorIdx, validatorEnd);
+    expect(validatorSlice).toContain("'MEMBERSHIP_PERIOD'");
+    expect(validatorSlice).toContain("logicType === 'TIME'");
+    expect(validatorSlice).toContain('is_couple_shared');
 
     // SF-M05: 검색 시퀀스/슬롯 일치 가드 + 하단바 회피 paddingBottom
     expect(src).toContain('searchSeqRef');

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { maskDisplayName } from '../../utils/masking';
+import { formatKioskCoupleBadge } from '../../utils/couplePassBadge';
 import {
   AlertCircle,
   ArrowLeft,
@@ -967,6 +968,10 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '10px',
                         fontSize: '26px',
                         fontWeight: 900,
                         color: '#0f172a',
@@ -974,7 +979,24 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                         lineHeight: 1.2,
                       }}
                     >
-                      {item.prod_nm}
+                      <span>{item.prod_nm}</span>
+                      {formatKioskCoupleBadge(item) && (
+                        <span
+                          style={{
+                            padding: '4px 12px',
+                            borderRadius: '999px',
+                            background: '#eef2ff',
+                            border: '1.5px solid #c7d2fe',
+                            color: '#4338ca',
+                            fontSize: '15px',
+                            fontWeight: 900,
+                            letterSpacing: '-0.2px',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {formatKioskCoupleBadge(item)}
+                        </span>
+                      )}
                     </div>
                     <div
                       style={{

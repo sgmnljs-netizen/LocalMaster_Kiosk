@@ -4,6 +4,7 @@ import { Member, MemberAsset, Bay, isPeriodMembershipAsset } from '../services/a
 import { useKioskSettings } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
+import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
 import { parseNullableFloorNumber } from '../utils/floorUtils';
 import { normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
 
@@ -740,6 +741,23 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                         <span style={{ fontSize: '15px', fontWeight: 800, color: '#6e6e73', letterSpacing: '-0.2px' }}>
                           {passMeta.label}
                         </span>
+                        {formatKioskCoupleBadge(asset, lang) && (
+                          <span
+                            data-testid={`kiosk-asset-couple-badge-${asset.member_item_id || asset.id}`}
+                            style={{
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              background: '#eef2ff',
+                              border: '1px solid #c7d2fe',
+                              color: '#4338ca',
+                              fontSize: '13px',
+                              fontWeight: 900,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {formatKioskCoupleBadge(asset, lang)}
+                          </span>
+                        )}
                       </div>
 
                       {isAssetSelected ? (

@@ -4,6 +4,7 @@ import { api, Member, MemberAsset, Bay, isPeriodMembershipAsset } from '../servi
 import { getKioskSettings } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName, maskHp } from '../utils/masking';
+import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
 import { parseNullableFloorNumber } from '../utils/floorUtils';
 import { isKioskChannelProduct, normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
 import { checkIfKioskDailyProduct, evaluateDailyPassEligibility } from '../utils/kioskProductSpecSummary';
@@ -55,6 +56,79 @@ const NON_ASSIGNABLE_ASSET_STATUSES = new Set([
 ]);
 
 const NON_BAY_PASS_TYPES = new Set(['LESSON', 'LOCKER', 'RENTAL', 'PAR3', 'FNB']);
+
+/**
+ * [CP-03] 동반자 복수 타석 배정 최종 확정 전(일일권 카드결제 진입 이전) 이용권 사용 무결성 검증기.
+ * - 2인 공용(부부/가족) 이용권(PERIOD/COUNT/TIME 불문)은 주회원·공동이용자 동시 2석 이상 사용 불가
+ * - 서로 다른 2명 이상의 회원이 동일한 memberItemId를 동시 선택한 경우도 동시 사용 차단
+ * - 시간권 잔여분 초과, 기간권 중복 사용, 횟수권 잔여횟수 초과 차단
+ */
+export const validateCompanionTicketUsage = (
+  targets: CompanionTargetItem[],
+  allKnownAssets: MemberAsset[]
+): string | null => {
+  const usageByItemId = new Map<number, number>();
+  const requestedMinByItemId = new Map<number, number>();
+  const memberNosByItemId = new Map<number, Set<string>>();
+
+  for (const t of targets) {
+    if (t.ticketType === 'MEMBERSHIP') {
+      if (!t.memberItemId || !t.memberNo) {
+        return `${t.bayNo}번 타석의 회원 인증 또는 유효 이용권이 확인되지 않았습니다. 회원 조회 후 이용하거나 일일 타석권을 선택해 주세요.`;
+      }
+      usageByItemId.set(t.memberItemId, (usageByItemId.get(t.memberItemId) || 0) + 1);
+      requestedMinByItemId.set(
+        t.memberItemId,
+        (requestedMinByItemId.get(t.memberItemId) || 0) + Math.max(0, Number(t.durationMin || 0))
+      );
+      const memberSet = memberNosByItemId.get(t.memberItemId) || new Set<string>();
+      memberSet.add(String(t.memberNo).trim());
+      memberNosByItemId.set(t.memberItemId, memberSet);
+    }
+  }
+
+  for (const [itemId, usedCount] of usageByItemId.entries()) {
+    const matchedAsset = allKnownAssets.find(
+      (a) => Number(a.member_item_id || a.id) === itemId
+    );
+    const distinctMembers = memberNosByItemId.get(itemId);
+    const isCoupleOrShared = Boolean(
+      matchedAsset?.is_couple_shared ||
+        matchedAsset?.is_co_member_view ||
+        (distinctMembers && distinctMembers.size > 1)
+    );
+    if (usedCount > 1 && isCoupleOrShared) {
+      return '2인 공용 이용권은 주회원과 공동이용자가 동시 배정할 수 없습니다. 동반자 타석은 별도 이용권 또는 일일 타석권을 선택해 주세요.';
+    }
+    if (!matchedAsset) {
+      if (usedCount > 1) {
+        // Why(M-03): 동일 이용권 ID를 2석 이상에 선택했으나 보유 자산 메타가 매칭되지 않으면
+        // 공용·기간권 중복·잔여 초과 검증을 건너뛰는 Fail-Open 우회를 차단한다.
+        return '선택한 이용권 정보를 확인할 수 없어 복수 타석 동시 배정이 차단되었습니다. 이용권을 다시 선택해 주세요.';
+      }
+      continue;
+    }
+    const logicType = String(matchedAsset.logic_type || matchedAsset.pass_type || '').toUpperCase();
+    if (logicType === 'TIME') {
+      const remMin = Number(matchedAsset.remain_min ?? matchedAsset.remain_cnt ?? matchedAsset.rem_count ?? 0);
+      const totalRequestedMin = requestedMinByItemId.get(itemId) || 0;
+      if (remMin <= 0 || totalRequestedMin > remMin) {
+        return `보유하신 시간권의 잔여 시간(${remMin}분)보다 많은 시간(${totalRequestedMin}분)을 차감할 수 없습니다.`;
+      }
+    }
+    if (usedCount > 1) {
+      const remCnt = Number(matchedAsset.rem_count ?? matchedAsset.remain_cnt ?? 0);
+      if ((logicType === 'PERIOD' || logicType === 'MEMBERSHIP' || logicType === 'MEMBERSHIP_PERIOD') && remCnt <= 0) {
+        return '기간제 정기 회원권은 1인 1타석만 배정 가능합니다. 동반자 타석은 횟수권 또는 일일 타석권을 선택해 주세요.';
+      }
+      if (logicType !== 'TIME' && remCnt > 0 && usedCount > remCnt) {
+        return `보유하신 이용권의 잔여 횟수(${remCnt}회)보다 많은 타석(${usedCount}석)에 적용할 수 없습니다.`;
+      }
+    }
+  }
+
+  return null;
+};
 
 export const filterCompanionAssignableAssets = (
   assets: MemberAsset[] = [],
@@ -533,53 +607,15 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
       return;
     }
 
-    // 이용권별 총 사용 횟수 및 요청 시간(TIME) 초과 검증
-    const usageByItemId = new Map<number, number>();
-    const requestedMinByItemId = new Map<number, number>();
-    for (const t of targets) {
-      if (t.ticketType === 'MEMBERSHIP') {
-        if (!t.memberItemId || !t.memberNo) {
-          setSearchError(`${t.bayNo}번 타석의 회원 인증 또는 유효 이용권이 확인되지 않았습니다. 회원 조회 후 이용하거나 일일 타석권을 선택해 주세요.`);
-          return;
-        }
-        usageByItemId.set(t.memberItemId, (usageByItemId.get(t.memberItemId) || 0) + 1);
-        requestedMinByItemId.set(
-          t.memberItemId,
-          (requestedMinByItemId.get(t.memberItemId) || 0) + Math.max(0, Number(t.durationMin || 0))
-        );
-      }
-    }
-
-    // 대표자 및 동반자 자산과 대조하여 기간권 중복 사용, 시간권 잔여분 초과, 횟수권 초과 사용 검증
+    // 대표자 및 동반자 자산과 대조하여 2인 공용 동시 사용, 기간권 중복 사용, 시간권 잔여분 초과, 횟수권 초과 사용 검증
     const allKnownAssets = [
       ...(leaderMember.assets || []),
       ...Object.values(companionMembers).flatMap(m => m?.assets || [])
     ];
-    for (const [itemId, usedCount] of usageByItemId.entries()) {
-      const matchedAsset = allKnownAssets.find(
-        a => Number(a.member_item_id || a.id) === itemId
-      );
-      if (!matchedAsset) continue;
-      const logicType = String(matchedAsset.logic_type || matchedAsset.pass_type || '').toUpperCase();
-      if (logicType === 'TIME') {
-        const remMin = Number(matchedAsset.remain_min ?? matchedAsset.remain_cnt ?? matchedAsset.rem_count ?? 0);
-        const totalRequestedMin = requestedMinByItemId.get(itemId) || 0;
-        if (remMin <= 0 || totalRequestedMin > remMin) {
-          setSearchError(`보유하신 시간권의 잔여 시간(${remMin}분)보다 많은 시간(${totalRequestedMin}분)을 차감할 수 없습니다.`);
-          return;
-        }
-      }
-      if (usedCount > 1) {
-        const remCnt = Number(matchedAsset.rem_count ?? matchedAsset.remain_cnt ?? 0);
-        if ((logicType === 'PERIOD' || logicType === 'MEMBERSHIP' || logicType === 'MEMBERSHIP_PERIOD') && remCnt <= 0) {
-          setSearchError('기간제 정기 회원권은 1인 1타석만 배정 가능합니다. 동반자 타석은 횟수권 또는 일일 타석권을 선택해 주세요.');
-          return;
-        }
-        if (logicType !== 'TIME' && remCnt > 0 && usedCount > remCnt) {
-          setSearchError(`보유하신 이용권의 잔여 횟수(${remCnt}회)보다 많은 타석(${usedCount}석)에 적용할 수 없습니다.`);
-          return;
-        }
-      }
+    const validationError = validateCompanionTicketUsage(targets, allKnownAssets);
+    if (validationError) {
+      setSearchError(validationError);
+      return;
     }
 
     isSubmittingRef.current = true;
@@ -960,6 +996,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                           }}
                         >
                           🎟️ {assetName}{remBadge}
+                          {formatKioskCoupleBadge(asset, lang) ? ` · ${formatKioskCoupleBadge(asset, lang)}` : ''}
                         </button>
                       );
                     })}
@@ -997,7 +1034,24 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                       boxShadow: currentTarget.ticketType === 'MEMBERSHIP' ? '0 6px 16px rgba(0, 0, 0, 0.08)' : 'none'
                     }}
                   >
-                    <div style={{ fontWeight: 900, fontSize: '17px', color: '#1d1d1f' }}>🎟️ 회원권 차감</div>
+                    <div style={{ fontWeight: 900, fontSize: '17px', color: '#1d1d1f', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span>🎟️ 회원권 차감</span>
+                      {selectedAsset && formatKioskCoupleBadge(selectedAsset, lang) && (
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: '#eef2ff',
+                            border: '1px solid #c7d2fe',
+                            color: '#4338ca',
+                            fontSize: '11px',
+                            fontWeight: 900,
+                          }}
+                        >
+                          {formatKioskCoupleBadge(selectedAsset, lang)}
+                        </span>
+                      )}
+                    </div>
                     <div style={{ fontSize: '13px', color: '#6e6e73', fontWeight: 600, marginTop: '4px' }}>
                       {selectedAsset ? `${resolveAssetTicketName(selectedAsset)} (0원)` : '보유 중인 회원 이용권으로 배정 (0원)'}
                     </div>
