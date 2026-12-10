@@ -626,7 +626,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 <button
                   type="button"
                   data-testid="dispenser-print-receipt-btn"
-                  className={isAskPending && !isPrinting ? 'kiosk-receipt-ask-pulse-emerald' : undefined}
+                  className={isAskPending && !isPrinting ? 'kiosk-receipt-ask-pulse-btn' : undefined}
                   disabled={isPrinting || isPrintedDone}
                   onClick={() => void handlePrintReceipt()}
                   style={{
@@ -641,15 +641,15 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                       : hasPrintError
                         ? '1.5px solid #fca5a5'
                         : isAskPending
-                          ? 'none'
-                          : '1.5px solid #10b981',
+                          ? '2px solid #0055b3'
+                          : '1.5px solid #bfdbfe',
                     background: isPrintedDone
                       ? '#ecfdf5'
                       : hasPrintError
                         ? '#fef2f2'
                         : isAskPending
-                          ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                          : '#ecfdf5',
+                          ? 'linear-gradient(180deg, #0a84ff 0%, #0071e3 52%, #0055b3 100%)'
+                          : '#eff6ff',
                     padding: '22px 26px',
                     fontSize: '23px',
                     fontWeight: 900,
@@ -659,12 +659,9 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                         ? '#b91c1c'
                         : isAskPending
                           ? '#ffffff'
-                          : '#047857',
+                          : '#1d4ed8',
                     cursor: isPrinting ? 'wait' : isPrintedDone ? 'default' : 'pointer',
                     letterSpacing: '-0.4px',
-                    boxShadow: isAskPending
-                      ? '0 12px 28px rgba(5, 150, 105, 0.30)'
-                      : 'none',
                   }}
                 >
                   {isPrintedDone ? (
