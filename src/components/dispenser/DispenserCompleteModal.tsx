@@ -619,54 +619,64 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
           )}
 
           <div style={{ display: 'flex', alignItems: 'stretch', gap: '14px' }}>
-            {showReceiptAction && (
-              <button
-                type="button"
-                data-testid="dispenser-print-receipt-btn"
-                disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
-                onClick={() => void handlePrintReceipt()}
-                style={{
-                  flex: '0 0 270px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                  borderRadius: '20px',
-                  border:
-                    receiptPrintMode === 'ASK' && receiptPrinted
+            {showReceiptAction && (() => {
+              const isAskPending = receiptPrintMode === 'ASK' && !receiptPrinted && !hasPrintError;
+              const isPrintedDone = receiptPrintMode === 'ASK' && receiptPrinted;
+              return (
+                <button
+                  type="button"
+                  data-testid="dispenser-print-receipt-btn"
+                  disabled={isPrinting || isPrintedDone}
+                  onClick={() => void handlePrintReceipt()}
+                  style={{
+                    flex: '0 0 310px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '10px',
+                    borderRadius: '20px',
+                    border: isPrintedDone
                       ? '1.5px solid #a7f3d0'
                       : hasPrintError
                         ? '1.5px solid #fca5a5'
-                        : '1.5px solid #cbd5e1',
-                  background:
-                    receiptPrintMode === 'ASK' && receiptPrinted
+                        : isAskPending
+                          ? 'none'
+                          : '1.5px solid #10b981',
+                    background: isPrintedDone
                       ? '#ecfdf5'
                       : hasPrintError
                         ? '#fef2f2'
-                        : '#ffffff',
-                  padding: '22px 24px',
-                  fontSize: '22px',
-                  fontWeight: 900,
-                  color:
-                    receiptPrintMode === 'ASK' && receiptPrinted
+                        : isAskPending
+                          ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                          : '#ecfdf5',
+                    padding: '22px 26px',
+                    fontSize: '23px',
+                    fontWeight: 900,
+                    color: isPrintedDone
                       ? '#047857'
                       : hasPrintError
                         ? '#b91c1c'
-                        : '#0f172a',
-                  cursor: isPrinting ? 'wait' : receiptPrintMode === 'ASK' && receiptPrinted ? 'default' : 'pointer',
-                  letterSpacing: '-0.4px',
-                }}
-              >
-                {receiptPrintMode === 'ASK' && receiptPrinted ? (
-                  <Check size={22} />
-                ) : receiptPrintMode === 'ASK' ? (
-                  <Printer size={22} />
-                ) : (
-                  <RefreshCw size={20} />
-                )}
-                {isPrinting ? '출력 중' : receiptPrintMode === 'ASK' && receiptPrinted ? '출력 완료' : '영수증 출력'}
-              </button>
-            )}
+                        : isAskPending
+                          ? '#ffffff'
+                          : '#047857',
+                    cursor: isPrinting ? 'wait' : isPrintedDone ? 'default' : 'pointer',
+                    letterSpacing: '-0.4px',
+                    boxShadow: isAskPending
+                      ? '0 12px 28px rgba(5, 150, 105, 0.30)'
+                      : 'none',
+                  }}
+                >
+                  {isPrintedDone ? (
+                    <Check size={23} />
+                  ) : receiptPrintMode === 'ASK' ? (
+                    <Printer size={23} />
+                  ) : (
+                    <RefreshCw size={21} />
+                  )}
+                  {isPrinting ? '출력 중...' : isPrintedDone ? '영수증 출력 완료' : '영수증 출력'}
+                </button>
+              );
+            })()}
 
             <button
               type="button"
