@@ -114,7 +114,7 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
       })
     );
     expect(completeHtml).toContain('입실 배정 완료');
-    expect(completeHtml).toContain('일일 고객님, 준비되었습니다!');
+    expect(completeHtml).toContain('일일 고객님, 준비되었습니다');
     expect(completeHtml).not.toContain('일****');
     expect(completeHtml).toContain('오늘 남은 횟수: 2 / 2회');
     expect(completeHtml).toContain('영수증 출력');
@@ -225,7 +225,9 @@ describe('[W3][P0-1] 키오스크 볼 배급기 플로우(DispenserFlowModal) �
     );
     expect(customHtml).toContain('일일권 결제 · 입실 배정 완료');
     expect(customHtml).toContain('1·2층 끝에 위치한 볼 배급기로 이동해 주세요');
-    expect(customHtml).toContain('1·2층 끝에 위치한 볼 배급기 배출구 아래에 바구니를 먼저 올려 주세요.');
+    expect(customHtml).toContain('바구니 올리기');
+    expect(customHtml).toContain('얼굴 인증');
+    expect(customHtml).toContain('볼 수령 · 자유 타석');
 
     const flowSrc = fs.readFileSync(path.resolve(__dirname, '../DispenserFlowModal.tsx'), 'utf-8');
     expect(flowSrc).toContain('data-testid="dispenser-daily-usage-guide"');

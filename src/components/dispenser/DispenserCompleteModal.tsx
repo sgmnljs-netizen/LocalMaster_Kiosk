@@ -1,5 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, MapPin, Printer, RefreshCw, Ticket, Volume2 } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Flag,
+  MapPin,
+  Printer,
+  RefreshCw,
+  ScanFace,
+  ShoppingBasket,
+  Volume2,
+} from 'lucide-react';
 import { api, type DispenserPassSummary, type KioskStoreInfo } from '../../services/api';
 import { kioskHardwareBridge } from '../../services/hardware/services/HardwareBridgeClient';
 import { useKioskSettings, normalizeReceiptPrintMode } from '../../stores/kioskSettings';
@@ -229,17 +240,40 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       ? Math.max(0, Number(passInfo.remaining_count))
       : Math.max(0, Number(passInfo.total_quota || 0) - Number(passInfo.used_count || 0));
 
-  const quotaText =
-    passInfo.total_quota === null || passInfo.total_quota === undefined
-      ? '오늘 무제한 이용 가능'
-      : `오늘 남은 횟수: ${remainingQuota} / ${passInfo.total_quota}회`;
+  const isUnlimitedQuota = passInfo.total_quota === null || passInfo.total_quota === undefined;
+  const quotaAriaLabel = isUnlimitedQuota
+    ? '오늘 무제한 이용 가능'
+    : `오늘 남은 횟수: ${remainingQuota} / ${passInfo.total_quota}회`;
 
   const rawMemberName = (passInfo.member_name || '').trim();
   const isGenericDailyGuest =
     isDaily && (!rawMemberName || /^(일일방문객|비회원|일일타석 고객|일일 고객|방문 고객)(\s*\([^)]*\))?$/i.test(rawMemberName));
   const greetingHeadline = isGenericDailyGuest
-    ? '일일 고객님, 준비되었습니다!'
-    : `${maskDisplayName(rawMemberName, '회원')} 님, 준비되었습니다!`;
+    ? '일일 고객님, 준비되었습니다'
+    : `${maskDisplayName(rawMemberName, '회원')} 님, 준비되었습니다`;
+
+  const showReceiptAction = Boolean(receiptContext && autoPrintReceipt && receiptPrintMode !== 'OFF');
+
+  const guideSteps = [
+    {
+      num: 'STEP 01',
+      title: '바구니 올리기',
+      desc: '배출구 아래 배치',
+      Icon: ShoppingBasket,
+    },
+    {
+      num: 'STEP 02',
+      title: '얼굴 인증',
+      desc: '화면 [인증] 터치',
+      Icon: ScanFace,
+    },
+    {
+      num: 'STEP 03',
+      title: '볼 수령 · 자유 타석',
+      desc: '자동 배출 후 연습',
+      Icon: Flag,
+    },
+  ] as const;
 
   return (
     <div
@@ -248,9 +282,9 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
         inset: 0,
         width: '100vw',
         height: '100vh',
-        background: 'rgba(15, 23, 42, 0.56)',
-        backdropFilter: 'blur(5px)',
-        WebkitBackdropFilter: 'blur(5px)',
+        background: 'rgba(15, 23, 42, 0.54)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -260,241 +294,416 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       }}
     >
       <div
+        data-testid="dispenser-complete-modal-card"
         style={{
-          width: '940px',
+          width: '920px',
           maxWidth: 'calc(100vw - 48px)',
           overflow: 'hidden',
-          borderRadius: '40px',
-          border: '2px solid #a7f3d0',
+          borderRadius: '36px',
+          border: '1px solid rgba(15, 23, 42, 0.08)',
           backgroundColor: '#ffffff',
-          boxShadow: '0 30px 90px rgba(0, 0, 0, 0.3)',
+          backgroundImage:
+            'radial-gradient(ellipse 85% 42% at 50% 0%, rgba(16, 185, 129, 0.09) 0%, rgba(255, 255, 255, 0) 70%)',
+          boxShadow: '0 32px 90px rgba(15, 23, 42, 0.28), 0 4px 18px rgba(15, 23, 42, 0.06)',
           animation: 'fadeUp 0.24s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
-        <div
-          style={{
-            background: 'linear-gradient(135deg, #059669 0%, #0f766e 100%)',
-            padding: '38px 42px',
-            color: '#ffffff',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
-            <CheckCircle2 size={58} style={{ color: '#d1fae5', flexShrink: 0 }} />
-            <div>
-              <p style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#d1fae5' }}>
-                {reused
-                  ? '당일 배급권 확인 완료'
-                  : isDaily
-                    ? '일일권 결제 · 입실 배정 완료'
-                    : '입실 배정 완료'}
-              </p>
-              <h2
-                style={{
-                  margin: '6px 0 0 0',
-                  fontSize: '42px',
-                  fontWeight: 950,
-                  letterSpacing: '-1px',
-                  lineHeight: 1.2,
-                }}
-              >
-                {greetingHeadline}
-              </h2>
-            </div>
-          </div>
-          <div style={{ marginTop: '24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px' }}>
-            <span
-              style={{
-                borderRadius: '999px',
-                background: 'rgba(255, 255, 255, 0.22)',
-                padding: '10px 22px',
-                fontSize: '22px',
-                fontWeight: 900,
-              }}
-            >
-              {passInfo.prod_nm || '골프 볼 배급권'}
-            </span>
+        {/* 1. 순백 에디토리얼 헤더 (에메랄드 원포인트 + 우상단 다시 듣기) */}
+        <div style={{ padding: '38px 44px 26px 44px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
             <span
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
                 borderRadius: '999px',
-                background: '#fcd34d',
-                padding: '10px 22px',
-                fontSize: '22px',
-                fontWeight: 950,
-                color: '#0f172a',
+                background: '#ecfdf5',
+                border: '1px solid #a7f3d0',
+                padding: '8px 18px',
+                fontSize: '18px',
+                fontWeight: 800,
+                color: '#047857',
+                letterSpacing: '-0.3px',
               }}
             >
-              <Ticket size={22} />
-              {quotaText}
+              <CheckCircle2 size={20} style={{ color: '#059669', flexShrink: 0 }} />
+              {reused
+                ? '당일 배급권 확인 완료'
+                : isDaily
+                  ? '일일권 결제 · 입실 배정 완료'
+                  : '입실 배정 완료'}
             </span>
+
+            {voiceGuideEnabled && (
+              <button
+                type="button"
+                data-testid="dispenser-replay-voice-btn"
+                onClick={handleReplayVoice}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  borderRadius: '999px',
+                  border: '1.5px solid #e2e8f0',
+                  background: '#ffffff',
+                  padding: '10px 18px',
+                  fontSize: '17px',
+                  fontWeight: 800,
+                  color: '#334155',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)',
+                }}
+              >
+                <Volume2 size={19} style={{ color: '#059669' }} />
+                다시 듣기
+              </button>
+            )}
+          </div>
+
+          <h2
+            style={{
+              margin: '18px 0 0 0',
+              fontSize: '44px',
+              fontWeight: 900,
+              color: '#0f172a',
+              letterSpacing: '-1.3px',
+              lineHeight: 1.18,
+              wordBreak: 'keep-all',
+            }}
+          >
+            {greetingHeadline}
+          </h2>
+        </div>
+
+        {/* 2. 프리미엄 2분할 배정 티켓 요약 바 */}
+        <div style={{ padding: '0 44px' }}>
+          <div
+            aria-label={quotaAriaLabel}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1.2fr 1px 0.8fr',
+              alignItems: 'center',
+              borderRadius: '24px',
+              background: '#f8fafc',
+              border: '1.5px solid #e2e8f0',
+            }}
+          >
+            <div style={{ padding: '22px 28px', minWidth: 0 }}>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
+                이용 상품
+              </div>
+              <div
+                style={{
+                  marginTop: '4px',
+                  fontSize: '28px',
+                  fontWeight: 900,
+                  color: '#0f172a',
+                  letterSpacing: '-0.7px',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {passInfo.prod_nm || '골프 볼 배급권'}
+              </div>
+              {receiptContext && (
+                <div style={{ marginTop: '6px', fontSize: '15px', fontWeight: 700, color: '#64748b' }}>
+                  {receiptContext.amount.toLocaleString()}원 결제 · 승인 {receiptContext.apprNo || '-'}
+                </div>
+              )}
+            </div>
+
+            <div style={{ width: '1px', height: '64px', background: '#e2e8f0' }} />
+
+            <div style={{ padding: '22px 28px', textAlign: 'right' }}>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
+                오늘 남은 횟수
+              </div>
+              {isUnlimitedQuota ? (
+                <div
+                  style={{
+                    marginTop: '4px',
+                    fontSize: '32px',
+                    fontWeight: 950,
+                    color: '#059669',
+                    letterSpacing: '-0.8px',
+                  }}
+                >
+                  무제한
+                </div>
+              ) : (
+                <div
+                  style={{
+                    marginTop: '2px',
+                    display: 'inline-flex',
+                    alignItems: 'baseline',
+                    gap: '6px',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: '42px',
+                      fontWeight: 950,
+                      color: '#059669',
+                      letterSpacing: '-1.2px',
+                      lineHeight: 1.05,
+                    }}
+                  >
+                    {remainingQuota}
+                  </span>
+                  <span style={{ fontSize: '22px', fontWeight: 800, color: '#64748b' }}>
+                    / {passInfo.total_quota}회
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', padding: '34px 42px' }}>
+        {/* 3. 다크 라운지 위치 배너 + 3단 가로 아이콘 스텝 카드 (반복 문구 제거 · 1초 스캔) */}
+        <div style={{ padding: '22px 44px 0 44px' }}>
           <div
             style={{
-              borderRadius: '28px',
-              border: '2px solid #86efac',
-              background: '#ecfdf5',
-              padding: '28px 34px',
+              overflow: 'hidden',
+              borderRadius: '24px',
+              border: '1.5px solid #e2e8f0',
+              background: '#ffffff',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', color: '#065f46' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <MapPin size={32} style={{ color: '#059669', flexShrink: 0 }} />
-                <h3 style={{ margin: 0, fontSize: '29px', fontWeight: 950, letterSpacing: '-0.6px', wordBreak: 'keep-all' }}>
-                  {appendKoreanParticleRo(locationPhrase)} 이동해 주세요
-                </h3>
-              </div>
-              {voiceGuideEnabled && (
-                <button
-                  type="button"
-                  data-testid="dispenser-replay-voice-btn"
-                  onClick={handleReplayVoice}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    borderRadius: '999px',
-                    border: '2px solid #6ee7b7',
-                    background: '#ffffff',
-                    padding: '10px 18px',
-                    fontSize: '18px',
-                    fontWeight: 900,
-                    color: '#047857',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Volume2 size={20} />
-                  음성 다시 듣기
-                </button>
-              )}
-            </div>
-            <ol
+            <div
               style={{
-                margin: '20px 0 0 0',
-                padding: 0,
-                listStyle: 'none',
+                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                padding: '20px 26px',
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                fontSize: '24px',
-                fontWeight: 800,
-                color: '#0f172a',
+                alignItems: 'center',
+                gap: '12px',
               }}
             >
-              {[
-                `${locationPhrase} 배출구 아래에 바구니를 먼저 올려 주세요.`,
-                '안면인식기 화면의 [인증]을 누르고 얼굴을 비춰 주세요.',
-                '신호음에 맞춰 볼이 자동 배출되면 빈 타석에서 연습하세요.',
-              ].map((stepText, idx) => (
-                <li key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
-                  <span
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '50%',
-                      background: '#059669',
-                      color: '#ffffff',
-                      fontSize: '21px',
-                      fontWeight: 950,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {idx + 1}
-                  </span>
-                  <span style={{ lineHeight: 1.45, wordBreak: 'keep-all' }}>{stepText}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
+              <div
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  background: 'rgba(16, 185, 129, 0.18)',
+                  border: '1px solid rgba(52, 211, 153, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <MapPin size={22} style={{ color: '#34d399' }} />
+              </div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: '26px',
+                  fontWeight: 900,
+                  color: '#ffffff',
+                  letterSpacing: '-0.6px',
+                  lineHeight: 1.25,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {appendKoreanParticleRo(locationPhrase)} 이동해 주세요
+              </h3>
+            </div>
 
-          {receiptContext && autoPrintReceipt && receiptPrintMode !== 'OFF' && (
+            <div
+              style={{
+                padding: '24px 20px',
+                display: 'grid',
+                gridTemplateColumns: '1fr auto 1fr auto 1fr',
+                alignItems: 'center',
+                gap: '8px',
+                background: '#ffffff',
+              }}
+            >
+              {guideSteps.map((step, idx) => {
+                const StepIcon = step.Icon;
+                return (
+                  <React.Fragment key={step.num}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        padding: '8px 6px',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: 900,
+                          color: '#059669',
+                          letterSpacing: '0.08em',
+                        }}
+                      >
+                        {step.num}
+                      </span>
+                      <div
+                        style={{
+                          marginTop: '10px',
+                          width: '52px',
+                          height: '52px',
+                          borderRadius: '16px',
+                          background: '#f0fdf4',
+                          border: '1px solid #dcfce7',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#059669',
+                        }}
+                      >
+                        <StepIcon size={26} strokeWidth={2.2} />
+                      </div>
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          fontSize: '21px',
+                          fontWeight: 900,
+                          color: '#0f172a',
+                          letterSpacing: '-0.5px',
+                          wordBreak: 'keep-all',
+                        }}
+                      >
+                        {step.title}
+                      </div>
+                      <div
+                        style={{
+                          marginTop: '4px',
+                          fontSize: '15px',
+                          fontWeight: 600,
+                          color: '#64748b',
+                          letterSpacing: '-0.2px',
+                          wordBreak: 'keep-all',
+                        }}
+                      >
+                        {step.desc}
+                      </div>
+                    </div>
+                    {idx < guideSteps.length - 1 && (
+                      <ChevronRight size={22} style={{ color: '#cbd5e1', flexShrink: 0 }} />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* 4. 하단 정제된 2색 액션 바 (영수증 출력 뉴트럴 보조 버튼 + 다크 슬레이트 메인 CTA) */}
+        <div style={{ padding: '24px 44px 36px 44px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {showReceiptAction && printStatus && (
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '16px',
-                borderRadius: '20px',
-                border: hasPrintError ? '2px solid #fca5a5' : '2px solid #e2e8f0',
-                background: hasPrintError ? '#fef2f2' : '#f8fafc',
-                padding: '18px 24px',
+                justifyContent: 'center',
+                gap: '8px',
+                borderRadius: '14px',
+                padding: '10px 16px',
+                fontSize: '16px',
+                fontWeight: 800,
+                background: hasPrintError ? '#fef2f2' : '#ecfdf5',
+                border: hasPrintError ? '1px solid #fecaca' : '1px solid #a7f3d0',
+                color: hasPrintError ? '#b91c1c' : '#047857',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Printer size={26} style={{ color: hasPrintError ? '#dc2626' : '#334155', flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>
-                    {printStatus || (receiptPrintMode === 'ASK' ? '영수증이 필요하시면 오른쪽 버튼을 눌러주세요' : '결제 영수증 출력 가능')}
-                  </div>
-                  <div style={{ fontSize: '16px', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
-                    {receiptContext.amount.toLocaleString()}원 · 승인번호 {receiptContext.apprNo || '-'}
-                  </div>
-                </div>
-              </div>
+              <Printer size={18} />
+              <span>{printStatus}</span>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', alignItems: 'stretch', gap: '14px' }}>
+            {showReceiptAction && (
               <button
                 type="button"
                 data-testid="dispenser-print-receipt-btn"
-                className={
-                  receiptPrintMode === 'ASK' && !receiptPrinted && !isPrinting
-                    ? 'kiosk-receipt-ask-pulse-btn'
-                    : undefined
-                }
                 disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
                 onClick={() => void handlePrintReceipt()}
                 style={{
+                  flex: '0 0 270px',
                   display: 'inline-flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: '10px',
-                  borderRadius: '18px',
-                  border: receiptPrintMode === 'ASK' && receiptPrinted ? '2px solid #6ee7b7' : '2px solid #cbd5e1',
-                  background: receiptPrintMode === 'ASK' && receiptPrinted ? '#ecfdf5' : '#ffffff',
-                  padding: receiptPrintMode === 'ASK' && !receiptPrinted ? '16px 28px' : '12px 22px',
-                  fontSize: receiptPrintMode === 'ASK' && !receiptPrinted ? '22px' : '19px',
+                  borderRadius: '20px',
+                  border:
+                    receiptPrintMode === 'ASK' && receiptPrinted
+                      ? '1.5px solid #a7f3d0'
+                      : hasPrintError
+                        ? '1.5px solid #fca5a5'
+                        : '1.5px solid #cbd5e1',
+                  background:
+                    receiptPrintMode === 'ASK' && receiptPrinted
+                      ? '#ecfdf5'
+                      : hasPrintError
+                        ? '#fef2f2'
+                        : '#ffffff',
+                  padding: '22px 24px',
+                  fontSize: '22px',
                   fontWeight: 900,
-                  color: receiptPrintMode === 'ASK' && receiptPrinted ? '#047857' : '#0f172a',
+                  color:
+                    receiptPrintMode === 'ASK' && receiptPrinted
+                      ? '#047857'
+                      : hasPrintError
+                        ? '#b91c1c'
+                        : '#0f172a',
                   cursor: isPrinting ? 'wait' : receiptPrintMode === 'ASK' && receiptPrinted ? 'default' : 'pointer',
-                  flexShrink: 0,
+                  letterSpacing: '-0.4px',
                 }}
               >
                 {receiptPrintMode === 'ASK' && receiptPrinted ? (
                   <Check size={22} />
                 ) : receiptPrintMode === 'ASK' ? (
-                  <Printer size={22} style={{ color: '#ffffff' }} />
+                  <Printer size={22} />
                 ) : (
                   <RefreshCw size={20} />
                 )}
                 {isPrinting ? '출력 중' : receiptPrintMode === 'ASK' && receiptPrinted ? '출력 완료' : '영수증 출력'}
               </button>
-            </div>
-          )}
+            )}
 
-          <button
-            type="button"
-            onClick={triggerDoneOnce}
-            style={{
-              width: '100%',
-              borderRadius: '24px',
-              border: 'none',
-              background: '#0f172a',
-              padding: '26px 32px',
-              fontSize: '28px',
-              fontWeight: 950,
-              color: '#ffffff',
-              cursor: 'pointer',
-              boxShadow: '0 14px 28px rgba(15, 23, 42, 0.22)',
-            }}
-          >
-            처음으로 돌아가기 ({countdown}초)
-          </button>
+            <button
+              type="button"
+              onClick={triggerDoneOnce}
+              style={{
+                flex: 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '12px',
+                borderRadius: '20px',
+                border: 'none',
+                background: '#0f172a',
+                padding: '22px 32px',
+                fontSize: '24px',
+                fontWeight: 900,
+                color: '#ffffff',
+                cursor: 'pointer',
+                letterSpacing: '-0.5px',
+                boxShadow: '0 12px 28px rgba(15, 23, 42, 0.22)',
+              }}
+            >
+              <span>처음으로 돌아가기</span>
+              <span
+                style={{
+                  borderRadius: '999px',
+                  background: 'rgba(255, 255, 255, 0.14)',
+                  padding: '4px 12px',
+                  fontSize: '18px',
+                  fontWeight: 800,
+                  color: '#e2e8f0',
+                }}
+              >
+                {countdown}초
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
