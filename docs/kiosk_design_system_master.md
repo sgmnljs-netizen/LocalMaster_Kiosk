@@ -9,8 +9,8 @@
 
 ### 1. ⚪ 스노우 화이트 & 스모키 프로스트 글래스 베이스 (Pure White & Smoked Frost Blur)
 - **카드/모달 배경**:
-  - 라이트 모드 패널: `#ffffff` 순백색 (Pure White) + `1px solid #e5e5ea` 헤어라인 경계선.
-  - 다크/광고 모드 패널: `rgba(24, 24, 26, 0.85)` 스모키 프로스트 다크 블러 (`backdropFilter: blur(40px)`).
+  - 라이트 모드 패널(표준): `#ffffff` 순백색 (Pure White) + `1px solid #e5e5ea` 헤어라인 경계선 + 필요 시 모달 상단에 한해 아주 은은한 민트 빛무리(`radial-gradient(ellipse 85% 32% at 50% 0%, rgba(16, 185, 129, 0.10), transparent 68%)`) 허용. **모달 상단에 무거운 다크/원색 헤더 띠를 통째로 덮어씌우거나 화면 전체를 시커먼 암전 배경으로 덮는 행위를 금지**합니다 (`Why`: 메인 대시보드·타석 완료 모달과 이질감을 유발하고 5색 충돌을 초래하기 때문).
+  - 다크/광고 모드 패널(예외: 상단 사인보드 `DispenserTopBanner`·위치 강조 스트립·2단계 안면 스튜디오 렌즈 등 좁은 강조 영역 한정): `rgba(24, 24, 26, 0.85)` 또는 `#0f172a` 딥 슬레이트.
 - **곡률 (Border Radius)**:
   - 카드 및 패널: 애플 미니멀 곡률 `borderRadius: 28px` 또는 `32px` 통일.
 - **아우터 섀도우**:
@@ -42,6 +42,8 @@
   - 화이트 배경 카드: **애플 딥 차콜 필 버튼 (`background: #1d1d1f`, `color: #ffffff`)**
   - 다크 프로스트 카드: **애플 스노우 화이트 필 버튼 (`background: #ffffff`, `color: #000000`)**
   - 타석 배정 최종 확정 CTA (`AssetSelectModal.tsx` 2단 시선 릴레이): 미선택 시 뉴트럴 슬레이트(`#f1f5f9`)로 대기하다가, 고객이 이용권 카드를 터치하는 즉시 **즉시 배정 에메랄드 주얼 그라디언트(`.asset-cta-ready`)** / **대기 예약 앰버 주얼 그라디언트(`.asset-cta-ready-amber`)**와 외곽 호흡형 헤일로 링(`::before` `inset: -7px`)·내부 화이트 유리 광택 스윕(`.asset-cta-sheen-clip::after`)·우측 화살표 넛지(`.asset-cta-arrow`)가 동시 점등됩니다(`{NN}번 타석 · {HH:mm ~ HH:mm} 즉시 배정` / `대기 예약` 직접 각인, 이모지 미사용; `Why`: 1장 보유 시에도 자동 선선택하지 않고 카드 광택 ➔ 확정 CTA 점등으로 시선을 넘겨 오터치 배정을 방지).
+  - **영수증 선택 출력(`ASK`) 표준 블루 두근두근 CTA (`.kiosk-receipt-ask-pulse-btn`)**: 상품 구매 완료(`PurchaseCompleteModal`), 타석 배정 완료(`AllocationCompleteModal`), 볼 배급 완료(`DispenserCompleteModal`) 전 화면에서 **에메랄드(`#059669`) = 입실·배급 완료 / 애플 블루(`#0071e3`) = 영수증 출력(1.9초 하트비트 + 바깥 링 파동) / 딥 슬레이트(`#0f172a`) = 처음으로 돌아가기**로 역할 색상을 100% 통일합니다.
+  - **순차 바통 터치 시선 유도 (한 번에 1곳만 강조, `MemberRegister.tsx`)**: 입력·동의 폼에서는 여러 요소가 동시에 흔들리지 않도록 **① 미입력 이름창 호흡(`.kiosk-signup-input-invite`) ➔ ② 이름+번호 완성 시 `전체 약관 동의` 두근두근(`.kiosk-signup-terms-invite` + `터치!` 칩) ➔ ③ 약관 동의 즉시 최종 CTA Shimmer+하트비트 점등(`.kiosk-signup-cta-ready`)** 순으로 바통 터치합니다. 또한 모바일 앱·타석 예약 등 매장마다 유무가 다른 홍보성 문구는 가입 폼에 하드코딩하지 않습니다.
 - **3D 택타일 CTA & 마이크로 넛지 인터랙션 ([kiosk_design_system.css](file:///Users/sgmnljs/workspace/Python/LocalMaster_Kiosk/src/styles/kiosk_design_system.css))**:
   - 대기 화면 진입 유도 배너(`IntroScreen.tsx`)에는 `animate-hand-tap` 아이콘을 유지하고, 메인 대시보드 및 주요 배정·결제·체크인·이동·연장·확인 확정 CTA에는 공용 **`.decision-tactile-btn`**(`.decision-btn-emerald`/`-amber`/`-blue` 3D 상단 하이라이트+하단 눌림 립+교차 광택 스윕+`.decision-btn-arrow` 화살표 넛지) 및 모디파이어(`.dashboard-hero-tactile-btn`, `.dashboard-hero-snow-btn`, `.dashboard-sub-cta`, `.dashboard-signup-cta`, `.shop-tactile-btn`, `.payment-tactile-btn`, `.kiosk-action-tactile-btn`, `.kiosk-confirm-tactile-btn`, `.locker-tactile-cta`)를 일관 적용합니다 (`:disabled` 상태에서는 셔머·화살표 넛지·`:active` 침강을 자동 차단; `Why`: 메인 대시보드는 Hero 에메랄드 3D > 서브 시맨틱 컬러 3D > 회원가입 소프트 블루 순으로 시각 무게 위계를 유지).
 - **메인 대시보드(`KioskMainDashboard.tsx`) 2열 대형 벤토 & 메인·부가 섹션 분리 규약**:
@@ -58,9 +60,8 @@
 
 ### 5. 📐 본인 인증 모달 절대 위치 고정 및 크리스탈 라이트 블러 투과 규약 (Zero-Shift & Crystal Backdrop Protocol)
 - **크리스탈 라이트 블러(Crystal Light Blur) 배경 투과 강제**:
-  - `MemberAuth` 및 `DecisionModal`(배정 방식 선택 팝업)은 `position: 'fixed'`, `inset: 0`, `zIndex: 9000` 오버레이로 감싸되,
-  - 배경 투명도는 **`background: 'rgba(15, 23, 42, 0.38)'`** 및 **`backdropFilter: 'blur(3px)'`**로 표준화합니다.
-  - 이를 통해 팝업 카드 전면의 높은 집중도를 유지하면서도, 뒤쪽의 1F/2F/3F 타석 현황판과 선택된 타석 번호가 흐릿하지 않고 또렷하게 실물 투과(Spatial Orientation 보존)됩니다 (`Why`: 고령·신규 고객이 어두운 전면 암전 배경으로 인해 방금 선택한 층·타석 위치를 잊고 모달을 닫아 재진입하는 이탈을 방지).
+  - `MemberAuth`, `DecisionModal`(배정 방식 선택 팝업), `MemberRegister`(즉석 회원가입), `DispenserCompleteModal`(볼 배급 완료) 등 주요 모달은 `position: 'fixed'`, `inset: 0`, `zIndex: 9000~9060` 오버레이로 감싸되,
+  - 배경 투명도는 **`background: 'rgba(15, 23, 42, 0.38~0.42)'`** 및 **`backdropFilter: 'blur(3px~6px)'`**로 표준화하며, 뒤의 메인 대시보드·현황판 실물이 은은하게 비치도록 유지합니다 (`Why`: 고령·신규 고객이 어두운 전면 암전 배경으로 인해 현재 화면 맥락을 잃거나 다른 앱으로 이탈한 것처럼 느끼는 위화감을 방지).
 - **상단 전광판(TopTeeboxDashboard) 선택 타석 블루 펄스 점등 (Halo Pulse)**:
   - 타석이 선택되면 상단 전광판의 해당 타석 칩이 **애플 딥 블루(`#0071e3`)**로 점등되며, `0 0 0 3px #ffffff, 0 0 0 6px #0071e3` 더블 링 테두리와 `scale(1.12)` 및 부드러운 펄스 애니메이션(`selectedBayHaloPulse`)이 활성화되어 팝업 뒤에서도 선택 타석이 즉시 눈에 띕니다.
 - **본인 인증(MemberAuth) 모달 2중 안심 배지 & 상단 배정 컨텍스트 티켓 바 (Double Assurance + Context Ticket)**:
@@ -96,6 +97,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-10 | v9.9 | 순백 에디토리얼 모달 · 영수증 블루 두근두근 통일 · 순차 바통 터치 규약화 | 모달 전면 다크/원색 헤더 띠 및 암전 배경 금지(순백 카드 + 상단 은은한 민트 빛무리 + 크리스탈 블러 `0.38~0.42`/`3~6px` 투과 의무화), 전 완료 모달(`DispenserCompleteModal` 포함) 영수증 출력 `.kiosk-receipt-ask-pulse-btn` 블루 두근두근 역할 색상 통일, `MemberRegister` 순차 바통 터치(이름 호흡 ➔ 약관 두근두근 ➔ 최종 Shimmer+하트비트 CTA) 및 비범용 앱/타석 홍보문구 배제 원칙 명문화 |
 | 2026-12-07 | v9.8 | 메인 대시보드 1+2 와이드 벤토 & 메인/부가 구분선 | `KioskMainDashboard` 3열 축소 폐기 ➔ 항상 2열 대형(`34px`) + 홀수 1순위 가로 풀폭 와이드(`202px`, 테마별 글로우·우측 `244×66px` 3D CTA), 메인 Hero(`324px`) ↔ 서브 간 상하 여백 및 `회원 · 부가 서비스` 헤어라인 분리, `isDenseSubGrid`(4개+ 서브) 오버플로우 방어 |
 | 2026-11-17 | v9.7 | 메인 대시보드 시각 위계·3D CTA 통일 | `KioskMainDashboard`·`KioskApp` 지점 Eyebrow 중앙 통합(`MapPin`), Hero `.dashboard-hero-tactile-btn`(에메랄드 3D·실시간 가용 N석)·`.dashboard-hero-snow-btn`, 서브 `.dashboard-sub-cta`·`h3` 수평 정렬, 회원가입 `.dashboard-signup-cta` 3순위 시각 분리 및 Zero-Emoji 통일 |
 | 2026-11-16 | v9.6 | 사용중 타석 종료시각(`~HH:mm`) 직관화 | `TeeboxTileCard` 대기 0명(`남은 시간`/`종료 시각 ~HH:mm`)·대기 1명+(`남은 대기`/`종료 예정 ~HH:mm`)·일시정지(`현재 상태: 정지중`) 분리 및 `'~종료'` 방어, `PracticeSelect` 분기모달 `formatNextQueueStartTime` 정렬 |
