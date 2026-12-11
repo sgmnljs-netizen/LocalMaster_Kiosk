@@ -342,6 +342,13 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await expect(buyBtn).toBeVisible({ timeout: 5000 });
     await buyBtn.click();
 
+    // 3-2. 회원권·쿠폰 대형 상세 확인 모달 표출 확인 후 [결제 진행] 버튼 터치
+    const detailModal = page.getByTestId('membership-detail-modal');
+    await expect(detailModal).toBeVisible({ timeout: 5000 });
+    const detailConfirmBtn = page.getByTestId('membership-detail-confirm-btn');
+    await expect(detailConfirmBtn).toBeVisible({ timeout: 5000 });
+    await detailConfirmBtn.click();
+
     // 4. 회원 전용 상품(회원권/쿠폰 등) 선택 시 회원 인증 모달 표출 -> 전화번호 키패드 인증 완료
     const authHeading = page.getByRole('heading', { name: /회원\s*(본인\s*)?인증/ });
     if (await authHeading.isVisible({ timeout: 2500 }).catch(() => false)) {

@@ -8,7 +8,9 @@ import {
   evaluateDailyPassEligibility,
   normalizeTargetGenderLabel,
   resolveKioskProductDurationMin,
+  shouldOpenMembershipDetailModal,
 } from '../utils/kioskProductSpecSummary';
+import { MembershipDetailModal } from './MembershipDetailModal';
 import {
   buildAutoFallbackKioskDisplayCategories,
   canAddProductToKioskCart,
@@ -32,13 +34,25 @@ import { maskDisplayName } from '../utils/masking';
 
 const resolveProductTypeMeta = (
   resolvedLogicType: string,
-  isWaitlist: boolean
+  isWaitlist: boolean,
+  operationMode?: 'STANDARD' | 'BALL_DISPENSER',
+  rawLogicType?: string
 ): { label: string; dotColor: string } => {
+  const rawUpper = (rawLogicType || '').trim().toUpperCase();
   if (resolvedLogicType === 'DAILY') {
     return { label: '일일 타석권', dotColor: isWaitlist ? '#d97706' : '#0071e3' };
   }
+  if (rawUpper === 'PAR3' || resolvedLogicType === 'PAR3') {
+    return { label: '파3 이용권', dotColor: '#059669' };
+  }
+  if (rawUpper === 'COMPLEX' || resolvedLogicType === 'COMPLEX') {
+    return { label: '복합 패키지', dotColor: '#059669' };
+  }
   if (resolvedLogicType === 'COUNT') {
-    return { label: '횟수 이용권', dotColor: '#0071e3' };
+    return {
+      label: operationMode === 'BALL_DISPENSER' ? '볼 쿠폰 이용권' : '횟수 이용권',
+      dotColor: '#0071e3',
+    };
   }
   if (resolvedLogicType === 'TIME') {
     return { label: '시간 정액권', dotColor: '#0891b2' };
@@ -66,6 +80,8 @@ interface ProductShopProps {
   allStoreFloors?: string[];
   zoneLabelMap?: Record<string, string>;
   hasActiveMembership?: boolean;
+  operationMode?: 'STANDARD' | 'BALL_DISPENSER';
+  isForegroundBlocked?: boolean;
   isStoreClosed?: boolean;
   storeClosedReason?: string | null;
   storeOpenTime?: string | null;
@@ -142,6 +158,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   allStoreFloors,
   zoneLabelMap,
   hasActiveMembership = false,
+  operationMode = 'STANDARD',
+  isForegroundBlocked = false,
   isStoreClosed = false,
   storeClosedReason = null,
   storeOpenTime = null,
@@ -172,6 +190,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   const [loading, setLoading] = useState(false);
   const [warningTitle, setWarningTitle] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
+  const [detailProductCd, setDetailProductCd] = useState<string | null>(null);
   const [cartItems, setCartItems] = useState<KioskCartLine<Product>[]>(initialCartItems || []);
   const cartItemsRef = useRef<KioskCartLine<Product>[]>(cartItems);
   cartItemsRef.current = cartItems;
@@ -377,13 +396,93 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     }
   };
 
+  // 회원 전환·목적 전환 시 열려 있던 회원권 상세 확인 모달을 안전하게 닫는다.
+  useEffect(() => {
+    setDetailProductCd(null);
+  }, [memberNo, purposeType]);
+
   // 전 탭 구경은 비회원에게도 100% 개방 (회원 인증은 회원권/쿠폰 등 자산 귀속 상품 선택 시점에 1회만 수행)
   const handleTabClick = (tabId: number | 'DAILY_PASS') => {
+    setDetailProductCd(null);
     setActiveTab(tabId);
     if (typeof tabId === 'number') {
       onActiveTabChange?.(tabId);
     }
   };
+
+  const resolveProductPricing = (prod: Product) => {
+    const safeStandardPrice = Number.isFinite(Number(prod.standard_price))
+      ? Math.max(0, Number(prod.standard_price))
+      : 0;
+    const safeSalePrice = Number.isFinite(Number(prod.sale_price))
+      ? Number(prod.sale_price)
+      : 0;
+    const effectiveSalePrice = safeSalePrice > 0 ? safeSalePrice : safeStandardPrice;
+    const hasSaleDiscount = safeStandardPrice > effectiveSalePrice;
+    const safeDiscountRate = normalizeKioskDiscountRatePercent(discountRate);
+    const hasGradeDiscount = safeDiscountRate > 0;
+    const gradeDiscountAmt = hasGradeDiscount ? Math.round(effectiveSalePrice * (safeDiscountRate / 100)) : 0;
+    const finalPrice = Math.max(0, effectiveSalePrice - gradeDiscountAmt);
+    const hasAnyDiscount = hasSaleDiscount || hasGradeDiscount;
+    const customBadge =
+      prod.badge ||
+      prod.meta_data?.pos_button?.badge ||
+      prod.meta_data?.badges?.[0] ||
+      prod.meta_data?.badge ||
+      null;
+    const displayName = prod.meta_data?.display_nm || prod.display_nm || prod.prod_nm;
+    return {
+      safeStandardPrice,
+      safeDiscountRate,
+      hasGradeDiscount,
+      finalPrice,
+      hasAnyDiscount,
+      priceFormatted: finalPrice.toLocaleString(),
+      customBadge,
+      displayName,
+    };
+  };
+
+  const proceedToProductCheckout = (prod: Product) => {
+    setDetailProductCd(null);
+    if (!isKioskChannelProduct(prod)) {
+      setWarningTitle('판매 제한 안내');
+      setWarningMessage('현재 키오스크에서 구매할 수 없는 상품입니다.');
+      return;
+    }
+    if (!memberNo && (prod.logic_type || '').toUpperCase() !== 'DAILY' && !checkIfDaily(prod)) {
+      if (requiresMemberAuthForKioskProduct(prod)) {
+        if (onRequireMemberAuthForProduct) {
+          onRequireMemberAuthForProduct(prod, 1);
+          return;
+        }
+        setWarningTitle('회원 인증 필요');
+        setWarningMessage('회원 전용 상품입니다. 먼저 회원 인증을 진행해 주세요.');
+        return;
+      }
+    }
+    const genderCheck = evaluateKioskGenderEligibility(prod, {
+      isAuthenticated: Boolean(memberNo),
+      memberGender,
+    });
+    if (!genderCheck.allowed) {
+      if (genderCheck.reason === 'AUTH_REQUIRED' && onRequireMemberAuthForProduct) {
+        onRequireMemberAuthForProduct(prod, 1);
+        return;
+      }
+      setWarningTitle(genderCheck.reason === 'AUTH_REQUIRED' ? '회원 인증 필요' : '상품 구매 제한 안내');
+      setWarningMessage(genderCheck.message || '선택하신 상품은 성별 제한 상품입니다.');
+      return;
+    }
+    onProductSelected(prod, 1);
+  };
+
+  const detailTargetProduct = detailProductCd
+    ? filteredProducts.find((p) => p.prod_cd === detailProductCd) ||
+      allProducts.find((p) => p.prod_cd === detailProductCd && nonDailyFilter(p)) ||
+      null
+    : null;
+  const detailTargetPricing = detailTargetProduct ? resolveProductPricing(detailTargetProduct) : null;
 
   return (
     <div 
@@ -739,22 +838,18 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             allStoreFloors,
             zoneLabelMap,
             hasActiveMembership,
+            operationMode,
           });
-          const safeStandardPrice = Number.isFinite(Number(prod.standard_price))
-            ? Math.max(0, Number(prod.standard_price))
-            : 0;
-          const safeSalePrice = Number.isFinite(Number(prod.sale_price))
-            ? Number(prod.sale_price)
-            : 0;
-          const effectiveSalePrice = safeSalePrice > 0 ? safeSalePrice : safeStandardPrice;
-          const hasSaleDiscount = safeStandardPrice > effectiveSalePrice;
-          const safeDiscountRate = normalizeKioskDiscountRatePercent(discountRate);
-          const hasGradeDiscount = safeDiscountRate > 0;
-          const gradeDiscountAmt = hasGradeDiscount ? Math.round(effectiveSalePrice * (safeDiscountRate / 100)) : 0;
-          const finalPrice = Math.max(0, effectiveSalePrice - gradeDiscountAmt);
-          const hasAnyDiscount = hasSaleDiscount || hasGradeDiscount;
-          const priceFormatted = finalPrice.toLocaleString();
-          const customBadge = prod.meta_data?.pos_button?.badge || prod.meta_data?.badges?.[0] || prod.meta_data?.badge || null;
+          const {
+            safeStandardPrice,
+            safeDiscountRate,
+            hasGradeDiscount,
+            finalPrice,
+            hasAnyDiscount,
+            priceFormatted,
+            customBadge,
+            displayName,
+          } = resolveProductPricing(prod);
           const genderInfo = normalizeTargetGenderLabel(prod);
           const targetGenderNorm = genderInfo.code;
           const genderBadge = genderInfo.label;
@@ -788,7 +883,6 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             maxOrderQty > 0 &&
             maxOrderQty <= 5;
           const isCardDisabled = Boolean(dailyEligibility && !dailyEligibility.eligible);
-          const displayName = prod.meta_data?.display_nm || prod.prod_nm;
           const cardPreview =
             isDailyPurpose && selectedBay && durationMin > 0
               ? TimeMaster.buildBayAllocationPreview({
@@ -839,7 +933,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         );
 
         const handleProductItemClick = (item: (typeof preparedItems)[number]) => {
-          const { prod, isCardDisabled, isSoldOut, isRetailStoreItem, dailyEligibility, targetGenderNorm } = item;
+          const { prod, isCardDisabled, isSoldOut, isRetailStoreItem, dailyEligibility } = item;
           if (isSoldOut) {
             setWarningTitle('품절 안내');
             setWarningMessage('현재 품절(재고 소진)된 상품입니다.\n다른 상품을 선택해 주세요.');
@@ -850,36 +944,17 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             setWarningMessage(dailyEligibility.modalMessage || '현재 선택하실 수 없는 상품입니다.');
             return;
           }
-          // 🛒 일반 현물/음료 상품은 터치 시 하단 장바구니에 즉시 +1 담기 (회원권/쿠폰은 1-Tap 즉시 결제 유지)
+          // 🛒 일반 현물/음료 상품은 터치 시 하단 장바구니에 즉시 +1 담기
           if (isRetailStoreItem) {
             handleAddRetailToCart(prod);
             return;
           }
-          if (!memberNo && (prod.logic_type || '').toUpperCase() !== 'DAILY' && !checkIfDaily(prod)) {
-            if (requiresMemberAuthForKioskProduct(prod)) {
-              if (onRequireMemberAuthForProduct) {
-                onRequireMemberAuthForProduct(prod, 1);
-                return;
-              }
-              setWarningTitle('회원 인증 필요');
-              setWarningMessage('회원 전용 상품입니다. 먼저 회원 인증을 진행해 주세요.');
-              return;
-            }
-          }
-          const genderCheck = evaluateKioskGenderEligibility(prod, {
-            isAuthenticated: Boolean(memberNo),
-            memberGender,
-          });
-          if (!genderCheck.allowed) {
-            if (genderCheck.reason === 'AUTH_REQUIRED' && onRequireMemberAuthForProduct) {
-              onRequireMemberAuthForProduct(prod, 1);
-              return;
-            }
-            setWarningTitle(genderCheck.reason === 'AUTH_REQUIRED' ? '회원 인증 필요' : '상품 구매 제한 안내');
-            setWarningMessage(genderCheck.message || '선택하신 상품은 성별 제한 상품입니다.');
+          // 🎫 회원권·쿠폰·레슨·복합권 등 자산 구매 상품은 결제 전 대형 상세 확인 모달로 조건·시간표를 먼저 안내
+          if (shouldOpenMembershipDetailModal({ prod, isDailyPurpose, isRetailStoreItem })) {
+            setDetailProductCd(prod.prod_cd);
             return;
           }
-          onProductSelected(prod, 1);
+          proceedToProductCheckout(prod);
         };
 
         return (
@@ -1465,12 +1540,27 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   }
 
                   const isWaitlistCard = Boolean(cardPreview?.isWaitlist);
-                  const typeMeta = resolveProductTypeMeta(specSummary.resolvedLogicType, isWaitlistCard);
+                  const typeMeta = resolveProductTypeMeta(
+                    specSummary.resolvedLogicType,
+                    isWaitlistCard,
+                    operationMode,
+                    prod.logic_type
+                  );
                   const ctaColorClass =
                     isDailyPurpose
                       ? (isWaitlistCard ? 'decision-btn-amber' : 'decision-btn-blue')
                       : 'decision-btn-emerald';
+                  const isPar3Pass =
+                    specSummary.resolvedLogicType === 'PAR3' ||
+                    String(prod.logic_type || '').trim().toUpperCase() === 'PAR3';
+                  const isDispenserNonTimePass =
+                    operationMode === 'BALL_DISPENSER' &&
+                    !isPar3Pass &&
+                    (specSummary.resolvedLogicType === 'PERIOD' ||
+                      specSummary.resolvedLogicType === 'COUNT' ||
+                      specSummary.resolvedLogicType === 'COMPLEX');
                   const hasTimeBenefit =
+                    !isDispenserNonTimePass &&
                     specSummary.resolvedLogicType !== 'RETAIL' &&
                     specSummary.resolvedLogicType !== 'RENTAL' &&
                     durationMin > 0;
@@ -2233,7 +2323,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   const unitP = resolveKioskProductUnitPrice(line.product);
                   const lineTotal = unitP * line.quantity;
                   const maxQ = resolveKioskProductMaxOrderQty(line.product);
-                  const nm = line.product.meta_data?.display_nm || line.product.prod_nm;
+                  const nm = line.product.meta_data?.display_nm || line.product.display_nm || line.product.prod_nm;
                   return (
                     <div
                       key={line.product.prod_cd}
@@ -2428,8 +2518,33 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           <strong style={{ color: '#1d1d1f', display: 'block', marginBottom: '4px', fontSize: '15px', fontWeight: 800 }}>[무인 키오스크 구매 안내]</strong>
           {isDailyPurpose
             ? '• 일일 타석권은 결제 즉시 타석 배정이 완료되며, 모든 결제는 신용카드만 가능합니다 (현금 결제/환불은 안내 데스크 문의).'
-            : '• 회원권·쿠폰은 결제 즉시 회원 계정에 자동 적립되며, 일반 상품은 결제 후 영수증을 지참해 카운터에서 수령해 주세요 (신용카드 전용 · 현금/환불은 안내 데스크 문의).'}
+            : '• 회원권·쿠폰을 선택하시면 이용 시간표 및 상세 옵션을 크게 확인한 후 결제하실 수 있으며, 결제 즉시 회원 계정에 자동 적립됩니다 (일반 상품은 영수증 지참 후 카운터 수령 · 신용카드 전용).'}
         </div>
+      )}
+
+      {/* 🎫 회원권·쿠폰·레슨·복합권 대형 상세 조건 확인 모달 (KioskBottomBar 99990 상단 Portal + zoomScale 동기화) */}
+      {detailTargetProduct && detailTargetPricing && (
+        <MembershipDetailModal
+          product={detailTargetProduct}
+          displayName={detailTargetPricing.displayName}
+          customBadge={detailTargetPricing.customBadge}
+          standardPrice={detailTargetPricing.safeStandardPrice}
+          finalPrice={detailTargetPricing.finalPrice}
+          hasAnyDiscount={detailTargetPricing.hasAnyDiscount}
+          hasGradeDiscount={detailTargetPricing.hasGradeDiscount}
+          discountRate={detailTargetPricing.safeDiscountRate}
+          gradeName={gradeName}
+          memberNo={memberNo}
+          memberGender={memberGender}
+          allStoreFloors={allStoreFloors}
+          zoneLabelMap={zoneLabelMap}
+          hasActiveMembership={hasActiveMembership}
+          operationMode={operationMode}
+          isForegroundBlocked={Boolean(isForegroundBlocked || warningMessage)}
+          nowOverride={nowOverride}
+          onConfirmCheckout={() => proceedToProductCheckout(detailTargetProduct)}
+          onClose={() => setDetailProductCd(null)}
+        />
       )}
 
       {/* 회원 전용 상품 인증 및 이용 제한 안내 모달 (동기식 alert 대체 · [M-13] KioskBottomBar 99990 상단 Portal 렌더링 + [AUD-M04] zoomScale 동기화) */}

@@ -1820,7 +1820,39 @@ body {
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* 🎫 회원권·이용권 상세 확인 모달 스프링 등장 모션 */
+@keyframes detailBackdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes detailSheetPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.kiosk-detail-backdrop-enter {
+  animation: detailBackdropFadeIn 0.2s ease-out both;
+}
+
+.kiosk-detail-sheet-enter {
+  animation: detailSheetPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .kiosk-detail-backdrop-enter,
+  .kiosk-detail-sheet-enter,
   .kiosk-receipt-ask-pulse-btn,
   .kiosk-receipt-ask-pulse-btn::before,
   .kiosk-signup-digit-pop,

@@ -3224,7 +3224,7 @@ export default function KioskApp() {
             purchaseType: 'PRODUCT',
             logicType: 'RETAIL',
             cartItems: selectedCartItems.map((line) => ({
-              name: line.product.meta_data?.display_nm || line.product.prod_nm,
+              name: line.product.meta_data?.display_nm || line.product.display_nm || line.product.prod_nm,
               quantity: line.quantity,
               unitPrice: resolveKioskProductUnitPrice(line.product),
               vatYn: line.product.vat_yn || 'Y',
@@ -3277,7 +3277,10 @@ export default function KioskApp() {
             ? selectedProduct.sale_price
             : selectedProduct.standard_price;
         const effectiveProductBasePrice = effectiveUnitPrice * purchaseQty;
-        const normProductDiscRate = normalizeKioskDiscountRatePercent(authMember?.discount_rate);
+        const normProductDiscRate =
+          authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
+            ? 0
+            : normalizeKioskDiscountRatePercent(authMember?.discount_rate);
         const actualProductPaid = payResult?.amount ?? (
           normProductDiscRate > 0
             ? Math.max(0, effectiveProductBasePrice - Math.round(effectiveProductBasePrice * (normProductDiscRate / 100)))
@@ -3321,7 +3324,7 @@ export default function KioskApp() {
             memberName: buyerMemberName,
             memberHp: authMember?.hp,
             itemId: res?.item_id ?? null,
-            productName: selectedProduct.meta_data?.display_nm || selectedProduct.prod_nm,
+            productName: selectedProduct.meta_data?.display_nm || selectedProduct.display_nm || selectedProduct.prod_nm,
             quantity: purchaseQty,
             unitPrice: effectiveUnitPrice,
             amount: actualProductPaid,
@@ -4468,7 +4471,11 @@ export default function KioskApp() {
                       memberNo={authMember?.member_no}
                       memberName={authMember?.member_name}
                       memberGender={authMember?.gender}
-                      discountRate={authMember?.discount_rate}
+                      discountRate={
+                        authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
+                          ? 0
+                          : normalizeKioskDiscountRatePercent(authMember?.discount_rate)
+                      }
                       gradeName={authMember?.member_grade || authMember?.grade_cd}
                       purposeType={purpose as 'ALLOCATE_DAILY' | 'PURCHASE_PRODUCT'}
                       maxAssignableMin={bays.find(b => b.bay_no === selectedBayNo)?.max_assignable_min}
@@ -4478,6 +4485,19 @@ export default function KioskApp() {
                       allStoreFloors={allStoreFloors}
                       zoneLabelMap={zoneLabelMap}
                       hasActiveMembership={hasActivePeriodMembership}
+                      operationMode={storeOperationMode}
+                      isForegroundBlocked={
+                        isSettingsOpen ||
+                        isAdminPinOpen ||
+                        errorModal.isVisible ||
+                        inactivityCountdown !== null ||
+                        settings.isMaintenanceMode ||
+                        !isKioskActive ||
+                        isNetworkOffline ||
+                        (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') ||
+                        Boolean(closingPromptModal?.isVisible) ||
+                        Boolean(hwFailAlert)
+                      }
                       isStoreClosed={isStoreClosed}
                       storeClosedReason={storeClosedReason}
                       storeOpenTime={storeOpenTime}
@@ -4522,7 +4542,11 @@ export default function KioskApp() {
                   memberNo={authMember?.member_no}
                   memberName={authMember?.member_name}
                   memberGender={authMember?.gender}
-                  discountRate={authMember?.discount_rate}
+                  discountRate={
+                    authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
+                      ? 0
+                      : normalizeKioskDiscountRatePercent(authMember?.discount_rate)
+                  }
                   gradeName={authMember?.member_grade || authMember?.grade_cd}
                   purposeType={purpose as 'ALLOCATE_DAILY' | 'PURCHASE_PRODUCT'}
                   maxAssignableMin={bays.find(b => b.bay_no === selectedBayNo)?.max_assignable_min}
@@ -4531,6 +4555,19 @@ export default function KioskApp() {
                   allStoreFloors={allStoreFloors}
                   zoneLabelMap={zoneLabelMap}
                   hasActiveMembership={hasActivePeriodMembership}
+                  operationMode={storeOperationMode}
+                  isForegroundBlocked={
+                    isSettingsOpen ||
+                    isAdminPinOpen ||
+                    errorModal.isVisible ||
+                    inactivityCountdown !== null ||
+                    settings.isMaintenanceMode ||
+                    !isKioskActive ||
+                    isNetworkOffline ||
+                    (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') ||
+                    Boolean(closingPromptModal?.isVisible) ||
+                    Boolean(hwFailAlert)
+                  }
                   isStoreClosed={isStoreClosed}
                   storeClosedReason={storeClosedReason}
                   storeOpenTime={storeOpenTime}
@@ -4631,7 +4668,7 @@ export default function KioskApp() {
                   purpose === 'PURCHASE_PRODUCT' && selectedCartItems.length >= 2
                     ? summarizeKioskCart(selectedCartItems).summaryProductName
                     : selectedProduct
-                      ? (selectedProduct.meta_data?.display_nm || selectedProduct.prod_nm)
+                      ? (selectedProduct.meta_data?.display_nm || selectedProduct.display_nm || selectedProduct.prod_nm)
                       : ((purpose as string) === 'ALLOCATE_MEMBERSHIP'
                         ? '회원권 타석 배정'
                         : ((purpose as string) === 'CHECKIN_RESERVATION'
@@ -4646,6 +4683,7 @@ export default function KioskApp() {
                           allStoreFloors,
                           zoneLabelMap,
                           hasActiveMembership: hasActivePeriodMembership,
+                          operationMode: storeOperationMode,
                         }).checkoutSummaryLine
                       : undefined
                 }
@@ -4679,7 +4717,7 @@ export default function KioskApp() {
                   purpose === 'PURCHASE_PRODUCT' && selectedCartItems.length >= 2
                     ? selectedCartItems.map((line) => ({
                         prodCd: line.product.prod_cd,
-                        name: line.product.meta_data?.display_nm || line.product.prod_nm,
+                        name: line.product.meta_data?.display_nm || line.product.display_nm || line.product.prod_nm,
                         quantity: line.quantity,
                         unitPrice: resolveKioskProductUnitPrice(line.product),
                       }))

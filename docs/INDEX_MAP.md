@@ -1,8 +1,8 @@
 # 🗺️ LocalMaster Kiosk (`LocalMaster_Kiosk`) 단일 진실 공급원(SSOT) 맵
 
-> **최종 동기화 일자**: 2026-12-10
+> **최종 동기화 일자**: 2026-12-11
 > **포트 규약**: `Port 5179` (Vite React + TypeScript + Electron/Windows Hardware Bridge)
-> **역할**: 무인 타석 배정, 볼 배급기 입실·일일권, 예약 체크인, 30초 회원가입, 1회 셀프 안면등록, 상품·라카·타석이동, 다중 VAN 결제 및 서멀 인쇄 (Vitest 125개 스위트 · 8대 골든 패스 E2E)
+> **역할**: 무인 타석 배정, 볼 배급기 입실·일일권, 예약 체크인, 30초 회원가입, 1회 셀프 안면등록, 상품·라카·타석이동, 다중 VAN 결제 및 서멀 인쇄 (Vitest 126개 스위트 · 8대 골든 패스 E2E)
 
 ---
 
@@ -37,7 +37,7 @@
 - **`components/AssetSelectModal.tsx`**: 보유 이용권 선택(단일 비단축 자동선선택·2단 CTA 비콘·1-Tap 일일권 전환 바·`LESSON`/기소진권 차단)
 - **`components/CompanionSetupModal.tsx` & `ChainedBookingModal.tsx`**: 동반자 다중 타석(최대 4석)·연쇄 대기 예약(알림 설정 매장 알림톡·문자 안내)
 - **`components/Par3Allocation.tsx`**: 파3 코스/티타임·코스·인원 Double-Check, 3D `[선점 및 결제]` CTA, 서브 TID·WAL/망취소/DLQ 연동
-- **`components/ProductShop.tsx`**: 일일·회원권 2열 3D 카드 및 현물 4열 스토어·하단 장바구니 도크(TID/과세 격리·최신 재동기화)
+- **`components/ProductShop.tsx` & `MembershipDetailModal.tsx`**: 2열 매대·회원권 상세 모달(시간표/옵션/BOX)·4열 현물 스토어·장바구니 도크
 - **`components/LockerExtend.tsx`**: 보유 라카 기간 연장(`holdLockerExtension`·`연장 결제` 3D 필·만료예정일 계산) 및 Empty View
 - **`components/PaymentTerminal.tsx` & `services/paymentResilience.ts`**: 2-Step 결제 시트(Double-Check 타석/시간·Step 2 연속 표출·3D 결제 CTA·할부·서브 TID·WAL/DLQ)
 - **`AllocationCompleteModal`·`PurchaseCompleteModal`·`ReceiptPrinter`**: 3단 서멀 인쇄 및 `ASK` 딥블루 펄스 영수증 출력

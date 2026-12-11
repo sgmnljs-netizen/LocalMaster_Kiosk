@@ -79,6 +79,8 @@ export interface KioskProductSpecContext {
   zoneLabelMap?: Record<string, string>;
   /** 인증된 회원이 동일 계열 활성 정기권을 보유 중인지 여부 (연쇄 연장 안내용) */
   hasActiveMembership?: boolean;
+  /** 매장 운영 모드 ('STANDARD': 타석 배정형 | 'BALL_DISPENSER': 볼 배급기형 — BOX 단위/배급기 문구 전환) */
+  operationMode?: 'STANDARD' | 'BALL_DISPENSER';
 }
 
 export interface KioskBenefitToken {
@@ -215,6 +217,11 @@ export function normalizeTargetGenderLabel(prod: Product): { code: 'M' | 'F' | '
   return { code: 'ALL', label: null };
 }
 
+function isZeroClosedTimeString(raw: string): boolean {
+  const normalized = raw.trim().replace(/\s+/g, '');
+  return /^0?0:00[~-]0?0:00$/.test(normalized);
+}
+
 function isActiveScheduleSlot(slot: unknown): boolean {
   if (!slot) return false;
   if (typeof slot === 'object' && !Array.isArray(slot)) {
@@ -222,11 +229,19 @@ function isActiveScheduleSlot(slot: unknown): boolean {
     if (rec.enabled === false || rec.active === false || rec.closed === true) {
       return false;
     }
-    return Boolean(rec.start || rec.start_time || rec.end || rec.end_time || rec.time);
+    const s = rec.start ?? rec.start_time;
+    const e = rec.end ?? rec.end_time;
+    if (s && e && isZeroClosedTimeString(`${String(s)}-${String(e)}`)) {
+      return false;
+    }
+    if (typeof rec.time === 'string' && isZeroClosedTimeString(rec.time)) {
+      return false;
+    }
+    return Boolean(s || e || rec.time);
   }
   if (typeof slot === 'string') {
     const t = slot.trim().toUpperCase();
-    return Boolean(t) && t !== 'CLOSED' && t !== 'OFF' && t !== 'NONE';
+    return Boolean(t) && t !== 'CLOSED' && t !== 'OFF' && t !== 'NONE' && !isZeroClosedTimeString(t);
   }
   return Boolean(slot);
 }
@@ -241,7 +256,7 @@ function padHhmmToken(rawToken: string): string {
 }
 
 function extractSlotRangeString(slot: unknown): string | null {
-  if (!slot) return null;
+  if (!slot || !isActiveScheduleSlot(slot)) return null;
   if (typeof slot === 'string') {
     const trimmed = slot.trim();
     return trimmed || null;
@@ -288,11 +303,28 @@ function isHolidayClosedSetting(holidaySchedule: unknown): boolean {
   if (!holidaySchedule) return false;
   if (typeof holidaySchedule === 'string') {
     const u = holidaySchedule.trim().toUpperCase();
-    return u === 'CLOSED' || u === 'NONE' || u === 'OFF' || u === '불가' || u === '휴무';
+    return (
+      u === 'CLOSED' ||
+      u === 'NONE' ||
+      u === 'OFF' ||
+      u === '불가' ||
+      u === '휴무' ||
+      isZeroClosedTimeString(u)
+    );
   }
   if (typeof holidaySchedule === 'object' && !Array.isArray(holidaySchedule)) {
     const rec = holidaySchedule as Record<string, unknown>;
-    return rec.enabled === false || rec.active === false || rec.closed === true;
+    if (rec.enabled === false || rec.active === false || rec.closed === true) {
+      return true;
+    }
+    const s = rec.start ?? rec.start_time;
+    const e = rec.end ?? rec.end_time;
+    if (s && e && isZeroClosedTimeString(`${String(s)}-${String(e)}`)) {
+      return true;
+    }
+    if (typeof rec.time === 'string' && isZeroClosedTimeString(rec.time)) {
+      return true;
+    }
   }
   return false;
 }
@@ -552,15 +584,76 @@ function mergeProductZoneLabelMap(
 
 interface ExceptionScheduleEntry {
   duration_min?: number | string | null;
+  daily_limit_count?: number | string | null;
   days?: unknown[];
   start_time?: string | null;
   end_time?: string | null;
 }
 
+const KR_TO_EN_DAY: Record<string, string> = {
+  월: 'mon',
+  화: 'tue',
+  수: 'wed',
+  목: 'thu',
+  금: 'fri',
+  토: 'sat',
+  일: 'sun',
+};
+
+function normalizeExceptionDayTokens(rawDays: unknown): { enDays: string[]; hasHol: boolean } {
+  const enSet = new Set<string>();
+  let hasHol = false;
+  const list = Array.isArray(rawDays)
+    ? rawDays
+    : typeof rawDays === 'string' && rawDays.trim()
+      ? rawDays.split(/[,/\s]+/)
+      : [];
+
+  for (const item of list) {
+    if (item == null) continue;
+    const rawStr = String(item).trim();
+    if (!rawStr) continue;
+    if (/^\d+$/.test(rawStr)) {
+      const asNum = Number(rawStr);
+      if (NUM_TO_EN_DAY[asNum]) {
+        enSet.add(NUM_TO_EN_DAY[asNum]);
+        continue;
+      }
+      if (asNum === 0) {
+        enSet.add('sun');
+        continue;
+      }
+    }
+    const token = rawStr.toLowerCase().replace(/요일$/, '');
+    if (!token) continue;
+    if (token === 'hol' || token === 'holiday' || token === '공휴일') {
+      hasHol = true;
+    } else if (token === 'all' || token === 'everyday' || token === '전체' || token === '매일') {
+      CANONICAL_EN_DAYS.forEach((d) => enSet.add(d));
+    } else if (token === 'weekday' || token === 'weekdays' || token === '평일') {
+      ['mon', 'tue', 'wed', 'thu', 'fri'].forEach((d) => enSet.add(d));
+    } else if (token === 'weekend' || token === 'weekends' || token === '주말') {
+      ['sat', 'sun'].forEach((d) => enSet.add(d));
+    } else if (CANONICAL_EN_DAYS.includes(token as (typeof CANONICAL_EN_DAYS)[number])) {
+      enSet.add(token);
+    } else if (KR_TO_EN_DAY[token]) {
+      enSet.add(KR_TO_EN_DAY[token]);
+    }
+  }
+
+  const enDays = Array.from(enSet).sort((a, b) => {
+    const idxA = CANONICAL_EN_DAYS.indexOf(a as (typeof CANONICAL_EN_DAYS)[number]);
+    const idxB = CANONICAL_EN_DAYS.indexOf(b as (typeof CANONICAL_EN_DAYS)[number]);
+    return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+  });
+
+  return { enDays, hasHol };
+}
+
 function summarizeExceptionScheduleBonus(
   rules: Record<string, unknown>,
   baseDurationMin: number
-): string | null {
+): { label: string; isReduction: boolean } | null {
   const exList = Array.isArray(rules.exception_schedule)
     ? (rules.exception_schedule as ExceptionScheduleEntry[])
     : [];
@@ -568,32 +661,44 @@ function summarizeExceptionScheduleBonus(
 
   const diffRules = exList.filter((ex) => {
     const dur = Number(ex?.duration_min ?? 0);
-    return dur > 0 && dur !== baseDurationMin;
+    return Number.isFinite(dur) && dur > 0 && dur !== baseDurationMin;
   });
   if (diffRules.length === 0) return null;
 
+  const hasReduction = diffRules.some((ex) => Number(ex.duration_min) < baseDurationMin);
+
   if (diffRules.length === 1) {
     const first = diffRules[0];
-    const dur = Number(first.duration_min);
-    const rawDays = Array.isArray(first.days)
-      ? first.days.map((d: unknown) => String(d).toLowerCase().trim())
-      : [];
-    const daySet = new Set(rawDays);
-    let dayPrefix = '';
-    if (daySet.size === 5 && ['mon', 'tue', 'wed', 'thu', 'fri'].every((d) => daySet.has(d))) {
-      dayPrefix = '평일 ';
-    } else if (daySet.size === 2 && ['sat', 'sun'].every((d) => daySet.has(d))) {
-      dayPrefix = '주말 ';
-    } else if (daySet.size > 0 && daySet.size < 7) {
-      dayPrefix = `${rawDays.map((d: string) => EN_TO_KR_DAY[d] || d).join('·')} `;
+    const dur = Math.floor(Number(first.duration_min));
+    const { enDays, hasHol } = normalizeExceptionDayTokens(first.days);
+    const dayParts: string[] = [];
+    if (
+      enDays.length === 5 &&
+      ['mon', 'tue', 'wed', 'thu', 'fri'].every((d) => enDays.includes(d))
+    ) {
+      dayParts.push('평일');
+    } else if (enDays.length === 2 && ['sat', 'sun'].every((d) => enDays.includes(d))) {
+      dayParts.push('주말');
+    } else if (enDays.length > 0 && enDays.length < 7) {
+      dayParts.push(enDays.map((d) => EN_TO_KR_DAY[d] || d).join('·'));
     }
+    if (hasHol && enDays.length < 7) {
+      dayParts.push('공휴일');
+    }
+    const dayPrefix = dayParts.length > 0 ? `${dayParts.join('·')} ` : '';
     const normRange = normalizeTimeRangeLabel(
       first.start_time && first.end_time ? `${String(first.start_time)}~${String(first.end_time)}` : null
     );
-    return `${dayPrefix}${normRange ? `${normRange} ` : ''}${dur}분 배정`.trim();
+    return {
+      label: `${dayPrefix}${normRange ? `${normRange} ` : ''}${dur}분 배정`.trim(),
+      isReduction: dur < baseDurationMin,
+    };
   }
 
-  return '시간대별 배정시간 우대';
+  return {
+    label: hasReduction ? '시간대별 배정시간 차등' : '시간대별 배정시간 우대',
+    isReduction: hasReduction,
+  };
 }
 
 function summarizeZoneRestriction(
@@ -744,11 +849,23 @@ export function buildKioskProductSpecSummary(
                     ? 'LOCKER PASS'
                     : 'VIP MEMBERSHIP';
 
+  const isDispenser = context?.operationMode === 'BALL_DISPENSER';
+  const isPar3Product = resolvedLogicType === 'PAR3' || rawLogic === 'PAR3';
+  const skipDurationInDispenser =
+    isDispenser &&
+    !isPar3Product &&
+    (resolvedLogicType === 'PERIOD' ||
+      resolvedLogicType === 'COUNT' ||
+      resolvedLogicType === 'COMPLEX');
+  const countUnit = isDispenser ? ' BOX' : '회';
+
   const skipZoneSummary = resolvedLogicType === 'RENTAL' || resolvedLogicType === 'RETAIL';
   const dayInfo = summarizeDayRestriction(rules);
   const timeLabel = summarizeTimeRestriction(rules, metaObj, prod.schedule_notice);
   const zoneInfo = summarizeZoneRestriction(prod, rules, skipZoneSummary, context);
-  const exceptionDurationLabel = summarizeExceptionScheduleBonus(rules, durationMin);
+  const exceptionDurationInfo = skipDurationInDispenser
+    ? null
+    : summarizeExceptionScheduleBonus(rules, durationMin);
   const genderInfo = normalizeTargetGenderLabel(prod);
   const bundleItems = Array.isArray(prod.bundle_summary)
     ? prod.bundle_summary.map((s) => String(s).trim()).filter(Boolean)
@@ -770,12 +887,12 @@ export function buildKioskProductSpecSummary(
     });
   }
 
-  if (exceptionDurationLabel) {
+  if (exceptionDurationInfo) {
     restrictionChips.push({
       key: 'exception_duration',
-      icon: '✨',
-      label: exceptionDurationLabel,
-      tone: 'emerald',
+      icon: exceptionDurationInfo.isReduction ? '⏱️' : '✨',
+      label: exceptionDurationInfo.label,
+      tone: exceptionDurationInfo.isReduction ? 'amber' : 'emerald',
     });
   }
 
@@ -806,7 +923,7 @@ export function buildKioskProductSpecSummary(
     restrictionChips.push({
       key: 'daily_limit',
       icon: '🔄',
-      label: `1일 ${dailyLimit}회 제한`,
+      label: isDispenser ? `1일 ${dailyLimit} BOX 제한` : `1일 ${dailyLimit}회 제한`,
       tone: 'slate',
     });
   }
@@ -830,9 +947,11 @@ export function buildKioskProductSpecSummary(
     benefitTokens.push({ icon: '📅', label: days > 0 ? `유효기간 ${days}일` : '시간 차감형' });
     benefitTokens.push({ icon: '⛳', label: `1회 ${durationMin}분` });
   } else if (resolvedLogicType === 'COUNT') {
-    benefitTokens.push({ icon: '🎫', label: '총 ', highlight: `${totalCount}회`, suffix: ' 제공' });
-    benefitTokens.push({ icon: '📅', label: days > 0 ? `유효기간 ${days}일` : '횟수 차감형' });
-    benefitTokens.push({ icon: '⏱️', label: `1회 ${durationMin}분` });
+    benefitTokens.push({ icon: '🎫', label: '총 ', highlight: `${totalCount}${countUnit}`, suffix: ' 제공' });
+    benefitTokens.push({ icon: '📅', label: days > 0 ? `유효기간 ${days}일` : (isDispenser ? '볼 박스 차감형' : '횟수 차감형') });
+    if (!skipDurationInDispenser) {
+      benefitTokens.push({ icon: '⏱️', label: `1회 ${durationMin}분` });
+    }
   } else if (resolvedLogicType === 'LESSON') {
     if (totalCount > 0) {
       benefitTokens.push({ icon: '🎓', label: '레슨 ', highlight: `${totalCount}회` });
@@ -848,12 +967,14 @@ export function buildKioskProductSpecSummary(
       benefitTokens.push({ icon: '📅', label: '유효기간 ', highlight: `${days}일` });
     }
     if (totalCount > 0) {
-      benefitTokens.push({ icon: '🎫', label: '총 ', highlight: `${totalCount}회` });
+      benefitTokens.push({ icon: '🎫', label: '총 ', highlight: `${totalCount}${countUnit}` });
     }
     if (benefitTokens.length === 0) {
       benefitTokens.push({ icon: '📦', label: '복합 멤버십 패키지' });
     }
-    benefitTokens.push({ icon: '⏱️', label: `1회 ${durationMin}분` });
+    if (!skipDurationInDispenser) {
+      benefitTokens.push({ icon: '⏱️', label: `1회 ${durationMin}분` });
+    }
   } else if (resolvedLogicType === 'PAR3') {
     benefitTokens.push({ icon: '⛳', label: '파3 라운딩 이용권' });
     benefitTokens.push({ icon: '⏱️', label: `회당 ${durationMin}분` });
@@ -875,10 +996,12 @@ export function buildKioskProductSpecSummary(
       label: days > 0 ? '유효기간 ' : '정기 ',
       highlight: days > 0 ? `${days}일` : '회원권',
     });
-    benefitTokens.push({
-      icon: '⏱️',
-      label: `1회 ${durationMin}분`,
-    });
+    if (!skipDurationInDispenser) {
+      benefitTokens.push({
+        icon: '⏱️',
+        label: `1회 ${durationMin}분`,
+      });
+    }
     if (!hasAnyUsageRestriction) {
       benefitTokens.push({
         icon: context?.hasActiveMembership ? '🔗' : '♾️',
@@ -903,9 +1026,9 @@ export function buildKioskProductSpecSummary(
     if (days > 0) summaryParts.push(`유효기간 ${days}일`);
     summaryParts.push(`1회 ${durationMin}분`);
   } else if (resolvedLogicType === 'COUNT') {
-    if (totalCount > 0) summaryParts.push(`총 ${totalCount}회`);
+    if (totalCount > 0) summaryParts.push(`총 ${totalCount}${countUnit}`);
     if (days > 0) summaryParts.push(`유효기간 ${days}일`);
-    summaryParts.push(`1회 ${durationMin}분`);
+    if (!skipDurationInDispenser) summaryParts.push(`1회 ${durationMin}분`);
   } else if (resolvedLogicType === 'LESSON') {
     if (totalCount > 0) summaryParts.push(`레슨 ${totalCount}회`);
     if (days > 0) summaryParts.push(`유효기간 ${days}일`);
@@ -927,11 +1050,11 @@ export function buildKioskProductSpecSummary(
     if (days > 0) summaryParts.push(`유효기간 ${days}일`);
   } else {
     if (days > 0) summaryParts.push(`유효기간 ${days}일`);
-    summaryParts.push(`1회 ${durationMin}분`);
+    if (!skipDurationInDispenser) summaryParts.push(`1회 ${durationMin}분`);
   }
 
-  if (exceptionDurationLabel) {
-    summaryParts.push(exceptionDurationLabel);
+  if (exceptionDurationInfo) {
+    summaryParts.push(exceptionDurationInfo.label);
   }
   if (genderInfo.label) {
     summaryParts.push(genderInfo.label);
@@ -948,7 +1071,7 @@ export function buildKioskProductSpecSummary(
     resolvedLogicType !== 'RENTAL' &&
     resolvedLogicType !== 'RETAIL'
   ) {
-    summaryParts.push(`1일 ${dailyLimit}회 제한`);
+    summaryParts.push(isDispenser ? `1일 ${dailyLimit} BOX 제한` : `1일 ${dailyLimit}회 제한`);
   }
   if (zoneInfo.summaryLabel) {
     summaryParts.push(zoneInfo.summaryLabel);
@@ -1411,5 +1534,1334 @@ export function evaluateDailyPassEligibility(
     buttonLabel: null,
     modalTitle: null,
     modalMessage: null,
+  };
+}
+
+// ============================================================================
+// 🎫 회원권·이용권 상세 확인 모달 전용 스펙 파싱 엔진
+// ============================================================================
+
+export interface KioskProductScheduleRow {
+  dayLabel: string;
+  timeLabel: string;
+  tone: 'default' | 'restricted' | 'closed' | 'holiday';
+}
+
+export interface KioskProductExceptionRuleRow {
+  whenLabel: string;
+  benefitLabel: string;
+  isLimitRule?: boolean;
+  isDurationRule?: boolean;
+  isReduction?: boolean;
+  isDefaultBase?: boolean;
+}
+
+export interface KioskProductDetailHighlight {
+  key: 'period' | 'duration' | 'count' | 'total_time' | 'daily_limit' | 'monthly_limit' | 'dispenser_mode';
+  label: string;
+  value: string;
+  subLabel?: string;
+}
+
+export interface KioskProductPolicyItem {
+  key:
+    | 'zone'
+    | 'daily_limit'
+    | 'monthly_limit'
+    | 'gender'
+    | 'holding'
+    | 'couple_shared'
+    | 'lesson_meta';
+  label: string;
+  value: string;
+  description?: string;
+  tone: 'emerald' | 'blue' | 'amber' | 'slate' | 'rose';
+}
+
+export interface KioskProductDetailSpec {
+  summary: KioskProductSpecSummary;
+  isDispenserMode: boolean;
+  typeLabel: string;
+  accentColor: string;
+  heroMetrics: KioskProductDetailHighlight[];
+  activationGuide: {
+    title: string;
+    detail: string;
+    isExtension: boolean;
+  };
+  schedule: {
+    isAllDayEveryDay: boolean;
+    isLessonAppointment?: boolean;
+    headline: string;
+    subline?: string;
+    badgeLabel: string | null;
+    rows: KioskProductScheduleRow[];
+  };
+  exceptionSectionTitle: string;
+  exceptionSectionSubtitle: string | null;
+  exceptionSectionTone: 'emerald' | 'blue';
+  exceptionRules: KioskProductExceptionRuleRow[];
+  bundleItems: string[];
+  policyItems: KioskProductPolicyItem[];
+  noticeText: string | null;
+  includesLockerHint: boolean;
+}
+
+/**
+ * 회원권·쿠폰·시간권·레슨권·복합권 등 자산 구매 상품 선택 시
+ * 대형 상세 확인 모달을 선행 표출할지 판정합니다.
+ * - 일일 타석권 즉시 배정(ALLOCATE_DAILY) 및 현물/음료(RETAIL)는 1-Tap 속도를 위해 제외합니다.
+ */
+export function shouldOpenMembershipDetailModal(params: {
+  prod: Product;
+  isDailyPurpose: boolean;
+  isRetailStoreItem: boolean;
+}): boolean {
+  const { prod, isDailyPurpose, isRetailStoreItem } = params;
+  if (isDailyPurpose || isRetailStoreItem) {
+    return false;
+  }
+  const logicUpper = String(prod.logic_type || '').trim().toUpperCase();
+  if (
+    logicUpper === 'DAILY' ||
+    logicUpper === 'RETAIL' ||
+    logicUpper === 'GOODS' ||
+    logicUpper === 'FNB' ||
+    logicUpper === 'ITEM'
+  ) {
+    return false;
+  }
+  return !checkIfKioskDailyProduct(prod);
+}
+
+function formatSpacedTimeRange(rawRange: string): string {
+  const match = rawRange.match(/(\d{1,2}:\d{2})\s*[~-]\s*(\d{1,2}:\d{2})/);
+  if (!match) return rawRange.trim();
+  return `${padHhmmToken(match[1])} ~ ${padHhmmToken(match[2])}`;
+}
+
+function formatDayGroupLabel(orderedEnDays: string[]): string {
+  const unique = Array.from(new Set(orderedEnDays)).sort((a, b) => {
+    const idxA = CANONICAL_EN_DAYS.indexOf(a as (typeof CANONICAL_EN_DAYS)[number]);
+    const idxB = CANONICAL_EN_DAYS.indexOf(b as (typeof CANONICAL_EN_DAYS)[number]);
+    return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+  });
+
+  if (unique.length === 7) return '매일 (월~일)';
+  if (
+    unique.length === 5 &&
+    ['mon', 'tue', 'wed', 'thu', 'fri'].every((d) => unique.includes(d))
+  ) {
+    return '평일 (월~금)';
+  }
+  if (unique.length === 2 && ['sat', 'sun'].every((d) => unique.includes(d))) {
+    return '주말 (토·일)';
+  }
+  if (unique.length === 1) {
+    const kr = EN_TO_KR_DAY[unique[0]] || unique[0];
+    return `${kr}요일`;
+  }
+
+  // 3일 이상 연속 구간이면 시작~끝으로 축약 (예: 월~목)
+  const indices = unique
+    .map((d) => CANONICAL_EN_DAYS.indexOf(d as (typeof CANONICAL_EN_DAYS)[number]))
+    .filter((i) => i >= 0);
+  const isContiguous =
+    indices.length === unique.length &&
+    indices.length >= 3 &&
+    indices.every((idx, i) => (i === 0 ? true : idx === indices[i - 1] + 1));
+  if (isContiguous) {
+    const startKr = EN_TO_KR_DAY[unique[0]] || unique[0];
+    const endKr = EN_TO_KR_DAY[unique[unique.length - 1]] || unique[unique.length - 1];
+    return `${startKr}~${endKr}요일`;
+  }
+  return unique.map((d) => EN_TO_KR_DAY[d] || d).join('·');
+}
+
+function getKstYmdTuple(date: Date): { year: number; month: number; day: number } {
+  const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const parts = formatter.formatToParts(safeDate);
+  return {
+    year: Number(parts.find((p) => p.type === 'year')?.value || '2026'),
+    month: Number(parts.find((p) => p.type === 'month')?.value || '01'),
+    day: Number(parts.find((p) => p.type === 'day')?.value || '01'),
+  };
+}
+
+function formatYmdDot(year: number, month: number, day: number): string {
+  return `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * 백엔드 `_compute_kiosk_product_end_date` 규약(OPT-1)과 동일하게
+ * KST 오늘 개시 기준 예상 유효기간(시작일 ~ 만료일)을 산출합니다.
+ */
+export function computeExpectedKioskPassEndDate(params: {
+  now: Date;
+  periodType?: string | null;
+  periodCount?: number;
+  days?: number;
+}): { startDisplay: string; endDisplay: string; periodLabel: string } | null {
+  const { now, periodType, periodCount = 0, days = 0 } = params;
+  const normalizedType = String(periodType || '').trim().toUpperCase();
+  const safePeriodCount = Number.isFinite(periodCount) && periodCount > 0 ? Math.floor(periodCount) : 0;
+  const safeDays = Number.isFinite(days) && days > 0 ? Math.floor(days) : 0;
+
+  const { year, month, day } = getKstYmdTuple(now);
+  const startDisplay = formatYmdDot(year, month, day);
+
+  if (normalizedType === 'MONTH' && safePeriodCount > 0) {
+    // relativedelta(months=N) - 1일 (말일 클램핑 포함)
+    const zeroBasedMonth = month - 1 + safePeriodCount;
+    const targetYear = year + Math.floor(zeroBasedMonth / 12);
+    const targetMonth = (zeroBasedMonth % 12) + 1;
+    const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+    const clampedDay = Math.min(day, lastDayOfTargetMonth);
+    const endUtc = new Date(Date.UTC(targetYear, targetMonth - 1, clampedDay));
+    endUtc.setUTCDate(endUtc.getUTCDate() - 1);
+    return {
+      startDisplay,
+      endDisplay: formatYmdDot(
+        endUtc.getUTCFullYear(),
+        endUtc.getUTCMonth() + 1,
+        endUtc.getUTCDate()
+      ),
+      periodLabel: `${safePeriodCount}개월`,
+    };
+  }
+
+  const effectiveDays = normalizedType === 'DAY' && safePeriodCount > 0 ? safePeriodCount : safeDays;
+  if (effectiveDays <= 0) {
+    return null;
+  }
+
+  const endUtc = new Date(Date.UTC(year, month - 1, day));
+  endUtc.setUTCDate(endUtc.getUTCDate() + Math.max(0, effectiveDays - 1));
+  return {
+    startDisplay,
+    endDisplay: formatYmdDot(
+      endUtc.getUTCFullYear(),
+      endUtc.getUTCMonth() + 1,
+      endUtc.getUTCDate()
+    ),
+    periodLabel: `${effectiveDays}일`,
+  };
+}
+
+function buildDetailedSchedule(
+  rules: Record<string, unknown>,
+  metaObj: Record<string, unknown>,
+  scheduleNotice: string | null | undefined,
+  dayInfo: { chipLabel: string | null; summaryLabel: string | null },
+  timeLabel: string | null
+): KioskProductDetailSpec['schedule'] {
+  const weeklySchedule = rules.weekly_schedule;
+  const holidaySchedule = rules.holiday_schedule;
+  const holidayClosed = isHolidayClosedSetting(holidaySchedule);
+  const holidayRawRange = holidayClosed ? null : extractSlotRangeString(holidaySchedule);
+  const holidayNorm = holidayRawRange ? normalizeTimeRangeLabel(holidayRawRange) : null;
+  const hasExplicitHolidayOpen = Boolean(holidayRawRange && !holidayClosed);
+
+  // 1. weekly_schedule 기반 요일별 정밀 그룹핑
+  if (weeklySchedule && typeof weeklySchedule === 'object' && !Array.isArray(weeklySchedule)) {
+    const wsRec = weeklySchedule as Record<string, unknown>;
+    const normalizedMap = new Map<string, unknown>();
+    for (const [k, v] of Object.entries(wsRec)) {
+      const keyLower = k.trim().toLowerCase();
+      if (CANONICAL_EN_DAYS.includes(keyLower as (typeof CANONICAL_EN_DAYS)[number])) {
+        normalizedMap.set(keyLower, v);
+      }
+    }
+
+    if (normalizedMap.size > 0) {
+      type DayState = { code: string; label: string; tone: KioskProductScheduleRow['tone'] };
+      const stateByDay = new Map<string, DayState>();
+      for (const dayKey of CANONICAL_EN_DAYS) {
+        const slot = normalizedMap.get(dayKey);
+        if (!isActiveScheduleSlot(slot)) {
+          stateByDay.set(dayKey, { code: 'CLOSED', label: '이용 불가', tone: 'closed' });
+          continue;
+        }
+        const extracted = extractSlotRangeString(slot);
+        const norm = normalizeTimeRangeLabel(extracted);
+        if (!norm) {
+          stateByDay.set(dayKey, { code: 'FULL_DAY', label: '종일 이용 가능', tone: 'default' });
+        } else {
+          stateByDay.set(dayKey, {
+            code: `RANGE:${norm}`,
+            label: formatSpacedTimeRange(norm),
+            tone: 'restricted',
+          });
+        }
+      }
+
+      const allFullDay = CANONICAL_EN_DAYS.every((d) => stateByDay.get(d)?.code === 'FULL_DAY');
+      if (allFullDay && !holidayClosed && !holidayNorm) {
+        return {
+          isAllDayEveryDay: true,
+          headline: '전 요일 · 매장 운영시간 내 자유 이용',
+          badgeLabel: null,
+          rows: [],
+        };
+      }
+
+      // 동일 시간 상태끼리 요일 그룹핑 (단, 평일 5일 + 주말 2일 경계가 다르면 자연스럽게 분리)
+      const groups: Array<{ code: string; state: DayState; days: string[] }> = [];
+      for (const dayKey of CANONICAL_EN_DAYS) {
+        const st = stateByDay.get(dayKey)!;
+        const existing = groups.find((g) => g.code === st.code);
+        if (existing) {
+          existing.days.push(dayKey);
+        } else {
+          groups.push({ code: st.code, state: st, days: [dayKey] });
+        }
+      }
+
+      // 활성 시간대 그룹 먼저, 이용 불가 그룹은 하단으로 배치
+      const sortedGroups = [
+        ...groups.filter((g) => g.code !== 'CLOSED'),
+        ...groups.filter((g) => g.code === 'CLOSED'),
+      ];
+
+      const rows: KioskProductScheduleRow[] = sortedGroups.map((g) => ({
+        dayLabel: formatDayGroupLabel(g.days),
+        timeLabel: g.state.label,
+        tone: g.state.tone,
+      }));
+
+      // 공휴일 행 추가
+      if (holidayClosed) {
+        rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+      } else if (hasExplicitHolidayOpen) {
+        rows.push({
+          dayLabel: '공휴일',
+          timeLabel: holidayNorm ? formatSpacedTimeRange(holidayNorm) : '종일 이용 가능',
+          tone: holidayNorm ? 'holiday' : 'default',
+        });
+      } else if (dayInfo.chipLabel?.startsWith('평일 전용')) {
+        rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가 (평일 기준)', tone: 'closed' });
+      }
+
+      const activeCodes = new Set(
+        sortedGroups.filter((g) => g.code !== 'CLOSED').map((g) => g.code)
+      );
+      const badgeLabel =
+        activeCodes.size === 0
+          ? '이용 제한 안내'
+          : activeCodes.size > 1
+            ? '요일별 시간 상이'
+            : dayInfo.chipLabel || (timeLabel ? '이용 시간 제한' : '공휴일 별도 적용');
+
+      return {
+        isAllDayEveryDay: false,
+        headline: '요일 및 시간대별 이용 조건이 적용됩니다',
+        badgeLabel,
+        rows,
+      };
+    }
+  }
+
+  // 2. time_slots 객체({ weekday, weekend }) 지원 (종일·휴무 슬롯 포함 완전 표기)
+  const timeSlots = rules.time_slots ?? rules.allowed_time_slots;
+  if (timeSlots && typeof timeSlots === 'object' && !Array.isArray(timeSlots)) {
+    const slotRec = parseRecord(timeSlots);
+    const hasWkKey = slotRec.weekday !== undefined && slotRec.weekday !== null && slotRec.weekday !== '';
+    const hasWeKey = slotRec.weekend !== undefined && slotRec.weekend !== null && slotRec.weekend !== '';
+    if (hasWkKey || hasWeKey) {
+      const resolveSlotRow = (
+        dayLabel: string,
+        rawSlot: unknown
+      ): { row: KioskProductScheduleRow; code: string } => {
+        if (!isActiveScheduleSlot(rawSlot)) {
+          return { row: { dayLabel, timeLabel: '이용 불가', tone: 'closed' }, code: 'CLOSED' };
+        }
+        const norm = normalizeTimeRangeLabel(extractSlotRangeString(rawSlot));
+        if (!norm) {
+          return { row: { dayLabel, timeLabel: '종일 이용 가능', tone: 'default' }, code: 'FULL_DAY' };
+        }
+        return {
+          row: { dayLabel, timeLabel: formatSpacedTimeRange(norm), tone: 'restricted' },
+          code: `RANGE:${norm}`,
+        };
+      };
+
+      const wkRes = hasWkKey ? resolveSlotRow('평일 (월~금)', slotRec.weekday) : null;
+      const weRes = hasWeKey ? resolveSlotRow('주말 (토·일)', slotRec.weekend) : null;
+      const bothFullDay =
+        wkRes?.code === 'FULL_DAY' &&
+        weRes?.code === 'FULL_DAY' &&
+        !holidayClosed &&
+        !holidayNorm;
+      if (bothFullDay) {
+        return {
+          isAllDayEveryDay: true,
+          headline: '전 요일 · 매장 운영시간 내 자유 이용',
+          badgeLabel: null,
+          rows: [],
+        };
+      }
+
+      const rows: KioskProductScheduleRow[] = [];
+      if (wkRes) rows.push(wkRes.row);
+      if (weRes) rows.push(weRes.row);
+      if (holidayClosed) {
+        rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+      } else if (hasExplicitHolidayOpen) {
+        rows.push({
+          dayLabel: '공휴일',
+          timeLabel: holidayNorm ? formatSpacedTimeRange(holidayNorm) : '종일 이용 가능',
+          tone: holidayNorm ? 'holiday' : 'default',
+        });
+      }
+      const diffWkWe = Boolean(wkRes && weRes && wkRes.code !== weRes.code);
+      return {
+        isAllDayEveryDay: false,
+        headline: '평일·주말 이용 가능 시간이 설정되어 있습니다',
+        badgeLabel: diffWkWe ? '요일별 시간 상이' : '이용 시간 제한',
+        rows,
+      };
+    }
+  }
+
+  // 3. 일반 allowed_days / timeLabel / holiday_schedule 조합
+  const hasAnyScheduleLimit = Boolean(
+    dayInfo.chipLabel || timeLabel || holidayClosed || holidayNorm
+  );
+  if (!hasAnyScheduleLimit) {
+    // 메타 텍스트에 별도 시간 범위가 있는지만 마지막 확인
+    const fallbackTime = summarizeTimeRestriction(rules, metaObj, scheduleNotice);
+    if (!fallbackTime) {
+      return {
+        isAllDayEveryDay: true,
+        headline: '전 요일 · 매장 운영시간 내 자유 이용',
+        badgeLabel: null,
+        rows: [],
+      };
+    }
+  }
+
+  const rows: KioskProductScheduleRow[] = [];
+  const formattedTime = timeLabel ? formatSpacedTimeRange(timeLabel) : '종일 이용 가능';
+
+  if (dayInfo.chipLabel?.startsWith('평일 전용')) {
+    rows.push({
+      dayLabel: '평일 (월~금)',
+      timeLabel: formattedTime,
+      tone: timeLabel ? 'restricted' : 'default',
+    });
+    rows.push({ dayLabel: '주말 (토·일)', timeLabel: '이용 불가', tone: 'closed' });
+    if (holidayClosed) {
+      rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    } else if (hasExplicitHolidayOpen) {
+      rows.push({
+        dayLabel: '공휴일',
+        timeLabel: holidayNorm ? formatSpacedTimeRange(holidayNorm) : '종일 이용 가능',
+        tone: holidayNorm ? 'holiday' : 'default',
+      });
+    } else {
+      rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    }
+  } else if (dayInfo.chipLabel === '주말 전용') {
+    rows.push({ dayLabel: '평일 (월~금)', timeLabel: '이용 불가', tone: 'closed' });
+    rows.push({
+      dayLabel: '주말 (토·일)',
+      timeLabel: formattedTime,
+      tone: timeLabel ? 'restricted' : 'default',
+    });
+    if (holidayClosed) {
+      rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    } else if (holidayNorm) {
+      rows.push({ dayLabel: '공휴일', timeLabel: formatSpacedTimeRange(holidayNorm), tone: 'holiday' });
+    }
+  } else if (dayInfo.chipLabel && dayInfo.chipLabel !== '공휴일 제외') {
+    rows.push({
+      dayLabel: dayInfo.summaryLabel || dayInfo.chipLabel,
+      timeLabel: formattedTime,
+      tone: timeLabel ? 'restricted' : 'default',
+    });
+    if (holidayClosed) {
+      rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    } else if (holidayNorm) {
+      rows.push({ dayLabel: '공휴일', timeLabel: formatSpacedTimeRange(holidayNorm), tone: 'holiday' });
+    }
+  } else {
+    rows.push({
+      dayLabel: '매일 (월~일)',
+      timeLabel: formattedTime,
+      tone: timeLabel ? 'restricted' : 'default',
+    });
+    if (holidayClosed) {
+      rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    } else if (holidayNorm) {
+      rows.push({ dayLabel: '공휴일', timeLabel: formatSpacedTimeRange(holidayNorm), tone: 'holiday' });
+    }
+  }
+
+  return {
+    isAllDayEveryDay: false,
+    headline: '요일 및 시간대별 이용 조건이 적용됩니다',
+    badgeLabel: dayInfo.chipLabel || (timeLabel ? '이용 시간 제한' : '공휴일 별도 적용'),
+    rows,
+  };
+}
+
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+
+function parseHhmmToMinutes(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const m = raw.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+  if (hh === 24 && mm === 0) return MINUTES_PER_DAY;
+  if (hh === 23 && mm === 59) return MINUTES_PER_DAY;
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * MINUTES_PER_HOUR + mm;
+}
+
+function formatMinutesToHhmm(totalMin: number): string {
+  const clamped = Math.max(0, Math.min(MINUTES_PER_DAY, Math.floor(totalMin)));
+  const hh = Math.floor(clamped / MINUTES_PER_HOUR);
+  const mm = clamped % MINUTES_PER_HOUR;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function subtractInterval(
+  intervals: Array<[number, number]>,
+  cutStart: number,
+  cutEnd: number
+): Array<[number, number]> {
+  const next: Array<[number, number]> = [];
+  for (const [s, e] of intervals) {
+    if (cutEnd <= s || cutStart >= e) {
+      next.push([s, e]);
+      continue;
+    }
+    if (cutStart > s) next.push([s, cutStart]);
+    if (cutEnd < e) next.push([cutEnd, e]);
+  }
+  return next;
+}
+
+/**
+ * 예외 규칙(exception_schedule)이 덮지 않는 여집합 요일·시간대를 계산해
+ * 기본 한도 또는 기본 배정시간이 실제로 언제 적용되는지 명확한 한글 라벨로 산출한다.
+ */
+function parseSlotToIntervals(rawSlot: unknown): Array<[number, number]> {
+  if (!isActiveScheduleSlot(rawSlot)) return [];
+  const extracted = extractSlotRangeString(rawSlot);
+  const norm = normalizeTimeRangeLabel(extracted);
+  if (!norm) {
+    return [[0, MINUTES_PER_DAY]];
+  }
+  const m = norm.match(/^(\d{2}:\d{2})~(\d{2}:\d{2})$/);
+  if (!m) {
+    return [[0, MINUTES_PER_DAY]];
+  }
+  const s = parseHhmmToMinutes(m[1]);
+  const e = parseHhmmToMinutes(m[2]);
+  if (s === null || e === null) return [[0, MINUTES_PER_DAY]];
+  if (s === e) return [];
+  if (s < e) return [[s, e]];
+  // 자정 넘김(예: 22:00~02:00)
+  return [
+    [s, MINUTES_PER_DAY],
+    [0, e],
+  ];
+}
+
+function buildBaseScheduleIntervals(rules: Record<string, unknown>): Map<string, Array<[number, number]>> {
+  const allSlots = [...CANONICAL_EN_DAYS, 'hol'] as const;
+  const baseMap = new Map<string, Array<[number, number]>>();
+  for (const key of allSlots) {
+    baseMap.set(key, [[0, MINUTES_PER_DAY]]);
+  }
+
+  const weeklySchedule = rules.weekly_schedule;
+  const holidaySchedule = rules.holiday_schedule;
+  const holidayClosed = isHolidayClosedSetting(holidaySchedule);
+  const hasExplicitHoliday = holidaySchedule !== undefined && holidaySchedule !== null && holidaySchedule !== '';
+
+  if (weeklySchedule && typeof weeklySchedule === 'object' && !Array.isArray(weeklySchedule)) {
+    const wsRec = weeklySchedule as Record<string, unknown>;
+    const normWs = new Map<string, unknown>();
+    for (const [k, v] of Object.entries(wsRec)) {
+      const lower = k.trim().toLowerCase();
+      if (CANONICAL_EN_DAYS.includes(lower as (typeof CANONICAL_EN_DAYS)[number])) {
+        normWs.set(lower, v);
+      }
+    }
+    if (normWs.size > 0) {
+      for (const dayKey of CANONICAL_EN_DAYS) {
+        baseMap.set(dayKey, parseSlotToIntervals(normWs.get(dayKey)));
+      }
+      const isWeekendClosed =
+        (baseMap.get('sat')?.length ?? 0) === 0 && (baseMap.get('sun')?.length ?? 0) === 0;
+      if (holidayClosed) {
+        baseMap.set('hol', []);
+      } else if (hasExplicitHoliday) {
+        baseMap.set('hol', parseSlotToIntervals(holidaySchedule));
+      } else if (isWeekendClosed) {
+        baseMap.set('hol', []);
+      }
+      return baseMap;
+    }
+  }
+
+  // weekly_schedule이 없으면 allowed_days + holiday_schedule 반영
+  const rawAllowedDays = rules.allowed_days ?? rules.available_days;
+  if (rawAllowedDays !== undefined && rawAllowedDays !== null && rawAllowedDays !== '') {
+    const { enDays } = normalizeExceptionDayTokens(rawAllowedDays);
+    if (enDays.length > 0 && enDays.length < 7) {
+      const allowedSet = new Set(enDays);
+      for (const dayKey of CANONICAL_EN_DAYS) {
+        if (!allowedSet.has(dayKey)) {
+          baseMap.set(dayKey, []);
+        }
+      }
+    }
+  }
+
+  const isWeekendClosed =
+    (baseMap.get('sat')?.length ?? 0) === 0 && (baseMap.get('sun')?.length ?? 0) === 0;
+  if (holidayClosed) {
+    baseMap.set('hol', []);
+  } else if (hasExplicitHoliday) {
+    baseMap.set('hol', parseSlotToIntervals(holidaySchedule));
+  } else if (isWeekendClosed) {
+    baseMap.set('hol', []);
+  }
+
+  return baseMap;
+}
+
+/**
+ * 예외 규칙(exception_schedule)이 덮지 않는 여집합 요일·시간대를 계산해
+ * 기본 한도 또는 기본 배정시간이 실제로 언제 적용되는지 명확한 한글 라벨로 산출한다.
+ * - 전체 활성 구간이 예외 규칙으로 100% 덮인 경우에는 `null`을 반환해 유령 기본 행 생성을 차단한다.
+ */
+function inferDefaultExceptionScopeLabel(
+  exList: ExceptionScheduleEntry[],
+  mode: 'limit' | 'duration',
+  rules: Record<string, unknown>,
+  baseValue: number
+): string | null {
+  const allSlots = [...CANONICAL_EN_DAYS, 'hol'] as const;
+  const remaining = buildBaseScheduleIntervals(rules);
+
+  for (const ex of exList) {
+    const val = mode === 'limit' ? Number(ex?.daily_limit_count ?? 0) : Number(ex?.duration_min ?? 0);
+    if (!Number.isFinite(val) || val <= 0) continue;
+    if (baseValue > 0 && Math.floor(val) === baseValue) continue;
+
+    const targetSlots: string[] = [];
+    const hasDaysSpec = Array.isArray(ex.days) && ex.days.length > 0;
+    if (!hasDaysSpec) {
+      targetSlots.push(...allSlots);
+    } else {
+      const { enDays, hasHol } = normalizeExceptionDayTokens(ex.days);
+      targetSlots.push(...enDays);
+      if (hasHol) targetSlots.push('hol');
+      if (targetSlots.length === 0) {
+        return '그 외 기본 시간대';
+      }
+    }
+
+    const hasStart = Boolean(ex.start_time && String(ex.start_time).trim());
+    const hasEnd = Boolean(ex.end_time && String(ex.end_time).trim());
+    const parsedStart = hasStart ? parseHhmmToMinutes(ex.start_time) : 0;
+    const parsedEnd = hasEnd ? parseHhmmToMinutes(ex.end_time) : MINUTES_PER_DAY;
+    if (parsedStart === null || parsedEnd === null || parsedStart === parsedEnd) {
+      return '그 외 기본 시간대';
+    }
+
+    const cutRanges: Array<[number, number]> =
+      parsedStart < parsedEnd
+        ? [[parsedStart, parsedEnd]]
+        : [
+            [parsedStart, MINUTES_PER_DAY],
+            [0, parsedEnd],
+          ];
+
+    for (const slot of targetSlots) {
+      let cur = remaining.get(slot);
+      if (!cur || cur.length === 0) continue;
+      for (const [cs, ce] of cutRanges) {
+        cur = subtractInterval(cur, cs, ce);
+      }
+      remaining.set(slot, cur);
+    }
+  }
+
+  // 남은 구간이 있는 요일 수집
+  const activeRemaining: Array<{ slot: string; key: string; interval: [number, number] }> = [];
+  for (const slot of allSlots) {
+    const segs = remaining.get(slot) || [];
+    if (segs.length === 0) continue;
+    if (segs.length > 1) {
+      return '그 외 기본 시간대';
+    }
+    const [s, e] = segs[0];
+    activeRemaining.push({ slot, key: `${s}-${e}`, interval: [s, e] });
+  }
+
+  // 전체 활성 구간이 예외 규칙으로 100% 덮이면 기본 한도 적용 구간이 없으므로 null 반환
+  if (activeRemaining.length === 0) {
+    return null;
+  }
+
+  const uniqueIntervals = new Set(activeRemaining.map((x) => x.key));
+  if (uniqueIntervals.size !== 1) {
+    return '그 외 기본 시간대';
+  }
+
+  const [remStart, remEnd] = activeRemaining[0].interval;
+  const remEnDays = activeRemaining
+    .map((x) => x.slot)
+    .filter((s) => s !== 'hol');
+  const includesHol = activeRemaining.some((x) => x.slot === 'hol');
+
+  const dayParts: string[] = [];
+  if (remEnDays.length > 0) {
+    dayParts.push(formatDayGroupLabel(remEnDays));
+  }
+  if (includesHol) {
+    dayParts.push('공휴일');
+  }
+  const dayLabel = dayParts.length > 0 ? dayParts.join(' · ') : '전 요일';
+
+  let timeLabel = '종일';
+  if (remStart === 0 && remEnd < MINUTES_PER_DAY) {
+    timeLabel = `${formatMinutesToHhmm(remEnd)} 이전`;
+  } else if (remStart > 0 && remEnd === MINUTES_PER_DAY) {
+    timeLabel = `${formatMinutesToHhmm(remStart)} 이후`;
+  } else if (remStart > 0 && remEnd < MINUTES_PER_DAY) {
+    timeLabel = `${formatMinutesToHhmm(remStart)} ~ ${formatMinutesToHhmm(remEnd)}`;
+  }
+
+  return `${dayLabel} · ${timeLabel}`;
+}
+
+function buildDetailedExceptionRules(
+  rules: Record<string, unknown>,
+  options: {
+    isDispenser: boolean;
+    baseDailyLimit: number;
+    baseDurationMin: number;
+    resolvedLogicType: ResolvedKioskLogicType;
+    isPar3Product?: boolean;
+  }
+): KioskProductExceptionRuleRow[] {
+  const { isDispenser, baseDailyLimit, baseDurationMin, resolvedLogicType, isPar3Product = false } = options;
+  const exList = Array.isArray(rules.exception_schedule)
+    ? (rules.exception_schedule as ExceptionScheduleEntry[])
+    : [];
+  if (exList.length === 0) return [];
+
+  const showDurationInDispenser =
+    isPar3Product || resolvedLogicType === 'LESSON' || resolvedLogicType === 'TIME';
+  const rawRows: Array<KioskProductExceptionRuleRow & { sortWeight: number }> = [];
+  for (const ex of exList) {
+    if (!ex || typeof ex !== 'object') continue;
+    const dur = Number(ex.duration_min ?? 0);
+    const limitCnt = Number(ex.daily_limit_count ?? 0);
+    const rawHasDur = Number.isFinite(dur) && dur > 0 && (!isDispenser || showDurationInDispenser);
+    const rawHasLimit = Number.isFinite(limitCnt) && limitCnt > 0;
+    // 기본값과 완전히 동일한 예외 설정은 우대/차등 오표기를 막기 위해 필터링
+    const hasDur = rawHasDur && !(baseDurationMin > 0 && Math.floor(dur) === baseDurationMin);
+    const hasLimit = rawHasLimit && !(baseDailyLimit > 0 && Math.floor(limitCnt) === baseDailyLimit);
+    if (!hasDur && !hasLimit) continue;
+
+    const { enDays, hasHol } = normalizeExceptionDayTokens(ex.days);
+    const dayParts: string[] = [];
+    if (enDays.length > 0) {
+      dayParts.push(formatDayGroupLabel(enDays));
+    }
+    if (hasHol) {
+      dayParts.push('공휴일');
+    }
+    const dayPrefix = dayParts.length > 0 ? dayParts.join(' · ') : '전 요일';
+
+    const rawRange =
+      ex.start_time && ex.end_time ? `${String(ex.start_time)}~${String(ex.end_time)}` : null;
+    const normRange = normalizeTimeRangeLabel(rawRange);
+    const timePart = normRange ? formatSpacedTimeRange(normRange) : '종일';
+
+    const benefitParts: string[] = [];
+    if (hasDur) benefitParts.push(`1회 ${Math.floor(dur)}분 배정`);
+    if (hasLimit) {
+      benefitParts.push(
+        isDispenser
+          ? `1일 최대 ${Math.floor(limitCnt)} BOX`
+          : `1일 ${Math.floor(limitCnt)}회 한도`
+      );
+    }
+
+    const isLimitReduction =
+      hasLimit && baseDailyLimit > 0 && Math.floor(limitCnt) < baseDailyLimit;
+    const isDurationReduction =
+      hasDur && baseDurationMin > 0 && Math.floor(dur) < baseDurationMin;
+    const isWeekdayRule =
+      enDays.length > 0 && enDays.every((d) => ['mon', 'tue', 'wed', 'thu', 'fri'].includes(d)) && !hasHol;
+
+    rawRows.push({
+      whenLabel: `${dayPrefix} · ${timePart}`,
+      benefitLabel: benefitParts.join(' · '),
+      isLimitRule: hasLimit && !hasDur,
+      isDurationRule: hasDur && !hasLimit,
+      isReduction: isLimitReduction || isDurationReduction,
+      // 평일 시간대 규칙을 주말·공휴일보다 먼저 배치해 기본(평일 주간) ➔ 평일 야간 ➔ 주말·공휴일 순으로 자연스럽게 읽히도록 정렬
+      sortWeight: isWeekdayRule ? 1 : 2,
+    });
+  }
+
+  const sortedRawRows = [...rawRows].sort((a, b) => a.sortWeight - b.sortWeight);
+  const result: KioskProductExceptionRuleRow[] = sortedRawRows.map(({ sortWeight: _sw, ...rest }) => rest);
+
+  // 1) 일일 한도 전용 예외: 기본 한도 적용 시간대를 최상단에 병기해 상단 KPI와 모순 오인 해소
+  const allLimitOnly = result.length > 0 && result.every((r) => Boolean(r.isLimitRule));
+  if (allLimitOnly && baseDailyLimit > 0) {
+    const defaultScope = inferDefaultExceptionScopeLabel(exList, 'limit', rules, baseDailyLimit);
+    if (defaultScope) {
+      result.unshift({
+        whenLabel: `${defaultScope} (기본)`,
+        benefitLabel: isDispenser
+          ? `1일 최대 ${baseDailyLimit} BOX`
+          : `1일 최대 ${baseDailyLimit}회`,
+        isLimitRule: true,
+        isReduction: false,
+        isDefaultBase: true,
+      });
+    }
+  }
+
+  // 2) 배정시간 전용 예외(STANDARD 매장): 기본 배정시간 적용 구간을 함께 안내
+  // - 단축 차등(예: 기본 70분 ➔ 피크 60분): 기본(70분)을 최상단에 배치해 상단 70분과 일관화
+  // - 우대 보너스(예: 기본 60분 ➔ 조조 90분): 우대(90분)를 위에 두고 기본(60분)을 하단에 보조 표기
+  const allDurationOnly = result.length > 0 && result.every((r) => Boolean(r.isDurationRule));
+  if (allDurationOnly && baseDurationMin > 0) {
+    const hasDurReduction = result.some((r) => Boolean(r.isReduction));
+    const defaultScope = inferDefaultExceptionScopeLabel(exList, 'duration', rules, baseDurationMin);
+    if (defaultScope) {
+      const baseRow: KioskProductExceptionRuleRow = {
+        whenLabel: `${defaultScope} (기본)`,
+        benefitLabel: `1회 ${baseDurationMin}분 배정`,
+        isDurationRule: true,
+        isReduction: false,
+        isDefaultBase: true,
+      };
+      if (hasDurReduction) {
+        result.unshift(baseRow);
+      } else {
+        result.push(baseRow);
+      }
+    }
+  }
+
+  return result;
+}
+
+function extractProductNoticeText(
+  prod: Product,
+  rules: Record<string, unknown>,
+  metaObj: Record<string, unknown>
+): string | null {
+  const candidates = [
+    prod.schedule_notice,
+    metaObj.kiosk_notice,
+    metaObj.notice,
+    metaObj.description,
+    rules.notice,
+  ];
+
+  const uniqueTexts: string[] = [];
+  for (const cand of candidates) {
+    if (typeof cand !== 'string') continue;
+    const trimmed = cand.trim();
+    if (!trimmed) continue;
+    // 단순 시간대 문자열(예: "06:00~14:00")만 적힌 경우는 상단 시간표와 중복되므로 안내문에서 생략
+    if (/^\d{1,2}:\d{2}\s*[~-]\s*\d{1,2}:\d{2}$/.test(trimmed)) continue;
+    if (FULL_DAY_TIME_VALUES.has(trimmed.toLowerCase())) continue;
+    if (!uniqueTexts.includes(trimmed)) {
+      uniqueTexts.push(trimmed);
+    }
+  }
+
+  return uniqueTexts.length > 0 ? uniqueTexts.join('\n') : null;
+}
+
+/**
+ * 키오스크 회원권·쿠폰·레슨·복합권 상세 확인 모달용 전체 스펙·시간표·옵션 빌더
+ */
+export function buildKioskProductDetailSpec(
+  prod: Product,
+  context?: KioskProductSpecContext & { now?: Date }
+): KioskProductDetailSpec {
+  const summary = buildKioskProductSpecSummary(prod, context);
+  const rules = parseRecord(prod.access_rules);
+  const detail = parseRecord(prod.rules_detail);
+  const metaObj = parseRecord(prod.meta_data);
+  const nowDate = context?.now ?? TimeMaster.getSyncedDate();
+
+  const toPosInt = (raw: unknown): number => {
+    const n = Number(raw ?? 0);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  };
+
+  const periodType = String(rules.period_type ?? detail.period_type ?? '').trim().toUpperCase();
+  const periodCount = toPosInt(rules.period_count ?? detail.period_count ?? 0);
+  const monthlyLimit = toPosInt(
+    rules.monthly_limit_count ?? rules.monthly_limit ?? detail.monthly_limit_count ?? 0
+  );
+  const groupMax = toPosInt(
+    rules.group_max ?? (prod as unknown as Record<string, unknown>).max_capacity ?? 0
+  );
+
+  const isDispenserMode = context?.operationMode === 'BALL_DISPENSER';
+  const isPar3Product =
+    summary.resolvedLogicType === 'PAR3' ||
+    String(prod.logic_type || '').trim().toUpperCase() === 'PAR3';
+  const countUnit = isDispenserMode ? ' BOX' : '회';
+
+  const typeMetaMap: Record<ResolvedKioskLogicType, { label: string; accent: string }> = {
+    PERIOD: { label: '정기 회원권', accent: '#059669' },
+    COUNT: { label: isDispenserMode ? '볼 쿠폰 이용권' : '횟수 이용권', accent: '#0071e3' },
+    TIME: { label: '시간 정액권', accent: '#0891b2' },
+    LESSON: { label: '프로 레슨권', accent: '#7c3aed' },
+    COMPLEX: { label: '복합 패키지', accent: '#059669' },
+    PAR3: { label: '파3 이용권', accent: '#059669' },
+    DAILY: { label: '일일 타석권', accent: '#0071e3' },
+    RETAIL: { label: '매장 상품', accent: '#475569' },
+    RENTAL: { label: '시설 대여권', accent: '#475569' },
+  };
+  const { label: typeLabel, accent: accentColor } = isPar3Product
+    ? typeMetaMap.PAR3
+    : typeMetaMap[summary.resolvedLogicType] || typeMetaMap.PERIOD;
+
+  const expectedRange = computeExpectedKioskPassEndDate({
+    now: nowDate,
+    periodType,
+    periodCount,
+    days: summary.days,
+  });
+
+  // 1. 상단 핵심 제공량 KPI 타일 (최대 4개)
+  const heroMetrics: KioskProductDetailHighlight[] = [];
+  if (summary.resolvedLogicType === 'TIME') {
+    const totalMinutes = summary.totalCount > 0 ? summary.totalCount : summary.durationMin;
+    heroMetrics.push({
+      key: 'total_time',
+      label: '총 제공 시간',
+      value: `${totalMinutes.toLocaleString()}분`,
+      subLabel: totalMinutes >= 60 ? `약 ${(totalMinutes / 60).toFixed(totalMinutes % 60 === 0 ? 0 : 1)}시간` : '시간 차감형',
+    });
+    if (expectedRange) {
+      heroMetrics.push({
+        key: 'period',
+        label: '유효기간',
+        value: expectedRange.periodLabel,
+        subLabel:
+          periodType === 'MONTH' && periodCount > 0 && summary.days > 0
+            ? `달력 기준 (약 ${summary.days}일)`
+            : '개시일로부터 적용',
+      });
+    }
+    if (summary.durationMin > 0) {
+      heroMetrics.push({
+        key: 'duration',
+        label: '1회 이용시간',
+        value: `${summary.durationMin}분`,
+        subLabel: '1회 기본 차감 기준',
+      });
+    }
+  } else if (summary.resolvedLogicType === 'COUNT') {
+    if (summary.totalCount > 0) {
+      heroMetrics.push({
+        key: 'count',
+        label: isDispenserMode ? '총 제공 볼 수량' : '총 제공 횟수',
+        value: `${summary.totalCount}${countUnit}`,
+        subLabel: isDispenserMode ? '1회 배급 시 1 BOX 차감' : '횟수 차감형',
+      });
+    }
+    if (expectedRange) {
+      heroMetrics.push({
+        key: 'period',
+        label: '유효기간',
+        value: expectedRange.periodLabel,
+        subLabel:
+          periodType === 'MONTH' && periodCount > 0 ? '달력 월 단위 적용' : '개시일로부터 적용',
+      });
+    }
+    if (!isDispenserMode && summary.durationMin > 0) {
+      heroMetrics.push({
+        key: 'duration',
+        label: '1회 이용시간',
+        value: `${summary.durationMin}분`,
+        subLabel: '기본 1회 배정',
+      });
+    } else if (isDispenserMode && summary.dailyLimit > 0) {
+      heroMetrics.push({
+        key: 'daily_limit',
+        label: '1일 볼 배급 한도',
+        value: `최대 ${summary.dailyLimit} BOX`,
+        subLabel: '일일 볼 배급 기준',
+      });
+    }
+  } else if (summary.resolvedLogicType === 'LESSON') {
+    if (summary.totalCount > 0) {
+      heroMetrics.push({
+        key: 'count',
+        label: '레슨 횟수',
+        value: `${summary.totalCount}회`,
+        subLabel: '프로 레슨 제공',
+      });
+    }
+    if (expectedRange) {
+      heroMetrics.push({
+        key: 'period',
+        label: '유효기간',
+        value: expectedRange.periodLabel,
+        subLabel: '개시일로부터 적용',
+      });
+    }
+    if (summary.durationMin > 0) {
+      heroMetrics.push({
+        key: 'duration',
+        label: '회당 레슨시간',
+        value: `${summary.durationMin}분`,
+        subLabel: '1회 진행 기준',
+      });
+    }
+  } else {
+    // PERIOD / COMPLEX / PAR3
+    if (expectedRange) {
+      heroMetrics.push({
+        key: 'period',
+        label: '이용 기간',
+        value: expectedRange.periodLabel,
+        subLabel:
+          periodType === 'MONTH' && periodCount > 0
+            ? '달력 월 기준 정확 산출'
+            : summary.days === 365 || summary.days === 366
+              ? '약 1년 (12개월)'
+              : summary.days >= 30 && summary.days % 30 === 0
+                ? `약 ${Math.round(summary.days / 30)}개월`
+                : '개시일로부터 적용',
+      });
+    }
+    if (summary.totalCount > 0 && summary.resolvedLogicType === 'COMPLEX') {
+      heroMetrics.push({
+        key: 'count',
+        label: isDispenserMode ? '포함 볼 수량' : '포함 횟수',
+        value: `${summary.totalCount}${countUnit}`,
+        subLabel: '패키지 제공',
+      });
+    }
+    if ((!isDispenserMode || isPar3Product) && summary.durationMin > 0) {
+      heroMetrics.push({
+        key: 'duration',
+        label: '1회 이용시간',
+        value: `${summary.durationMin}분`,
+        subLabel: isPar3Product ? '1회 라운딩 기준' : '기본 타석 배정',
+      });
+    }
+    if (summary.dailyLimit > 0 && heroMetrics.length < 4) {
+      heroMetrics.push({
+        key: 'daily_limit',
+        label: isDispenserMode ? '1일 볼 배급 한도' : '1일 이용 한도',
+        value: isDispenserMode ? `최대 ${summary.dailyLimit} BOX` : `최대 ${summary.dailyLimit}회`,
+        subLabel: isDispenserMode ? '일일 볼 배급 기준' : '일일 배정 기준',
+      });
+    }
+    if (monthlyLimit > 0 && heroMetrics.length < 4) {
+      heroMetrics.push({
+        key: 'monthly_limit',
+        label: isDispenserMode ? '월간 볼 배급 한도' : '월간 이용 한도',
+        value: isDispenserMode ? `최대 ${monthlyLimit} BOX` : `최대 ${monthlyLimit}회`,
+        subLabel: '매월 1일~말일 기준',
+      });
+    }
+    if (isDispenserMode && heroMetrics.length === 1) {
+      heroMetrics.push({
+        key: 'dispenser_mode',
+        label: '이용 방식',
+        value: '볼 배급기 이용',
+        subLabel: '배급기 인증 후 즉시 출고',
+      });
+    }
+  }
+
+  // 2. 개시일 / 연쇄 연장 안내
+  const isPeriodExtension =
+    summary.resolvedLogicType === 'PERIOD' && Boolean(context?.hasActiveMembership);
+  const activationGuide = isPeriodExtension
+    ? {
+        title: '기존 정기권 만료일 익일부터 자동 연장 적용',
+        detail:
+          '현재 이용 중인 동일 구역 정기권이 만료된 다음 날부터 새 이용기간이 자동으로 이어집니다.',
+        isExtension: true,
+      }
+    : summary.resolvedLogicType === 'LESSON'
+      ? {
+          title: expectedRange
+            ? `결제 즉시 적립 · 예상 유효기간 ${expectedRange.startDisplay} ~ ${expectedRange.endDisplay}`
+            : '결제 즉시 회원 계정에 레슨권 자동 적립',
+          detail: '적립된 레슨권은 담당 프로와 일정을 협의하여 이용하실 수 있습니다.',
+          isExtension: false,
+        }
+      : {
+          title: expectedRange
+            ? `오늘 개시 기준 · ${expectedRange.startDisplay} ~ ${expectedRange.endDisplay}`
+            : '결제 완료 즉시 회원 계정에 자동 적립',
+          detail:
+            isPar3Product
+              ? '결제 즉시 계정에 적립되며, 파3 코스 예약 및 배정에 바로 이용하실 수 있습니다.'
+              : isDispenserMode
+                ? '결제 즉시 계정에 적립되며, 이용 가능 시간대에 볼 배급기에서 바로 이용하실 수 있습니다.'
+                : '결제 즉시 계정에 적립되며, 이용 가능 시간대에 바로 타석을 배정받으실 수 있습니다.',
+          isExtension: false,
+        };
+
+  // 3. 요일·공휴일별 상세 이용 시간표
+  // Why: schedule_notice에 "카운터에서 등록해 주세요" 같은 일반 안내 문구가 적힌 경우
+  // 시간 제한으로 오인되지 않도록 실제 HH:mm~HH:mm 패턴일 때만 시간표 폴백으로 사용한다.
+  const dayInfo = summarizeDayRestriction(rules);
+  const scheduleNoticeAsTime =
+    typeof prod.schedule_notice === 'string' &&
+    /\d{1,2}:\d{2}\s*[~-]\s*\d{1,2}:\d{2}/.test(prod.schedule_notice)
+      ? prod.schedule_notice
+      : null;
+  const timeLabel = summarizeTimeRestriction(rules, metaObj, scheduleNoticeAsTime);
+  const rawSchedule = buildDetailedSchedule(rules, metaObj, scheduleNoticeAsTime, dayInfo, timeLabel);
+  const schedule: KioskProductDetailSpec['schedule'] =
+    summary.resolvedLogicType === 'LESSON' && rawSchedule.isAllDayEveryDay
+      ? {
+          isAllDayEveryDay: true,
+          isLessonAppointment: true,
+          headline: '담당 프로 레슨 일정에 따라 예약 이용',
+          subline: '결제 후 담당 프로 또는 안내 데스크와 레슨 일정을 조율하여 진행합니다.',
+          badgeLabel: '예약제 진행',
+          rows: [],
+        }
+      : {
+          ...rawSchedule,
+          subline: isDispenserMode
+            ? '요일 및 시간대 제한 없이 매장 운영시간 중 볼 배급기를 자유롭게 이용하실 수 있습니다.'
+            : '요일 및 시간대 제한 없이 매장 운영시간 중 자유롭게 이용하실 수 있습니다.',
+        };
+
+  // 4. 시간대별 우대/차등 규칙
+  const exceptionRules = buildDetailedExceptionRules(rules, {
+    isDispenser: isDispenserMode,
+    baseDailyLimit: summary.dailyLimit,
+    baseDurationMin: summary.durationMin,
+    resolvedLogicType: summary.resolvedLogicType,
+    isPar3Product,
+  });
+  const allLimitOnlyExceptions =
+    exceptionRules.length > 0 && exceptionRules.every((r) => Boolean(r.isLimitRule));
+  const allDurationOnlyExceptions =
+    exceptionRules.length > 0 && exceptionRules.every((r) => Boolean(r.isDurationRule));
+  const hasReduction = exceptionRules.some((r) => Boolean(r.isReduction));
+  const exceptionSectionTitle =
+    isDispenserMode && allLimitOnlyExceptions
+      ? '요일 · 시간대별 볼 배급 한도 (BOX)'
+      : allLimitOnlyExceptions
+        ? '요일 · 시간대별 일일 이용 한도'
+        : allDurationOnlyExceptions
+          ? hasReduction
+            ? '요일 · 시간대별 1회 배정시간'
+            : '시간대별 배정시간 우대 혜택'
+          : '시간대별 우대 · 차등 적용 규칙';
+  const exceptionSectionSubtitle =
+    allLimitOnlyExceptions && summary.dailyLimit > 0
+      ? isDispenserMode
+        ? `기본 1일 최대 ${summary.dailyLimit} BOX이며, 요일·시간대에 따라 아래와 같이 적용됩니다.`
+        : `기본 1일 최대 ${summary.dailyLimit}회이며, 요일·시간대에 따라 아래와 같이 적용됩니다.`
+      : allDurationOnlyExceptions && summary.durationMin > 0
+        ? hasReduction
+          ? `기본 1회 ${summary.durationMin}분 배정이며, 요일·시간대에 따라 아래와 같이 적용됩니다.`
+          : `기본 1회 ${summary.durationMin}분 배정이며, 아래 우대 시간대에는 추가 시간이 제공됩니다.`
+        : null;
+  const exceptionSectionTone: 'emerald' | 'blue' = hasReduction ? 'blue' : 'emerald';
+
+  // 상단 Hero KPI의 보조 설명에도 차등 적용 여부를 함께 표기해 상·하단 맥락을 100% 일치시킨다.
+  if (allLimitOnlyExceptions && hasReduction) {
+    const dailyHero = heroMetrics.find((m) => m.key === 'daily_limit');
+    if (dailyHero) {
+      dailyHero.subLabel = '기본 기준 · 시간대별 차등';
+    }
+  }
+  if (allDurationOnlyExceptions) {
+    const durHero = heroMetrics.find((m) => m.key === 'duration');
+    if (durHero) {
+      durHero.subLabel = hasReduction ? '기본 기준 · 시간대별 차등' : '기본 기준 · 우대 시간대 연장';
+    }
+  }
+
+  // 5. 복합 구성품 전체 목록
+  const bundleItems = Array.isArray(prod.bundle_summary)
+    ? prod.bundle_summary.map((s) => String(s).trim()).filter(Boolean)
+    : [];
+
+  // 6. 상세 정책 & 옵션 항목 (설정된 옵션 위주 + 구역 정보는 명확성 확보)
+  const policyItems: KioskProductPolicyItem[] = [];
+  const skipZoneSummary =
+    summary.resolvedLogicType === 'RENTAL' ||
+    summary.resolvedLogicType === 'RETAIL' ||
+    summary.resolvedLogicType === 'LESSON';
+  const zoneInfo = summarizeZoneRestriction(prod, rules, skipZoneSummary, context);
+
+  if (!skipZoneSummary) {
+    if (zoneInfo.summaryLabel) {
+      policyItems.push({
+        key: 'zone',
+        label: '이용 가능 구역',
+        value: zoneInfo.summaryLabel,
+        description: isDispenserMode
+          ? '지정된 층·구역 볼 배급기에서 이용 가능합니다.'
+          : '지정된 층·구역 타석에서만 배정 가능합니다.',
+        tone: 'amber',
+      });
+    } else {
+      policyItems.push({
+        key: 'zone',
+        label: '이용 가능 구역',
+        value: isPar3Product ? '파3 전용 코스 이용' : '매장 전 구역 이용 가능',
+        description:
+          isPar3Product
+            ? '파3 라운딩 전용 코스에서 이용 가능합니다.'
+            : isDispenserMode
+              ? '층·구역 제한 없이 매장 볼 배급기를 자유롭게 이용합니다.'
+              : '층·구역 제한 없이 일반 타석을 자유롭게 이용합니다.',
+        tone: 'emerald',
+      });
+    }
+  }
+
+  const hasHeroDailyLimit = heroMetrics.some((m) => m.key === 'daily_limit');
+  const hasHeroMonthlyLimit = heroMetrics.some((m) => m.key === 'monthly_limit');
+
+  if (summary.dailyLimit > 0 && !hasHeroDailyLimit) {
+    policyItems.push({
+      key: 'daily_limit',
+      label: isDispenserMode ? '1일 볼 배급 한도' : '1일 이용 한도',
+      value: isDispenserMode ? `하루 최대 ${summary.dailyLimit} BOX` : `하루 최대 ${summary.dailyLimit}회`,
+      description: isDispenserMode ? '일일 누적 볼 배급 기준입니다.' : '일일 누적 배정 횟수 기준입니다.',
+      tone: 'slate',
+    });
+  }
+
+  if (monthlyLimit > 0 && !hasHeroMonthlyLimit) {
+    policyItems.push({
+      key: 'monthly_limit',
+      label: isDispenserMode ? '월간 볼 배급 한도' : '월간 이용 한도',
+      value: isDispenserMode ? `월 최대 ${monthlyLimit} BOX` : `월 최대 ${monthlyLimit}회`,
+      description: '매월 1일 ~ 말일(KST) 기준 누적 합산됩니다.',
+      tone: 'amber',
+    });
+  }
+
+  const genderInfo = normalizeTargetGenderLabel(prod);
+  if (genderInfo.label) {
+    policyItems.push({
+      key: 'gender',
+      label: '대상 성별 제한',
+      value: genderInfo.label,
+      description: '회원 정보의 성별과 일치하는 경우에만 구매 가능합니다.',
+      tone: genderInfo.code === 'F' ? 'rose' : 'blue',
+    });
+  }
+
+  const holdingRec = parseRecord(rules.holding_policy ?? detail.holding_policy);
+  const holdCount = toPosInt(holdingRec.max_count);
+  const holdDays = toPosInt(holdingRec.max_days);
+  if (holdCount > 0 || holdDays > 0) {
+    const holdParts: string[] = [];
+    if (holdCount > 0) holdParts.push(`최대 ${holdCount}회`);
+    if (holdDays > 0) holdParts.push(`총 ${holdDays}일`);
+    policyItems.push({
+      key: 'holding',
+      label: '일시정지 (홀딩)',
+      value: `${holdParts.join(' · ')} 가능`,
+      description: '이용 기간 중 사정에 따라 일시정지 신청이 가능합니다.',
+      tone: 'blue',
+    });
+  }
+
+  if (rules.couple_shared === true || detail.couple_shared === true) {
+    policyItems.push({
+      key: 'couple_shared',
+      label: '2인 공용 (부부·가족)',
+      value: '공동 이용자 1인 공유 가능',
+      description: isDispenserMode
+        ? '일·월 볼 배급 한도(BOX)는 2인 합산 기준으로 적용됩니다.'
+        : '일·월 이용 한도는 합산되며 동시 2타석 배정은 제한됩니다.',
+      tone: 'emerald',
+    });
+  }
+
+  // Why: 모바일 앱 예약(mobile_reserve_allow·booking_window_days·booking_cutoff_hours) 및 노쇼 차감(no_show_deduction)은
+  // 대부분 매장의 당일 예약·앱 미운영 실정 및 StoreSettings 정책과 괴리될 위험이 있으므로 키오스크 회원권 상세 모달에서 미노출한다.
+  if (summary.resolvedLogicType === 'LESSON') {
+    const rawLessonType = String(
+      rules.lesson_type ?? (prod as unknown as Record<string, unknown>).lesson_type ?? ''
+    )
+      .trim()
+      .toUpperCase();
+    const rawProAssign = String(rules.pro_assignment_type ?? '').trim().toUpperCase();
+    const proAssignDesc =
+      rawProAssign === 'DESIGNATED'
+        ? '지정 담당 프로와 레슨이 진행됩니다.'
+        : rawProAssign === 'USER_SELECT'
+          ? '원하시는 프로를 선택해 예약하실 수 있습니다.'
+          : rawProAssign === 'RANDOM'
+            ? '일정에 맞춰 프로가 자동 배정됩니다.'
+            : undefined;
+    const isGroupLesson = rawLessonType.startsWith('GROUP');
+    if (rawLessonType || groupMax > 0 || proAssignDesc) {
+      policyItems.push({
+        key: 'lesson_meta',
+        label: '레슨 진행 방식',
+        value: isGroupLesson
+          ? groupMax > 0
+            ? `그룹 레슨 (최대 ${groupMax}명)`
+            : '그룹 레슨'
+          : '1:1 개인 레슨',
+        description: proAssignDesc,
+        tone: 'blue',
+      });
+    }
+  }
+
+  const noticeText = extractProductNoticeText(prod, rules, metaObj);
+  const fullNameForLockerCheck = `${prod.display_nm || ''} ${prod.prod_nm || ''} ${bundleItems.join(' ')}`;
+  const includesLockerHint =
+    fullNameForLockerCheck.includes('라카') || fullNameForLockerCheck.includes('락커');
+
+  return {
+    summary,
+    isDispenserMode,
+    typeLabel,
+    accentColor,
+    heroMetrics,
+    activationGuide,
+    schedule,
+    exceptionSectionTitle,
+    exceptionSectionSubtitle,
+    exceptionSectionTone,
+    exceptionRules,
+    bundleItems,
+    policyItems,
+    noticeText,
+    includesLockerHint,
   };
 }
