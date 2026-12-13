@@ -130,10 +130,16 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
 
         void api.writeKioskLog(
           'DISPENSER_FACE_CAPTURE_FAIL',
-          `일일권 선촬영 안면 미검출/타임아웃 (prod=${productName}, attempt=${attemptKey + 1})`,
+          res.networkError
+            ? `일일권 선촬영 단말기 통신/설정 오류 (prod=${productName}, attempt=${attemptKey + 1})`
+            : `일일권 선촬영 안면 미검출/타임아웃 (prod=${productName}, attempt=${attemptKey + 1})`,
           'DAILY_GUEST'
         );
-        setErrorDetail('얼굴이 감지되지 않았습니다. 단말기 카메라 정면에 서서 다시 시도해 주세요.');
+        setErrorDetail(
+          res.networkError
+            ? '안면인식 단말기와 통신할 수 없습니다. 잠시 후 다시 시도하거나 카운터에 문의해 주세요.'
+            : '얼굴이 감지되지 않았습니다. 단말기 카메라 정면에 서서 다시 시도해 주세요.'
+        );
         setStatus('TIMEOUT');
         api.cancelFaceCaptureMode().catch((cancelErr) => {
           console.warn('[DispenserFaceCapture] Timeout cancelFaceCaptureMode failed:', cancelErr);

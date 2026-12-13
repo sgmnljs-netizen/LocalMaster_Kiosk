@@ -332,10 +332,11 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       storeCd: passInfo.store_cd || api.getStoreCd(),
       kind: voiceKind,
       locationLabel: locationPhrase,
+      apiUrl: settings.apiUrl,
       fallbackText: speechText,
       fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
     });
-  }, [locationPhrase, passInfo.store_cd, speechText, voiceKind]);
+  }, [locationPhrase, passInfo.store_cd, settings.apiUrl, speechText, voiceKind]);
 
   useEffect(() => {
     if (!voiceGuideEnabled) return;
@@ -343,6 +344,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       storeCd: passInfo.store_cd || api.getStoreCd(),
       kind: voiceKind,
       locationLabel: locationPhrase,
+      apiUrl: settings.apiUrl,
       fallbackText: speechText,
       fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
     });
@@ -350,7 +352,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       cancelSpeechRef.current?.();
       cancelSpeechRef.current = null;
     };
-  }, [locationPhrase, passInfo.store_cd, speechText, voiceGuideEnabled, voiceKind]);
+  }, [locationPhrase, passInfo.store_cd, settings.apiUrl, speechText, voiceGuideEnabled, voiceKind]);
 
   const shouldAutoPrintSlip =
     autoPrintReceipt &&

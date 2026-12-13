@@ -1687,11 +1687,33 @@ class HybridAPIClient {
         });
       } else if (res.status === 404) {
         return null;
+      } else if (res.status === 401 || res.status === 422 || res.status === 429) {
+        const errData = await res.json().catch(() => ({}));
+        const fallbackMsg =
+          res.status === 401
+            ? '키오스크 기기 인증(X-Device-Key)이 유효하지 않습니다. 카운터에 문의해 주세요.'
+            : res.status === 429
+              ? '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'
+              : '인증 요청 형식이 올바르지 않습니다.';
+        const msg = extractFastApiErrorMessage(errData, fallbackMsg);
+        httpErr = Object.assign(new Error(msg), {
+          status: res.status,
+          authError: res.status === 401,
+          message: msg,
+        });
       } else if (strictOnline && res.status >= 500) {
         httpErr = Object.assign(new Error('서버와 일시적으로 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.'), {
           status: 503,
           networkError: true,
           message: '서버와 일시적으로 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+        });
+      } else if (!isDemoEnvironment() && res.status >= 400) {
+        const errData = await res.json().catch(() => ({}));
+        const msg = extractFastApiErrorMessage(errData, `스마트 인증 처리 중 오류가 발생했습니다. (HTTP ${res.status})`);
+        httpErr = Object.assign(new Error(msg), {
+          status: res.status,
+          networkError: res.status >= 500,
+          message: msg,
         });
       }
     } catch (err) {
@@ -2633,6 +2655,22 @@ class HybridAPIClient {
           });
         } else if (res.status === 404) {
           return null;
+        } else if (res.status === 401 || res.status === 422 || res.status === 429) {
+          // Why([H-02]): 기기키 불일치(401)·입력 검증(422)·레이트 리밋(429)을 빈 EdgeDB(LM_MEMBERS=[]) 폴백으로
+          // 넘기면 정회원이 "미등록 회원"으로 오분류되므로 명시적 상태코드 예외로 전파한다.
+          const errData = await res.json().catch(() => ({}));
+          const fallbackMsg =
+            res.status === 401
+              ? '키오스크 기기 인증(X-Device-Key)이 유효하지 않습니다. 카운터에 문의해 주세요.'
+              : res.status === 429
+                ? '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'
+                : '회원 조회 입력값이 올바르지 않습니다.';
+          const msg = extractFastApiErrorMessage(errData, fallbackMsg);
+          duplicateErr = Object.assign(new Error(msg), {
+            status: res.status,
+            authError: res.status === 401,
+            message: msg,
+          });
         } else if (res.status >= 500) {
           // Why(K5/H-07): 비데모 온라인 조회에서 백엔드 5xx를 빈 LM_MEMBERS로 폴백하면
           //               서버 장애(503)가 "등록되지 않은 회원"으로 오안내되므로 즉시 통신 오류로 전파한다.
@@ -2640,6 +2678,13 @@ class HybridAPIClient {
             status: 503,
             networkError: true,
             message: '서버와 일시적으로 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+          });
+        } else if (!isDemoEnvironment() && res.status >= 400) {
+          const errData = await res.json().catch(() => ({}));
+          const msg = extractFastApiErrorMessage(errData, `회원 조회 중 오류가 발생했습니다. (HTTP ${res.status})`);
+          duplicateErr = Object.assign(new Error(msg), {
+            status: res.status,
+            message: msg,
           });
         }
       } catch (err) {
@@ -5373,13 +5418,30 @@ class HybridAPIClient {
           }
           return member;
         }
+      } else if (!res.ok && !controller.signal.aborted && !externalSignal?.aborted) {
+        // Why([H-03]): /scan-identity의 HTTP 400/401/500/502/503 오류를 null로 삼키면 MemberAuth가
+        // "등록된 안면 정보가 없습니다"로 오안내하므로 서버 사유와 상태코드를 전파한다.
+        const errData = await res.json().catch(() => ({}));
+        const fallbackMsg =
+          res.status === 401
+            ? '키오스크 기기 인증(X-Device-Key)이 유효하지 않습니다. 카운터에 문의해 주세요.'
+            : res.status >= 500
+              ? '안면인식 서버와 일시적으로 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+              : '안면인식 단말기 설정 또는 요청을 확인해 주세요.';
+        const msg = extractFastApiErrorMessage(errData, fallbackMsg);
+        throw Object.assign(new Error(msg), {
+          status: res.status,
+          detail: msg,
+          message: msg,
+          networkError: res.status >= 500,
+        });
       }
     } catch (err: unknown) {
       // 외부 취소 또는 15초 타임아웃이 이미 발동한 상태에서는 어떤 예외도 전파하지 않고 기존 계약대로 null 반환
       if (controller.signal.aborted || externalSignal?.aborted) {
         return null;
       }
-      // 안면 식별 성공 직후 getMember()에서 발생한 회원 상태(403)·입력(400)·중복후보(409)·서버통신(503) 오류는
+      // 안면 식별(scan-identity) HTTP 오류 및 식별 성공 직후 getMember()의 상태/조회 제한 오류는
       // 삼키지 않고 호출자(MemberAuth.tsx)로 재전파하여 정확한 안내 문구를 표출한다.
       const errObj = err as {
         status?: number;
@@ -5391,13 +5453,16 @@ class HybridAPIClient {
       if (
         errStatus === 403 ||
         errStatus === 400 ||
+        errStatus === 401 ||
         errStatus === 409 ||
-        errStatus === 503 ||
+        errStatus === 422 ||
+        errStatus === 429 ||
+        (typeof errStatus === 'number' && errStatus >= 500) ||
         errObj?.inactive ||
         errObj?.duplicate ||
         errObj?.networkError
       ) {
-        console.warn('[Kiosk Face Auth] 안면 식별 후 회원 상태/조회 제한 오류:', err);
+        console.warn('[Kiosk Face Auth] 안면 식별/회원 상태 조회 제한 오류:', err);
         throw err;
       }
       const errName = err instanceof Error ? err.name : '';
@@ -6646,30 +6711,37 @@ class HybridAPIClient {
         }
       );
 
-    let res = await runPost();
-    if (res.status === 401 && typeof window !== 'undefined') {
-      const host = window.location?.hostname || '';
-      const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
-      if (isLoopback) {
-        const refreshed = await bootstrapLocalKioskSettings({
-          force: true,
-          storeCodeOverride: storeCd,
-        });
-        if (refreshed?.deviceKey) {
-          res = await runPost();
+    const releaseActiveWal = rawApprNo
+      ? PaymentOutboxManager.markWalActive(rawApprNo, storeCd)
+      : () => {};
+    try {
+      let res = await runPost();
+      if (res.status === 401 && typeof window !== 'undefined') {
+        const host = window.location?.hostname || '';
+        const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+        if (isLoopback) {
+          const refreshed = await bootstrapLocalKioskSettings({
+            force: true,
+            storeCodeOverride: storeCd,
+          });
+          if (refreshed?.deviceKey) {
+            res = await runPost();
+          }
         }
       }
+      const data = (await res.json().catch(() => ({}))) as DispenserActionResponse & { detail?: unknown };
+      if (!res.ok || !data.success) {
+        throw new Error(extractFastApiErrorMessage(data, '일일권 배정 및 임시 안면 등록에 실패했습니다.'));
+      }
+      // Why([B-01]): PaymentTerminal이 VAN 승인 직후 적재한 WAL_IN_FLIGHT를 백엔드 커밋 확정 즉시 제거해
+      // 3분 후 재기동/복구 시 정상 일일권 결제가 가짜 고아 과금(DLQ)으로 오보고되는 사고를 원천 차단한다.
+      if (rawApprNo) {
+        PaymentOutboxManager.removeByAuthCode(rawApprNo, storeCd);
+      }
+      return data;
+    } finally {
+      releaseActiveWal();
     }
-    const data = (await res.json().catch(() => ({}))) as DispenserActionResponse & { detail?: unknown };
-    if (!res.ok || !data.success) {
-      throw new Error(extractFastApiErrorMessage(data, '일일권 배정 및 임시 안면 등록에 실패했습니다.'));
-    }
-    // Why([B-01]): PaymentTerminal이 VAN 승인 직후 적재한 WAL_IN_FLIGHT를 백엔드 커밋 확정 즉시 제거해
-    // 3분 후 재기동/복구 시 정상 일일권 결제가 가짜 고아 과금(DLQ)으로 오보고되는 사고를 원천 차단한다.
-    if (rawApprNo) {
-      PaymentOutboxManager.removeByAuthCode(rawApprNo, storeCd);
-    }
-    return data;
   }
 
   async fetchDispenserVoiceGuideWav(
@@ -6678,6 +6750,13 @@ class HybridAPIClient {
     signal?: AbortSignal
   ): Promise<{ blob: Blob; speedApplied: number } | null> {
     if (isDemoEnvironment()) return null;
+    const timeoutCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const onExternalAbort = () => timeoutCtrl?.abort();
+    if (signal && timeoutCtrl) {
+      if (signal.aborted) return null;
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timeoutId = timeoutCtrl ? setTimeout(() => timeoutCtrl.abort(), 8000) : null;
     try {
       const storeCd = this.getStoreCd();
       const clampedSpeed = Math.max(0.8, Math.min(1.6, Number(speed) || 1.2));
@@ -6685,7 +6764,7 @@ class HybridAPIClient {
       const res = await this.fetchDispenserWithDeviceKeyRecovery(url, storeCd, () => ({
         method: 'GET',
         headers: this.getSecureHeaders(),
-        signal,
+        signal: timeoutCtrl?.signal ?? signal,
       }));
       if (res.status !== 200) return null;
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
@@ -6700,6 +6779,9 @@ class HybridAPIClient {
       return { blob, speedApplied };
     } catch {
       return null;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (signal) signal.removeEventListener('abort', onExternalAbort);
     }
   }
 }

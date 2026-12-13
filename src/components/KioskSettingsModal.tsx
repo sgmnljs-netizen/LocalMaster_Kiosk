@@ -1784,6 +1784,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               storeCd: settings.storeCode || api.getStoreCd(),
                               kind: 'daily',
                               locationLabel: dispenserLocationLabel,
+                              apiUrl: settings.apiUrl,
                               fallbackText: buildDispenserCompleteSpeechText({
                                 locationLabel: dispenserLocationLabel,
                                 isDailyPurchase: true,

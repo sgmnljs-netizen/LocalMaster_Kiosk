@@ -476,9 +476,13 @@ export class KioskEscPosPrinterService {
           return { success: true, message: `키오스크 서멀 프린터 출력 완료 (포트 ${port})` };
         }
         // 브릿지 데몬이 응답했으나 용지 소진/커버 열림/오프라인(HTTP 500)인 경우 중복 재전송 없이 즉시 사유 반환
+        // 단, 8090 포트를 타 프로세스가 점유해 JSON message 없는 404/405를 반환한 경우에는 다음 포트(9099)·WebSerial 폴백 허용
         const errJson = await res.json().catch(() => null);
         if (errJson?.message) {
           return { success: false, message: errJson.message };
+        }
+        if (res.status === 404 || res.status === 405) {
+          continue;
         }
         return { success: false, message: `프린터 출력 실패 (HTTP ${res.status})` };
       } catch (err: unknown) {
@@ -499,33 +503,64 @@ export class KioskEscPosPrinterService {
           const port = ports[0];
           interface SerialPortWriter {
             write: (chunk: Uint8Array) => Promise<void>;
+            abort?: (reason?: unknown) => Promise<void>;
             releaseLock: () => void;
           }
           let writer = null as SerialPortWriter | null;
           let timeoutId: ReturnType<typeof setTimeout> | null = null;
+          let timedOut = false;
+          const runBoundedCleanup = async (label: string, op: Promise<unknown>): Promise<void> => {
+            let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
+            try {
+              await Promise.race([
+                op,
+                new Promise<void>((resolve) => {
+                  cleanupTimer = setTimeout(resolve, 1000);
+                }),
+              ]);
+            } catch (cleanupErr) {
+              console.warn(`[KioskPrinter] WebSerial ${label} failed:`, cleanupErr);
+            } finally {
+              if (cleanupTimer !== null) clearTimeout(cleanupTimer);
+            }
+          };
           try {
             await Promise.race([
               (async () => {
                 await port.open({ baudRate: 9600 });
+                // Why([AUD-M04]): port.open()이 3000ms 타임아웃 이후 지연 완료된 경우 getWriter/write에 진입하지 않고 즉시 닫아 포트 영구 잠금을 차단한다.
+                if (timedOut) {
+                  await runBoundedCleanup('late open close', port.close());
+                  return;
+                }
                 const serialWriter = port.writable.getWriter() as SerialPortWriter;
                 writer = serialWriter;
                 await serialWriter.write(buffer);
               })(),
               new Promise<never>((_, reject) => {
-                timeoutId = setTimeout(() => reject(new Error('WebSerial print timeout (3000ms)')), 3000);
+                timeoutId = setTimeout(() => {
+                  timedOut = true;
+                  reject(new Error('WebSerial print timeout (3000ms)'));
+                }, 3000);
               }),
             ]);
             return { success: true, message: '서멀 프린터(WebSerial) 출력 완료' };
           } finally {
             if (timeoutId) clearTimeout(timeoutId);
             if (writer) {
+              // Why([H-05] + [AUD-M04]): Promise.race 3000ms 타임아웃 시 미결 write 트랜잭션이 남아 있으면
+              // WebSerial 명세상 port.close()가 InvalidStateError로 실패해 포트가 영구 잠기므로
+              // 1000ms 상한으로 writer.abort()를 먼저 실행해 스트림 잠금을 해제한 뒤 close()를 수행한다.
+              if (timedOut && typeof writer.abort === 'function') {
+                await runBoundedCleanup('writer.abort', writer.abort(new Error('WebSerial print timeout')));
+              }
               try {
                 writer.releaseLock();
-              } catch {
-                // ignore releaseLock error
+              } catch (relErr) {
+                console.warn('[KioskPrinter] WebSerial releaseLock failed:', relErr);
               }
             }
-            await port.close().catch(() => {});
+            await runBoundedCleanup('port.close', port.close());
           }
         }
       } catch (e) {

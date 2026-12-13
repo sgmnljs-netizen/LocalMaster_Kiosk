@@ -118,12 +118,26 @@ export function resolveFaceScanErrorAction(err: unknown): FaceScanErrorAction {
       errorMsg: detail || '동일한 번호를 사용하는 회원이 여러 명 있습니다. 프런트 데스크에 문의해 주세요.',
     };
   }
+  if (status === 401) {
+    return {
+      errorMsg: detail || '키오스크 기기 인증(X-Device-Key)이 유효하지 않습니다. 카운터에 문의해 주세요.',
+    };
+  }
+  if (status === 422 || status === 429) {
+    return {
+      errorMsg:
+        detail ||
+        (status === 429
+          ? '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'
+          : '안면인식 요청 형식이 올바르지 않습니다. 프런트 데스크에 문의해 주세요.'),
+    };
+  }
   if (status === 400) {
     return {
       errorMsg: detail || '유효하지 않은 회원 정보입니다. 프런트 데스크에 문의해 주세요.',
     };
   }
-  if (status === 503 || lookupErr?.networkError) {
+  if (status === 503 || (typeof status === 'number' && status >= 500) || lookupErr?.networkError) {
     return {
       errorMsg: detail || '서버와 일시적으로 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.',
     };
@@ -331,6 +345,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       authType?: 'BLE' | 'NFC' | 'QR' | 'FACE',
       options?: { forceConfirmModal?: boolean }
     ) => {
+      // Why([B-01]): 비동기 회원 조회 응답이 [돌아가기]/언마운트 직후 도착할 때 지연 onAuthSuccess 호출로
+      // 후속 고객 화면(일일권 구매 등)을 납치하고 앞 회원의 배급권을 오발급하는 사고를 원천 차단한다.
+      if (!isMountedRef.current) return;
       if (!resolved.masked_name && resolved.member_name) {
         resolved.masked_name = buildMaskedName(resolved.member_name);
       }
@@ -464,6 +481,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         !isDirectKeypadPhone && typeof api.authenticateSmartTag === 'function'
           ? await api.authenticateSmartTag(normalizedQuery, rssi, authType)
           : await api.getMember(normalizedQuery);
+      if (!isMountedRef.current) return;
       const lookupObj = (!Array.isArray(rawMember) ? rawMember : null) as MemberLookupEnvelope | null;
       if (Array.isArray(rawMember) && rawMember.length > 1) {
         lastDetectedBleTokenRef.current = null;
@@ -485,6 +503,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         setErrorMsg('등록되지 않은 모바일 회원이거나 스마트 체크인 신호를 찾을 수 없습니다.');
       }
     } catch (err: unknown) {
+      if (!isMountedRef.current) return;
       lastDetectedBleTokenRef.current = null;
       const lookupErr = err as {
         status?: number;
@@ -506,8 +525,13 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         setPhoneDigits('');
         lastAutoSubmittedPhoneRef.current = null;
         setErrorMsg(detail || '동일한 번호를 사용하는 회원이 여러 명 있습니다. 본인 계정을 선택해 주세요.');
-      } else if (status === 400) {
-        setErrorMsg(detail || '유효하지 않은 인증 정보입니다.');
+      } else if (status === 400 || status === 401 || status === 422 || status === 429) {
+        setErrorMsg(
+          detail ||
+            (status === 401
+              ? '키오스크 기기 인증(X-Device-Key)이 유효하지 않습니다. 카운터에 문의해 주세요.'
+              : '유효하지 않은 인증 정보입니다.')
+        );
       } else if (fallbackMember) {
         completeAuth(fallbackMember, authType);
       } else {
@@ -515,7 +539,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       }
     } finally {
       isSearchingRef.current = false;
-      setIsSearching(false);
+      if (isMountedRef.current) {
+        setIsSearching(false);
+      }
     }
   }, [completeAuth]);
 

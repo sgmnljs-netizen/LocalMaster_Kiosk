@@ -46,8 +46,8 @@ export const PAYMENT_RESILIENCE_CONFIG = {
   FETCH_TIMEOUT_MS: 10000,
   /** 결제 시작 전 Pre-Flight 서버 생존 확인 타임아웃 (2초) */
   PREFLIGHT_TIMEOUT_MS: 2000,
-  /** 비정상 종료/정전 판정 기준 시간 (180초: 4회 재시도 ~49.5s + 단말기 망취소 50s 최장 소요 ~100s 상회 안전 임계값) */
-  STALE_WAL_MS: 180_000,
+  /** 비정상 종료/정전 판정 기준 시간 (300초: 일일권 35s×4회 재시도 ~149.5s + 단말기 망취소 52.5s 최장 ~202s 상회 안전 임계값) */
+  STALE_WAL_MS: 300_000,
   /** 로컬 스토리지 Outbox 키 */
   OUTBOX_STORAGE_KEY: 'LM_PAYMENT_OUTBOX',
   /** Outbox 최대 보존 건수 */
@@ -300,6 +300,47 @@ export async function fetchWithPaymentRetry(
  */
 export class PaymentOutboxManager {
   private static flushInFlight: Promise<{ flushed: number; remaining: number }> | null = null;
+  // Why([H-04]): 현재 프로세스에서 백엔드 등록 또는 VAN 자동 망취소가 진행 중인 승인번호는
+  // 15초 주기 flushPendingDlq가 정전/강제종료 유실 건으로 오판해 허위 DLQ를 보고·삭제하지 않도록 참조 카운트로 보호한다.
+  private static activeWalRefCounts = new Map<string, number>();
+
+  private static buildActiveWalKey(authCode: string, storeCd?: string | null): string {
+    return `${String(storeCd || '').trim()}::${String(authCode || '').trim()}`;
+  }
+
+  static markWalActive(authCode?: string | null, storeCd?: string | null): () => void {
+    const cleanAuth = String(authCode || '').trim();
+    if (!cleanAuth) return () => {};
+    // Why([AUD-M01]): 멀티 테넌트 격리를 위해 storeCd가 있으면 해당 지점 스코프 키만 기록해
+    // 서로 다른 매장(S001 vs S002)의 우연한 동일 승인번호가 교차 차단되지 않도록 한다.
+    const scopedKey = this.buildActiveWalKey(cleanAuth, storeCd);
+    this.activeWalRefCounts.set(scopedKey, (this.activeWalRefCounts.get(scopedKey) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const next = (this.activeWalRefCounts.get(scopedKey) ?? 0) - 1;
+      if (next <= 0) this.activeWalRefCounts.delete(scopedKey);
+      else this.activeWalRefCounts.set(scopedKey, next);
+    };
+  }
+
+  static isWalActive(authCode?: string | null, storeCd?: string | null): boolean {
+    const cleanAuth = String(authCode || '').trim();
+    if (!cleanAuth) return false;
+    const cleanStore = String(storeCd || '').trim();
+    if (cleanStore) {
+      const scopedKey = this.buildActiveWalKey(cleanAuth, cleanStore);
+      if ((this.activeWalRefCounts.get(scopedKey) ?? 0) > 0) return true;
+      const unscopedKey = this.buildActiveWalKey(cleanAuth, '');
+      return (this.activeWalRefCounts.get(unscopedKey) ?? 0) > 0;
+    }
+    const suffix = `::${cleanAuth}`;
+    for (const [key, count] of this.activeWalRefCounts.entries()) {
+      if (count > 0 && key.endsWith(suffix)) return true;
+    }
+    return false;
+  }
 
   static getEntries(): PaymentOutboxEntry[] {
     try {
@@ -360,30 +401,37 @@ export class PaymentOutboxManager {
       ? `WAL_${cleanStore}_${cleanAuth}`
       : `WAL_${Date.now()}_${params.vanTrNo || Math.random().toString(36).slice(2, 7)}`;
     const nowIso = new Date().toISOString();
-    const entries = this.getEntries().filter(
-      (e) =>
-        e.id !== id &&
-        !(
-          cleanAuth &&
+    const existingEntries = this.getEntries();
+    const isSameWal = (e: PaymentOutboxEntry): boolean =>
+      e.id === id ||
+      Boolean(
+        cleanAuth &&
           e.kind === 'WAL_IN_FLIGHT' &&
           String(e.authCode || '').trim() === cleanAuth &&
           (!cleanStore || !e.storeCd || String(e.storeCd).trim() === cleanStore)
-        )
-    );
+      );
+    // Why([M-11]): PaymentTerminal이 카드 승인 직후 기록한 issuer_name·card_no_masked·approved_at 등
+    // 카드 메타데이터가 후속 api.ts 결제 확정 API의 동일 WAL ID 재기록으로 소실되지 않도록 병합 보존한다.
+    const existingWal = existingEntries.find(isSameWal);
+    const mergedPayload: Record<string, unknown> = {
+      ...(existingWal?.payload && typeof existingWal.payload === 'object' ? existingWal.payload : {}),
+      ...params.payload,
+    };
+    const entries = existingEntries.filter((e) => !isSameWal(e));
     entries.push({
       id,
       kind: 'WAL_IN_FLIGHT',
-      createdAt: nowIso,
+      createdAt: existingWal?.createdAt || nowIso,
       updatedAt: nowIso,
       retryCount: 0,
-      storeCd: cleanStore || params.storeCd,
-      terminalId: params.terminalId,
+      storeCd: cleanStore || existingWal?.storeCd || params.storeCd,
+      terminalId: params.terminalId || existingWal?.terminalId || '',
       authCode: cleanAuth,
-      vanTrNo: params.vanTrNo,
-      amount: safeAmount,
+      vanTrNo: params.vanTrNo || existingWal?.vanTrNo,
+      amount: safeAmount > 0 ? safeAmount : (existingWal?.amount ?? 0),
       purpose: params.purpose,
       endpoint: params.endpoint,
-      payload: params.payload,
+      payload: mergedPayload,
     });
     this.saveEntries(entries);
     return id;
@@ -495,6 +543,7 @@ export class PaymentOutboxManager {
           item.kind === 'WAL_IN_FLIGHT' &&
           Boolean(String(item.authCode || '').trim()) &&
           safeAmount > 0 &&
+          !this.isWalActive(item.authCode, item.storeCd) &&
           (Number.isNaN(createdMs) || nowMs - createdMs >= PAYMENT_RESILIENCE_CONFIG.STALE_WAL_MS);
 
         if (item.kind !== 'PENDING_DLQ' && !isStaleWal) {

@@ -738,16 +738,19 @@ export default function KioskApp() {
         setStoreDispenserLocationLabel(resolvedDispenserLabel);
         if (resolvedOpMode === 'BALL_DISPENSER' && getKioskSettings().dispenserVoiceGuideEnabled !== false) {
           const effStoreCd = info.store_cd || api.getStoreCd();
+          const currentApiUrl = getKioskSettings().apiUrl;
           void preloadDispenserVoiceGuide({
             storeCd: effStoreCd,
             kind: 'daily',
             locationLabel: resolvedDispenserLabel,
+            apiUrl: currentApiUrl,
             fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
           });
           void preloadDispenserVoiceGuide({
             storeCd: effStoreCd,
             kind: 'member',
             locationLabel: resolvedDispenserLabel,
+            apiUrl: currentApiUrl,
             fetcher: (k, spd, sig) => api.fetchDispenserVoiceGuideWav(k, spd, sig),
           });
         }
@@ -2918,6 +2921,7 @@ export default function KioskApp() {
       isTaxFree,
       vat: isTaxFree ? 0 : Math.round((payAmount || cardApproval?.amount || 0) / 11),
       terminalId: cardApproval?.terminal_id || settings.terminalId,
+      storeCd: api.getStoreCd(),
       memberNo: authMember?.member_no || null,
       prodCd: effectiveProdCd,
     });
@@ -4940,6 +4944,25 @@ export default function KioskApp() {
             padding: '40px',
           }}
         >
+          {/* 🔒 Why([H-01]): 네트워크 단절/잘못된 apiUrl 장애 화면에서도 현장 기사·점주가 5-Tap으로 AdminPinModal(100005)에 진입해 복구할 수 있도록 보장 */}
+          <button
+            type="button"
+            data-testid="network-offline-admin-zone"
+            onClick={() => handleHiddenTap(handleSecretTrigger)}
+            aria-label="Admin Unlock Zone"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '120px',
+              height: '120px',
+              opacity: 0,
+              zIndex: 100001,
+              cursor: 'default',
+              border: 'none',
+              background: 'transparent',
+            }}
+          />
           <div
             style={{
               backgroundColor: '#ffffff',
@@ -5074,6 +5097,25 @@ export default function KioskApp() {
             padding: '40px',
           }}
         >
+          {/* 🔒 Why([H-01]): 미들웨어 장애 차단 화면에서도 5-Tap으로 AdminPinModal(100005) 진입 복구 보장 */}
+          <button
+            type="button"
+            data-testid="middleware-offline-admin-zone"
+            onClick={() => handleHiddenTap(handleSecretTrigger)}
+            aria-label="Admin Unlock Zone"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '120px',
+              height: '120px',
+              opacity: 0,
+              zIndex: 99999,
+              cursor: 'default',
+              border: 'none',
+              background: 'transparent',
+            }}
+          />
           <div
             style={{
               backgroundColor: '#ffffff',

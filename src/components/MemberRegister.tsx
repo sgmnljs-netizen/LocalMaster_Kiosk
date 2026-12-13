@@ -400,9 +400,13 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         } else {
           setFaceCapturing(false);
           setErrorMsg(
-            lang === 'EN'
-              ? 'Face not detected. Please look directly at the camera and try again.'
-              : '단말기 정면에 안면이 감지되지 않았습니다. 카메라를 정면으로 바라보신 후 다시 시도해 주세요.'
+            result.networkError
+              ? (lang === 'EN'
+                  ? 'Unable to communicate with the face terminal. Please try again or skip Face ID.'
+                  : '안면인식 단말기와 통신할 수 없습니다. 잠시 후 다시 시도하거나 [등록 건너뛰기]를 이용해 주세요.')
+              : (lang === 'EN'
+                  ? 'Face not detected. Please look directly at the camera and try again.'
+                  : '단말기 정면에 안면이 감지되지 않았습니다. 카메라를 정면으로 바라보신 후 다시 시도해 주세요.')
           );
           api.cancelFaceCaptureMode().catch(console.warn);
         }
@@ -621,6 +625,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         status?: number;
         inactive?: boolean;
         duplicate?: boolean;
+        networkError?: boolean;
+        message?: string;
         response?: { status?: number };
       } | null;
       const status = lookupErr?.status || lookupErr?.response?.status;
@@ -644,6 +650,22 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         setLoading(false);
         return;
       }
+      // Why([H-02] + [AUD-M05]): 미등록(404)은 api.getMember가 null을 반환하므로 catch 진입은 전부 조회 실패이다.
+      // 503·401·422·429뿐 아니라 상태코드 없는 런타임/네트워크 예외까지 Fail-Closed로 차단해
+      // 중복 확인 없이 2단계(안면 촬영)로 무단 진입하는 사고를 원천 방지한다.
+      setErrorMsg(
+        status === 401
+          ? (lang === 'EN'
+              ? 'Kiosk authentication error. Please contact the front desk.'
+              : '키오스크 기기 인증 오류가 발생했습니다. 프런트 데스크에 문의해 주세요.')
+          : (lookupErr?.message ||
+              (lang === 'EN'
+                ? 'Unable to verify membership status right now. Please try again.'
+                : '서버 통신 상태가 원활하지 않아 중복 확인을 진행할 수 없습니다. 잠시 후 다시 시도해 주세요.'))
+      );
+      isSubmittingRef.current = false;
+      setLoading(false);
+      return;
     }
     if (!mountedRef.current) return;
     isSubmittingRef.current = false;

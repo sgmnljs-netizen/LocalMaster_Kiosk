@@ -37,7 +37,8 @@ export async function executeKioskAutoReversal(
 ): Promise<AutoReversalResult> {
   const { cardApproval, payAmount, reason, isTaxFree = false, vat, terminalId, storeCd, memberNo, prodCd } = params;
   const apprStr = String(cardApproval?.apprNo || cardApproval?.auth_code || '').trim();
-  const safePayAmt = Number.isFinite(payAmount) ? Math.floor(payAmount) : 0;
+  const isCorruptedPayAmt = !Number.isFinite(payAmount) || payAmount < 0;
+  const safePayAmt = isCorruptedPayAmt ? 0 : Math.floor(payAmount);
   const hasExplicitCardAmt = cardApproval?.amount !== undefined && cardApproval?.amount !== null;
   const safeCardAmt = hasExplicitCardAmt && Number.isFinite(Number(cardApproval?.amount))
     ? Math.floor(Number(cardApproval?.amount))
@@ -45,17 +46,18 @@ export async function executeKioskAutoReversal(
   const effectiveAmt = safePayAmt > 0 ? safePayAmt : safeCardAmt;
 
   // 1. 0원 결제, 무료 쿠폰(FREE-), 전액 포인트(POINT-), 회원권(MEMBERSHIP), 비정상(NaN/음수) 금액은 망취소 대상 아님
-  if (
+  // Why([H-07] + W3-KSK): payAmount가 NaN/음수로 손상된 입력은 안전하게 VCAT 호출을 생략하되 WAL은 보존하고,
+  // 정상 0원 전달(payAmount===0)이라도 실물 카드 승인 금액(cardApproval.amount > 0)이 존재하면 effectiveAmt 폴백으로 자동 망취소를 수행한다.
+  const isNonReversibleZeroOrFree =
     !cardApproval ||
     !apprStr ||
     apprStr.startsWith('FREE-') ||
     apprStr.startsWith('POINT-') ||
     apprStr === 'MEMBERSHIP' ||
     (hasExplicitCardAmt && safeCardAmt <= 0) ||
-    safePayAmt <= 0 ||
-    effectiveAmt <= 0
-  ) {
-    if (apprStr) {
+    effectiveAmt <= 0;
+  if (isCorruptedPayAmt || isNonReversibleZeroOrFree) {
+    if (apprStr && isNonReversibleZeroOrFree) {
       if (storeCd) {
         PaymentOutboxManager.removeByAuthCode(apprStr, storeCd);
       } else {
@@ -84,6 +86,7 @@ export async function executeKioskAutoReversal(
     cardApproval.vcat_port > 0
       ? cardApproval.vcat_port
       : undefined;
+  const releaseActiveWal = PaymentOutboxManager.markWalActive(apprStr, storeCd);
   try {
     const orgDate = extractKstYyyyMmDd(cardApproval.approved_at);
     const cancelRes = await kioskVanClient.cancelCardPayment({
@@ -179,5 +182,7 @@ export async function executeKioskAutoReversal(
       dlqId,
       message: `망취소 통신 오류: ${errMsg}. 관제 시스템에 긴급 접수되었습니다.`,
     };
+  } finally {
+    releaseActiveWal();
   }
 }

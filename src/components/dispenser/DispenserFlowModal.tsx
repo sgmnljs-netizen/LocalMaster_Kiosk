@@ -105,6 +105,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   const preloadDailyPromiseRef = useRef<Promise<Product[]> | null>(null);
   const preloadedDailyProductsRef = useRef<Product[] | null>(null);
   const mountedRef = useRef<boolean>(true);
+  const stageRef = useRef<FlowStage>('CHOICE');
   const issuingItemRef = useRef<boolean>(false);
   const loadingDailyRef = useRef<boolean>(false);
   const stageGenRef = useRef<number>(0);
@@ -112,6 +113,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
 
   const transitionStage = useCallback((next: FlowStage) => {
     stageGenRef.current += 1;
+    stageRef.current = next;
     setStage(next);
   }, []);
 
@@ -217,9 +219,10 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
     issuingItemRef.current = true;
     setLoadingText(`${locationPhrase} 입실 배정을 진행하고 있습니다...`);
     transitionStage('PROCESSING');
+    const myGen = stageGenRef.current;
     try {
       const res = await api.issueDispenserPass(memberNo, itemId);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || stageGenRef.current !== myGen) return;
       if (res.pass) {
         setCompletedPass(res.pass);
         setCompletedReceipt(null);
@@ -231,7 +234,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         transitionStage('ERROR');
       }
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || stageGenRef.current !== myGen) return;
       const msg = err instanceof Error ? err.message : '볼 배급권 발급에 실패했습니다.';
       void api.writeKioskLog('DISPENSER_ISSUE_FAIL', `회원권 입실 배정 실패 (item_id=${itemId ?? '-'}): ${msg}`, memberNo);
       setErrorMessage(msg);
@@ -243,13 +246,16 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
 
   const handleMemberAuthSuccess = useCallback(
     async (member: Member) => {
-      if (issuingItemRef.current) return;
+      // Why([B-01]): 현재 단계가 MEMBER_AUTH가 아니면(이미 [돌아가기] 후 일일권 등 타 단계 진입)
+      // 지연 도착한 이전 회원의 인증 콜백을 즉시 무시해 타인 계정 배급권 오발급·화면 납치를 차단한다.
+      if (!mountedRef.current || stageRef.current !== 'MEMBER_AUTH' || issuingItemRef.current) return;
       setAuthMember(member);
       setLoadingText('보유 중인 골프 이용권을 확인하고 있습니다...');
       transitionStage('PROCESSING');
+      const myGen = stageGenRef.current;
       try {
         const res = await api.getDispenserEligibleItems(member.member_no);
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || stageGenRef.current !== myGen) return;
         // Why([H-04]): qrCouponOnlyMode=true 매장에서는 QR 인증 시 개인 정기권(MEMBERSHIP)을 차단하고 쿠폰/횟수권만 허용한다.
         const isQrCouponOnly =
           member.auth_channel === 'QR' && getKioskSettings().qrCouponOnlyMode !== false;
@@ -280,7 +286,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         setEligibleItems(filteredItems);
         transitionStage('ASSET_SELECT');
       } catch (err) {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || stageGenRef.current !== myGen) return;
         const msg = err instanceof Error ? err.message : '이용권 조회 중 오류가 발생했습니다.';
         void api.writeKioskLog('DISPENSER_ELIGIBLE_FAIL', `적격 이용권 조회 실패: ${msg}`, member.member_no);
         setErrorMessage(msg);
@@ -300,6 +306,12 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
     }) => {
       if (dailyPaymentSubmittingRef.current) return false;
       dailyPaymentSubmittingRef.current = true;
+      const activeWalAuthCode = String(
+        payResult?.apprNo || payResult?.cardApproval?.auth_code || payResult?.cardApproval?.apprNo || ''
+      ).trim();
+      const releaseActiveWal = activeWalAuthCode
+        ? PaymentOutboxManager.markWalActive(activeWalAuthCode, api.getStoreCd())
+        : () => {};
       try {
       if (!selectedDailyProduct || !capturedFaceB64) {
         // Why(SF-M06): VAN 카드 승인 완료 직후 상품/안면 버퍼가 비정상 유실된 경우에도 미매칭 결제를 남기지 않도록
@@ -312,7 +324,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
             payResult.cardApproval.auth_code ||
             payResult.cardApproval.apprNo ||
             '-';
-          const revAmt = payResult.amount || 0;
+          const revAmt = payResult.amount || payResult.cardApproval.amount || 0;
           try {
             const rev = await onExecuteAutoReversal(
               payResult.cardApproval,
@@ -450,6 +462,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         return false;
       }
       } finally {
+        releaseActiveWal();
         dailyPaymentSubmittingRef.current = false;
       }
     },

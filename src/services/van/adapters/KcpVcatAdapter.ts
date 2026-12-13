@@ -31,6 +31,75 @@ function isAlreadyCancelledVanMessage(msg: string): boolean {
   );
 }
 
+/**
+ * 🛡️ Why([H-06]): KCP VCAT 데몬/브릿지 버전별 소문자·대문자 응답코드(res_cd/RES_CD/response_code/RESPONSE_CODE)
+ * 비대칭 누락으로 정상 승인이 거절 오판되거나 지연 승인·취소 복구가 실패하는 결함을 원천 차단한다.
+ */
+function isKcpSuccessCode(raw: Record<string, unknown> | null | undefined): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  return (
+    raw.res_cd === '0000' ||
+    raw.RES_CD === '0000' ||
+    raw.response_code === '0000' ||
+    raw.RESPONSE_CODE === '0000'
+  );
+}
+
+/**
+ * 🛡️ Why([M-12]): /vcat/last-cancel 복구 응답이 현재 망취소 대상 원거래와 일치하는지
+ * 클라이언트에서 2차 대조(Fail-Closed)해 타 거래 취소 응답으로 미취소 결제를 성공 오판하는 사고를 차단한다.
+ */
+function isMatchingRecoveredCancel(
+  recData: Record<string, unknown> | null | undefined,
+  expected: { orgAuthCode: string; amount: number; terminalId?: string }
+): boolean {
+  if (!isKcpSuccessCode(recData) || !recData) return false;
+
+  const recCmdRaw = recData.cmd ?? recData.CMD;
+  const recCmd = recCmdRaw !== undefined && recCmdRaw !== null ? String(recCmdRaw).trim().toUpperCase() : '';
+  if (recCmd === 'APPROVE' || recCmd === 'CASH_APPROVE' || recCmd === 'CASH_CANCEL') {
+    return false;
+  }
+
+  const recTranRaw = recData.tran_type ?? recData.TRAN_TYPE;
+  const recTran = recTranRaw !== undefined && recTranRaw !== null ? String(recTranRaw).trim().toUpperCase() : '';
+  if (recTran === 'D1' || recTran === 'D3' || recTran === 'D4' || recTran === 'D5' || recTran === 'D6') {
+    return false;
+  }
+
+  // Why([AUD-M02] + P1-2 하위호환): Fail-Closed — org_auth_no가 있으면 원승인번호와 반드시 일치해야 하며,
+  // 구형 KCP 취소 응답처럼 org_auth_no 없이 auth_no만 에코하는 경우에도 auth_no가 원승인번호와 정확히 일치할 때만 허용한다.
+  const recOrgAuthRaw = recData.org_auth_no ?? recData.ORG_AUTH_NO;
+  const recOrgAuth = recOrgAuthRaw !== undefined && recOrgAuthRaw !== null ? String(recOrgAuthRaw).trim() : '';
+  const recAuthRaw = recData.auth_no ?? recData.auth_code ?? recData.AUTH_NO;
+  const recAuth = recAuthRaw !== undefined && recAuthRaw !== null ? String(recAuthRaw).trim() : '';
+  if (recOrgAuth) {
+    if (recOrgAuth !== expected.orgAuthCode) {
+      return false;
+    }
+  } else if (!recAuth || recAuth !== expected.orgAuthCode) {
+    return false;
+  }
+
+  const recAmtRaw = recData.amount ?? recData.AMOUNT ?? recData.total_amount ?? recData.TOTAL_AMOUNT;
+  const hasRecAmt = recAmtRaw !== undefined && recAmtRaw !== null && String(recAmtRaw).trim() !== '';
+  if (hasRecAmt && expected.amount > 0) {
+    const parsedAmt = Number(recAmtRaw);
+    if (!Number.isFinite(parsedAmt) || Math.round(parsedAmt) !== Math.round(expected.amount)) {
+      return false;
+    }
+  }
+
+  const expectedTid = String(expected.terminalId || '').trim();
+  const recTidRaw = recData.terminal_id ?? recData.TERMINAL_ID ?? recData.cat_id ?? recData.CAT_ID;
+  const recTid = recTidRaw !== undefined && recTidRaw !== null ? String(recTidRaw).trim() : '';
+  if (expectedTid && recTid && recTid !== expectedTid) {
+    return false;
+  }
+
+  return true;
+}
+
 export class KcpVcatAdapter extends BaseVanAdapter {
   public readonly provider = 'KCP' as const;
 
@@ -70,6 +139,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
     const orderNo = params.orderId || `ORD-${Date.now()}`;
+    // Why([M-12]): 비동기 결제 대기 중 설정 변경(kiosk-settings-changed)이 발생해도 원거래 복구 URL과
+    // 오류 반환 terminal_id가 오염되지 않도록 진입 시점에 host/port/terminalId를 스냅샷 격리한다.
+    const reqHost = this.config.vcatHost;
+    const reqPort = this.config.vcatPort;
     const effectiveTerminalId = params.terminalId || this.config.terminalId;
     const requestStartTsSec = Math.floor(Date.now() / 1000);
 
@@ -92,7 +165,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
 
       onStateChange?.('REQUESTING');
 
-      const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort}/vcat/request`, {
+      const res = await fetch(`${reqHost}:${reqPort}/vcat/request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -101,12 +174,15 @@ export class KcpVcatAdapter extends BaseVanAdapter {
 
       if (!res.ok) {
         onStateChange?.('ERROR');
-        return this.createErrorResult('E_NETWORK_ERROR', `KCP VCAT 응답 오류 (HTTP ${res.status})`, params.amount);
+        return {
+          ...this.createErrorResult('E_NETWORK_ERROR', `KCP VCAT 응답 오류 (HTTP ${res.status})`, params.amount),
+          terminal_id: effectiveTerminalId,
+        };
       }
 
       const data = await res.json();
 
-      if (data.res_cd === '0000' || data.response_code === '0000' || data.RESPONSE_CODE === '0000') {
+      if (isKcpSuccessCode(data as Record<string, unknown>)) {
         onStateChange?.('APPROVED');
         return {
           success: true,
@@ -126,12 +202,15 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         };
       } else {
         onStateChange?.('REJECTED');
-        return this.createErrorResult(
-          'E_UNKNOWN',
-          data.res_msg || data.error_message || data.RES_MSG || '결제가 거절되었습니다.',
-          params.amount,
-          data
-        );
+        return {
+          ...this.createErrorResult(
+            'E_UNKNOWN',
+            data.res_msg || data.error_message || data.RES_MSG || '결제가 거절되었습니다.',
+            params.amount,
+            data
+          ),
+          terminal_id: effectiveTerminalId,
+        };
       }
     } catch (err: unknown) {
       // 🛡️ Why([H-08] + [AUD-H02]): 취소 Abort/타임아웃 시 브릿지 원장(/vcat/last-approval)을
@@ -140,7 +219,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
       try {
         const orderNoParam = encodeURIComponent(orderNo);
         const tidParam = encodeURIComponent(effectiveTerminalId || '');
-        const recoveryUrl = `${this.config.vcatHost}:${this.config.vcatPort}/vcat/last-approval?order_no=${orderNoParam}&amount=${params.amount}&tran_type=D1&terminal_id=${tidParam}&min_ts=${requestStartTsSec}`;
+        const recoveryUrl = `${reqHost}:${reqPort}/vcat/last-approval?order_no=${orderNoParam}&amount=${params.amount}&tran_type=D1&terminal_id=${tidParam}&min_ts=${requestStartTsSec}`;
         const recoveryRes = await fetch(recoveryUrl, {
           method: 'GET',
           signal: AbortSignal.timeout(KIOSK_VAN_RECOVERY_TIMEOUT_MS),
@@ -149,7 +228,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           const recData = await recoveryRes.json();
           if (
             recData &&
-            (recData.res_cd === '0000' || recData.RES_CD === '0000') &&
+            isKcpSuccessCode(recData as Record<string, unknown>) &&
             (recData.auth_no || recData.auth_code || recData.AUTH_NO) &&
             this.isMatchingRecoveredApproval(recData as Record<string, unknown>, {
               orderNo,
@@ -185,33 +264,47 @@ export class KcpVcatAdapter extends BaseVanAdapter {
 
       if (signal.aborted) {
         onStateChange?.('CANCELLED');
-        return this.createErrorResult('E_USER_CANCEL', '결제가 취소되었습니다.', params.amount);
+        return {
+          ...this.createErrorResult('E_USER_CANCEL', '결제가 취소되었습니다.', params.amount),
+          terminal_id: effectiveTerminalId,
+        };
       }
 
       onStateChange?.('ERROR');
-      return this.createErrorResult(
-        'E_TIMEOUT',
-        err instanceof Error ? err.message : '단말기 통신 오류가 발생했습니다.',
-        params.amount
-      );
+      return {
+        ...this.createErrorResult(
+          'E_TIMEOUT',
+          err instanceof Error ? err.message : '단말기 통신 오류가 발생했습니다.',
+          params.amount
+        ),
+        terminal_id: effectiveTerminalId,
+      };
     }
   }
 
   private async recoverLastCancelFromBridge(
     orgAuthCode: string,
-    amount: number
+    amount: number,
+    snapshot: { host: string; port: number; terminalId?: string }
   ): Promise<Record<string, unknown> | null> {
     const cleanOrgAuth = String(orgAuthCode || '').trim();
     if (!cleanOrgAuth) return null;
     try {
-      const recoveryUrl = `${this.config.vcatHost}:${this.config.vcatPort}/vcat/last-cancel?org_auth_no=${encodeURIComponent(cleanOrgAuth)}&amount=${amount}`;
+      const tidParam = encodeURIComponent(snapshot.terminalId || '');
+      const recoveryUrl = `${snapshot.host}:${snapshot.port}/vcat/last-cancel?org_auth_no=${encodeURIComponent(cleanOrgAuth)}&amount=${amount}&terminal_id=${tidParam}`;
       const recoveryRes = await fetch(recoveryUrl, {
         method: 'GET',
         signal: AbortSignal.timeout(KIOSK_VAN_RECOVERY_TIMEOUT_MS),
       });
       if (recoveryRes.ok) {
         const recData = (await recoveryRes.json()) as Record<string, unknown>;
-        if (recData && (recData.res_cd === '0000' || recData.RES_CD === '0000')) {
+        if (
+          isMatchingRecoveredCancel(recData, {
+            orgAuthCode: cleanOrgAuth,
+            amount,
+            terminalId: snapshot.terminalId,
+          })
+        ) {
           return recData;
         }
       }
@@ -224,6 +317,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
   public async cancelCardPayment(
     params: CardCancelRequestParams
   ): Promise<CardCancelResult> {
+    const reqHost = this.config.vcatHost;
+    const reqPort = this.config.vcatPort;
+    const effectiveTerminalId = params.terminalId || this.config.terminalId;
+    const cancelSnapshot = { host: reqHost, port: reqPort, terminalId: effectiveTerminalId };
     try {
       const vat = params.isTaxFree ? 0 : (params.vat ?? Math.round(params.amount / 11));
       const installment = params.installmentMonths ?? 0;
@@ -236,12 +333,12 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         install_month: String(installment).padStart(2, '0'),
         org_auth_no: params.orgAuthCode,
         org_auth_date: params.orgApprovedDate,
-        terminal_id: params.terminalId || this.config.terminalId,
+        terminal_id: effectiveTerminalId,
         van_tr_no: params.vanTrNo,
         reason: params.reason || '고객 요청 취소',
       };
 
-      const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort}/vcat/request`, {
+      const res = await fetch(`${reqHost}:${reqPort}/vcat/request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -259,7 +356,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.res_cd === '0000' || data.response_code === '0000' || data.RESPONSE_CODE === '0000') {
+      if (isKcpSuccessCode(data as Record<string, unknown>)) {
         return {
           success: true,
           cancel_auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
@@ -270,7 +367,11 @@ export class KcpVcatAdapter extends BaseVanAdapter {
       } else {
         const errMsg = data.res_msg || data.error_message || data.RES_MSG || '취소 처리에 실패했습니다.';
         if (isAlreadyCancelledVanMessage(errMsg)) {
-          const recCancel = await this.recoverLastCancelFromBridge(params.orgAuthCode, params.amount);
+          const recCancel = await this.recoverLastCancelFromBridge(
+            params.orgAuthCode,
+            params.amount,
+            cancelSnapshot
+          );
           if (recCancel) {
             return {
               success: true,
@@ -291,7 +392,11 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         };
       }
     } catch (err: unknown) {
-      const recCancel = await this.recoverLastCancelFromBridge(params.orgAuthCode, params.amount);
+      const recCancel = await this.recoverLastCancelFromBridge(
+        params.orgAuthCode,
+        params.amount,
+        cancelSnapshot
+      );
       if (recCancel) {
         return {
           success: true,
@@ -317,6 +422,9 @@ export class KcpVcatAdapter extends BaseVanAdapter {
   ): Promise<CashReceiptResult> {
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
+    const reqHost = this.config.vcatHost;
+    const reqPort = this.config.vcatPort;
+    const effectiveTerminalId = params.terminalId || this.config.terminalId;
     onStateChange?.('WAITING_CARD');
     try {
       const payload = {
@@ -325,10 +433,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         amount: params.amount,
         vat: params.vatAmount ?? Math.round(params.amount / 11),
         identity_no: params.identityNo,
-        terminal_id: params.terminalId || this.config.terminalId,
+        terminal_id: effectiveTerminalId,
       };
 
-      const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort}/vcat/request`, {
+      const res = await fetch(`${reqHost}:${reqPort}/vcat/request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -340,17 +448,17 @@ export class KcpVcatAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.res_cd === '0000' || data.response_code === '0000') {
+      if (isKcpSuccessCode(data as Record<string, unknown>)) {
         onStateChange?.('APPROVED');
         return {
           success: true,
-          auth_code: data.auth_no || data.auth_code,
-          approved_at: data.auth_date || formatKstIsoTimestamp(),
+          auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
+          approved_at: data.auth_date || data.AUTH_DATE || formatKstIsoTimestamp(),
           receipt_type: params.receiptType,
           identity_no_masked: data.identity_no_masked || '010-****-****',
           amount: params.amount,
-          terminal_id: data.terminal_id || this.config.terminalId,
-          van_tr_no: data.van_tr_no,
+          terminal_id: data.terminal_id || effectiveTerminalId,
+          van_tr_no: data.van_tr_no || data.tr_no || data.TR_NO,
           raw_response: data,
         };
       }
@@ -362,8 +470,8 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         receipt_type: params.receiptType,
         identity_no_masked: '',
         amount: params.amount,
-        terminal_id: this.config.terminalId,
-        error_message: data.res_msg || '현금영수증 발행 실패',
+        terminal_id: effectiveTerminalId,
+        error_message: data.res_msg || data.error_message || data.RES_MSG || '현금영수증 발행 실패',
         raw_response: data,
       };
     } catch (err: unknown) {
@@ -379,7 +487,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         receipt_type: params.receiptType,
         identity_no_masked: '',
         amount: params.amount,
-        terminal_id: this.config.terminalId,
+        terminal_id: effectiveTerminalId,
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 발행이 취소되었습니다.' : (err instanceof Error ? err.message : '단말기 통신 오류'),
       };
@@ -391,6 +499,9 @@ export class KcpVcatAdapter extends BaseVanAdapter {
   ): Promise<CashReceiptResult> {
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
+    const reqHost = this.config.vcatHost;
+    const reqPort = this.config.vcatPort;
+    const effectiveTerminalId = params.terminalId || this.config.terminalId;
     try {
       const payload = {
         cmd: 'CASH_CANCEL',
@@ -398,10 +509,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         amount: params.amount,
         org_auth_no: params.orgAuthCode,
         org_auth_date: params.orgApprovedDate,
-        terminal_id: params.terminalId || this.config.terminalId,
+        terminal_id: effectiveTerminalId,
       };
 
-      const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort}/vcat/request`, {
+      const res = await fetch(`${reqHost}:${reqPort}/vcat/request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -413,15 +524,15 @@ export class KcpVcatAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.res_cd === '0000' || data.response_code === '0000') {
+      if (isKcpSuccessCode(data as Record<string, unknown>)) {
         return {
           success: true,
-          auth_code: data.auth_no || data.auth_code,
-          approved_at: data.auth_date || formatKstIsoTimestamp(),
+          auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
+          approved_at: data.auth_date || data.AUTH_DATE || formatKstIsoTimestamp(),
           receipt_type: 'PERSONAL',
           identity_no_masked: '010-****-****',
           amount: params.amount,
-          terminal_id: data.terminal_id || this.config.terminalId,
+          terminal_id: data.terminal_id || effectiveTerminalId,
           raw_response: data,
         };
       }
@@ -432,8 +543,8 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         receipt_type: 'PERSONAL',
         identity_no_masked: '',
         amount: params.amount,
-        terminal_id: this.config.terminalId,
-        error_message: data.res_msg || '현금영수증 취소 실패',
+        terminal_id: effectiveTerminalId,
+        error_message: data.res_msg || data.error_message || data.RES_MSG || '현금영수증 취소 실패',
         raw_response: data,
       };
     } catch (err: unknown) {
@@ -444,7 +555,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         receipt_type: 'PERSONAL',
         identity_no_masked: '',
         amount: params.amount,
-        terminal_id: this.config.terminalId,
+        terminal_id: effectiveTerminalId,
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 취소가 중단되었습니다.' : (err instanceof Error ? err.message : '단말기 통신 오류'),
       };

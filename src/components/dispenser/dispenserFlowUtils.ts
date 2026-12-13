@@ -200,10 +200,22 @@ interface CachedVoiceEntry {
 }
 
 const MAX_VOICE_CACHE_ENTRIES = 16;
+const VOICE_FETCH_TIMEOUT_MS = 8000;
 const dispenserVoiceBlobCache = new Map<string, CachedVoiceEntry>();
 const dispenserVoiceInflight = new Map<string, Promise<CachedVoiceEntry | null>>();
+const dispenserVoiceInflightControllers = new Set<AbortController>();
+let voiceCacheEpoch = 0;
 
 export function clearDispenserVoiceGuideCache(): void {
+  voiceCacheEpoch += 1;
+  for (const ctrl of dispenserVoiceInflightControllers) {
+    try {
+      ctrl.abort();
+    } catch {
+      // ignore abort errors
+    }
+  }
+  dispenserVoiceInflightControllers.clear();
   for (const entry of dispenserVoiceBlobCache.values()) {
     try {
       URL.revokeObjectURL(entry.blobUrl);
@@ -215,9 +227,46 @@ export function clearDispenserVoiceGuideCache(): void {
   dispenserVoiceInflight.clear();
 }
 
-function buildVoiceCacheKey(storeCd: string, kind: DispenserVoiceGuideKind, locationLabel?: string | null): string {
+function buildVoiceCacheKey(
+  storeCd: string,
+  kind: DispenserVoiceGuideKind,
+  locationLabel?: string | null,
+  apiUrl?: string | null
+): string {
   const phrase = resolveDispenserLocationLabel(locationLabel);
-  return `${(storeCd || '').trim()}|${kind}|${phrase}|${DISPENSER_VOICE_SPEED.toFixed(2)}`;
+  const cleanApiUrl = String(apiUrl || '').trim().replace(/\/+$/, '');
+  return `${cleanApiUrl}|${(storeCd || '').trim()}|${kind}|${phrase}|${DISPENSER_VOICE_SPEED.toFixed(2)}`;
+}
+
+function awaitWithAbortSignal<T>(
+  promise: Promise<T>,
+  signal?: AbortSignal
+): Promise<T | null> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise<T | null>((resolve) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      resolve(null);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve(null);
+      }
+    );
+  });
 }
 
 async function fetchAndCacheVoiceEntry(
@@ -229,52 +278,90 @@ async function fetchAndCacheVoiceEntry(
   const cached = dispenserVoiceBlobCache.get(cacheKey);
   if (cached) return cached;
 
-  const existing = dispenserVoiceInflight.get(cacheKey);
-  if (existing && !signal) return existing;
+  // Why([M-09] + [AUD-H01]): 프리로드(!signal)와 재생(signal)이 동일 cacheKey의 단일 inflight 요청을 공유해
+  // 중복 HTTP 호출 및 재생 중인 기존 Blob URL의 조기 URL.revokeObjectURL 파기 레이스를 차단하되,
+  // 공유 요청 자체에도 8초 타임아웃 AbortController와 voiceCacheEpoch 세대 가드를 결합해
+  // 응답 행(hang) 시 좀비 Promise 고착 및 clearDispenserVoiceGuideCache() 이후 구 Blob 재삽입을 원천 차단한다.
+  let sharedPromise = dispenserVoiceInflight.get(cacheKey);
+  if (!sharedPromise) {
+    const startEpoch = voiceCacheEpoch;
+    const sharedCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (sharedCtrl) {
+      dispenserVoiceInflightControllers.add(sharedCtrl);
+    }
+    const timeoutId = sharedCtrl
+      ? setTimeout(() => {
+          sharedCtrl.abort();
+        }, VOICE_FETCH_TIMEOUT_MS)
+      : null;
 
-  const promise = (async (): Promise<CachedVoiceEntry | null> => {
-    try {
-      const result = await fetcher(kind, DISPENSER_VOICE_SPEED, signal);
-      if (!result || !result.blob || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-        return null;
-      }
-      const blobUrl = URL.createObjectURL(result.blob);
-      const entry: CachedVoiceEntry = { blobUrl, speedApplied: result.speedApplied };
-      if (dispenserVoiceBlobCache.size >= MAX_VOICE_CACHE_ENTRIES) {
-        const oldestKey = dispenserVoiceBlobCache.keys().next().value;
-        if (oldestKey) {
-          const oldEntry = dispenserVoiceBlobCache.get(oldestKey);
-          if (oldEntry) {
+    sharedPromise = (async (): Promise<CachedVoiceEntry | null> => {
+      try {
+        const result = await fetcher(kind, DISPENSER_VOICE_SPEED, sharedCtrl?.signal);
+        if (
+          voiceCacheEpoch !== startEpoch ||
+          sharedCtrl?.signal.aborted ||
+          !result ||
+          !result.blob ||
+          typeof URL === 'undefined' ||
+          typeof URL.createObjectURL !== 'function'
+        ) {
+          return null;
+        }
+        const alreadyCached = dispenserVoiceBlobCache.get(cacheKey);
+        if (alreadyCached) {
+          return alreadyCached;
+        }
+        const blobUrl = URL.createObjectURL(result.blob);
+        if (voiceCacheEpoch !== startEpoch) {
+          try {
+            URL.revokeObjectURL(blobUrl);
+          } catch {
+            // ignore revoke errors
+          }
+          return null;
+        }
+        const entry: CachedVoiceEntry = { blobUrl, speedApplied: result.speedApplied };
+        if (dispenserVoiceBlobCache.size >= MAX_VOICE_CACHE_ENTRIES) {
+          const oldestKey = dispenserVoiceBlobCache.keys().next().value;
+          if (oldestKey && oldestKey !== cacheKey) {
+            const oldEntry = dispenserVoiceBlobCache.get(oldestKey);
+            if (oldEntry) {
+              try {
+                URL.revokeObjectURL(oldEntry.blobUrl);
+              } catch {
+                // ignore
+              }
+            }
+            dispenserVoiceBlobCache.delete(oldestKey);
+          }
+        }
+        const racedSameKey = dispenserVoiceBlobCache.get(cacheKey);
+        if (racedSameKey) {
+          if (racedSameKey.blobUrl !== blobUrl) {
             try {
-              URL.revokeObjectURL(oldEntry.blobUrl);
+              URL.revokeObjectURL(blobUrl);
             } catch {
-              // ignore
+              // ignore revoke errors
             }
           }
-          dispenserVoiceBlobCache.delete(oldestKey);
+          return racedSameKey;
+        }
+        dispenserVoiceBlobCache.set(cacheKey, entry);
+        return entry;
+      } catch {
+        return null;
+      } finally {
+        if (timeoutId !== null) clearTimeout(timeoutId);
+        if (sharedCtrl) dispenserVoiceInflightControllers.delete(sharedCtrl);
+        if (dispenserVoiceInflight.get(cacheKey) === sharedPromise) {
+          dispenserVoiceInflight.delete(cacheKey);
         }
       }
-      const prevSameKey = dispenserVoiceBlobCache.get(cacheKey);
-      if (prevSameKey && prevSameKey.blobUrl !== blobUrl) {
-        try {
-          URL.revokeObjectURL(prevSameKey.blobUrl);
-        } catch {
-          // ignore revoke errors
-        }
-      }
-      dispenserVoiceBlobCache.set(cacheKey, entry);
-      return entry;
-    } catch {
-      return null;
-    } finally {
-      dispenserVoiceInflight.delete(cacheKey);
-    }
-  })();
-
-  if (!signal) {
-    dispenserVoiceInflight.set(cacheKey, promise);
+    })();
+    dispenserVoiceInflight.set(cacheKey, sharedPromise);
   }
-  return promise;
+  return awaitWithAbortSignal(sharedPromise, signal);
 }
 
 /**
@@ -284,9 +371,10 @@ export function preloadDispenserVoiceGuide(opts: {
   storeCd: string;
   kind: DispenserVoiceGuideKind;
   locationLabel?: string | null;
+  apiUrl?: string | null;
   fetcher: DispenserVoiceGuideFetcher;
 }): Promise<boolean> {
-  const key = buildVoiceCacheKey(opts.storeCd, opts.kind, opts.locationLabel);
+  const key = buildVoiceCacheKey(opts.storeCd, opts.kind, opts.locationLabel, opts.apiUrl);
   return fetchAndCacheVoiceEntry(key, opts.kind, opts.fetcher).then((entry) => Boolean(entry));
 }
 
@@ -297,6 +385,7 @@ export function playDispenserVoiceGuide(opts: {
   storeCd: string;
   kind: DispenserVoiceGuideKind;
   locationLabel?: string | null;
+  apiUrl?: string | null;
   fallbackText: string;
   fetcher: DispenserVoiceGuideFetcher;
 }): () => void {
@@ -366,7 +455,7 @@ export function playDispenserVoiceGuide(opts: {
     }
   };
 
-  const key = buildVoiceCacheKey(opts.storeCd, opts.kind, opts.locationLabel);
+  const key = buildVoiceCacheKey(opts.storeCd, opts.kind, opts.locationLabel, opts.apiUrl);
   const cached = dispenserVoiceBlobCache.get(key);
   if (cached) {
     playEntry(cached);
