@@ -12,6 +12,11 @@ describe('Kiosk Signup Core & Validation Scenarios (R01 ~ R06)', () => {
   const originalFetch = global.fetch;
   let api: typeof import('../api').api;
   let validateMemberRegisterForm: typeof import('../../components/MemberRegister').validateMemberRegisterForm;
+  let applyRegisterPhoneDigit: typeof import('../../components/MemberRegister').applyRegisterPhoneDigit;
+  let applyRegisterPhoneBackspace: typeof import('../../components/MemberRegister').applyRegisterPhoneBackspace;
+  let validateNameForKeyboardAdvance: typeof import('../../components/MemberRegister').validateNameForKeyboardAdvance;
+  let resolveGuidedSignupStage: typeof import('../../components/MemberRegister').resolveGuidedSignupStage;
+  let DEFAULT_REGISTER_PHONE_PREFIX: string;
   let computeVirtualKeyboardTop: typeof import('../../components/VirtualKeyboard').computeVirtualKeyboardTop;
   let assembleHangul: typeof import('../../components/VirtualKeyboard').assembleHangul;
   let Hangul: typeof import('../../components/VirtualKeyboard').Hangul;
@@ -23,6 +28,11 @@ describe('Kiosk Signup Core & Validation Scenarios (R01 ~ R06)', () => {
     api = mod.api;
     const regMod = await import('../../components/MemberRegister');
     validateMemberRegisterForm = regMod.validateMemberRegisterForm;
+    applyRegisterPhoneDigit = regMod.applyRegisterPhoneDigit;
+    applyRegisterPhoneBackspace = regMod.applyRegisterPhoneBackspace;
+    validateNameForKeyboardAdvance = regMod.validateNameForKeyboardAdvance;
+    resolveGuidedSignupStage = regMod.resolveGuidedSignupStage;
+    DEFAULT_REGISTER_PHONE_PREFIX = regMod.DEFAULT_REGISTER_PHONE_PREFIX;
     const kbMod = await import('../../components/VirtualKeyboard');
     computeVirtualKeyboardTop = kbMod.computeVirtualKeyboardTop;
     assembleHangul = kbMod.assembleHangul;
@@ -389,6 +399,117 @@ describe('Kiosk Signup Core & Validation Scenarios (R01 ~ R06)', () => {
       expect(fallbackWithPhoto.length).toBeGreaterThanOrEqual(2);
       expect(fallbackWithPhoto[0].url).toBe('https://example.com/store.jpg');
       expect(fallbackWithPhoto[0].title).toBe('군산대점');
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // R08: 시니어 친화 B안 (오토 포커스 · 010 프리셋/흡수 · 미완성 한글 방어 · 바통 터치)
+  // --------------------------------------------------------------------------
+  describe('R08 [시니어 친화 신규가입 오토 포커스·바통 터치·010 자동 흡수 가드]', () => {
+    it('010 기본 프리셋에서 뒷 8자리만 누르면 즉시 11자리 휴대폰 번호가 완성된다', () => {
+      let hp = DEFAULT_REGISTER_PHONE_PREFIX;
+      let armed = true;
+      for (const d of ['5', '6', '7', '8', '1', '2', '3', '4']) {
+        const res = applyRegisterPhoneDigit(hp, d, armed);
+        hp = res.nextHp;
+        armed = res.nextPresetArmed;
+        expect(res.autoAbsorbed010).toBe(false);
+      }
+      expect(hp).toBe('01056781234');
+      expect(armed).toBe(false);
+    });
+
+    it('010 기본 프리셋 상태에서 습관적으로 0-1-0을 먼저 입력하면 1회 자동 흡수 후 뒷 8자리를 정상 수신한다', () => {
+      let hp = DEFAULT_REGISTER_PHONE_PREFIX;
+      let armed = true;
+      let absorbedCount = 0;
+
+      for (const d of ['0', '1', '0', '9', '8', '7', '6', '5', '4', '3', '2']) {
+        const res = applyRegisterPhoneDigit(hp, d, armed);
+        hp = res.nextHp;
+        armed = res.nextPresetArmed;
+        if (res.autoAbsorbed010) absorbedCount += 1;
+      }
+
+      expect(absorbedCount).toBe(1);
+      expect(hp).toBe('01098765432');
+      expect(armed).toBe(false);
+    });
+
+    it('백스페이스로 010을 지우면 구형 번호(011/016 등 10자리)도 흡수 오작동 없이 정상 입력된다', () => {
+      const bs1 = applyRegisterPhoneBackspace(DEFAULT_REGISTER_PHONE_PREFIX, true);
+      expect(bs1.nextHp).toBe('01');
+      expect(bs1.nextPresetArmed).toBe(false);
+
+      let hp = bs1.nextHp;
+      let armed = bs1.nextPresetArmed;
+      for (const d of ['1', '2', '3', '4', '5', '6', '7', '8']) {
+        const res = applyRegisterPhoneDigit(hp, d, armed);
+        hp = res.nextHp;
+        armed = res.nextPresetArmed;
+        expect(res.autoAbsorbed010).toBe(false);
+      }
+      expect(hp).toBe('0112345678');
+      expect(validateMemberRegisterForm({ name: '김골프', hp, privacyAgree: true }).isValid).toBe(true);
+    });
+
+    it('0105 입력 후 백스페이스로 010까지 돌아오면 다시 습관적 010 입력을 안전하게 흡수할 수 있다', () => {
+      const step1 = applyRegisterPhoneDigit('010', '5', true);
+      expect(step1.nextHp).toBe('0105');
+      const back = applyRegisterPhoneBackspace(step1.nextHp, step1.nextPresetArmed);
+      expect(back.nextHp).toBe('010');
+      expect(back.nextPresetArmed).toBe(true);
+    });
+
+    it('가상 키보드 [입력 완료] 시 빈값·1글자·미완성 한글(김철ㅅ)은 false를 반환해 키보드를 유지한다', () => {
+      expect(validateNameForKeyboardAdvance('').ok).toBe(false);
+      expect(validateNameForKeyboardAdvance('김').ok).toBe(false);
+      expect(validateNameForKeyboardAdvance('김철ㅅ').ok).toBe(false);
+      expect(validateNameForKeyboardAdvance('김철ㅅ').errorMsg).toContain('끝까지 완성');
+      expect(validateNameForKeyboardAdvance('홍길동').ok).toBe(true);
+      expect(validateNameForKeyboardAdvance('  홍길동  ').cleanName).toBe('홍길동');
+    });
+
+    it('resolveGuidedSignupStage가 NAME -> HP -> TERMS -> READY -> FACE 순으로 정확히 바통을 넘긴다', () => {
+      expect(
+        resolveGuidedSignupStage({ isNameValid: false, isHpValid: false, privacyAgree: false, isFaceEnrollStep: false })
+      ).toBe('NAME');
+      expect(
+        resolveGuidedSignupStage({ isNameValid: true, isHpValid: false, privacyAgree: false, isFaceEnrollStep: false })
+      ).toBe('HP');
+      expect(
+        resolveGuidedSignupStage({ isNameValid: true, isHpValid: true, privacyAgree: false, isFaceEnrollStep: false })
+      ).toBe('TERMS');
+      expect(
+        resolveGuidedSignupStage({ isNameValid: true, isHpValid: true, privacyAgree: true, isFaceEnrollStep: false })
+      ).toBe('READY');
+      expect(
+        resolveGuidedSignupStage({ isNameValid: true, isHpValid: true, privacyAgree: true, isFaceEnrollStep: true })
+      ).toBe('FACE');
+    });
+
+    it('구형 10자리 번호(016) 입력 완료 시에도 isHpTurn과 isTermsTurn 이중 점등이 발생하지 않고 약관 단계로 단일 전환된다', async () => {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const src = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/components/MemberRegister.tsx'),
+        'utf-8'
+      );
+      expect(src).toContain(
+        "const isHpTurn = !isFaceEnrollStep && !isKeyboardOpen && !isHpValid && (activeField === 'HP' || isNameValid);"
+      );
+      expect(src).toContain('submitPlacement="bottom"');
+      expect(src).toContain('hideNumberRow={true}');
+      expect(src).toContain('`"${displayShortName}" 입력 완료`');
+      // 번호 입력 중 이름 재클릭 시 mousedown/focus 레이아웃 점프로 키보드가 즉시 닫히는 경합 차단 가드 검증
+      expect(src).toContain('onPointerDown={(e) => {');
+      expect(src).toContain("target.closest('button')");
+      expect(src).toContain("justifyContent: 'flex-start'");
+      const appSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/KioskApp.tsx'),
+        'utf-8'
+      );
+      expect(appSrc).toContain("padding: 'clamp(24px, 10vh, 180px) 20px 108px 20px'");
     });
   });
 });

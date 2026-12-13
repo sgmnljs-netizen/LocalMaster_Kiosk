@@ -68,12 +68,141 @@ const DEFAULT_TERMS = {
 };
 
 // 🌐 Pure Utility Helper (컴포넌트 외부 배치하여 불필요한 재생성 방지)
+export const DEFAULT_REGISTER_PHONE_PREFIX = '010';
+
 export const formatPhoneNumber = (num: string) => {
   const cleaned = num.replace(/[^0-9]/g, '');
   if (cleaned.length <= 3) return cleaned;
   if (cleaned.length <= 7) return `${cleaned.slice(0, 3)}-${cleaned.slice(3)}`;
   return `${cleaned.slice(0, 3)}-${cleaned.slice(3, 7)}-${cleaned.slice(7, 11)}`;
 };
+
+export interface RegisterPhoneInputUpdate {
+  nextHp: string;
+  nextPresetArmed: boolean;
+  autoAbsorbed010: boolean;
+}
+
+/**
+ * 010- 기본 프리셋 + 습관적 '0','1','0' 입력 자동 흡수 + 011/016 구형 번호 백스페이스 수정 호환 순수 함수
+ */
+export function applyRegisterPhoneDigit(
+  currentHp: string,
+  rawDigit: string,
+  isPresetArmed: boolean
+): RegisterPhoneInputUpdate {
+  const clean = String(currentHp || '').replace(/[^0-9]/g, '');
+  const digit = String(rawDigit || '').replace(/[^0-9]/g, '').slice(0, 1);
+  if (!digit || clean.length >= 11) {
+    return { nextHp: clean, nextPresetArmed: isPresetArmed, autoAbsorbed010: false };
+  }
+
+  const candidate = clean + digit;
+  if (isPresetArmed) {
+    // 010 기본 입력 상태에서 고객이 습관적으로 0 -> 1 -> 0 을 연속 입력한 경우 1회만 자동 흡수
+    if (clean === '01001' && digit === '0') {
+      return {
+        nextHp: DEFAULT_REGISTER_PHONE_PREFIX,
+        nextPresetArmed: false,
+        autoAbsorbed010: true,
+      };
+    }
+    if ((clean === '010' && digit === '0') || (clean === '0100' && digit === '1')) {
+      return {
+        nextHp: candidate,
+        nextPresetArmed: true,
+        autoAbsorbed010: false,
+      };
+    }
+  }
+
+  return {
+    nextHp: candidate.slice(0, 11),
+    nextPresetArmed: false,
+    autoAbsorbed010: false,
+  };
+}
+
+export function applyRegisterPhoneBackspace(
+  currentHp: string,
+  isPresetArmed: boolean
+): { nextHp: string; nextPresetArmed: boolean } {
+  const clean = String(currentHp || '').replace(/[^0-9]/g, '');
+  const nextHp = clean.slice(0, -1);
+  if (nextHp.length < 3) {
+    return { nextHp, nextPresetArmed: false };
+  }
+  if (nextHp === DEFAULT_REGISTER_PHONE_PREFIX) {
+    return { nextHp, nextPresetArmed: true };
+  }
+  return {
+    nextHp,
+    nextPresetArmed: isPresetArmed && nextHp === '0100',
+  };
+}
+
+export function validateNameForKeyboardAdvance(
+  name: string,
+  lang: 'KO' | 'EN' | 'ko' | 'en' = 'KO'
+): { ok: boolean; errorMsg?: string; cleanName?: string } {
+  const normLang = String(lang || 'KO').toUpperCase();
+  const trimmedName = String(name || '').trim();
+  if (!trimmedName) {
+    return {
+      ok: false,
+      errorMsg: normLang === 'EN' ? 'Please enter your name first.' : '성함을 먼저 입력해 주세요.',
+    };
+  }
+  if (/[ㄱ-ㅎㅏ-ㅣ]/.test(trimmedName)) {
+    return {
+      ok: false,
+      errorMsg:
+        normLang === 'EN'
+          ? 'Please complete all Korean characters in your name.'
+          : '성함의 글자를 끝까지 완성해 주세요. (예: 홍길동)',
+    };
+  }
+  if (trimmedName.length < 2) {
+    return {
+      ok: false,
+      errorMsg:
+        normLang === 'EN'
+          ? 'Please enter at least 2 characters for your name.'
+          : '성함을 2글자 이상 정확히 입력해 주세요.',
+    };
+  }
+  if (trimmedName.length > 50) {
+    return {
+      ok: false,
+      errorMsg: normLang === 'EN' ? 'Name must be 50 characters or less.' : '성함은 50자 이내로 입력해 주세요.',
+    };
+  }
+  if (!/^[가-힣a-zA-Z\s]+$/.test(trimmedName)) {
+    return {
+      ok: false,
+      errorMsg:
+        normLang === 'EN'
+          ? 'Name can only contain Korean or English letters.'
+          : '성함은 한글 또는 영문으로만 입력해 주세요.',
+    };
+  }
+  return { ok: true, cleanName: trimmedName };
+}
+
+export type GuidedSignupStage = 'NAME' | 'HP' | 'TERMS' | 'READY' | 'FACE';
+
+export function resolveGuidedSignupStage(state: {
+  isNameValid: boolean;
+  isHpValid: boolean;
+  privacyAgree: boolean;
+  isFaceEnrollStep: boolean;
+}): GuidedSignupStage {
+  if (state.isFaceEnrollStep) return 'FACE';
+  if (!state.isNameValid) return 'NAME';
+  if (!state.isHpValid) return 'HP';
+  if (!state.privacyAgree) return 'TERMS';
+  return 'READY';
+}
 
 export interface MemberRegisterFormInputs {
   name: string;
@@ -137,21 +266,26 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   onLoadingChange,
 }) => {
   const [name, setName] = useState('');
-  const [hp, setHp] = useState('');
+  const [hp, setHp] = useState(DEFAULT_REGISTER_PHONE_PREFIX);
+  const [isPhonePresetArmed, setIsPhonePresetArmed] = useState(true);
+  const [phoneAutoAbsorbedHint, setPhoneAutoAbsorbedHint] = useState(false);
 
   const [privacyAgree, setPrivacyAgree] = useState(false);
   const [marketingAgree, setMarketingAgree] = useState(false);
   const [termsData, setTermsData] = useState<{ privacy_title: string; privacy_content: string; marketing_title: string; marketing_content: string } | null>(null);
   const [modalTerms, setModalTerms] = useState<{ title: string; content: string } | null>(null);
   const [gender, setGender] = useState<'M' | 'F'>('M');
+  const [genderTouched, setGenderTouched] = useState(false);
 
   // 약관 데이터 비동기 로드
   useEffect(() => {
     api.getTerms().then(setTermsData).catch(console.warn);
   }, []);
 
-  // 입력 활성화 포커스 제어
-  const [activeField, setActiveField] = useState<'NAME' | 'HP' | null>(null);
+  // 입력 활성화 포커스 제어 (진입 즉시 성함 자동 포커스 + 한글 가상 키보드 오픈)
+  const [activeField, setActiveField] = useState<'NAME' | 'HP' | null>('NAME');
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const phoneAbsorbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 터치 손맛 피드백용 (방금 누른 키 에메랄드 글로우 + 숫자 팝 트리거)
   const [lastPressedKey, setLastPressedKey] = useState<string | null>(null);
   const [hpPopTick, setHpPopTick] = useState<number>(0);
@@ -321,23 +455,66 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   useEffect(() => {
     return () => {
       if (keyFlashTimerRef.current) clearTimeout(keyFlashTimerRef.current);
+      if (phoneAbsorbTimerRef.current) clearTimeout(phoneAbsorbTimerRef.current);
     };
   }, []);
 
+  // 진입 즉시 이름 입력칸에 깜빡이는 커서 자동 포커스 (시니어 터치 수고 0회)
+  useEffect(() => {
+    if (!isFaceEnrollStep && activeField === 'NAME') {
+      const raf = window.requestAnimationFrame(() => {
+        nameInputRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [isFaceEnrollStep, activeField]);
+
   const handleNumClick = (num: string) => {
     setErrorMsg('');
-    if (activeField === 'NAME') setActiveField(null);
     triggerKeyFlash(num);
-    if (hp.length >= 11) return;
-    setHp(prev => prev + num);
+    const update = applyRegisterPhoneDigit(hp, num, isPhonePresetArmed);
+    setHp(update.nextHp);
+    setIsPhonePresetArmed(update.nextPresetArmed);
     setHpPopTick(t => t + 1);
+
+    if (update.autoAbsorbed010) {
+      setPhoneAutoAbsorbedHint(true);
+      if (phoneAbsorbTimerRef.current) clearTimeout(phoneAbsorbTimerRef.current);
+      phoneAbsorbTimerRef.current = setTimeout(() => {
+        setPhoneAutoAbsorbedHint(false);
+        phoneAbsorbTimerRef.current = null;
+      }, 2800);
+    } else if (update.nextHp.length > 3) {
+      setPhoneAutoAbsorbedHint(false);
+    }
+
+    // 11자리 입력이 완료되면 자연스럽게 다음(약관 동의)으로 스포트라이트 바통 터치
+    if (update.nextHp.length >= 11) {
+      setActiveField(null);
+    } else {
+      setActiveField('HP');
+    }
   };
 
   const handleBackspace = () => {
-    if (activeField === 'NAME') setActiveField(null);
+    setErrorMsg('');
+    setPhoneAutoAbsorbedHint(false);
+    setActiveField('HP');
     triggerKeyFlash('BACK');
-    setHp(prev => prev.slice(0, -1));
+    const update = applyRegisterPhoneBackspace(hp, isPhonePresetArmed);
+    setHp(update.nextHp);
+    setIsPhonePresetArmed(update.nextPresetArmed);
     setHpPopTick(t => t + 1);
+  };
+
+  const handleClearPhone = () => {
+    setErrorMsg('');
+    setPhoneAutoAbsorbedHint(false);
+    setActiveField('HP');
+    triggerKeyFlash('CLR');
+    setHp(DEFAULT_REGISTER_PHONE_PREFIX);
+    setIsPhonePresetArmed(true);
+    setHpPopTick((t) => t + 1);
   };
 
   // 최종 회원 가입 완료 (useCallback)
@@ -482,7 +659,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
   const isKeyboardOpen = !isFaceEnrollStep && activeField === 'NAME';
 
-  // 실시간 3단계 완성 상태 계산 (프로그레스 바 · 개별 완료 체크 · Shimmer CTA 자동 점등)
+  // 실시간 3단계 완성 상태 계산 (프로그레스 바 · 개별 완료 체크 · 바통 터치 스포트라이트 · Shimmer CTA 자동 점등)
   const trimmedName = name.trim();
   const isNameValid =
     trimmedName.length >= 2 &&
@@ -493,9 +670,58 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   const isHpValid = /^01[016789]\d{7,8}$/.test(cleanHpDigits);
   const isTermsValid = privacyAgree;
   const completedStepCount = (isNameValid ? 1 : 0) + (isHpValid ? 1 : 0) + (isTermsValid ? 1 : 0);
+  const guidedStage = resolveGuidedSignupStage({ isNameValid, isHpValid, privacyAgree, isFaceEnrollStep });
+  const isHpTurn = !isFaceEnrollStep && !isKeyboardOpen && !isHpValid && (activeField === 'HP' || isNameValid);
   const isTermsTurn = isNameValid && isHpValid && !privacyAgree;
   const isFormReady = isNameValid && isHpValid && isTermsValid;
   const progressPct = isFaceEnrollStep ? 100 : Math.round((completedStepCount / 3) * 100);
+
+  // 이름 가상 키보드 [입력 완료 · 번호 입력 ›] 클릭 시 미완성 한글/오타 차단 후 자연스럽게 전화번호로 바통 터치
+  const handleNameKeyboardSubmit = useCallback((): boolean => {
+    const check = validateNameForKeyboardAdvance(name, lang);
+    if (!check.ok) {
+      setErrorMsg(check.errorMsg || '');
+      return false;
+    }
+    setErrorMsg('');
+    return true;
+  }, [name, lang]);
+
+  const handleNameKeyboardClose = useCallback(() => {
+    setActiveField(isHpValid ? null : 'HP');
+  }, [isHpValid]);
+
+  const guidedSubtitle = (() => {
+    if (isFaceEnrollStep) {
+      return lang === 'EN'
+        ? 'Step 2 of 2 · Look at the camera to finish Face ID setup'
+        : '마지막 단계 · 카메라를 바라보시면 안면 등록이 바로 완료됩니다';
+    }
+    if (activeField === 'NAME' || guidedStage === 'NAME') {
+      return lang === 'EN'
+        ? 'Step 1 · Type your name on the keyboard below, then tap Done.'
+        : '① 아래 키보드로 성함을 입력한 뒤 [입력 완료] 버튼을 눌러주세요.';
+    }
+    if (guidedStage === 'HP') {
+      return lang === 'EN'
+        ? 'Step 2 · Tap the 8 digits after 010 on the right number pad.'
+        : '② 오른쪽 숫자 버튼으로 휴대폰 뒷번호 8자리를 눌러주세요. (010 기본 입력됨)';
+    }
+    if (guidedStage === 'TERMS') {
+      return lang === 'EN'
+        ? 'Step 3 · Tap Agree to All Terms on the left to continue.'
+        : '③ 왼쪽 [전체 약관 동의] 버튼을 터치하시면 바로 가입할 수 있습니다.';
+    }
+    return lang === 'EN'
+      ? '✨ All set! Tap the green button below to finish.'
+      : '✨ 모든 입력이 완료되었습니다! 오른쪽 하단 초록 버튼을 눌러주세요.';
+  })();
+
+  const isDefault010PrefixOnly = cleanHpDigits === DEFAULT_REGISTER_PHONE_PREFIX;
+  const remainingHpDigits =
+    cleanHpDigits.startsWith('010')
+      ? Math.max(0, 11 - cleanHpDigits.length)
+      : Math.max(0, 10 - cleanHpDigits.length);
 
   const nextMissingHint = !isNameValid
     ? (lang === 'EN' ? 'Enter Name' : '이름 입력 필요')
@@ -513,9 +739,17 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
   return (
     <div
-      onClick={(e) => {
+      // Why: mousedown/focus 시점에 키보드가 열리며 레이아웃이 움직일 경우 mouseup/click 타겟이 어긋나
+      //      공통 조상 onClick이 방금 연 키보드를 즉시 닫아버리는 경합을 onPointerDown + 상단 앵커 고정으로 원천 차단한다.
+      onPointerDown={(e) => {
         const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'INPUT' || target.closest('input') || target.closest('[data-virtual-keyboard]'))) {
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.closest('input') ||
+            target.closest('button') ||
+            target.closest('[data-virtual-keyboard]'))
+        ) {
           return;
         }
         if (activeField === 'NAME') setActiveField(null);
@@ -527,10 +761,9 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: 'flex-start',
         gap: '16px',
-        paddingBottom: isKeyboardOpen ? '86px' : '0px',
-        transition: 'padding-bottom 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+        paddingBottom: '16px',
       }}
     >
       <div
@@ -612,14 +845,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     {lang === 'EN' ? 'Quick 30s' : '30초 간편 가입'}
                   </span>
                 </div>
-                <p style={{ fontSize: '16.5px', color: '#64748b', margin: '5px 0 0 0', fontWeight: 600, letterSpacing: '-0.2px' }}>
-                  {isFaceEnrollStep
-                    ? (lang === 'EN'
-                        ? 'Step 2 of 2 · Look at the camera to finish Face ID setup'
-                        : '마지막 단계 · 카메라를 바라보시면 안면 등록이 바로 완료됩니다')
-                    : (lang === 'EN'
-                        ? 'Fill in 3 quick fields below to create your membership instantly.'
-                        : '아래 3가지만 입력하시면 바로 회원가입이 완료됩니다.')}
+                <p style={{ fontSize: '16.5px', color: '#047857', margin: '5px 0 0 0', fontWeight: 750, letterSpacing: '-0.2px' }}>
+                  {guidedSubtitle}
                 </p>
               </div>
             </div>
@@ -661,54 +888,85 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                {progressSteps.map((st, idx) => (
-                  <React.Fragment key={st.key}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      <span
-                        key={`${st.key}-${st.done ? 'done' : 'idle'}`}
-                        className={st.done ? 'kiosk-signup-check-pop' : undefined}
+                {progressSteps.map((st, idx) => {
+                  const isCurrentStep =
+                    !isFaceEnrollStep &&
+                    ((st.key === 'NAME' && (activeField === 'NAME' || guidedStage === 'NAME')) ||
+                      (st.key === 'HP' && activeField !== 'NAME' && guidedStage === 'HP') ||
+                      (st.key === 'TERMS' && activeField !== 'NAME' && guidedStage === 'TERMS'));
+                  return (
+                    <React.Fragment key={st.key}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isFaceEnrollStep) return;
+                          if (st.key === 'NAME') {
+                            setActiveField('NAME');
+                          } else if (st.key === 'HP') {
+                            setActiveField('HP');
+                          } else {
+                            setActiveField(null);
+                          }
+                        }}
                         style={{
-                          width: '24px',
-                          height: '24px',
-                          borderRadius: '50%',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '12px',
-                          fontWeight: 900,
-                          background: st.done ? '#059669' : '#ffffff',
-                          color: st.done ? '#ffffff' : '#64748b',
-                          border: st.done ? '1px solid #059669' : '1.5px solid #cbd5e1',
-                          boxShadow: st.done ? '0 3px 10px rgba(5, 150, 105, 0.30)' : 'none',
-                          transition: 'all 0.22s ease',
-                        }}
-                      >
-                        {st.done ? <Check size={14} strokeWidth={3.5} /> : st.num}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '15px',
-                          fontWeight: st.done ? 900 : 700,
-                          color: st.done ? '#047857' : '#64748b',
-                          transition: 'color 0.2s ease',
-                        }}
-                      >
-                        {st.label}
-                      </span>
-                    </div>
-                    {idx < progressSteps.length - 1 && (
-                      <div
-                        style={{
-                          width: '26px',
-                          height: '2px',
+                          gap: '8px',
+                          background: isCurrentStep ? '#ecfdf5' : 'transparent',
+                          border: isCurrentStep ? '1.5px solid #6ee7b7' : '1.5px solid transparent',
                           borderRadius: '999px',
-                          background: st.done ? '#10b981' : '#e2e8f0',
-                          transition: 'background 0.25s ease',
+                          padding: '4px 10px 4px 6px',
+                          cursor: isFaceEnrollStep ? 'default' : 'pointer',
+                          transition: 'all 0.2s ease',
                         }}
-                      />
-                    )}
-                  </React.Fragment>
-                ))}
+                      >
+                        <span
+                          key={`${st.key}-${st.done ? 'done' : 'idle'}`}
+                          className={st.done ? 'kiosk-signup-check-pop' : undefined}
+                          style={{
+                            width: '24px',
+                            height: '24px',
+                            borderRadius: '50%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '12px',
+                            fontWeight: 900,
+                            background: st.done ? '#059669' : isCurrentStep ? '#10b981' : '#ffffff',
+                            color: st.done || isCurrentStep ? '#ffffff' : '#64748b',
+                            border: st.done ? '1px solid #059669' : isCurrentStep ? '1px solid #059669' : '1.5px solid #cbd5e1',
+                            boxShadow: st.done || isCurrentStep ? '0 3px 10px rgba(5, 150, 105, 0.30)' : 'none',
+                            transition: 'all 0.22s ease',
+                          }}
+                        >
+                          {st.done ? <Check size={14} strokeWidth={3.5} /> : st.num}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '15px',
+                            fontWeight: st.done || isCurrentStep ? 900 : 700,
+                            color: st.done || isCurrentStep ? '#047857' : '#64748b',
+                            transition: 'color 0.2s ease',
+                          }}
+                        >
+                          {st.label}
+                        </span>
+                      </button>
+                      {idx < progressSteps.length - 1 && (
+                        <div
+                          style={{
+                            width: '22px',
+                            height: '2px',
+                            borderRadius: '999px',
+                            background: st.done ? '#10b981' : '#e2e8f0',
+                            transition: 'background 0.25s ease',
+                          }}
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
               </div>
 
               <span
@@ -1028,9 +1286,9 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
-                      {lang === 'EN' ? 'Full Name' : '이름 (실명 입력)'}
+                      {lang === 'EN' ? '1. Full Name' : '① 이름 (실명 입력)'}
                     </label>
-                    {isNameValid && (
+                    {isNameValid && activeField !== 'NAME' ? (
                       <span
                         className="kiosk-signup-check-pop"
                         style={{
@@ -1049,14 +1307,53 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         <Check size={13} strokeWidth={3.5} />
                         {lang === 'EN' ? 'OK' : '입력 완료'}
                       </span>
-                    )}
+                    ) : isNameValid && activeField === 'NAME' ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '13px',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          background: '#059669',
+                          padding: '4px 12px',
+                          borderRadius: '999px',
+                          boxShadow: '0 3px 10px rgba(5, 150, 105, 0.30)',
+                        }}
+                      >
+                        {lang === 'EN' ? 'Tap Done below ↓' : '아래 [입력 완료] 버튼을 눌러주세요 ↓'}
+                      </span>
+                    ) : activeField === 'NAME' ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '13px',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          background: '#059669',
+                          padding: '4px 11px',
+                          borderRadius: '999px',
+                          boxShadow: '0 3px 10px rgba(5, 150, 105, 0.28)',
+                        }}
+                      >
+                        {lang === 'EN' ? 'Type below' : '아래 자판으로 입력 중'}
+                      </span>
+                    ) : null}
                   </div>
 
                   <div style={{ position: 'relative' }}>
                     <input
+                      ref={nameInputRef}
                       data-testid="member-name-input"
                       type="text"
                       maxLength={50}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setActiveField('NAME');
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         setActiveField('NAME');
@@ -1064,10 +1361,21 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       onFocus={() => {
                         setActiveField('NAME');
                       }}
-                      onChange={(e) => setName(e.target.value.slice(0, 50))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          if (handleNameKeyboardSubmit()) {
+                            handleNameKeyboardClose();
+                          }
+                        }
+                      }}
+                      onChange={(e) => {
+                        setErrorMsg('');
+                        setName(e.target.value.slice(0, 50));
+                      }}
                       value={name}
                       placeholder={lang === 'EN' ? 'Touch here to enter your name' : '여기를 터치하여 이름을 입력하세요'}
-                      className={!name && activeField !== 'NAME' ? 'kiosk-signup-input-invite' : undefined}
+                      className={!isNameValid ? 'kiosk-signup-input-invite' : undefined}
                       style={{
                         width: '100%',
                         height: '76px',
@@ -1124,11 +1432,49 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   </div>
                 </div>
 
-                {/* 성별 선택 (부드러운 슬라이딩 필 세그먼트 컨트롤) */}
+                {/* 성별 선택 (부드러운 슬라이딩 필 세그먼트 컨트롤 · 여성 회원 미선택 누락 방지 힌트 강화) */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
-                    {lang === 'EN' ? 'Gender' : '성별'}
-                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
+                      {lang === 'EN' ? 'Gender' : '성별 선택'}
+                    </label>
+                    {genderTouched ? (
+                      <span
+                        className="kiosk-signup-check-pop"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '13px',
+                          fontWeight: 900,
+                          color: gender === 'F' ? '#be185d' : '#1d4ed8',
+                          background: gender === 'F' ? '#fdf2f8' : '#eff6ff',
+                          padding: '3px 10px',
+                          borderRadius: '999px',
+                          border: gender === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe',
+                        }}
+                      >
+                        <Check size={12} strokeWidth={3.5} />
+                        {gender === 'F'
+                          ? (lang === 'EN' ? 'Female' : '여성 선택됨')
+                          : (lang === 'EN' ? 'Male' : '남성 선택됨')}
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: '13px',
+                          fontWeight: 800,
+                          color: '#be185d',
+                          background: '#fdf2f8',
+                          padding: '3px 10px',
+                          borderRadius: '999px',
+                          border: '1px solid #fbcfe8',
+                        }}
+                      >
+                        {lang === 'EN' ? 'Tap Female if applicable' : '여성 분은 [여성 ♀]을 눌러주세요'}
+                      </span>
+                    )}
+                  </div>
                   <div
                     style={{
                       position: 'relative',
@@ -1137,12 +1483,12 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       padding: '6px',
                       borderRadius: '20px',
                       background: '#f1f5f9',
-                      border: '1.5px solid #e2e8f0',
+                      border: '1.5px solid #cbd5e1',
                       height: '74px',
                       boxSizing: 'border-box',
                     }}
                   >
-                    {/* 슬라이딩 다크 슬레이트 필 */}
+                    {/* 슬라이딩 컬러 강조 필 (남: 딥블루 슬레이트 / 여: 로즈) */}
                     <div
                       aria-hidden="true"
                       style={{
@@ -1152,10 +1498,16 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         left: '6px',
                         width: 'calc(50% - 6px)',
                         borderRadius: '15px',
-                        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                        boxShadow: '0 6px 18px rgba(15, 23, 42, 0.24)',
+                        background:
+                          gender === 'F'
+                            ? 'linear-gradient(135deg, #db2777 0%, #be185d 100%)'
+                            : 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
+                        boxShadow:
+                          gender === 'F'
+                            ? '0 6px 18px rgba(190, 24, 93, 0.28)'
+                            : '0 6px 18px rgba(15, 23, 42, 0.24)',
                         transform: gender === 'F' ? 'translateX(100%)' : 'translateX(0%)',
-                        transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+                        transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease',
                         pointerEvents: 'none',
                       }}
                     />
@@ -1165,9 +1517,15 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         <button
                           key={val}
                           type="button"
-                          onClick={() => {
-                            if (activeField === 'NAME') setActiveField(null);
+                          data-testid={`member-gender-${val}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setGender(val);
+                            setGenderTouched(true);
+                            // 이름 입력을 마친 뒤 성별을 고르면 자연스럽게 전화번호로 바통 터치, 미입력 시에는 키보드 유지
+                            if (activeField === 'NAME' && isNameValid) {
+                              setActiveField(isHpValid ? null : 'HP');
+                            }
                           }}
                           className="kiosk-signup-tactile"
                           style={{
@@ -1175,11 +1533,11 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                             zIndex: 1,
                             height: '100%',
                             fontSize: '21px',
-                            fontWeight: isSelected ? 950 : 750,
+                            fontWeight: isSelected ? 950 : 850,
                             borderRadius: '15px',
                             border: 'none',
                             background: 'transparent',
-                            color: isSelected ? '#ffffff' : '#475569',
+                            color: isSelected ? '#ffffff' : val === 'F' ? '#9d174d' : '#334155',
                             cursor: 'pointer',
                             transition: 'color 0.22s ease',
                           }}
@@ -1193,6 +1551,48 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
                 {/* 약관 동의 그룹 */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
+                      {lang === 'EN' ? '3. Privacy & Terms' : '③ 약관 동의'}
+                    </label>
+                    {isTermsValid ? (
+                      <span
+                        className="kiosk-signup-check-pop"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '13.5px',
+                          fontWeight: 900,
+                          color: '#059669',
+                          background: '#ecfdf5',
+                          padding: '3px 10px',
+                          borderRadius: '999px',
+                          border: '1px solid #a7f3d0',
+                        }}
+                      >
+                        <Check size={13} strokeWidth={3.5} />
+                        {lang === 'EN' ? 'Agreed' : '동의 완료'}
+                      </span>
+                    ) : isTermsTurn ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '13px',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          background: '#059669',
+                          padding: '4px 11px',
+                          borderRadius: '999px',
+                          boxShadow: '0 3px 10px rgba(5, 150, 105, 0.28)',
+                        }}
+                      >
+                        {lang === 'EN' ? 'Tap below!' : '마지막 단계 · 터치!'}
+                      </span>
+                    ) : null}
+                  </div>
                   {/* ⚡ 1터치 전체 동의 대형 글로우 카드 (이름·번호 완료 시 바통 터치 두근두근 강조) */}
                   <button
                     type="button"
@@ -1418,14 +1818,32 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 </div>
               </div>
 
-              {/* 우측: 휴대폰 번호 3-4-4 도트 디스플레이 + 3D 햅틱 키패드 + Shimmer CTA */}
+              {/* 우측: 휴대폰 번호 3-4-4 도트 디스플레이 + 3D 햅틱 키패드(스포트라이트 전용) + Shimmer CTA */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', alignItems: 'center' }}>
+                <div
+                  data-testid="member-hp-section"
+                  style={{
+                    width: 'calc(100% + 24px)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '14px',
+                    alignItems: 'center',
+                    padding: '12px',
+                    margin: '-12px -12px -6px -12px',
+                    borderRadius: '26px',
+                    background: isHpTurn ? 'rgba(236, 253, 245, 0.58)' : 'transparent',
+                    border: isHpTurn ? '2px solid #10b981' : '2px solid transparent',
+                    transition: 'background 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease',
+                    boxSizing: 'border-box',
+                  }}
+                  className={isHpTurn ? 'kiosk-signup-hp-spotlight' : undefined}
+                >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                     <label style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.3px' }}>
-                      {lang === 'EN' ? 'Mobile Number' : '휴대폰 번호 입력'}
+                      {lang === 'EN' ? '2. Mobile Number' : '② 휴대폰 번호 (010 제외 8자리)'}
                     </label>
-                    {isHpValid && (
+                    {isHpValid ? (
                       <span
                         className="kiosk-signup-check-pop"
                         style={{
@@ -1439,35 +1857,66 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           padding: '3px 10px',
                           borderRadius: '999px',
                           border: '1px solid #a7f3d0',
+                          flexShrink: 0,
                         }}
                       >
                         <Check size={13} strokeWidth={3.5} />
                         {lang === 'EN' ? 'OK' : '입력 완료'}
                       </span>
-                    )}
+                    ) : isHpTurn ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '13px',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          background: '#059669',
+                          padding: '4px 11px',
+                          borderRadius: '999px',
+                          boxShadow: '0 3px 10px rgba(5, 150, 105, 0.28)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {lang === 'EN' ? 'Next · Tap digits' : '지금 입력!'}
+                      </span>
+                    ) : null}
                   </div>
 
                   <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveField('HP');
+                    }}
                     style={{
                       width: '100%',
-                      padding: '14px 18px 12px 18px',
-                      background: isHpValid ? '#f0fdf4' : '#f8fafc',
-                      border: isHpValid ? '2px solid #10b981' : '1.5px solid #e2e8f0',
+                      padding: '14px 18px 11px 18px',
+                      background: isHpValid ? '#f0fdf4' : isHpTurn ? '#ffffff' : '#f8fafc',
+                      border: isHpValid
+                        ? '2px solid #10b981'
+                        : isHpTurn
+                          ? '2.5px solid #059669'
+                          : '1.5px solid #e2e8f0',
                       borderRadius: '20px',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: '8px',
+                      gap: '6px',
                       boxShadow: isHpValid
                         ? '0 0 0 4px rgba(16, 185, 129, 0.12)'
-                        : 'inset 0 2px 4px rgba(15, 23, 42, 0.03)',
+                        : isHpTurn
+                          ? '0 0 0 5px rgba(16, 185, 129, 0.16), 0 8px 18px rgba(15, 23, 42, 0.06)'
+                          : 'inset 0 2px 4px rgba(15, 23, 42, 0.03)',
                       transition: 'all 0.2s ease',
                       boxSizing: 'border-box',
+                      cursor: 'pointer',
                     }}
                   >
                     <div
                       key={hpPopTick}
+                      data-testid="member-hp-display"
                       className={hp ? 'kiosk-signup-digit-pop' : undefined}
                       style={{
                         fontSize: '33px',
@@ -1478,7 +1927,16 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      {hp ? formatPhoneNumber(hp) : '010-0000-0000'}
+                      {!hp ? (
+                        '010-0000-0000'
+                      ) : isDefault010PrefixOnly ? (
+                        <>
+                          <span style={{ color: '#059669' }}>010-</span>
+                          <span style={{ color: '#cbd5e1' }}>0000-0000</span>
+                        </>
+                      ) : (
+                        formatPhoneNumber(hp)
+                      )}
                     </div>
 
                     {/* 3-4-4 실시간 자릿수 도트 인디케이터 */}
@@ -1508,6 +1966,31 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         );
                       })}
                     </div>
+
+                    {/* 010 기본 입력 / 자동 흡수 / 남은 자릿수 1줄 가이드 */}
+                    <div
+                      style={{
+                        fontSize: '12.5px',
+                        fontWeight: 800,
+                        color: phoneAutoAbsorbedHint || isHpValid ? '#047857' : '#64748b',
+                        letterSpacing: '-0.2px',
+                        minHeight: '16px',
+                      }}
+                    >
+                      {phoneAutoAbsorbedHint
+                        ? (lang === 'EN'
+                            ? '✓ 010 linked · Keep typing the remaining 8 digits'
+                            : '✓ 010 자동 연결됨 · 뒷번호 8자리를 계속 눌러주세요')
+                        : isHpValid
+                          ? (lang === 'EN' ? '✓ Mobile number ready' : '✓ 번호 입력 완료 · 왼쪽 약관에 동의해 주세요')
+                          : isDefault010PrefixOnly
+                            ? (lang === 'EN'
+                                ? '010 pre-filled · Enter 8 digits (or Backspace for 011/016)'
+                                : '010 기본 입력됨 · 뒷번호 8자리만 누르세요 (011 등은 ←)')
+                            : (lang === 'EN'
+                                ? `${remainingHpDigits} more digit(s) needed`
+                                : `앞으로 ${remainingHpDigits}자리 더 눌러주세요`)}
+                    </div>
                   </div>
                 </div>
 
@@ -1524,7 +2007,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     <button
                       type="button"
                       key={n}
-                      onClick={() => handleNumClick(n)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleNumClick(n);
+                      }}
                       className={`kiosk-signup-num-key${lastPressedKey === n ? ' is-pressed' : ''}`}
                       style={{
                         height: '74px',
@@ -1533,8 +2019,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         borderRadius: '18px',
                         background: '#ffffff',
                         color: '#0f172a',
-                        border: '1.5px solid #e2e8f0',
-                        boxShadow: '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
+                        border: isHpTurn ? '1.5px solid #a7f3d0' : '1.5px solid #e2e8f0',
+                        boxShadow: isHpTurn
+                          ? '0 4px 0 #a7f3d0, 0 6px 14px rgba(16, 185, 129, 0.08)'
+                          : '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
                         cursor: 'pointer',
                       }}
                     >
@@ -1543,11 +2031,9 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   ))}
                   <button
                     type="button"
-                    onClick={() => {
-                      if (activeField === 'NAME') setActiveField(null);
-                      triggerKeyFlash('CLR');
-                      setHp('');
-                      setHpPopTick((t) => t + 1);
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleClearPhone();
                     }}
                     className="kiosk-signup-tactile"
                     style={{
@@ -1566,7 +2052,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleNumClick('0')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNumClick('0');
+                    }}
                     className={`kiosk-signup-num-key${lastPressedKey === '0' ? ' is-pressed' : ''}`}
                     style={{
                       height: '74px',
@@ -1575,8 +2064,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       borderRadius: '18px',
                       background: '#ffffff',
                       color: '#0f172a',
-                      border: '1.5px solid #e2e8f0',
-                      boxShadow: '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
+                      border: isHpTurn ? '1.5px solid #a7f3d0' : '1.5px solid #e2e8f0',
+                      boxShadow: isHpTurn
+                        ? '0 4px 0 #a7f3d0, 0 6px 14px rgba(16, 185, 129, 0.08)'
+                        : '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
                       cursor: 'pointer',
                     }}
                   >
@@ -1584,7 +2075,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={handleBackspace}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleBackspace();
+                    }}
                     className={`kiosk-signup-num-key${lastPressedKey === 'BACK' ? ' is-pressed' : ''}`}
                     style={{
                       height: '74px',
@@ -1602,6 +2096,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   >
                     <Delete size={26} strokeWidth={2.4} />
                   </button>
+                </div>
                 </div>
 
                 {/* 최종 CTA 버튼: 미완성 시 정돈된 슬레이트 대기 + 완성 순간 에메랄드 Shimmer & 두근두근 점등! */}
@@ -1662,17 +2157,41 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         </div>
       </div>
 
-      {/* 하단 가상 키보드 영역 바인딩 (가입 카드 바로 아래 18px 간격 일체형 도킹) */}
-      {isKeyboardOpen && (
-        <VirtualKeyboard
-          key={activeField}
-          value={name}
-          onChange={(val) => setName(val.slice(0, 50))}
-          onClose={() => setActiveField(null)}
-          anchorSelector='[data-testid="member-name-input"]'
-          docked={true}
-        />
-      )}
+      {/* 하단 가상 키보드 영역 바인딩 (가입 카드 바로 아래 일체형 도킹 · 이름 전용 3줄 자판 + 하단 초대형 풀폭 완료 버튼) */}
+      {isKeyboardOpen && (() => {
+        const displayShortName = trimmedName.length > 10 ? `${trimmedName.slice(0, 10)}…` : trimmedName;
+        const bottomDoneLabel = isNameValid
+          ? isHpValid
+            ? (lang === 'EN' ? `Done ("${displayShortName}")` : `"${displayShortName}" 입력 완료`)
+            : (lang === 'EN'
+                ? `Done ("${displayShortName}") · Enter Phone ›`
+                : `"${displayShortName}" 입력 완료 · 휴대폰 번호 입력하기 ›`)
+          : (lang === 'EN' ? 'Done · Next Step ›' : '입력 완료 · 다음 단계로 ›');
+        const bottomDoneHint = isNameValid
+          ? isHpValid
+            ? undefined
+            : (lang === 'EN' ? 'Tap to move to mobile number entry' : '누르시면 오른쪽 휴대폰 번호 입력으로 바로 이동합니다')
+          : (lang === 'EN' ? 'Enter at least 2 characters above' : '위 자판으로 성함을 2글자 이상 입력해 주세요');
+        return (
+          <VirtualKeyboard
+            key={activeField}
+            value={name}
+            onChange={(val) => {
+              setErrorMsg('');
+              setName(val.slice(0, 50));
+            }}
+            onSubmit={handleNameKeyboardSubmit}
+            onClose={handleNameKeyboardClose}
+            submitPlacement="bottom"
+            hideNumberRow={true}
+            submitLabel={bottomDoneLabel}
+            submitHint={bottomDoneHint}
+            submitTone={isNameValid ? 'emerald' : 'dark'}
+            anchorSelector='[data-testid="member-name-input"]'
+            docked={true}
+          />
+        );
+      })()}
 
       {/* 약관 전문 열람 팝업 모달 (Why H-05/HIGH-2: KioskBottomBar 99990 위 · 전역 차단/관리자 모달 99998~100050 아래 99995로 계층 고정 + zoomScale 동기화) */}
       {modalTerms && (() => {

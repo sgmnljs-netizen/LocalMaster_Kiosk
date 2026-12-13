@@ -1586,6 +1586,12 @@ body {
   animation: signupInputInvite 2.4s ease-in-out infinite;
 }
 
+.kiosk-signup-hp-spotlight {
+  position: relative;
+  border-radius: 24px;
+  animation: signupInputInvite 2.2s ease-in-out infinite;
+}
+
 .kiosk-signup-num-key {
   position: relative;
   user-select: none;
@@ -1858,6 +1864,7 @@ body {
   .kiosk-signup-digit-pop,
   .kiosk-signup-check-pop,
   .kiosk-signup-input-invite,
+  .kiosk-signup-hp-spotlight,
   .kiosk-signup-terms-invite,
   .kiosk-signup-terms-invite::before,
   .kiosk-signup-num-key,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Delete, Globe, Smile, RotateCcw } from 'lucide-react';
+import { Check, Delete, Globe, Smile, RotateCcw } from 'lucide-react';
 
 export type VirtualKeyboardMode = 'HANGUL_NAME' | 'COUPON_CODE' | 'ASCII_TEXT' | 'NUMERIC';
 
@@ -17,7 +17,11 @@ export interface VirtualKeyboardProps {
   maxLength?: number;
   compact?: boolean;
   submitLabel?: string;
-  onSubmit?: () => void;
+  submitHint?: string;
+  submitTone?: 'dark' | 'emerald';
+  submitPlacement?: 'top' | 'bottom';
+  hideNumberRow?: boolean;
+  onSubmit?: () => boolean | void;
 }
 
 export function applyVirtualKeyAction(
@@ -291,6 +295,10 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
   maxLength,
   compact = false,
   submitLabel,
+  submitHint,
+  submitTone = 'dark',
+  submitPlacement = 'top',
+  hideNumberRow = false,
   onSubmit,
 }) => {
   const isHangulMode = mode === 'HANGUL_NAME';
@@ -436,19 +444,31 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
     onChange('');
   };
 
-  const KO_LAYOUT = [
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
-    ['ㅂ', 'ㅈ', 'ㄷ', 'ㄱ', 'ㅅ', 'ㅛ', 'ㅕ', 'ㅑ', 'ㅐ', 'ㅔ'],
-    ['ㅁ', 'ㄴ', 'ㅇ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅓ', 'ㅏ', 'ㅣ'],
-    ['ㅋ', 'ㅌ', 'ㅊ', 'ㅍ', 'ㅠ', 'ㅜ', 'ㅡ', '@', '.', '_']
-  ];
+  const KO_LAYOUT = hideNumberRow
+    ? [
+        ['ㅂ', 'ㅈ', 'ㄷ', 'ㄱ', 'ㅅ', 'ㅛ', 'ㅕ', 'ㅑ', 'ㅐ', 'ㅔ'],
+        ['ㅁ', 'ㄴ', 'ㅇ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅓ', 'ㅏ', 'ㅣ'],
+        ['ㅋ', 'ㅌ', 'ㅊ', 'ㅍ', 'ㅠ', 'ㅜ', 'ㅡ'],
+      ]
+    : [
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+        ['ㅂ', 'ㅈ', 'ㄷ', 'ㄱ', 'ㅅ', 'ㅛ', 'ㅕ', 'ㅑ', 'ㅐ', 'ㅔ'],
+        ['ㅁ', 'ㄴ', 'ㅇ', 'ㄹ', 'ㅎ', 'ㅗ', 'ㅓ', 'ㅏ', 'ㅣ'],
+        ['ㅋ', 'ㅌ', 'ㅊ', 'ㅍ', 'ㅠ', 'ㅜ', 'ㅡ', '@', '.', '_'],
+      ];
 
-  const EN_LAYOUT = [
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
-    ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-    ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-    ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '-', '_', '.']
-  ];
+  const EN_LAYOUT = hideNumberRow
+    ? [
+        ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+        ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+        ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+      ]
+    : [
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+        ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+        ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+        ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '-', '_', '.'],
+      ];
 
   const COUPON_LAYOUT = [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -503,9 +523,15 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             : '가상 자판을 터치하여 이름을 입력하세요');
 
   const displayPreviewValue = masked && value ? '•'.repeat(value.length) : value;
-  const keyHeightPx = compact ? 46 : 56;
-  const keyWidthPx = compact ? 54 : 78;
-  const keyFontPx = compact ? 18 : 22;
+  const keyHeightPx = compact ? 46 : hideNumberRow ? 60 : 56;
+  const keyWidthPx = compact ? 54 : hideNumberRow ? 82 : 78;
+  const keyFontPx = compact ? 18 : hideNumberRow ? 24 : 22;
+  const isBottomSubmit = submitPlacement === 'bottom';
+  const handleDoneClick = () => {
+    const result = onSubmit?.();
+    if (result === false) return;
+    onClose();
+  };
 
   return (
     <div 
@@ -661,29 +687,35 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
           )}
         </div>
 
-        <button 
-          type="button"
-          data-testid="virtual-keyboard-done"
-          style={{
-            height: compact ? '44px' : '52px',
-            padding: compact ? '0 18px' : '0 28px',
-            fontSize: compact ? '14px' : '16px',
-            fontWeight: 800,
-            borderRadius: '999px',
-            background: '#1d1d1f',
-            color: '#ffffff',
-            border: 'none',
-            cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.14)',
-            flexShrink: 0
-          }}
-          onClick={() => {
-            onSubmit?.();
-            onClose();
-          }}
-        >
-          {submitLabel || (lang === 'EN' && isHangulMode ? 'Done' : '입력 완료')}
-        </button>
+        {!isBottomSubmit && (
+          <button
+            type="button"
+            data-testid="virtual-keyboard-done"
+            style={{
+              height: compact ? '44px' : '52px',
+              padding: compact ? '0 18px' : '0 28px',
+              fontSize: compact ? '14px' : '16px',
+              fontWeight: 850,
+              borderRadius: '999px',
+              background:
+                submitTone === 'emerald'
+                  ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+                  : '#1d1d1f',
+              color: '#ffffff',
+              border: submitTone === 'emerald' ? '1.5px solid rgba(167, 243, 208, 0.7)' : 'none',
+              cursor: 'pointer',
+              boxShadow:
+                submitTone === 'emerald'
+                  ? '0 8px 20px rgba(5, 150, 105, 0.34)'
+                  : '0 4px 12px rgba(0, 0, 0, 0.14)',
+              transition: 'background 0.22s ease, box-shadow 0.22s ease',
+              flexShrink: 0
+            }}
+            onClick={handleDoneClick}
+          >
+            {submitLabel || (lang === 'EN' && isHangulMode ? 'Done' : '입력 완료')}
+          </button>
+        )}
       </div>
 
       {/* URL / 특수기호 빠른 입력 칩 영역 (ASCII_TEXT 전용) */}
@@ -961,6 +993,90 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {/* 시니어 친화 하단 초대형 풀폭 완료 버튼 (submitPlacement="bottom") */}
+      {isBottomSubmit && (
+        <button
+          type="button"
+          data-testid="virtual-keyboard-done"
+          className={submitTone === 'emerald' ? 'kiosk-signup-cta-ready' : 'kiosk-signup-tactile'}
+          onClick={handleDoneClick}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: compact ? '56px' : '74px',
+            marginTop: '4px',
+            borderRadius: '20px',
+            border:
+              submitTone === 'emerald'
+                ? '2px solid rgba(167, 243, 208, 0.85)'
+                : '1.5px solid rgba(148, 163, 184, 0.32)',
+            background:
+              submitTone === 'emerald'
+                ? 'linear-gradient(135deg, #10b981 0%, #059669 52%, #047857 100%)'
+                : 'linear-gradient(135deg, #475569 0%, #334155 100%)',
+            color: '#ffffff',
+            boxShadow:
+              submitTone === 'emerald'
+                ? '0 14px 30px rgba(5, 150, 105, 0.36), inset 0 2px 0 rgba(255, 255, 255, 0.28)'
+                : '0 6px 16px rgba(15, 23, 42, 0.14)',
+            cursor: 'pointer',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '2px',
+            transition: 'background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease',
+            letterSpacing: '-0.4px',
+          }}
+        >
+          {submitTone === 'emerald' && (
+            <span className="kiosk-signup-cta-shimmer-track" aria-hidden="true" />
+          )}
+          <span
+            style={{
+              position: 'relative',
+              zIndex: 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '10px',
+              fontSize: compact ? '18px' : '23px',
+              fontWeight: 950,
+              lineHeight: 1.15,
+            }}
+          >
+            {submitTone === 'emerald' && (
+              <span
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  background: 'rgba(255, 255, 255, 0.22)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Check size={18} strokeWidth={3.5} />
+              </span>
+            )}
+            <span>{submitLabel || (lang === 'EN' && isHangulMode ? 'Done' : '입력 완료')}</span>
+          </span>
+          {submitHint && (
+            <span
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                fontSize: compact ? '12px' : '13.5px',
+                fontWeight: 700,
+                color: submitTone === 'emerald' ? '#d1fae5' : '#cbd5e1',
+              }}
+            >
+              {submitHint}
+            </span>
+          )}
+        </button>
       )}
     </div>
   );

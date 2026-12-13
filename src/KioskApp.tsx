@@ -4270,9 +4270,10 @@ export default function KioskApp() {
                 WebkitBackdropFilter: 'blur(6px)',
                 zIndex: 9000,
                 display: 'flex', 
-                alignItems: 'center', 
+                alignItems: 'flex-start', 
                 justifyContent: 'center', 
-                padding: '28px 20px'
+                overflowY: 'auto',
+                padding: 'clamp(24px, 10vh, 180px) 20px 108px 20px'
               }}>
                 <MemberRegister
                   onRegisterSuccess={handleRegisterSuccess}
