@@ -8,6 +8,7 @@ import {
   formatSelfEnrollPhoneDisplay,
   normalizeSelfEnrollKeypadDigits,
   resolveSelfEnrollBlockNotice,
+  resolveSelfEnrollConsentGuideState,
 } from '../FaceSelfEnrollModal';
 import { resolveKioskFaceSelfEnrollAvailable } from '../../utils/kioskFlowPolicy';
 import {
@@ -294,5 +295,44 @@ describe('키오스크 안면 미등록 회원 1회 한정 셀프 안면등록 �
     expect(html).toContain('height:116px');
     expect(html).toContain('0 / 8');
     expect(html).toContain('뒷 8자리를 입력하면 자동 조회됩니다');
+  });
+
+  it('FSE-08: Stage 2 생체정보 동의 가이드는 미동의(두근두근 유도) -> 미동의 클릭 넛지 -> 동의 완료(CTA 릴레이)로 정확히 전이된다', () => {
+    const idleKo = resolveSelfEnrollConsentGuideState({
+      consentAgreed: false,
+      consentNudgeActive: false,
+      lang: 'KO',
+    });
+    expect(idleKo.showTermsInvitePulse).toBe(true);
+    expect(idleKo.showCtaReadyPulse).toBe(false);
+    expect(idleKo.checkboxBadgeText).toBe('여기를 터치!');
+    expect(idleKo.ctaLabel).toContain('먼저 터치');
+
+    const nudgedKo = resolveSelfEnrollConsentGuideState({
+      consentAgreed: false,
+      consentNudgeActive: true,
+      lang: 'KO',
+    });
+    expect(nudgedKo.showTermsInvitePulse).toBe(true);
+    expect(nudgedKo.showCtaReadyPulse).toBe(false);
+    expect(nudgedKo.guideBannerText).toContain('초록색 동의 버튼');
+
+    const agreedKo = resolveSelfEnrollConsentGuideState({
+      consentAgreed: true,
+      consentNudgeActive: false,
+      lang: 'KO',
+    });
+    expect(agreedKo.showTermsInvitePulse).toBe(false);
+    expect(agreedKo.showCtaReadyPulse).toBe(true);
+    expect(agreedKo.checkboxBadgeText).toBe('동의 완료');
+    expect(agreedKo.ctaLabel).toBe('안면 촬영 시작');
+
+    const agreedEn = resolveSelfEnrollConsentGuideState({
+      consentAgreed: true,
+      consentNudgeActive: false,
+      lang: 'EN',
+    });
+    expect(agreedEn.showCtaReadyPulse).toBe(true);
+    expect(agreedEn.ctaLabel).toBe('Start Face Capture');
   });
 });

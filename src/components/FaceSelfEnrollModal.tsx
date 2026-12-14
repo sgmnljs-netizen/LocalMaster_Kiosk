@@ -87,6 +87,55 @@ export function formatSelfEnrollPhoneDisplay(suffix8: string): string {
   return `${clean.slice(0, 4)}-${clean.slice(4)}`;
 }
 
+export interface SelfEnrollConsentGuideCopy {
+  guideBannerText: string;
+  checkboxBadgeText: string;
+  ctaLabel: string;
+  showTermsInvitePulse: boolean;
+  showCtaReadyPulse: boolean;
+}
+
+/**
+ * [SSOT] 기존회원 셀프 안면등록 Stage 2(본인 확인 · PIPA 생체정보 동의) 2-Step 시선 유도 상태 계산 (순수 함수)
+ * - 미동의: 동의 버튼 두근두근 펄스 + [여기를 터치!] 배지 + 하단 버튼에 선행 동의 안내 문구
+ * - 동의 완료: 동의 펄스 정지 + [동의 완료] 배지 + 하단 [안면 촬영 시작] CTA 펄스 릴레이
+ */
+export function resolveSelfEnrollConsentGuideState(params: {
+  consentAgreed: boolean;
+  consentNudgeActive: boolean;
+  lang: 'KO' | 'EN';
+}): SelfEnrollConsentGuideCopy {
+  const { consentAgreed, consentNudgeActive, lang } = params;
+  if (consentAgreed) {
+    return {
+      guideBannerText:
+        lang === 'EN'
+          ? 'Consent confirmed — tap Start Face Capture below.'
+          : '동의 완료! 이제 아래 [안면 촬영 시작] 버튼을 눌러주세요.',
+      checkboxBadgeText: lang === 'EN' ? 'Agreed' : '동의 완료',
+      ctaLabel: lang === 'EN' ? 'Start Face Capture' : '안면 촬영 시작',
+      showTermsInvitePulse: false,
+      showCtaReadyPulse: true,
+    };
+  }
+  return {
+    guideBannerText: consentNudgeActive
+      ? lang === 'EN'
+        ? 'Please tap the green consent box below first to start capture!'
+        : '먼저 아래 초록색 동의 버튼을 터치하셔야 촬영을 시작할 수 있습니다!'
+      : lang === 'EN'
+        ? 'Step 2 · Tap the green box below to agree, then start capture.'
+        : '먼저 아래 초록색 버튼을 터치해 동의해 주세요',
+    checkboxBadgeText: lang === 'EN' ? 'Tap here!' : '여기를 터치!',
+    ctaLabel:
+      lang === 'EN'
+        ? 'Tap Consent Above First'
+        : '위 동의 버튼을 먼저 터치해 주세요',
+    showTermsInvitePulse: true,
+    showCtaReadyPulse: false,
+  };
+}
+
 export function resolveSelfEnrollBlockNotice(
   reason: 'ALREADY_REGISTERED' | 'PENDING_SYNC'
 ): SelfEnrollBlockNotice {
@@ -145,6 +194,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
     'ALREADY_REGISTERED'
   );
   const [consentAgreed, setConsentAgreed] = useState<boolean>(false);
+  const [consentNudgeActive, setConsentNudgeActive] = useState<boolean>(false);
+  const [consentNudgeTick, setConsentNudgeTick] = useState<number>(0);
 
   const [capturePhase, setCapturePhase] = useState<CapturePhase>('PREPARING');
   const [remainingSec, setRemainingSec] = useState<number>(MAX_CAPTURE_WAIT_SEC);
@@ -159,6 +210,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
   const [resultCountdown, setResultCountdown] = useState<number>(RESULT_AUTO_CLOSE_SEC);
 
   const autoSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const consentNudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAutoSubmittedRef = useRef<string | null>(null);
   const lookupSeqRef = useRef<number>(0);
   const isSubmittingRef = useRef<boolean>(false);
@@ -194,12 +246,43 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
     return () => window.clearInterval(keepAlive);
   }, [isSearching, stage, capturePhase, hasScanCountdown]);
 
+  const clearConsentNudge = useCallback(() => {
+    if (consentNudgeTimerRef.current) {
+      clearTimeout(consentNudgeTimerRef.current);
+      consentNudgeTimerRef.current = null;
+    }
+    setConsentNudgeActive(false);
+  }, []);
+
+  const triggerConsentNudge = useCallback(() => {
+    if (consentNudgeTimerRef.current) {
+      clearTimeout(consentNudgeTimerRef.current);
+      consentNudgeTimerRef.current = null;
+    }
+    setConsentNudgeActive(true);
+    setConsentNudgeTick((prev) => prev + 1);
+    consentNudgeTimerRef.current = setTimeout(() => {
+      consentNudgeTimerRef.current = null;
+      setConsentNudgeActive(false);
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (consentNudgeTimerRef.current) {
+        clearTimeout(consentNudgeTimerRef.current);
+        consentNudgeTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const applyResolvedMember = useCallback((member: Member) => {
     setTargetMember(member);
     setDuplicateCandidates(null);
     setErrorMsg('');
     setShowSignUpShortcut(false);
     setConsentAgreed(false);
+    clearConsentNudge();
 
     const eligibility = evaluateMemberFaceSelfEnrollEligibility(member);
     if (eligibility === 'ALREADY_REGISTERED') {
@@ -356,6 +439,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
     setTargetMember(null);
     setDuplicateCandidates(null);
     setConsentAgreed(false);
+    clearConsentNudge();
     setErrorMsg('');
     setShowSignUpShortcut(false);
     setPreviewSrc('');
@@ -1245,215 +1329,343 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
         </div>
       )}
 
-      {/* Stage 2: 본인 확인 및 PIPA 민감정보(생체정보) 1-Tap 필수 동의 */}
-      {stage === 'CONFIRM_CONSENT' && targetMember && (
-        <div
-          data-testid="face-self-enroll-consent-view"
-          style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
-        >
-          {/* 본인 정보 확인 카드 */}
+      {/* Stage 2: 본인 확인 및 PIPA 민감정보(생체정보) 2-Step 시선 유도 필수 동의 */}
+      {stage === 'CONFIRM_CONSENT' && targetMember && (() => {
+        const consentGuide = resolveSelfEnrollConsentGuideState({
+          consentAgreed,
+          consentNudgeActive,
+          lang,
+        });
+        const canStartCapture = canStartSelfEnrollCapture({
+          member: targetMember,
+          consentAgreed,
+          isSubmitting: isSubmittingRef.current,
+        });
+        return (
           <div
-            style={{
-              padding: '24px 28px',
-              borderRadius: '26px',
-              background: 'linear-gradient(135deg, #f8fafc 0%, #f0fdf4 100%)',
-              border: '2px solid #86efac',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '16px',
-            }}
+            data-testid="face-self-enroll-consent-view"
+            style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div
+            {/* 본인 정보 확인 카드 (컴팩트 정리) */}
+            <div
+              style={{
+                padding: '18px 24px',
+                borderRadius: '24px',
+                background: 'linear-gradient(135deg, #f8fafc 0%, #f0fdf4 100%)',
+                border: '1.5px solid #86efac',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div
+                  style={{
+                    width: '56px',
+                    height: '56px',
+                    borderRadius: '999px',
+                    background: '#059669',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <UserCheck size={28} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '28px', fontWeight: 900, color: '#0f172a', lineHeight: 1.15 }}>
+                    {maskDisplayName(targetMember.masked_name || targetMember.member_name)} 회원님
+                  </div>
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
+                    {maskHp(targetMember.hp)}
+                  </div>
+                </div>
+              </div>
+              <span
                 style={{
-                  width: '64px',
-                  height: '64px',
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  color: '#047857',
+                  background: '#ffffff',
+                  border: '1.5px solid #6ee7b7',
+                  padding: '7px 14px',
                   borderRadius: '999px',
-                  background: '#059669',
-                  color: '#ffffff',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                안면 미등록 회원
+              </span>
+            </div>
+
+            {/* 1회 한정 경고 (1줄 컴팩트 칩) */}
+            <div
+              style={{
+                padding: '12px 18px',
+                borderRadius: '16px',
+                background: '#fffbeb',
+                border: '1.5px solid #fde68a',
+                color: '#92400e',
+                fontSize: '16px',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                wordBreak: 'keep-all',
+              }}
+            >
+              <ShieldAlert size={20} style={{ flexShrink: 0, color: '#d97706' }} />
+              <span>
+                본인 계정이 맞는지 확인해 주세요. 안면 등록은 최초 1회만 가능하며, 등록 이후 키오스크에서 변경할 수 없습니다.
+              </span>
+            </div>
+
+            {/* PIPA 민감정보(생체정보) 고지 박스 (법정 4항목 100% 보존 · 가독성 압축) */}
+            <div
+              style={{
+                padding: '16px 22px',
+                borderRadius: '20px',
+                background: '#f8fafc',
+                border: '1.5px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                fontSize: '15.5px',
+                color: '#334155',
+                lineHeight: 1.48,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '17px', fontWeight: 900, color: '#0f172a', marginBottom: '2px' }}>
+                <ShieldCheck size={20} style={{ color: '#059669' }} />
+                <span>민감정보(안면 생체정보) 수집·이용 안내</span>
+              </div>
+              <div>• <strong>수집 항목</strong>: 안면 촬영 이미지 및 안면 인식 특징 정보</div>
+              <div>• <strong>이용 목적</strong>: 무인 키오스크 본인확인, 타석 배정, 매장 출입 및 볼 배급 인증</div>
+              <div>• <strong>보유 및 파기</strong>: 회원 탈퇴 또는 안면 등록 해제 요청 시 즉시 영구 파기</div>
+              <div>• <strong>동의 거부 권리</strong>: 동의를 거부할 수 있으며, 미등록 시에도 휴대폰 번호·모바일 앱으로 정상 이용 가능합니다.</div>
+            </div>
+
+            {/* 2-Step 시선 유도 가이드 배너 */}
+            <div
+              data-testid="face-self-enroll-consent-guide"
+              style={{
+                padding: '11px 18px',
+                borderRadius: '14px',
+                background: consentAgreed
+                  ? '#ecfdf5'
+                  : consentNudgeActive
+                    ? '#fef2f2'
+                    : '#f0fdf4',
+                border: consentAgreed
+                  ? '1.5px solid #6ee7b7'
+                  : consentNudgeActive
+                    ? '2px solid #f87171'
+                    : '1.5px solid #a7f3d0',
+                color: consentAgreed
+                  ? '#065f46'
+                  : consentNudgeActive
+                    ? '#b91c1c'
+                    : '#047857',
+                fontSize: '17.5px',
+                fontWeight: 900,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                letterSpacing: '-0.3px',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {consentAgreed ? (
+                <CheckCircle2 size={20} strokeWidth={2.6} style={{ flexShrink: 0, color: '#059669' }} />
+              ) : (
+                <AlertCircle
+                  size={20}
+                  strokeWidth={2.6}
+                  style={{ flexShrink: 0, color: consentNudgeActive ? '#dc2626' : '#059669' }}
+                />
+              )}
+              <span>{consentGuide.guideBannerText}</span>
+            </div>
+
+            {/* 1-Tap 필수 동의 체크 버튼 (두근두근 시선 유도 + 미동의 클릭 시 흔들림 강조) */}
+            <button
+              key={`consent-btn-${consentNudgeTick}`}
+              type="button"
+              data-testid="face-self-enroll-consent-checkbox"
+              aria-pressed={consentAgreed}
+              onClick={() => {
+                setConsentAgreed((prev) => {
+                  const next = !prev;
+                  if (next) clearConsentNudge();
+                  return next;
+                });
+              }}
+              className={`kiosk-signup-tactile${
+                consentGuide.showTermsInvitePulse ? ' kiosk-signup-terms-invite' : ''
+              }${consentNudgeActive && !consentAgreed ? ' kiosk-consent-nudge-shake' : ''}`}
+              style={{
+                minHeight: '92px',
+                padding: '18px 24px',
+                borderRadius: '24px',
+                background: consentAgreed
+                  ? '#ecfdf5'
+                  : consentNudgeActive
+                    ? 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)'
+                    : 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
+                border: consentAgreed
+                  ? '2.5px solid #10b981'
+                  : consentNudgeActive
+                    ? '3px solid #ef4444'
+                    : '2.5px solid #059669',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                boxShadow: consentAgreed
+                  ? '0 6px 18px rgba(16, 185, 129, 0.14)'
+                  : consentNudgeActive
+                    ? '0 12px 28px rgba(239, 68, 68, 0.24)'
+                    : '0 12px 28px rgba(5, 150, 105, 0.24)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
+                <div
+                  key={`self-enroll-check-${consentAgreed ? 'on' : 'off'}`}
+                  className={consentAgreed ? 'kiosk-signup-check-pop' : undefined}
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '11px',
+                    background: consentAgreed ? '#059669' : '#ffffff',
+                    border: consentAgreed
+                      ? '2px solid #059669'
+                      : consentNudgeActive
+                        ? '2.5px solid #ef4444'
+                        : '2.5px solid #059669',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#ffffff',
+                    flexShrink: 0,
+                    boxShadow: consentAgreed ? '0 4px 12px rgba(5, 150, 105, 0.35)' : 'none',
+                  }}
+                >
+                  {consentAgreed && <Check size={24} strokeWidth={3.4} />}
+                </div>
+                <span
+                  style={{
+                    fontSize: '21px',
+                    fontWeight: 900,
+                    color: consentAgreed ? '#065f46' : consentNudgeActive ? '#991b1b' : '#064e3b',
+                    letterSpacing: '-0.4px',
+                    wordBreak: 'keep-all',
+                  }}
+                >
+                  [필수] 본인 확인 및 안면 생체정보 수집·이용에 동의합니다.
+                </span>
+              </div>
+              <span
+                data-testid="face-self-enroll-consent-badge"
+                style={{
+                  flexShrink: 0,
+                  padding: '8px 16px',
+                  borderRadius: '999px',
+                  background: consentAgreed
+                    ? '#d1fae5'
+                    : consentNudgeActive
+                      ? '#dc2626'
+                      : '#059669',
+                  color: consentAgreed ? '#065f46' : '#ffffff',
+                  border: consentAgreed ? '1.5px solid #6ee7b7' : 'none',
+                  fontSize: '16px',
+                  fontWeight: 900,
+                  whiteSpace: 'nowrap',
+                  boxShadow: consentAgreed ? 'none' : '0 4px 12px rgba(5, 150, 105, 0.32)',
+                }}
+              >
+                {consentAgreed ? `✓ ${consentGuide.checkboxBadgeText}` : consentGuide.checkboxBadgeText}
+              </span>
+            </button>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.7fr', gap: '16px', marginTop: '2px' }}>
+              <button
+                type="button"
+                onClick={handleResetToPhoneInput}
+                style={{
+                  height: '84px',
+                  borderRadius: '999px',
+                  background: '#f1f5f9',
+                  border: '1.5px solid #cbd5e1',
+                  color: '#334155',
+                  fontSize: '22px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                다른 번호 입력
+              </button>
+              <button
+                type="button"
+                data-testid="face-self-enroll-start-capture-btn"
+                aria-disabled={!canStartCapture}
+                disabled={isSubmittingRef.current}
+                onClick={() => {
+                  if (!canStartCapture) {
+                    if (!consentAgreed) {
+                      triggerConsentNudge();
+                    }
+                    return;
+                  }
+                  clearConsentNudge();
+                  setStage('CAPTURING');
+                }}
+                className={
+                  consentGuide.showCtaReadyPulse && canStartCapture
+                    ? 'kiosk-signup-tactile kiosk-signup-cta-ready'
+                    : undefined
+                }
+                style={{
+                  height: '84px',
+                  borderRadius: '999px',
+                  border: canStartCapture ? 'none' : '1.5px solid #cbd5e1',
+                  background: canStartCapture
+                    ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                    : '#e2e8f0',
+                  color: canStartCapture ? '#ffffff' : '#475569',
+                  fontSize: canStartCapture ? '25px' : '21px',
+                  fontWeight: 900,
+                  cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  flexShrink: 0,
+                  gap: '10px',
+                  position: 'relative',
+                  letterSpacing: '-0.3px',
+                  boxShadow: canStartCapture ? '0 14px 32px rgba(5, 150, 105, 0.34)' : 'none',
                 }}
               >
-                <UserCheck size={32} />
-              </div>
-              <div>
-                <div style={{ fontSize: '30px', fontWeight: 900, color: '#0f172a' }}>
-                  {maskDisplayName(targetMember.masked_name || targetMember.member_name)} 회원님
-                </div>
-                <div style={{ fontSize: '20px', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
-                  {maskHp(targetMember.hp)}
-                </div>
-              </div>
+                {consentGuide.showCtaReadyPulse && canStartCapture && (
+                  <span className="kiosk-signup-cta-shimmer-track" aria-hidden="true" />
+                )}
+                {canStartCapture ? (
+                  <>
+                    <Camera size={26} />
+                    <span>{consentGuide.ctaLabel}</span>
+                    <ArrowRight size={24} strokeWidth={2.8} style={{ color: '#fde68a' }} />
+                  </>
+                ) : (
+                  <span>{consentGuide.ctaLabel}</span>
+                )}
+              </button>
             </div>
-            <span
-              style={{
-                fontSize: '16px',
-                fontWeight: 800,
-                color: '#047857',
-                background: '#ffffff',
-                border: '1.5px solid #6ee7b7',
-                padding: '8px 16px',
-                borderRadius: '999px',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              안면 미등록 회원
-            </span>
           </div>
-
-          {/* 1회 한정 경고 */}
-          <div
-            style={{
-              padding: '16px 22px',
-              borderRadius: '18px',
-              background: '#fffbeb',
-              border: '1.5px solid #fde68a',
-              color: '#92400e',
-              fontSize: '18px',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              wordBreak: 'keep-all',
-            }}
-          >
-            <ShieldAlert size={24} style={{ flexShrink: 0, color: '#d97706' }} />
-            <span>
-              본인 계정이 맞는지 확인해 주세요. 안면 등록은 최초 1회만 가능하며, 등록 이후 키오스크에서 변경할 수 없습니다.
-            </span>
-          </div>
-
-          {/* PIPA 민감정보(생체정보) 고지 박스 */}
-          <div
-            style={{
-              padding: '22px 26px',
-              borderRadius: '24px',
-              background: '#f8fafc',
-              border: '1.5px solid #e2e8f0',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-              fontSize: '17px',
-              color: '#334155',
-              lineHeight: 1.55,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '19px', fontWeight: 900, color: '#0f172a' }}>
-              <ShieldCheck size={22} style={{ color: '#059669' }} />
-              <span>민감정보(안면 생체정보) 수집·이용 안내</span>
-            </div>
-            <div>• <strong>수집 항목</strong>: 안면 촬영 이미지 및 안면 인식 특징 정보</div>
-            <div>• <strong>이용 목적</strong>: 무인 키오스크 본인확인, 타석 배정, 매장 출입 및 볼 배급 인증</div>
-            <div>• <strong>보유 및 파기</strong>: 회원 탈퇴 또는 안면 등록 해제 요청 시 즉시 영구 파기</div>
-            <div>• <strong>동의 거부 권리</strong>: 동의를 거부할 수 있으며, 미등록 시에도 휴대폰 번호·모바일 앱으로 정상 이용 가능합니다.</div>
-          </div>
-
-          {/* 1-Tap 필수 동의 체크 버튼 */}
-          <button
-            type="button"
-            data-testid="face-self-enroll-consent-checkbox"
-            onClick={() => setConsentAgreed((prev) => !prev)}
-            style={{
-              minHeight: '78px',
-              padding: '16px 24px',
-              borderRadius: '22px',
-              background: consentAgreed ? '#ecfdf5' : '#ffffff',
-              border: consentAgreed ? '2.5px solid #059669' : '2px solid #cbd5e1',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px',
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: consentAgreed ? '#059669' : '#ffffff',
-                border: consentAgreed ? '2px solid #059669' : '2px solid #94a3b8',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#ffffff',
-                flexShrink: 0,
-              }}
-            >
-              {consentAgreed && <Check size={24} strokeWidth={3} />}
-            </div>
-            <span style={{ fontSize: '21px', fontWeight: 900, color: '#0f172a' }}>
-              [필수] 본인 계정을 확인하였으며 안면 생체정보 수집·이용에 동의합니다.
-            </span>
-          </button>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '16px', marginTop: '4px' }}>
-            <button
-              type="button"
-              onClick={handleResetToPhoneInput}
-              style={{
-                height: '84px',
-                borderRadius: '999px',
-                background: '#f1f5f9',
-                border: '1.5px solid #cbd5e1',
-                color: '#334155',
-                fontSize: '22px',
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              다른 번호 입력
-            </button>
-            <button
-              type="button"
-              data-testid="face-self-enroll-start-capture-btn"
-              disabled={
-                !canStartSelfEnrollCapture({
-                  member: targetMember,
-                  consentAgreed,
-                  isSubmitting: isSubmittingRef.current,
-                })
-              }
-              onClick={() => {
-                if (
-                  !canStartSelfEnrollCapture({
-                    member: targetMember,
-                    consentAgreed,
-                    isSubmitting: isSubmittingRef.current,
-                  })
-                ) {
-                  return;
-                }
-                setStage('CAPTURING');
-              }}
-              style={{
-                height: '84px',
-                borderRadius: '999px',
-                border: 'none',
-                background: consentAgreed
-                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                  : '#cbd5e1',
-                color: '#ffffff',
-                fontSize: '25px',
-                fontWeight: 900,
-                cursor: consentAgreed ? 'pointer' : 'not-allowed',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '10px',
-                boxShadow: consentAgreed ? '0 12px 28px rgba(5, 150, 105, 0.28)' : 'none',
-              }}
-            >
-              <Camera size={26} />
-              <span>안면 촬영 시작</span>
-            </button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Stage 3: 단말기 안면 촬영 및 등록 */}
       {stage === 'CAPTURING' && targetMember && (
