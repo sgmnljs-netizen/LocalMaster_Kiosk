@@ -41,6 +41,19 @@ const parseLocalYmd = (raw?: string | null): Date | null => {
   return Number.isNaN(dt.getTime()) ? null : dt;
 };
 
+/**
+ * Python relativedelta(months=N) / dayjs.add(N, 'month')와 100% 동일한 월말 클램프 달력 월 가산.
+ * (예: 2026-01-31 + 1개월 = 2026-02-28, 2026-10-31 + 1개월 = 2026-11-30)
+ */
+const addCalendarMonthsLocal = (baseDate: Date, months: number): Date => {
+  const totalMonths = baseDate.getFullYear() * 12 + baseDate.getMonth() + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(baseDate.getDate(), lastDayOfTargetMonth);
+  return new Date(targetYear, targetMonth, clampedDay, 0, 0, 0, 0);
+};
+
 const normalizeGenderCode = (val?: string | null): 'M' | 'F' | '' => {
   const v = String(val || '').trim().toUpperCase();
   if (v === 'M' || v === 'MALE' || v === '남' || v === '남성' || v === '남자') return 'M';
@@ -69,6 +82,46 @@ const parseProductJsonSafe = (raw: unknown): LockerProductJsonMeta => {
     }
   }
   return {};
+};
+
+/**
+ * A안 전 채널 단일 소급 산식 SSOT (Backend LockerService.compute_retroactive_extension_end_date와 동일):
+ * - MONTH 단위 상품은 달력 월 가산(말일 클램프)
+ * - DAY/일수 상품은 일수 가산
+ */
+export const computeProjectedLockerEndYmd = (
+  lockerEndDt: string | null | undefined,
+  prod: Product | null | undefined,
+  extendDays: number,
+  todayDate: Date
+): { currentYmd: string; nextYmd: string } => {
+  const currentYmd = formatYmdDisplay(lockerEndDt);
+  const parsedEnd = parseLocalYmd(lockerEndDt);
+  const rules = parseProductJsonSafe(prod?.access_rules);
+  const periodType = String(rules.period_type || '').trim().toUpperCase();
+  const rawPeriodCount = Number(rules.period_count ?? 0);
+  const periodCount = Number.isFinite(rawPeriodCount) && rawPeriodCount > 0 ? Math.floor(rawPeriodCount) : 0;
+
+  let targetDate: Date;
+  if (periodType === 'MONTH' && periodCount > 0) {
+    if (parsedEnd) {
+      targetDate = addCalendarMonthsLocal(parsedEnd, periodCount);
+    } else {
+      targetDate = addCalendarMonthsLocal(todayDate, periodCount);
+      targetDate.setDate(targetDate.getDate() - 1);
+    }
+  } else if (parsedEnd) {
+    targetDate = new Date(parsedEnd.getTime());
+    targetDate.setDate(targetDate.getDate() + extendDays);
+  } else {
+    targetDate = new Date(todayDate.getTime());
+    targetDate.setDate(targetDate.getDate() + Math.max(0, extendDays - 1));
+  }
+
+  return {
+    currentYmd,
+    nextYmd: TimeMaster.getKstYmd(targetDate),
+  };
 };
 
 const getLockerKey = (locker: Locker): string => {
@@ -130,6 +183,10 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
               member_no: effMemberNo,
               member_name: member?.member_name || memberName,
               end_dt: memberLockerInfo.end_dt || memberLockerInfo.expiry_date || '',
+              overdue_days: typeof memberLockerInfo.overdue_days === 'number' ? memberLockerInfo.overdue_days : undefined,
+              overdue_fee: typeof memberLockerInfo.overdue_fee === 'number' ? memberLockerInfo.overdue_fee : undefined,
+              is_overdue: Boolean(memberLockerInfo.is_overdue || rawStatus === 'EXPIRED'),
+              is_grace_exceeded: Boolean(memberLockerInfo.is_grace_exceeded),
             }
           ];
         } else {
@@ -200,22 +257,12 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
     ? Math.round((selectedLockerParsedEnd.getTime() - todayDate.getTime()) / 86400000)
     : null;
 
-  const computeProjectedEndYmd = (locker: Locker | undefined, extendDays: number): { currentYmd: string; nextYmd: string } => {
-    const currentYmd = formatYmdDisplay(locker?.end_dt);
-    const parsedEnd = parseLocalYmd(locker?.end_dt);
-    const isUnexpired = Boolean(parsedEnd && parsedEnd.getTime() >= todayDate.getTime());
-    const targetDate = new Date(todayDate);
-    if (isUnexpired && parsedEnd) {
-      targetDate.setTime(parsedEnd.getTime());
-      targetDate.setDate(targetDate.getDate() + extendDays);
-    } else {
-      targetDate.setDate(targetDate.getDate() + Math.max(0, extendDays - 1));
-    }
-    return {
-      currentYmd,
-      nextYmd: TimeMaster.getKstYmd(targetDate)
-    };
-  };
+  const computeProjectedEndYmd = (
+    locker: Locker | undefined,
+    prod: Product | undefined,
+    extendDays: number
+  ): { currentYmd: string; nextYmd: string } =>
+    computeProjectedLockerEndYmd(locker?.end_dt, prod, extendDays, todayDate);
 
   // 연장 실행 트리거 (한 번에 1개의 상품만 연장, 동기 Ref 가드로 연타 차단)
   const handleExtendClick = async (prod: Product) => {
@@ -234,6 +281,15 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
     const selectedObj = selectedLockerObj;
     if (!selectedObj) {
       setErrorMsg(isEn ? 'Please select a locker to extend.' : '연장할 라카를 선택해주세요.');
+      return;
+    }
+
+    if (selectedObj.is_grace_exceeded) {
+      setErrorMsg(
+        isEn
+          ? 'This overdue locker has exceeded the self-renewal grace period. Please contact the front desk for settlement or extension.'
+          : '유예기간이 경과한 미수(연체) 라카입니다. 안내 데스크(카운터)에서 연장 또는 반납 정산을 진행해 주세요.'
+      );
       return;
     }
 
@@ -574,8 +630,16 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                         <div style={{ fontSize: '21px', fontWeight: 900, color: isExpired ? '#ff3b30' : '#1d1d1f', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formattedEndDt}</span>
                           {isExpired ? (
-                            <span style={{ fontSize: '15px', padding: '4px 10px', background: '#fff0f0', color: '#ff3b30', borderRadius: '6px', fontWeight: 700 }}>
-                              {isEn ? 'Expired' : '만료됨'}
+                            <span style={{ fontSize: '15px', padding: '4px 10px', background: '#fff0f0', color: '#ff3b30', borderRadius: '6px', fontWeight: 800 }}>
+                              {(() => {
+                                const od = typeof locker.overdue_days === 'number' && locker.overdue_days > 0
+                                  ? locker.overdue_days
+                                  : (diffDays !== null && diffDays < 0 ? Math.abs(diffDays) : 0);
+                                if (isEn) {
+                                  return od > 0 ? `Overdue +${od}d` : 'Overdue';
+                                }
+                                return od > 0 ? `미수(연체중) +${od}일` : '미수(연체중)';
+                              })()}
                             </span>
                           ) : diffDays !== null ? (
                             <span style={{
@@ -610,11 +674,31 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
             <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#1d1d1f', margin: 0, letterSpacing: '-0.3px' }}>
               {isEn ? 'Select Extension Plan' : '연장 상품 선택'}
             </h4>
+
+            {selectedLockerObj?.is_grace_exceeded && (
+              <div
+                data-testid="locker-grace-exceeded-banner"
+                style={{
+                  padding: '18px 20px',
+                  borderRadius: '18px',
+                  background: '#fff1f2',
+                  border: '1.5px solid #fda4af',
+                  color: '#9f1239',
+                  fontSize: '16px',
+                  fontWeight: 700,
+                  lineHeight: 1.5,
+                }}
+              >
+                {isEn
+                  ? '⚠️ This locker is overdue beyond the self-renewal grace period. Please visit the front desk to extend or settle.'
+                  : '⚠️ 유예기간이 경과한 미수(연체) 라카입니다. 수동 반납 전까지 계속 점유 중이며, 안내 데스크(카운터)에서 연장 또는 반납 정산을 진행해 주세요.'}
+              </div>
+            )}
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
               {visibleLockerProducts.length > 0 ? visibleLockerProducts.map(prod => {
                 const renewalWindow = evaluateLockerRenewalWindow(prod, selectedLockerDiffDays, lang);
-                const canExtend = myLockers.length > 0 && renewalWindow.canRenewNow;
+                const canExtend = myLockers.length > 0 && renewalWindow.canRenewNow && !selectedLockerObj?.is_grace_exceeded;
                 const extendDays = resolveLockerExtendDays(prod);
                 const stdPrice = Number(prod.standard_price ?? 0);
                 const safeStdPrice = Number.isFinite(stdPrice) ? stdPrice : 0;
@@ -628,7 +712,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                     ? Math.max(0, effectivePrice - Math.round(effectivePrice * (effDiscountRate / 100)))
                     : effectivePrice;
                 const hasSaleDiscount = safeStdPrice > finalPrice;
-                const projected = myLockers.length > 0 ? computeProjectedEndYmd(selectedLockerObj, extendDays) : null;
+                const projected = myLockers.length > 0 ? computeProjectedEndYmd(selectedLockerObj, prod, extendDays) : null;
                 
                 return (
                   <div

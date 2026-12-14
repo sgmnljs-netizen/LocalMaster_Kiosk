@@ -45,9 +45,9 @@ const computeProjectedEndYmd = (
 ): { currentYmd: string; nextYmd: string } => {
   const currentYmd = formatYmdDisplay(locker?.end_dt);
   const parsedEnd = parseLocalYmd(locker?.end_dt);
-  const isUnexpired = Boolean(parsedEnd && parsedEnd.getTime() >= referenceTodayDate.getTime());
   const targetDate = new Date(referenceTodayDate);
-  if (isUnexpired && parsedEnd) {
+  if (parsedEnd) {
+    // A안 소급 연장 산식: 기존 만료일이 존재하면 미수(만료 경과) 라카도 만료일 익일부터 연속 연장
     targetDate.setTime(parsedEnd.getTime());
     targetDate.setDate(targetDate.getDate() + extendDays);
   } else {
@@ -172,10 +172,10 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
   });
 
   // =========================================================================
-  // L02 [만료 유예기간 내(EXPIRED, overdue <= grace_period) 라카 당일 기산 연장]
+  // L02 [만료 유예기간 내(EXPIRED, overdue <= grace_period) 라카 A안 소급 기산 연장]
   // =========================================================================
-  describe('L02 [만료 유예기간 내(EXPIRED, overdue <= grace_period) 라카 당일 기산 연장]', () => {
-    it('3일 전 만료된 유예기간(7일) 내 라카는 EXPIRED로 조회되고, 30일 연장 시 당일 기산(today + 29일)으로 연장된다', async () => {
+  describe('L02 [만료 유예기간 내(EXPIRED, overdue <= grace_period) 라카 A안 소급 기산 연장]', () => {
+    it('3일 전 만료된 유예기간(7일) 내 라카는 EXPIRED로 조회되고, 30일 연장 시 기존 만료일 익일부터 소급 기산(end_dt + 30일)된다', async () => {
       const expiredLocker: Locker = {
         locker_id: 205,
         locker_no: '205',
@@ -185,15 +185,18 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
         member_no: 'M_EXPIRED_02',
         member_name: '이만료',
         end_dt: '2026-10-17', // 기준일(2026-10-20) 기준 3일 전 만료
+        overdue_days: 3,
+        is_overdue: true,
+        is_grace_exceeded: false,
       };
       localStorage.setItem('LM_LOCKERS', JSON.stringify([expiredLocker]));
 
-      // 1. 당일 기산 연장 날짜 계산: 2026-10-20 + (30 - 1) = 2026-11-18 (당일 포함 30일)
+      // 1. A안 소급 기산 연장 날짜 계산: 2026-10-17 + 30일 = 2026-11-16 (10/18~11/16)
       const mockToday = new Date(2026, 9, 20); // 2026-10-20
       mockToday.setHours(0, 0, 0, 0);
       const projected = computeProjectedEndYmd(expiredLocker, 30, mockToday);
       expect(projected.currentYmd).toBe('2026-10-17');
-      expect(projected.nextYmd).toBe('2026-11-18');
+      expect(projected.nextYmd).toBe('2026-11-16');
 
       // 2. getMemberLockers 조회 시 EXPIRED 상태로 정상 포함 확인
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
@@ -222,8 +225,9 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
             json: async () => ({
               success: true,
               locker_no: '205',
-              start_date: '2026-10-20',
-              end_date: '2026-11-18',
+              start_date: '2026-10-18',
+              end_date: '2026-11-16',
+              locker_status: 'OCCUPIED',
             }),
           };
         }
@@ -243,30 +247,45 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
         prodCd: 'PROD_LOCKER_30D',
       });
       expect(extRes.success).toBe(true);
-      expect(extRes.end_date).toBe('2026-11-18');
+      expect(extRes.end_date).toBe('2026-11-16');
+      expect(extRes.locker_status).toBe('OCCUPIED');
 
-      // 4. 로컬 스토리지의 status가 EXPIRED에서 OCCUPIED로 복구되었는지 검증
+      // 4. 로컬 스토리지의 status가 백엔드 확정 locker_status('OCCUPIED')로 동기화되었는지 검증
       const updatedLockers = JSON.parse(localStorage.getItem('LM_LOCKERS') || '[]');
       expect(updatedLockers[0].status).toBe('OCCUPIED');
-      expect(updatedLockers[0].end_dt).toBe('2026-11-18');
+      expect(updatedLockers[0].end_dt).toBe('2026-11-16');
     });
   });
 
   // =========================================================================
-  // L03 [유예기간 초과(EXPIRED, overdue > grace_period) 라카 키오스크 조회 및 연장 차단]
+  // L03 [유예기간 초과(EXPIRED, overdue > grace_period) 라카 미수 노출 및 무인 연장 차단]
   // =========================================================================
-  describe('L03 [유예기간 초과(EXPIRED, overdue > grace_period) 라카 키오스크 조회 및 연장 차단]', () => {
-    it('15일 연체된 라카는 키오스크 조회 시 배제되고 직접 연장 요청 시 400 Bad Request로 차단된다', async () => {
+  describe('L03 [유예기간 초과(EXPIRED, overdue > grace_period) 라카 미수 노출 및 무인 연장 차단]', () => {
+    it('15일 연체된 라카는 수동 반납 전 계속 점유 중이므로 is_grace_exceeded=true로 노출되고 무인 연장 요청은 400으로 카운터 안내 차단된다', async () => {
+      const graceExceededLocker: Locker = {
+        locker_id: 308,
+        locker_no: '308',
+        group_id: 'GRP_C',
+        zone_name: 'C구역 (3F)',
+        status: 'EXPIRED',
+        member_no: 'M_OVERDUE_03',
+        member_name: '박장기미수',
+        end_dt: '2026-10-05',
+        overdue_days: 15,
+        overdue_fee: 15000,
+        is_overdue: true,
+        is_grace_exceeded: true,
+      };
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
-        // 1. 유예기간 7일을 초과(15일 연체)한 라카는 백엔드 목록에서 제외되어 빈 배열 반환
+        // 1. 유예기간 7일을 초과(15일 연체)해도 라카를 숨기지 않고 is_grace_exceeded=true로 노출
         if (url.includes('/members/M_OVERDUE_03/lockers')) {
           return {
             ok: true,
             status: 200,
-            json: async () => [],
+            json: async () => [graceExceededLocker],
           };
         }
-        // 2. 직접 POST /lockers/extend/hold 요청 시 400 Bad Request 에러 반환
+        // 2. 직접 POST /lockers/extend/hold 요청 시 400 Bad Request 카운터 안내 차단
         if (url.includes('/lockers/extend/hold')) {
           return {
             ok: false,
@@ -280,9 +299,12 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
         return { ok: false, status: 404, json: async () => ({}) };
       });
 
-      // 키오스크 조회 시 연체 라카 목록 배제 검증
+      // 키오스크 조회 시 미수 라카 노출 및 is_grace_exceeded 플래그 검증
       const memberLockers = await api.getMemberLockers('M_OVERDUE_03');
-      expect(memberLockers).toEqual([]);
+      expect(memberLockers).toHaveLength(1);
+      expect(memberLockers[0].status).toBe('EXPIRED');
+      expect(memberLockers[0].is_grace_exceeded).toBe(true);
+      expect(memberLockers[0].overdue_days).toBe(15);
 
       // 직접 HOLD 시도 시 HTTP 400 차단 및 안내 문구 반환 검증
       const holdRes = await api.holdLockerExtension(308, 30000, 'PROD_LOCKER_30D', 'M_OVERDUE_03', '308');
@@ -387,6 +409,40 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
 
       expect(storedA12?.end_dt).toBe('2026-12-20');
       expect(stored101?.end_dt).toBe('2026-11-10');
+    });
+  });
+
+  // =========================================================================
+  // L06 [HIGH-3 회귀: MONTH 상품 달력 월 가산(말일 클램프) Backend SSOT 일치 검증]
+  // =========================================================================
+  describe('L06 [HIGH-3 회귀: MONTH 상품 소급 연장 프리뷰 Backend SSOT 일치 검증]', () => {
+    it('MONTH 단위 라카 상품은 30일 고정 가산이 아닌 달력 월 가산(말일 클램프)으로 Backend와 100% 일치한다', async () => {
+      const { computeProjectedLockerEndYmd } = await import('../../components/LockerExtend');
+      const today = new Date(2026, 2, 15); // 2026-03-15
+      const monthProd = {
+        prod_cd: 'LCK_1M',
+        prod_nm: '라카 1개월',
+        sale_price: 30000,
+        period_days: 30,
+        access_rules: { period_type: 'MONTH', period_count: 1 },
+      } as unknown as Product;
+
+      // 2026-01-31 + 1개월 = 2026-02-28 (기존 30일 고정 시 2026-03-02 오차 차단)
+      expect(computeProjectedLockerEndYmd('20260131', monthProd, 30, today).nextYmd).toBe('2026-02-28');
+      // 2026-10-31 + 1개월 = 2026-11-30
+      expect(computeProjectedLockerEndYmd('2026-10-31', monthProd, 30, today).nextYmd).toBe('2026-11-30');
+      // 2026-02-28 + 1개월 = 2026-03-28
+      expect(computeProjectedLockerEndYmd('2026-02-28', monthProd, 30, today).nextYmd).toBe('2026-03-28');
+
+      // DAY 단위 상품은 기존대로 일수 가산 유지
+      const dayProd = {
+        prod_cd: 'LCK_30D',
+        prod_nm: '라카 30일',
+        sale_price: 30000,
+        period_days: 30,
+        access_rules: { period_type: 'DAY', period_count: 30 },
+      } as unknown as Product;
+      expect(computeProjectedLockerEndYmd('2026-01-31', dayProd, 30, today).nextYmd).toBe('2026-03-02');
     });
   });
 });

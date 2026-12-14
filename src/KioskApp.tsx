@@ -1700,11 +1700,32 @@ export default function KioskApp() {
     }
 
     setAuthMember(member);
-    showToast(
-      lang === 'KO'
-        ? `${maskDisplayName(member.member_name)} 님 인증되었습니다.`
-        : `${maskDisplayName(member.member_name, 'Member')} verified.`
+    const authLockerInfo = member.locker_info;
+    const isAuthLockerOverdue = Boolean(
+      authLockerInfo &&
+      (authLockerInfo.is_overdue ||
+        String(authLockerInfo.status || '').toUpperCase() === 'EXPIRED' ||
+        (Array.isArray(authLockerInfo.overdue_lockers) && authLockerInfo.overdue_lockers.length > 0))
     );
+    if (isAuthLockerOverdue && authLockerInfo) {
+      const overdueCount = Array.isArray(authLockerInfo.overdue_lockers) && authLockerInfo.overdue_lockers.length > 0
+        ? authLockerInfo.overdue_lockers.length
+        : 1;
+      const overdueLockerLabel = String(authLockerInfo.locker_no || authLockerInfo.display_no || '').trim();
+      const overdueDaysVal = Number(authLockerInfo.overdue_days || 0);
+      const extraSuffix = overdueCount > 1 ? (lang === 'KO' ? ` 외 ${overdueCount - 1}건` : ` (+${overdueCount - 1})`) : '';
+      showToast(
+        lang === 'KO'
+          ? `⚠️ ${maskDisplayName(member.member_name)} 님, 라카 #${overdueLockerLabel}${extraSuffix} 미수(${overdueDaysVal > 0 ? `+${overdueDaysVal}일` : '만료'}) 상태입니다. 연장 또는 카운터 문의해 주세요.`
+          : `⚠️ ${maskDisplayName(member.member_name, 'Member')}, Locker #${overdueLockerLabel}${extraSuffix} is overdue. Please renew or contact desk.`
+      );
+    } else {
+      showToast(
+        lang === 'KO'
+          ? `${maskDisplayName(member.member_name)} 님 인증되었습니다.`
+          : `${maskDisplayName(member.member_name, 'Member')} verified.`
+      );
+    }
     
     // 감사 로그 적재 (H-01: 실명·휴대폰 원문 PII 마스킹)
     await api.writeKioskLog('AUTH_SUCCESS', `${maskDisplayName(member.member_name)} 회원 인증 성공 (${maskHp(member.hp)}, ch=${member.auth_channel || 'STD'})`, member.member_no);

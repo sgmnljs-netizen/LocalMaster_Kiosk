@@ -174,6 +174,20 @@ export interface Member {
     end_dt?: string | null;
     expiry_date?: string | null;
     status?: string;
+    overdue_days?: number;
+    overdue_fee?: number;
+    is_overdue?: boolean;
+    is_grace_exceeded?: boolean;
+    overdue_lockers?: Array<{
+      locker_id?: number;
+      locker_no?: number | string;
+      group_id?: string;
+      zone_name?: string | null;
+      end_dt?: string | null;
+      overdue_days?: number;
+      overdue_fee?: number;
+      is_grace_exceeded?: boolean;
+    }>;
     [key: string]: unknown;
   } | null;
   assets?: MemberAsset[];
@@ -380,6 +394,10 @@ export interface Locker {
   member_name?: string | null;
   start_dt?: string | null;
   end_dt?: string | null; // YYYY-MM-DD or YYYYMMDD
+  overdue_days?: number;
+  overdue_fee?: number;
+  is_overdue?: boolean;
+  is_grace_exceeded?: boolean;
 }
 
 export interface ProductRulesSpec {
@@ -4791,7 +4809,7 @@ class HybridAPIClient {
       memberNo?: string;
       member_no?: string;
     }
-  ): Promise<{ success: boolean; message: string; start_date?: string; end_date?: string; locker_no?: string }> {
+  ): Promise<{ success: boolean; message: string; start_date?: string; end_date?: string; locker_no?: string; locker_status?: string }> {
     if (!resId) {
       return { success: false, message: '라카 연장 예약 번호(resId)가 누락되었습니다.' };
     }
@@ -4810,6 +4828,7 @@ class HybridAPIClient {
     let backendStartDate: string | undefined;
     let backendEndDate: string | undefined;
     let backendLockerNo: string | undefined;
+    let backendLockerStatus: string | undefined;
 
     if (isConnected || !isDemoEnvironment()) {
       const cardApp = extraPaymentInfo?.cardApproval;
@@ -4880,6 +4899,7 @@ class HybridAPIClient {
         backendStartDate = webhookData?.start_date || webhookData?.start_dt;
         backendEndDate = webhookData?.end_date || webhookData?.end_dt;
         backendLockerNo = webhookData?.locker_no ? String(webhookData.locker_no) : undefined;
+        backendLockerStatus = webhookData?.locker_status ? String(webhookData.locker_status) : undefined;
       } catch (err) {
         console.error('[Locker Webhook] 백엔드 웹훅 전송 실패:', err);
         return {
@@ -4941,23 +4961,31 @@ class HybridAPIClient {
     if (lIdx !== -1) {
       const rawEnd = (lockers[lIdx].end_dt || '').trim();
       const parsedEnd = parseYmdLocal(rawEnd);
-      const isUnexpired = Boolean(parsedEnd && parsedEnd.getTime() >= todayDate.getTime());
 
       const calcStartDate = new Date(todayDate);
       const calcEndDate = new Date(todayDate);
-      if (isUnexpired && parsedEnd) {
+      if (parsedEnd) {
+        // A안 소급 기산 통일: 기존 만료일이 존재하면 만료 여부와 무관하게 기존 만료일 익일부터 연속 연장
+        calcStartDate.setTime(parsedEnd.getTime());
+        calcStartDate.setDate(calcStartDate.getDate() + 1);
         calcEndDate.setTime(parsedEnd.getTime());
         calcEndDate.setDate(calcEndDate.getDate() + extendDays);
       } else {
-        // 만료 후 재연장 또는 신규 시작: 당일 포함 N일 (today + max(0, extendDays - 1))
+        // 기존 만료일 결손 시 신규 기준: 당일 포함 N일 (today + max(0, extendDays - 1))
         calcEndDate.setDate(calcEndDate.getDate() + Math.max(0, extendDays - 1));
       }
 
       computedStartYmd = TimeMaster.getKstYmd(calcStartDate);
       computedEndYmd = TimeMaster.getKstYmd(calcEndDate);
 
-      lockers[lIdx].status = 'OCCUPIED';
-      lockers[lIdx].end_dt = backendEndDate || computedEndYmd;
+      const finalEndYmd = backendEndDate || computedEndYmd;
+      const parsedFinalEnd = parseYmdLocal(finalEndYmd);
+      const computedStatus =
+        backendLockerStatus ||
+        (parsedFinalEnd && parsedFinalEnd.getTime() < todayDate.getTime() ? 'EXPIRED' : 'OCCUPIED');
+
+      lockers[lIdx].status = computedStatus;
+      lockers[lIdx].end_dt = finalEndYmd;
       resolvedLockerNo = backendLockerNo || String(lockers[lIdx].locker_no || lockerNo);
       safeWriteLocalJson('LM_LOCKERS', lockers);
 
@@ -4994,6 +5022,7 @@ class HybridAPIClient {
       start_date: backendStartDate || computedStartYmd,
       end_date: backendEndDate || computedEndYmd || undefined,
       locker_no: resolvedLockerNo,
+      locker_status: backendLockerStatus,
       message: `라카 ${backendLockerNo || lockerNo}번 연장 결제가 완료되었습니다.`
     };
   }
