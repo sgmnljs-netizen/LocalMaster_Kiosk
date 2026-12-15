@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react';
-import { useKioskHardwareHealthStore } from '../stores/useKioskHardwareHealthStore';
+import { useKioskHardwareHealthStore, type KioskPrinterCode } from '../stores/useKioskHardwareHealthStore';
 import {
     getKioskSettings,
     resolveDefaultVanPort,
@@ -24,9 +24,14 @@ export interface HardwareProbeResult {
     nextPrinterReason: string | null;
 }
 
-interface DetailedHardwareProbeResult extends HardwareProbeResult {
+export interface DetailedHardwareProbeResult extends HardwareProbeResult {
     vcatTransientFailure: boolean;
     printerTransientFailure: boolean;
+    printerCode: KioskPrinterCode;
+    printerStatusHex: string | null;
+    paperNearEnd: boolean;
+    printerName: string | null;
+    comPort: string | null;
 }
 
 async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Promise<DetailedHardwareProbeResult> {
@@ -36,6 +41,11 @@ async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Prom
             nextVcatReason: 'aborted',
             nextPrinter: 'OFFLINE',
             nextPrinterReason: 'aborted',
+            printerCode: 'OFFLINE',
+            printerStatusHex: null,
+            paperNearEnd: false,
+            printerName: null,
+            comPort: null,
             vcatTransientFailure: true,
             printerTransientFailure: true,
         };
@@ -47,6 +57,11 @@ async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Prom
             nextVcatReason: null,
             nextPrinter: 'ONLINE',
             nextPrinterReason: null,
+            printerCode: 'ONLINE',
+            printerStatusHex: null,
+            paperNearEnd: false,
+            printerName: 'DEMO Thermal Printer',
+            comPort: null,
             vcatTransientFailure: false,
             printerTransientFailure: false,
         };
@@ -121,6 +136,11 @@ async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Prom
             nextVcatReason,
             nextPrinter: 'OFFLINE',
             nextPrinterReason: 'aborted',
+            printerCode: 'OFFLINE',
+            printerStatusHex: null,
+            paperNearEnd: false,
+            printerName: null,
+            comPort: null,
             vcatTransientFailure,
             printerTransientFailure: true,
         };
@@ -129,6 +149,11 @@ async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Prom
     let nextPrinter: 'ONLINE' | 'OFFLINE' = 'OFFLINE';
     let nextPrinterReason: string | null = null;
     let printerTransientFailure = false;
+    let printerCode: KioskPrinterCode = 'OFFLINE';
+    let printerStatusHex: string | null = null;
+    let paperNearEnd = false;
+    let printerName: string | null = null;
+    let comPort: string | null = null;
     {
         const controller = new AbortController();
         const onOuterAbort = () => controller.abort();
@@ -149,30 +174,65 @@ async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Prom
                 }
                 const rawPrinterSt = healthBody?.printer_status ? String(healthBody.printer_status).trim().toUpperCase() : '';
                 const rawDaemonSt = healthBody?.status ? String(healthBody.status).trim().toUpperCase() : '';
+                const rawHex = typeof healthBody?.status_hex === 'string' && healthBody.status_hex.trim()
+                    ? healthBody.status_hex.trim().toUpperCase()
+                    : null;
+                printerStatusHex = rawHex;
+                printerName = typeof healthBody?.printer === 'string' && healthBody.printer.trim() ? healthBody.printer.trim() : null;
+                comPort = typeof healthBody?.com_port === 'string' && healthBody.com_port.trim() ? healthBody.com_port.trim() : null;
+                const isNearEnd = rawPrinterSt === 'PAPER_NEAR_END' || healthBody?.paper_near_end === true;
+
                 if (
-                    (rawPrinterSt && rawPrinterSt !== 'ONLINE') ||
+                    rawPrinterSt === 'PAPER_OUT' ||
+                    rawPrinterSt === 'COVER_OPEN' ||
+                    (rawPrinterSt && rawPrinterSt !== 'ONLINE' && rawPrinterSt !== 'PAPER_NEAR_END') ||
                     rawDaemonSt === 'DEGRADED' ||
                     rawDaemonSt === 'OFFLINE'
                 ) {
                     nextPrinter = 'OFFLINE';
+                    printerCode =
+                        rawPrinterSt === 'PAPER_OUT'
+                            ? 'PAPER_OUT'
+                            : rawPrinterSt === 'COVER_OPEN'
+                                ? 'COVER_OPEN'
+                                : 'OFFLINE';
+                    paperNearEnd = false;
                     nextPrinterReason =
                         (typeof healthBody?.message === 'string' && healthBody.message.trim()) ||
                         `프린터 상태 이상 (${rawPrinterSt || rawDaemonSt})`;
                     printerTransientFailure = false;
+                } else if (isNearEnd) {
+                    // Why: PAPER_NEAR_END는 잔여 용지가 남아 있어 영수증/확인표 출력이 가능하므로 ONLINE을 유지하고
+                    // 비차단 사전 경고 코드(PAPER_NEAR_END)만 분리 전파한다.
+                    nextPrinter = 'ONLINE';
+                    printerCode = 'PAPER_NEAR_END';
+                    paperNearEnd = true;
+                    nextPrinterReason =
+                        (typeof healthBody?.message === 'string' && healthBody.message.trim()) ||
+                        '프린터 용지가 거의 소진되었습니다 — 예비 롤 교체를 준비해 주세요.';
+                    printerTransientFailure = false;
                 } else {
                     nextPrinter = 'ONLINE';
+                    printerCode = 'ONLINE';
+                    paperNearEnd = false;
                     printerTransientFailure = false;
                 }
             } else if (isMock && !res) {
                 nextPrinter = 'ONLINE';
+                printerCode = 'ONLINE';
+                paperNearEnd = false;
                 printerTransientFailure = false;
             } else {
                 nextPrinter = 'OFFLINE';
+                printerCode = 'OFFLINE';
+                paperNearEnd = false;
                 nextPrinterReason = '브릿지 데몬(:18080) 응답 없음';
                 printerTransientFailure = true;
             }
         } catch (err) {
             nextPrinter = 'OFFLINE';
+            printerCode = 'OFFLINE';
+            paperNearEnd = false;
             nextPrinterReason = String(err);
             printerTransientFailure = true;
         } finally {
@@ -188,15 +248,33 @@ async function probeKioskHardwareHealthDetailed(outerSignal?: AbortSignal): Prom
         nextVcatReason,
         nextPrinter,
         nextPrinterReason,
+        printerCode,
+        printerStatusHex,
+        paperNearEnd,
+        printerName,
+        comPort,
         vcatTransientFailure,
         printerTransientFailure,
     };
 }
 
 export async function probeKioskHardwareHealthOnce(): Promise<HardwareProbeResult> {
-    const { nextVcat, nextVcatReason, nextPrinter, nextPrinterReason } =
-        await probeKioskHardwareHealthDetailed();
-    return { nextVcat, nextVcatReason, nextPrinter, nextPrinterReason };
+    const {
+        nextVcat,
+        nextVcatReason,
+        nextPrinter,
+        nextPrinterReason,
+    } = await probeKioskHardwareHealthDetailed();
+    return {
+        nextVcat,
+        nextVcatReason,
+        nextPrinter,
+        nextPrinterReason,
+    };
+}
+
+export async function probeKioskPrinterDiagnosticsOnce(signal?: AbortSignal): Promise<DetailedHardwareProbeResult> {
+    return probeKioskHardwareHealthDetailed(signal);
 }
 
 export function useKioskHardwareHeartbeat() {
@@ -210,6 +288,9 @@ export function useKioskHardwareHeartbeat() {
 
     const lastVcatRef = useRef(vcatStatus);
     const lastPrinterRef = useRef(printerStatus);
+    const lastPrinterCodeRef = useRef<KioskPrinterCode>(printerStatus === 'OFFLINE' ? 'OFFLINE' : 'ONLINE');
+    const lastPrinterReasonRef = useRef<string | null>(null);
+    const lastPrinterStatusHexRef = useRef<string | null>(null);
     const vcatTransientFailCountRef = useRef(0);
     const printerTransientFailCountRef = useRef(0);
     const inFlightPromiseRef = useRef<Promise<void> | null>(null);
@@ -237,6 +318,9 @@ export function useKioskHardwareHeartbeat() {
                         nextVcatReason,
                         nextPrinter,
                         nextPrinterReason,
+                        printerCode,
+                        printerStatusHex,
+                        paperNearEnd,
                         vcatTransientFailure,
                         printerTransientFailure,
                     } = await probeKioskHardwareHealthDetailed(probeController.signal);
@@ -273,6 +357,9 @@ export function useKioskHardwareHeartbeat() {
 
                     let effectivePrinter: 'ONLINE' | 'OFFLINE' = nextPrinter;
                     let effectivePrinterReason: string | null = nextPrinterReason;
+                    let effectivePrinterCode: KioskPrinterCode = printerCode;
+                    let effectivePaperNearEnd = paperNearEnd;
+                    let effectivePrinterStatusHex: string | null = printerStatusHex;
                     if (nextPrinter === 'ONLINE') {
                         printerTransientFailCountRef.current = 0;
                     } else if (printerTransientFailure) {
@@ -281,21 +368,89 @@ export function useKioskHardwareHeartbeat() {
                             lastPrinterRef.current === 'ONLINE' &&
                             printerTransientFailCountRef.current < TRANSIENT_OFFLINE_THRESHOLD
                         ) {
+                            // [L-3] 1회성 일시 503/Abort 디바운스 중 기존 PAPER_NEAR_END 문구·HEX 손실 방지
                             effectivePrinter = 'ONLINE';
-                            effectivePrinterReason = null;
+                            effectivePrinterCode = lastPrinterCodeRef.current === 'PAPER_NEAR_END' ? 'PAPER_NEAR_END' : 'ONLINE';
+                            effectivePaperNearEnd = effectivePrinterCode === 'PAPER_NEAR_END';
+                            effectivePrinterReason = effectivePaperNearEnd ? lastPrinterReasonRef.current : null;
+                            effectivePrinterStatusHex = lastPrinterStatusHexRef.current;
                         }
                     } else {
                         printerTransientFailCountRef.current = TRANSIENT_OFFLINE_THRESHOLD;
                     }
 
-                    if (lastPrinterRef.current !== effectivePrinter) {
-                        api.writeKioskLog(
-                            'HW_HEARTBEAT_PRINTER',
-                            `프린터 브릿지 상태 전환: ${lastPrinterRef.current} -> ${effectivePrinter}${effectivePrinterReason ? ` (${effectivePrinterReason})` : ''}`
-                        ).catch(() => {});
-                        lastPrinterRef.current = effectivePrinter;
+                    lastPrinterReasonRef.current = effectivePrinterReason;
+                    if (effectivePrinterStatusHex !== null || !printerTransientFailure) {
+                        lastPrinterStatusHexRef.current = effectivePrinterStatusHex;
                     }
-                    setPrinterStatus(effectivePrinter, effectivePrinterReason);
+
+                    const hwExtra = {
+                        hw_code: effectivePrinterCode,
+                        ...(effectivePrinterStatusHex ? { status_hex: effectivePrinterStatusHex } : {}),
+                    };
+
+                    if (lastPrinterRef.current !== effectivePrinter) {
+                        const prevPrinter = lastPrinterRef.current;
+                        lastPrinterRef.current = effectivePrinter;
+                        lastPrinterCodeRef.current = effectivePrinterCode;
+                        if (effectivePrinter === 'ONLINE' && effectivePrinterCode === 'PAPER_NEAR_END') {
+                            // [M-3] PAPER_OUT/OFFLINE -> PAPER_NEAR_END 전이 시 RECOVERED+WARNING 이중 병렬 발송 경합 차단:
+                            // 단건 WARNING만 전송해 POS upsertKioskHwAlert가 동일 alertKey를 원자 교체하도록 보장
+                            api.writeKioskLog(
+                                'HW_HEARTBEAT_PRINTER_NEAR_END',
+                                effectivePrinterReason || '프린터 용지가 거의 소진되었습니다 — 예비 롤 교체를 준비해 주세요.',
+                                undefined,
+                                hwExtra
+                            ).catch((logErr) => {
+                                console.warn('[KioskHeartbeat] paper near-end log failed:', logErr);
+                            });
+                        } else {
+                            api.writeKioskLog(
+                                'HW_HEARTBEAT_PRINTER',
+                                `프린터 브릿지 상태 전환: ${prevPrinter} -> ${effectivePrinter}${effectivePrinterReason ? ` (${effectivePrinterReason})` : ''}`,
+                                undefined,
+                                hwExtra
+                            ).catch((logErr) => {
+                                console.warn('[KioskHeartbeat] printer transition log failed:', logErr);
+                            });
+                        }
+                    } else if (lastPrinterCodeRef.current !== effectivePrinterCode) {
+                        const prevCode = lastPrinterCodeRef.current;
+                        lastPrinterCodeRef.current = effectivePrinterCode;
+                        if (effectivePrinterCode === 'PAPER_NEAR_END') {
+                            api.writeKioskLog(
+                                'HW_HEARTBEAT_PRINTER_NEAR_END',
+                                effectivePrinterReason || '프린터 용지가 거의 소진되었습니다 — 예비 롤 교체를 준비해 주세요.',
+                                undefined,
+                                hwExtra
+                            ).catch((logErr) => {
+                                console.warn('[KioskHeartbeat] paper near-end log failed:', logErr);
+                            });
+                        } else if (prevCode === 'PAPER_NEAR_END' && effectivePrinterCode === 'ONLINE') {
+                            api.writeKioskLog(
+                                'HW_HEARTBEAT_PRINTER_RECOVERED',
+                                '프린터 브릿지 상태 전환: PAPER_NEAR_END -> ONLINE',
+                                undefined,
+                                hwExtra
+                            ).catch((logErr) => {
+                                console.warn('[KioskHeartbeat] paper recovery log failed:', logErr);
+                            });
+                        } else if (effectivePrinter === 'OFFLINE') {
+                            api.writeKioskLog(
+                                'HW_HEARTBEAT_PRINTER',
+                                `프린터 브릿지 상태 전환: ONLINE -> OFFLINE${effectivePrinterReason ? ` (${effectivePrinterReason})` : ''}`,
+                                undefined,
+                                hwExtra
+                            ).catch((logErr) => {
+                                console.warn('[KioskHeartbeat] printer offline code log failed:', logErr);
+                            });
+                        }
+                    }
+                    setPrinterStatus(effectivePrinter, effectivePrinterReason, {
+                        code: effectivePrinterCode,
+                        statusHex: effectivePrinterStatusHex,
+                        paperNearEnd: effectivePaperNearEnd,
+                    });
                 } while (pendingRecheckRef.current && isMountedRef.current);
             } finally {
                 inFlightPromiseRef.current = null;

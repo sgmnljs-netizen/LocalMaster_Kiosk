@@ -184,13 +184,16 @@ describe('W3-KSK-stores: 키오스크 설정 및 하드웨어 헬스 스토어 �
   describe('useKioskHardwareHealthStore: 하드웨어 상태 전이', () => {
     it('VCAT 및 프린터 상태·오류 메시지·마지막 점검 시각이 정확히 갱신되고 불변 스냅샷을 반환한다', () => {
       setVcatStatus('OFFLINE', 'VCAT 포트 미응답');
-      setPrinterStatus('OFFLINE', '커버 열림');
+      setPrinterStatus('OFFLINE', '커버 열림', { code: 'COVER_OPEN', statusHex: '1E38', paperNearEnd: false });
       setLastCheckedAt(1760000000000);
 
       const snap1 = getKioskHardwareHealth();
       expect(snap1).toEqual({
         vcatStatus: 'OFFLINE',
         printerStatus: 'OFFLINE',
+        printerCode: 'COVER_OPEN',
+        printerStatusHex: '1E38',
+        paperNearEnd: false,
         lastCheckedAt: 1760000000000,
         vcatErrorMessage: 'VCAT 포트 미응답',
         printerErrorMessage: '커버 열림',
@@ -200,10 +203,16 @@ describe('W3-KSK-stores: 키오스크 설정 및 하드웨어 헬스 스토어 �
       snap1.vcatStatus = 'ONLINE';
       expect(getKioskHardwareHealth().vcatStatus).toBe('OFFLINE');
 
+      setPrinterStatus('ONLINE', '용지 부족 임박', { code: 'PAPER_NEAR_END', statusHex: '161C', paperNearEnd: true });
+      expect(getKioskHardwareHealth().printerCode).toBe('PAPER_NEAR_END');
+      expect(getKioskHardwareHealth().paperNearEnd).toBe(true);
+
       setKioskHealthStatus('ONLINE', 'ONLINE', null, null);
       const snap2 = getKioskHardwareHealth();
       expect(snap2.vcatStatus).toBe('ONLINE');
       expect(snap2.printerStatus).toBe('ONLINE');
+      expect(snap2.printerCode).toBe('ONLINE');
+      expect(snap2.paperNearEnd).toBe(false);
       expect(snap2.vcatErrorMessage).toBeNull();
       expect(typeof snap2.lastCheckedAt).toBe('number');
     });

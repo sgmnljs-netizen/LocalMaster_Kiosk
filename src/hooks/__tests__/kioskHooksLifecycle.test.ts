@@ -616,5 +616,144 @@ describe('W3-KSK-hooks: 키오스크 커스텀 훅 타이머·상태머신·언�
       expect(vcatSignalAborted).toBe(true);
       expect(seenUrls.some((u) => u.includes(':18080/health'))).toBe(false);
     });
+
+    it('HKP-300 PAPER_NEAR_END(비차단 경고)·PAPER_OUT(즉시 OFFLINE)·정상 복구(RECOVERED) 전환 및 서버 보고를 정확히 수행한다', async () => {
+      const writeLogSpy = vi.spyOn(api, 'writeKioskLog').mockResolvedValue(undefined);
+      let healthPayload: Record<string, unknown> = {
+        status: 'ONLINE',
+        printer_status: 'ONLINE',
+        res_cd: '0000',
+        paper_near_end: false,
+        status_hex: '1610',
+        message: '시리얼 영수증 프린터(COM5) 정상 연결 (0x1610)',
+      };
+
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/status')) {
+          return new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 });
+        }
+        return new Response(JSON.stringify(healthPayload), { status: 200 });
+      });
+
+      const hb = mountHook(() => useKioskHardwareHeartbeat());
+      await Promise.resolve();
+      await Promise.resolve();
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().printerStatus).toBe('ONLINE');
+      expect(getKioskHardwareHealth().printerCode).toBe('ONLINE');
+      expect(writeLogSpy).not.toHaveBeenCalled();
+
+      // 1) PAPER_NEAR_END (0x161C): ONLINE(비차단) 유지 + paperNearEnd=true + HW_HEARTBEAT_PRINTER_NEAR_END 1회 발송
+      healthPayload = {
+        status: 'ONLINE',
+        printer_status: 'PAPER_NEAR_END',
+        res_cd: 'PAPER_NEAR_END',
+        paper_near_end: true,
+        status_hex: '161C',
+        message: '프린터 용지가 거의 소진되었습니다 — 예비 롤 교체를 준비해 주세요 (COM5, 0x161C)',
+      };
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().printerStatus).toBe('ONLINE');
+      expect(getKioskHardwareHealth().printerCode).toBe('PAPER_NEAR_END');
+      expect(getKioskHardwareHealth().paperNearEnd).toBe(true);
+      expect(getKioskHardwareHealth().printerStatusHex).toBe('161C');
+      expect(writeLogSpy).toHaveBeenCalledTimes(1);
+      expect(writeLogSpy).toHaveBeenLastCalledWith(
+        'HW_HEARTBEAT_PRINTER_NEAR_END',
+        expect.stringContaining('용지'),
+        undefined,
+        expect.objectContaining({ hw_code: 'PAPER_NEAR_END', status_hex: '161C' })
+      );
+
+      // 2) PAPER_OUT (0x1E70): 1회 즉시 OFFLINE + printerCode='PAPER_OUT' + HW_HEARTBEAT_PRINTER 발송
+      healthPayload = {
+        status: 'DEGRADED',
+        printer_status: 'PAPER_OUT',
+        res_cd: 'PAPER_OUT',
+        paper_near_end: false,
+        status_hex: '1E70',
+        message: '프린터 용지가 소진되었습니다 (COM5, 0x1E70)',
+      };
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().printerStatus).toBe('OFFLINE');
+      expect(getKioskHardwareHealth().printerCode).toBe('PAPER_OUT');
+      expect(getKioskHardwareHealth().paperNearEnd).toBe(false);
+      expect(writeLogSpy).toHaveBeenCalledTimes(2);
+      expect(writeLogSpy).toHaveBeenLastCalledWith(
+        'HW_HEARTBEAT_PRINTER',
+        expect.stringContaining('ONLINE -> OFFLINE'),
+        undefined,
+        expect.objectContaining({ hw_code: 'PAPER_OUT', status_hex: '1E70' })
+      );
+
+      // 3) 용지 교체 후 ONLINE (0x1610): 즉시 복구 로그 발송
+      healthPayload = {
+        status: 'ONLINE',
+        printer_status: 'ONLINE',
+        res_cd: '0000',
+        paper_near_end: false,
+        status_hex: '1610',
+        message: '시리얼 영수증 프린터(COM5) 정상 연결 (0x1610)',
+      };
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().printerStatus).toBe('ONLINE');
+      expect(getKioskHardwareHealth().printerCode).toBe('ONLINE');
+      expect(getKioskHardwareHealth().printerStatusHex).toBe('1610');
+      expect(writeLogSpy).toHaveBeenCalledTimes(3);
+      expect(writeLogSpy).toHaveBeenLastCalledWith(
+        'HW_HEARTBEAT_PRINTER',
+        expect.stringContaining('OFFLINE -> ONLINE'),
+        undefined,
+        expect.objectContaining({ hw_code: 'ONLINE', status_hex: '1610' })
+      );
+
+      // 4) [M-3] PAPER_OUT(OFFLINE) -> PAPER_NEAR_END(ONLINE) 전이 시 RECOVERED 없이 WARNING 단건만 송신
+      healthPayload = {
+        status: 'DEGRADED',
+        printer_status: 'PAPER_OUT',
+        res_cd: 'PAPER_OUT',
+        paper_near_end: false,
+        status_hex: '1E70',
+        message: '프린터 용지가 소진되었습니다 (COM5, 0x1E70)',
+      };
+      await hb.current.checkHealth();
+      writeLogSpy.mockClear();
+
+      healthPayload = {
+        status: 'ONLINE',
+        printer_status: 'PAPER_NEAR_END',
+        res_cd: 'PAPER_NEAR_END',
+        paper_near_end: true,
+        status_hex: '161C',
+        message: '프린터 용지가 거의 소진되었습니다 — 예비 롤 교체를 준비해 주세요 (COM5, 0x161C)',
+      };
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().printerStatus).toBe('ONLINE');
+      expect(getKioskHardwareHealth().printerCode).toBe('PAPER_NEAR_END');
+      expect(writeLogSpy).toHaveBeenCalledTimes(1);
+      expect(writeLogSpy).toHaveBeenLastCalledWith(
+        'HW_HEARTBEAT_PRINTER_NEAR_END',
+        expect.stringContaining('용지'),
+        undefined,
+        expect.objectContaining({ hw_code: 'PAPER_NEAR_END', status_hex: '161C' })
+      );
+
+      // 5) [L-3] PAPER_NEAR_END 상태에서 1회성 503 지연 디바운스 시 statusHex('161C')와 경고 문구 보존
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/status')) {
+          return new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 });
+        }
+        return new Response('busy', { status: 503 });
+      });
+      await hb.current.checkHealth();
+      expect(getKioskHardwareHealth().printerStatus).toBe('ONLINE');
+      expect(getKioskHardwareHealth().printerCode).toBe('PAPER_NEAR_END');
+      expect(getKioskHardwareHealth().printerStatusHex).toBe('161C');
+      expect(getKioskHardwareHealth().printerErrorMessage).toContain('용지');
+
+      hb.unmount();
+    });
   });
 });

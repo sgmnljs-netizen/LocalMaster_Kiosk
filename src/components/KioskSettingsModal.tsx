@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2 } from 'lucide-react';
+import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2, Printer } from 'lucide-react';
 import {
   buildDispenserCompleteSpeechText,
   playDispenserVoiceGuide,
@@ -40,6 +40,8 @@ import { kioskVanClient } from '../services/van/van_client';
 import { normalizeVanProvider } from '../services/van/van_types';
 import { VirtualKeyboard, type VirtualKeyboardMode } from './VirtualKeyboard';
 import { ParkingPopupModal } from './ParkingPopupModal';
+import { useKioskPrinterHealth } from '../stores/useKioskHardwareHealthStore';
+import { probeKioskPrinterDiagnosticsOnce } from '../hooks/useKioskHardwareHeartbeat';
 
 interface KioskSettingsModalProps {
   isOpen: boolean;
@@ -164,7 +166,25 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
 
   const [isPinging, setIsPinging] = useState(false);
   const [pingStatus, setPingStatus] = useState<string | null>(null);
+  const hwHealth = useKioskPrinterHealth();
+  const [isCheckingPrinter, setIsCheckingPrinter] = useState(false);
+  const [isTestingPrint, setIsTestingPrint] = useState(false);
+  const [printerCheckMsg, setPrinterCheckMsg] = useState<string | null>(null);
+  const [printerCheckTone, setPrinterCheckTone] = useState<'ok' | 'warn' | 'err'>('ok');
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const isMountedRef = useRef<boolean>(true);
+  const openSessionIdRef = useRef<number>(0);
+  const printerActionInFlightRef = useRef<boolean>(false);
+  const printerAbortControllerRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      printerAbortControllerRef.current?.abort();
+      printerAbortControllerRef.current = null;
+      printerActionInFlightRef.current = false;
+    };
+  }, []);
   const [activeKeyboardField, setActiveKeyboardField] = useState<
     'terminalId' | 'vcatPort' | 'apiUrl' | 'storeCode' | 'deviceKey' | 'adminPin' | 'parkingUrl' | 'parkingLabel' | null
   >(null);
@@ -177,6 +197,15 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const saveCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    // [M-4] 모달 닫기·재오픈 시 이전 세션의 비동기 프린터 진단/테스트 인쇄 응답이
+    // 새 세션 UI 상태를 오염시키지 않도록 세션 세대 증가 + 인플라이트 요청 취소 + 락 초기화
+    openSessionIdRef.current += 1;
+    printerAbortControllerRef.current?.abort();
+    printerAbortControllerRef.current = null;
+    printerActionInFlightRef.current = false;
+    setIsCheckingPrinter(false);
+    setIsTestingPrint(false);
+
     if (saveCloseTimerRef.current) {
       clearTimeout(saveCloseTimerRef.current);
       saveCloseTimerRef.current = null;
@@ -257,6 +286,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setParkingSessionMsg(null);
       setPolicyGuardMsg(null);
       setPingStatus(null);
+      setPrinterCheckMsg(null);
+      setPrinterCheckTone('ok');
       setSaveSuccess(false);
       setActiveKeyboardField(null);
       setBootstrapMsg(null);
@@ -416,6 +447,114 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setPingStatus(`VAN 데몬(${formVcatPort}${statusPath}) 응답 없음. 포트와 프로그램을 확인해주세요.`);
     } finally {
       setIsPinging(false);
+    }
+  };
+
+  const handleCheckPrinterHealth = async () => {
+    if (printerActionInFlightRef.current || isCheckingPrinter || isTestingPrint) return;
+    printerActionInFlightRef.current = true;
+    const sessionId = openSessionIdRef.current;
+    const controller = new AbortController();
+    printerAbortControllerRef.current = controller;
+    setIsCheckingPrinter(true);
+    setPrinterCheckMsg(null);
+    try {
+      const probe = await probeKioskPrinterDiagnosticsOnce(controller.signal);
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId || controller.signal.aborted) return;
+      const code = probe.printerCode || (probe.nextPrinter === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
+      hwHealth.setPrinterStatus(probe.nextPrinter, probe.nextPrinterReason, {
+        code,
+        statusHex: probe.printerStatusHex ?? null,
+        paperNearEnd: Boolean(probe.paperNearEnd),
+      });
+      const hexTag = probe.printerStatusHex ? ` (0x${probe.printerStatusHex})` : '';
+      const hwLabel = probe.printerName || (probe.comPort ? `시리얼 프린터 ${probe.comPort}` : '영수증 프린터');
+      if (code === 'PAPER_OUT') {
+        setPrinterCheckTone('err');
+        setPrinterCheckMsg(`${hwLabel} — 용지 소진 감지${hexTag}. 감열지를 교체해 주세요.`);
+      } else if (code === 'COVER_OPEN') {
+        setPrinterCheckTone('err');
+        setPrinterCheckMsg(`${hwLabel} — 커버 열림 또는 용지 장착 오류${hexTag}.`);
+      } else if (code === 'PAPER_NEAR_END') {
+        setPrinterCheckTone('warn');
+        setPrinterCheckMsg(`${hwLabel} — 용지 부족 임박${hexTag}. 예비 롤 교체를 준비해 주세요.`);
+      } else if (probe.nextPrinter === 'ONLINE') {
+        setPrinterCheckTone('ok');
+        setPrinterCheckMsg(`${hwLabel} — 용지·연결 정상 확인${hexTag}`);
+      } else {
+        setPrinterCheckTone('err');
+        setPrinterCheckMsg(probe.nextPrinterReason || '프린터 브릿지(:18080) 응답 없음');
+      }
+    } catch {
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId || controller.signal.aborted) return;
+      setPrinterCheckTone('err');
+      setPrinterCheckMsg('프린터 상태 점검 중 오류가 발생했습니다.');
+    } finally {
+      if (printerAbortControllerRef.current === controller) {
+        printerAbortControllerRef.current = null;
+      }
+      if (openSessionIdRef.current === sessionId) {
+        printerActionInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsCheckingPrinter(false);
+        }
+      }
+    }
+  };
+
+  const handleTestPrint = async () => {
+    if (printerActionInFlightRef.current || isTestingPrint || isCheckingPrinter) return;
+    printerActionInFlightRef.current = true;
+    const sessionId = openSessionIdRef.current;
+    const controller = new AbortController();
+    printerAbortControllerRef.current = controller;
+    // [R2-M1] 모달 닫기 취소(silent)와 8초 브릿지 응답 타임아웃(에러 표출)을 명시 분리
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 8000);
+    setIsTestingPrint(true);
+    setPrinterCheckMsg(null);
+    try {
+      const bridgeBase = api.getLocalBleBridgeUrl();
+      const res = await fetch(`${bridgeBase}/api/v1/printer/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          header: formDeviceName || settings.deviceName || 'GOLFOS KIOSK',
+          footer: '프린터 · 용지 · 커터 정상 확인',
+        }),
+        signal: controller.signal,
+      });
+      const json = (await res.json().catch(() => null)) as { success?: boolean; message?: string; res_cd?: string } | null;
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId || (controller.signal.aborted && !timedOut)) return;
+      if (res.ok && json?.success !== false) {
+        setPrinterCheckTone('ok');
+        setPrinterCheckMsg(json?.message || '테스트 영수증 출력 완료!');
+      } else {
+        setPrinterCheckTone('err');
+        setPrinterCheckMsg(json?.message || `테스트 출력 실패 (HTTP ${res.status})`);
+      }
+    } catch {
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId || (controller.signal.aborted && !timedOut)) return;
+      setPrinterCheckTone('err');
+      setPrinterCheckMsg(
+        timedOut
+          ? '프린터 브릿지(:18080) 응답 시간이 초과되었습니다(8초). 프린터 전원·케이블을 확인해 주세요.'
+          : '프린터 브릿지(:18080) 미연결로 테스트 출력에 실패했습니다.'
+      );
+    } finally {
+      clearTimeout(timeoutId);
+      if (printerAbortControllerRef.current === controller) {
+        printerAbortControllerRef.current = null;
+      }
+      if (openSessionIdRef.current === sessionId) {
+        printerActionInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsTestingPrint(false);
+        }
+      }
     }
   };
 
@@ -896,6 +1035,134 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 {pingStatus && (
                   <p style={{ fontSize: '12.5px', color: '#059669', fontWeight: 700, textAlign: 'center', margin: '8px 0 0 0' }}>
                     {pingStatus}
+                  </p>
+                )}
+              </div>
+
+              {/* 영수증 프린터 · 용지 센서 실시간 점검 및 테스트 인쇄 */}
+              <div
+                data-testid="kiosk-settings-printer-panel"
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                    <Printer size={15} color="#0284c7" />
+                    <span>영수증 프린터 · 용지 센서 상태</span>
+                  </div>
+                  <span
+                    data-testid="kiosk-settings-printer-badge"
+                    style={{
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      background:
+                        hwHealth.printerCode === 'PAPER_OUT' || hwHealth.printerCode === 'COVER_OPEN' || hwHealth.printerStatus === 'OFFLINE'
+                          ? '#fee2e2'
+                          : hwHealth.printerCode === 'PAPER_NEAR_END'
+                            ? '#fef3c7'
+                            : '#dcfce7',
+                      color:
+                        hwHealth.printerCode === 'PAPER_OUT' || hwHealth.printerCode === 'COVER_OPEN' || hwHealth.printerStatus === 'OFFLINE'
+                          ? '#b91c1c'
+                          : hwHealth.printerCode === 'PAPER_NEAR_END'
+                            ? '#b45309'
+                            : '#15803d',
+                    }}
+                  >
+                    {hwHealth.printerCode === 'PAPER_OUT'
+                      ? '용지 소진'
+                      : hwHealth.printerCode === 'COVER_OPEN'
+                        ? '커버 열림'
+                        : hwHealth.printerCode === 'PAPER_NEAR_END'
+                          ? '용지 부족 임박'
+                          : hwHealth.printerStatus === 'OFFLINE'
+                            ? '오프라인'
+                            : '정상 연결'}
+                    {hwHealth.printerStatusHex ? ` (0x${hwHealth.printerStatusHex})` : ''}
+                  </span>
+                </div>
+
+                {hwHealth.printerErrorMessage && (
+                  <p style={{ margin: 0, fontSize: '12px', color: hwHealth.printerCode === 'PAPER_NEAR_END' ? '#b45309' : '#b91c1c', fontWeight: 700 }}>
+                    {hwHealth.printerErrorMessage}
+                  </p>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    data-testid="kiosk-settings-printer-check-btn"
+                    onClick={handleCheckPrinterHealth}
+                    disabled={isCheckingPrinter}
+                    style={{
+                      padding: '11px 10px',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '11px',
+                      color: '#0f172a',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isCheckingPrinter ? <Loader2 size={14} className="animate-spin" color="#0284c7" /> : <Printer size={14} color="#0284c7" />}
+                    용지·상태 점검
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="kiosk-settings-printer-test-btn"
+                    onClick={handleTestPrint}
+                    disabled={isTestingPrint}
+                    style={{
+                      padding: '11px 10px',
+                      background: '#0f172a',
+                      border: '1px solid #0f172a',
+                      borderRadius: '11px',
+                      color: '#ffffff',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isTestingPrint ? <Loader2 size={14} className="animate-spin" color="#38bdf8" /> : <Printer size={14} color="#38bdf8" />}
+                    테스트 영수증 인쇄
+                  </button>
+                </div>
+
+                {printerCheckMsg && (
+                  <p
+                    data-testid="kiosk-settings-printer-result"
+                    style={{
+                      margin: 0,
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      color:
+                        printerCheckTone === 'err'
+                          ? '#b91c1c'
+                          : printerCheckTone === 'warn'
+                            ? '#b45309'
+                            : '#059669',
+                    }}
+                  >
+                    {printerCheckMsg}
                   </p>
                 )}
               </div>

@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 
 export type DeviceHealthStatus = 'ONLINE' | 'OFFLINE' | 'CHECKING';
+export type KioskPrinterCode = 'ONLINE' | 'PAPER_NEAR_END' | 'PAPER_OUT' | 'COVER_OPEN' | 'OFFLINE';
 
 export interface KioskHardwareHealthState {
   vcatStatus: DeviceHealthStatus;
   printerStatus: DeviceHealthStatus;
+  printerCode: KioskPrinterCode;
+  printerStatusHex: string | null;
+  paperNearEnd: boolean;
   lastCheckedAt: number | null;
   vcatErrorMessage: string | null;
   printerErrorMessage: string | null;
@@ -13,6 +17,9 @@ export interface KioskHardwareHealthState {
 let healthState: KioskHardwareHealthState = {
   vcatStatus: 'ONLINE',
   printerStatus: 'ONLINE',
+  printerCode: 'ONLINE',
+  printerStatusHex: null,
+  paperNearEnd: false,
   lastCheckedAt: null,
   vcatErrorMessage: null,
   printerErrorMessage: null,
@@ -93,9 +100,12 @@ export function setKioskHealthStatus(
   vcatError: string | null = null,
   printerError: string | null = null
 ) {
+  const nextPrinterCode: KioskPrinterCode = printerStatus === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
   setKioskHardwareHealth({
     vcatStatus,
     printerStatus,
+    printerCode: nextPrinterCode,
+    paperNearEnd: false,
     vcatErrorMessage: vcatError,
     printerErrorMessage: printerError,
     lastCheckedAt: Date.now(),
@@ -106,8 +116,20 @@ export const setVcatStatus = (status: DeviceHealthStatus, error: string | null =
   setKioskHardwareHealth({ vcatStatus: status, vcatErrorMessage: error });
 };
 
-export const setPrinterStatus = (status: DeviceHealthStatus, error: string | null = null) => {
-  setKioskHardwareHealth({ printerStatus: status, printerErrorMessage: error });
+export const setPrinterStatus = (
+  status: DeviceHealthStatus,
+  error: string | null = null,
+  meta?: { code?: KioskPrinterCode; statusHex?: string | null; paperNearEnd?: boolean }
+) => {
+  const nextCode: KioskPrinterCode =
+    meta?.code ?? (status === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
+  setKioskHardwareHealth({
+    printerStatus: status,
+    printerErrorMessage: error,
+    printerCode: nextCode,
+    printerStatusHex: meta?.statusHex !== undefined ? meta.statusHex : healthState.printerStatusHex,
+    paperNearEnd: meta?.paperNearEnd ?? (nextCode === 'PAPER_NEAR_END'),
+  });
 };
 
 export const setLastCheckedAt = (timestamp: number) => {
@@ -117,6 +139,59 @@ export const setLastCheckedAt = (timestamp: number) => {
       : Date.now();
   setKioskHardwareHealth({ lastCheckedAt: safeTimestamp });
 };
+
+export interface KioskPrinterHealthSnapshot {
+  printerStatus: DeviceHealthStatus;
+  printerCode: KioskPrinterCode;
+  printerStatusHex: string | null;
+  paperNearEnd: boolean;
+  printerErrorMessage: string | null;
+}
+
+function pickPrinterHealth(state: KioskHardwareHealthState): KioskPrinterHealthSnapshot {
+  return {
+    printerStatus: state.printerStatus,
+    printerCode: state.printerCode,
+    printerStatusHex: state.printerStatusHex,
+    paperNearEnd: state.paperNearEnd,
+    printerErrorMessage: state.printerErrorMessage,
+  };
+}
+
+/**
+ * [L-2] 프린터 상태 필드만 선택 구독해 30초 주기 lastCheckedAt 갱신으로 인한
+ * KioskSettingsModal 불필요 리렌더를 차단한다.
+ */
+export function useKioskPrinterHealth() {
+  const [printer, setPrinter] = useState<KioskPrinterHealthSnapshot>(() => pickPrinterHealth(getKioskHardwareHealth()));
+
+  useEffect(() => {
+    const onChange = (next: KioskHardwareHealthState) => {
+      setPrinter((prev) => {
+        if (
+          prev.printerStatus === next.printerStatus &&
+          prev.printerCode === next.printerCode &&
+          prev.printerStatusHex === next.printerStatusHex &&
+          prev.paperNearEnd === next.paperNearEnd &&
+          prev.printerErrorMessage === next.printerErrorMessage
+        ) {
+          return prev;
+        }
+        return pickPrinterHealth(next);
+      });
+    };
+    listeners.add(onChange);
+    onChange(getKioskHardwareHealth());
+    return () => {
+      listeners.delete(onChange);
+    };
+  }, []);
+
+  return {
+    ...printer,
+    setPrinterStatus,
+  };
+}
 
 export function useKioskHardwareHealthStore() {
   const [state, setState] = useState<KioskHardwareHealthState>(() => getKioskHardwareHealth());

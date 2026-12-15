@@ -5055,8 +5055,15 @@ class HybridAPIClient {
     detail: string;
     memberNo?: string;
     traceId?: string;
-    errorType?: 'KIOSK_CLIENT_ERROR' | 'KIOSK_HW_ERROR' | 'KIOSK_STAFF_CALL' | 'NETWORK_OFFLINE';
+    errorType?:
+      | 'KIOSK_CLIENT_ERROR'
+      | 'KIOSK_HW_ERROR'
+      | 'KIOSK_HW_WARN'
+      | 'KIOSK_HW_RECOVERED'
+      | 'KIOSK_STAFF_CALL'
+      | 'NETWORK_OFFLINE';
     stack?: string;
+    extraContext?: Record<string, unknown>;
   }): void {
     try {
       const dedupeKey = `${params.action}:${params.detail.slice(0, 120)}`;
@@ -5097,6 +5104,7 @@ class HybridAPIClient {
           extra_context: {
             member_no: params.memberNo || 'GUEST',
             device_name: getKioskSettings().deviceName || terminalId,
+            ...(params.extraContext || {}),
           },
         }),
         signal: controller.signal,
@@ -5113,7 +5121,12 @@ class HybridAPIClient {
   }
 
   // 11. 무인 기기 시스템 감사 로그 (Kiosk System Audit Log) 기록
-  async writeKioskLog(action: string, detail: string, memberNo?: string): Promise<void> {
+  async writeKioskLog(
+    action: string,
+    detail: string,
+    memberNo?: string,
+    extraContext?: Record<string, unknown>
+  ): Promise<void> {
     const logId = `L-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const traceId = `TR-${Math.floor(100000 + Math.random() * 900000)}`;
     const now = new Date();
@@ -5137,11 +5150,17 @@ class HybridAPIClient {
 
     const category = this._resolveBlackBoxCategory(action);
     const isHwOffline = action.startsWith('HW_HEARTBEAT_') && detail.includes('-> OFFLINE');
+    const isHwWarn = action === 'HW_HEARTBEAT_PRINTER_NEAR_END' || action === 'KIOSK_HW_WARN';
+    const isHwRecovered =
+      (action.startsWith('HW_HEARTBEAT_') && detail.includes('-> ONLINE')) ||
+      action === 'HW_HEARTBEAT_PRINTER_RECOVERED' ||
+      action === 'HW_HEARTBEAT_VCAT_RECOVERED';
     const isHwAction = isHwOffline || action === 'HW_START_ERROR' || action === 'VAN_ERROR' || action === 'KIOSK_HW_ERROR';
     const isStaffCall = action === 'STAFF_CALL';
     const isNetworkOffline = action === 'NETWORK_OFFLINE' || action.startsWith('NETWORK_OFFLINE');
     const isErrorAction =
       isHwAction ||
+      isHwWarn ||
       isStaffCall ||
       isNetworkOffline ||
       action.endsWith('_ERROR') ||
@@ -5156,9 +5175,13 @@ class HybridAPIClient {
       isErrorAction ? { appCode: action, appMessage: detail, traceId } : undefined
     );
 
-    if (isErrorAction) {
+    if (isErrorAction || isHwRecovered) {
       const errorType = isStaffCall
         ? 'KIOSK_STAFF_CALL'
+        : isHwRecovered
+        ? 'KIOSK_HW_RECOVERED'
+        : isHwWarn
+        ? 'KIOSK_HW_WARN'
         : isHwAction
         ? 'KIOSK_HW_ERROR'
         : isNetworkOffline
@@ -5170,6 +5193,7 @@ class HybridAPIClient {
         memberNo,
         traceId,
         errorType,
+        extraContext,
       });
     }
   }
