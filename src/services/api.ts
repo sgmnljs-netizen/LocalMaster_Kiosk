@@ -447,6 +447,14 @@ export interface Product {
   display_nm?: string | null;
   schedule_notice?: string | null;
   bundle_summary?: string[] | null;
+  bundle_items?: Array<{
+    child_prod_cd: string;
+    prod_nm?: string | null;
+    logic_type?: string | null;
+    quantity: number;
+    child_period_days?: number | null;
+    child_access_rules?: ProductRulesSpec | Record<string, unknown> | null;
+  }> | null;
   zone_labels?: Record<string, string> | null;
   evaluated_ymd?: string | null;
   today_day_type?: 'WEEKDAY' | 'WEEKEND' | 'PUBLIC_HOLIDAY' | 'STORE_CLOSED' | string | null;

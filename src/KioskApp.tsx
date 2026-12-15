@@ -90,6 +90,8 @@ import {
 import {
   buildKioskProductSpecSummary,
   evaluateDailyPassEligibility,
+  evaluateKioskProductSaleWindow,
+  evaluateKioskSeasonChainingEligibility,
   resolveKioskProductDurationMin,
 } from './utils/kioskProductSpecSummary';
 import {
@@ -1839,13 +1841,14 @@ export default function KioskApp() {
     } else if (purpose === 'PURCHASE_PRODUCT') {
       if (authReturnStepRef.current === 'PAYMENT' && (selectedProduct || selectedCartItems.length > 0)) {
         authReturnStepRef.current = null;
-        const productsToCheck =
+        const linesToCheck =
           selectedCartItems.length > 0
-            ? selectedCartItems.map((l) => l.product)
+            ? selectedCartItems.map((l) => ({ product: l.product, qty: l.quantity || 1 }))
             : selectedProduct
-              ? [selectedProduct]
+              ? [{ product: selectedProduct, qty: 1 }]
               : [];
-        for (const pCheck of productsToCheck) {
+        const memberAssetsForCheck = Array.isArray(member.assets) ? member.assets : [];
+        for (const { product: pCheck, qty: pQty } of linesToCheck) {
           const genderCheck = evaluateKioskGenderEligibility(pCheck, {
             isAuthenticated: true,
             memberGender: member.gender,
@@ -1857,6 +1860,31 @@ export default function KioskApp() {
             showErrorModal(
               genderCheck.message || `선택하신 상품(${pCheck.prod_nm})은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.`,
               '성별 제한 상품 안내'
+            );
+            return;
+          }
+          // Why(BLOCKER-2 / HGH-02): 비회원 상품 선택 → 회원 인증 직행 시에도 판매기간 이탈 및 기존 장기권 체이닝·번들 다수량 청크 역전을
+          //                          VAN 실승인 전에 선제 차단해야 사후 400 강제 망취소 사고를 원천 봉쇄할 수 있다.
+          const nowForSeasonCheck = TimeMaster.getSyncedDate();
+          const saleWindowCheck = evaluateKioskProductSaleWindow(pCheck, nowForSeasonCheck, pQty);
+          if (!saleWindowCheck.sellable) {
+            setSelectedProduct(null);
+            setSelectedCartItems([]);
+            setStep('PRODUCT_SHOP');
+            showErrorModal(
+              saleWindowCheck.reason || `선택하신 상품(${pCheck.prod_nm})은 현재 판매 기간이 아닙니다.`,
+              '판매 기간 안내'
+            );
+            return;
+          }
+          const seasonChainCheck = evaluateKioskSeasonChainingEligibility(pCheck, memberAssetsForCheck, nowForSeasonCheck, pQty);
+          if (!seasonChainCheck.allowed) {
+            setSelectedProduct(null);
+            setSelectedCartItems([]);
+            setStep('PRODUCT_SHOP');
+            showErrorModal(
+              seasonChainCheck.reason || `선택하신 시즌권(${pCheck.prod_nm})은 이미 보유 중인 이용권 기간과 겹쳐 구매할 수 없습니다.`,
+              '시즌권 구매 불가 안내'
             );
             return;
           }
@@ -1950,13 +1978,14 @@ export default function KioskApp() {
       );
       if (authReturnStepRef.current === 'PAYMENT' && (selectedProduct || selectedCartItems.length > 0)) {
         authReturnStepRef.current = null;
-        const productsToCheck =
+        const linesToCheck =
           selectedCartItems.length > 0
-            ? selectedCartItems.map((l) => l.product)
+            ? selectedCartItems.map((l) => ({ product: l.product, qty: l.quantity || 1 }))
             : selectedProduct
-              ? [selectedProduct]
+              ? [{ product: selectedProduct, qty: 1 }]
               : [];
-        for (const pCheck of productsToCheck) {
+        const memberAssetsForCheck = Array.isArray(member.assets) ? member.assets : [];
+        for (const { product: pCheck, qty: pQty } of linesToCheck) {
           const genderCheck = evaluateKioskGenderEligibility(pCheck, {
             isAuthenticated: true,
             memberGender: member.gender,
@@ -1968,6 +1997,31 @@ export default function KioskApp() {
             showErrorModal(
               genderCheck.message || `선택하신 상품(${pCheck.prod_nm})은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.`,
               '성별 제한 상품 안내'
+            );
+            return;
+          }
+          // Why(BLOCKER-2 / HGH-02): 비회원 상품 선택 → 회원 인증 직행 시에도 판매기간 이탈 및 기존 장기권 체이닝·번들 다수량 청크 역전을
+          //                          VAN 실승인 전에 선제 차단해야 사후 400 강제 망취소 사고를 원천 봉쇄할 수 있다.
+          const nowForSeasonCheck = TimeMaster.getSyncedDate();
+          const saleWindowCheck = evaluateKioskProductSaleWindow(pCheck, nowForSeasonCheck, pQty);
+          if (!saleWindowCheck.sellable) {
+            setSelectedProduct(null);
+            setSelectedCartItems([]);
+            setStep('PRODUCT_SHOP');
+            showErrorModal(
+              saleWindowCheck.reason || `선택하신 상품(${pCheck.prod_nm})은 현재 판매 기간이 아닙니다.`,
+              '판매 기간 안내'
+            );
+            return;
+          }
+          const seasonChainCheck = evaluateKioskSeasonChainingEligibility(pCheck, memberAssetsForCheck, nowForSeasonCheck, pQty);
+          if (!seasonChainCheck.allowed) {
+            setSelectedProduct(null);
+            setSelectedCartItems([]);
+            setStep('PRODUCT_SHOP');
+            showErrorModal(
+              seasonChainCheck.reason || `선택하신 시즌권(${pCheck.prod_nm})은 이미 보유 중인 이용권 기간과 겹쳐 구매할 수 없습니다.`,
+              '시즌권 구매 불가 안내'
             );
             return;
           }
@@ -4511,6 +4565,7 @@ export default function KioskApp() {
                       allStoreFloors={allStoreFloors}
                       zoneLabelMap={zoneLabelMap}
                       hasActiveMembership={hasActivePeriodMembership}
+                      memberAssets={authMember?.assets}
                       operationMode={storeOperationMode}
                       isForegroundBlocked={
                         isSettingsOpen ||
@@ -4581,6 +4636,7 @@ export default function KioskApp() {
                   allStoreFloors={allStoreFloors}
                   zoneLabelMap={zoneLabelMap}
                   hasActiveMembership={hasActivePeriodMembership}
+                  memberAssets={authMember?.assets}
                   operationMode={storeOperationMode}
                   isForegroundBlocked={
                     isSettingsOpen ||

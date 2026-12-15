@@ -1698,8 +1698,580 @@ function formatYmdDot(year: number, month: number, day: number): string {
   return `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`;
 }
 
+export function normalizeKioskYmd(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  let y = 0;
+  let m = 0;
+  let d = 0;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    [y, m, d] = trimmed.split('-').map(Number);
+  } else if (/^\d{8}$/.test(trimmed)) {
+    y = Number(trimmed.slice(0, 4));
+    m = Number(trimmed.slice(4, 6));
+    d = Number(trimmed.slice(6, 8));
+  } else {
+    return null;
+  }
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== m - 1 || utc.getUTCDate() !== d) {
+    return null;
+  }
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+export function getKstYmdHyphen(now: Date): string {
+  const { year, month, day } = getKstYmdTuple(now);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export interface KioskProductValidityMeta {
+  periodType: string;
+  fixedEndDt: string | null;
+  saleStartDt: string | null;
+  saleEndDt: string | null;
+  hasInvalidDate: boolean;
+}
+
+export function extractKioskProductValidityMeta(prod: {
+  access_rules?: unknown;
+  rules_detail?: unknown;
+  meta_data?: unknown;
+  bundle_items?: unknown[] | null;
+}): KioskProductValidityMeta {
+  const rules = parseRecord(prod.access_rules);
+  const detail = parseRecord(prod.rules_detail);
+  const metaObj = parseRecord(prod.meta_data);
+
+  const periodType = String(rules.period_type ?? detail.period_type ?? '').trim().toUpperCase();
+  const rawFixed = rules.fixed_end_dt ?? detail.fixed_end_dt;
+  const hasRawFixed = rawFixed !== undefined && rawFixed !== null && String(rawFixed).trim() !== '';
+  const rawSaleStart = metaObj.sale_start_dt;
+  const rawSaleEnd = metaObj.sale_end_dt;
+
+  let fixedEndDt = hasRawFixed ? normalizeKioskYmd(rawFixed) : null;
+  let hasCorruptChildFixed = false;
+  if (Array.isArray(prod.bundle_items)) {
+    for (const bi of prod.bundle_items) {
+      const childObj = bi as Record<string, unknown>;
+      const cRules = parseRecord(childObj?.child_access_rules ?? childObj?.access_rules);
+      const cType = String(cRules.period_type ?? '').trim().toUpperCase();
+      const cRawFixed = cRules.fixed_end_dt;
+      const cHasRawFixed = cRawFixed !== undefined && cRawFixed !== null && String(cRawFixed).trim() !== '';
+      if (cType === 'FIXED' || cHasRawFixed) {
+        const cFixed = normalizeKioskYmd(cRawFixed);
+        if (!cFixed) {
+          hasCorruptChildFixed = true;
+        } else if (!fixedEndDt || cFixed < fixedEndDt) {
+          fixedEndDt = cFixed;
+        }
+      }
+    }
+  }
+
+  const saleStartDt =
+    rawSaleStart !== undefined && rawSaleStart !== null && String(rawSaleStart).trim() !== ''
+      ? normalizeKioskYmd(rawSaleStart)
+      : null;
+  const saleEndDt =
+    rawSaleEnd !== undefined && rawSaleEnd !== null && String(rawSaleEnd).trim() !== ''
+      ? normalizeKioskYmd(rawSaleEnd)
+      : null;
+
+  const hasInvalidDate =
+    ((periodType === 'FIXED' || hasRawFixed) && !normalizeKioskYmd(rawFixed)) ||
+    hasCorruptChildFixed ||
+    (rawSaleStart !== undefined && rawSaleStart !== null && String(rawSaleStart).trim() !== '' && !saleStartDt) ||
+    (rawSaleEnd !== undefined && rawSaleEnd !== null && String(rawSaleEnd).trim() !== '' && !saleEndDt);
+
+  return { periodType, fixedEndDt, saleStartDt, saleEndDt, hasInvalidDate };
+}
+
+export interface KioskSaleWindowEval {
+  sellable: boolean;
+  reason?: string;
+  saleStartDt: string | null;
+  saleEndDt: string | null;
+  fixedEndDt: string | null;
+}
+
+function addKioskDaysToYmd(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.split('-').map((n) => Number(n));
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function computeKioskInclusiveUnitEndYmd(
+  startYmd: string,
+  rules: Record<string, unknown>,
+  daysRaw?: number | null
+): string | null {
+  const pType = String(rules.period_type ?? '').trim().toUpperCase();
+  const pCount = Number(rules.period_count ?? 0);
+  if (pType === 'MONTH' && Number.isFinite(pCount) && pCount > 0) {
+    const [y, m, d] = startYmd.split('-').map((n) => Number(n));
+    const totalMonths = (m - 1) + Math.floor(pCount);
+    const targetYear = y + Math.floor(totalMonths / 12);
+    const targetMonth = totalMonths % 12;
+    const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+    const clampedDay = Math.min(d, lastDay);
+    const dt = new Date(Date.UTC(targetYear, targetMonth, clampedDay));
+    dt.setUTCDate(dt.getUTCDate() - 1);
+    const yy = dt.getUTCFullYear();
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getUTCDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+  }
+  const safeDays = Number(daysRaw ?? 0);
+  if (Number.isFinite(safeDays) && safeDays > 0) {
+    return addKioskDaysToYmd(startYmd, Math.max(0, Math.floor(safeDays) - 1));
+  }
+  return null;
+}
+
+function validateKioskPeriodChunksFromStart(params: {
+  label: string;
+  startYmd: string;
+  fixedEndDt: string;
+  rules: Record<string, unknown>;
+  daysRaw?: number | null;
+  totalQty: number;
+}): { ok: boolean; reason?: string } {
+  const safeQty = Math.max(1, Math.floor(params.totalQty || 1));
+  const pType = String(params.rules.period_type ?? '').trim().toUpperCase();
+  const pCount = Number(params.rules.period_count ?? 0);
+  const safeDays = Number(params.daysRaw ?? 0);
+  const isPureFixed =
+    pType === 'FIXED' ||
+    (!(pType === 'MONTH' && Number.isFinite(pCount) && pCount > 0) &&
+      !(pType === 'DAY' && (params.daysRaw === undefined || params.daysRaw === null)) &&
+      (!Number.isFinite(safeDays) || safeDays <= 0));
+
+  if (params.startYmd > params.fixedEndDt) {
+    return {
+      ok: false,
+      reason: `'${params.label}'의 이용 시작일(${params.startYmd.replace(/-/g, '.')})이 절대 만료일(${params.fixedEndDt.replace(/-/g, '.')})을 초과하여 구매할 수 없습니다.`,
+    };
+  }
+  if (isPureFixed) {
+    if (safeQty > 1) {
+      return {
+        ok: false,
+        reason: `순수 시즌권 '${params.label}'은 1회 1개만 구매할 수 있습니다.`,
+      };
+    }
+    return { ok: true };
+  }
+
+  let currStart = params.startYmd;
+  for (let i = 0; i < safeQty; i++) {
+    if (currStart > params.fixedEndDt) {
+      return {
+        ok: false,
+        reason: `'${params.label}'의 ${i + 1}번째 이용 구간(${currStart.replace(/-/g, '.')})이 절대 만료일(${params.fixedEndDt.replace(/-/g, '.')})을 초과하여 구매할 수 없습니다.`,
+      };
+    }
+    const relEnd = computeKioskInclusiveUnitEndYmd(currStart, params.rules, params.daysRaw) ?? params.fixedEndDt;
+    const effEnd = relEnd > params.fixedEndDt ? params.fixedEndDt : relEnd;
+    currStart = addKioskDaysToYmd(effEnd, 1);
+  }
+  return { ok: true };
+}
+
+export function evaluateKioskProductSaleWindow(
+  prod: {
+    prod_nm?: string | null;
+    logic_type?: string | null;
+    days?: number | null;
+    access_rules?: unknown;
+    rules_detail?: unknown;
+    meta_data?: unknown;
+    bundle_items?: unknown[] | null;
+  },
+  now: Date,
+  purchaseQty = 1
+): KioskSaleWindowEval {
+  const { fixedEndDt, saleStartDt, saleEndDt, hasInvalidDate } = extractKioskProductValidityMeta({
+    access_rules: prod.access_rules,
+    rules_detail: prod.rules_detail,
+    meta_data: prod.meta_data,
+    bundle_items: Array.isArray(prod.bundle_items) ? prod.bundle_items : undefined,
+  });
+  if (hasInvalidDate) {
+    return {
+      sellable: false,
+      reason: '상품 판매기간 또는 만료일 설정이 올바르지 않아 구매할 수 없습니다.',
+      saleStartDt,
+      saleEndDt,
+      fixedEndDt,
+    };
+  }
+  // [HGH-02] COMPLEX 번들 내 Mode 2/3 다수량(bi.quantity * purchaseQty) 청크가 오늘 기준 절대 만료일을 초과하면 VAN 전 사전 차단
+  if (Array.isArray(prod.bundle_items) && prod.bundle_items.length > 0) {
+    const todayYmdForBundle = getKstYmdHyphen(now);
+    const safeParentQty = Math.max(1, Math.floor(purchaseQty || 1));
+    const periodChildTotals = new Map<
+      string,
+      { label: string; fixedEndDt: string; rules: Record<string, unknown>; daysRaw?: number | null; totalQty: number }
+    >();
+    for (const bi of prod.bundle_items) {
+      const childObj = bi as Record<string, unknown>;
+      const cRules = parseRecord(childObj?.child_access_rules ?? childObj?.access_rules);
+      const cFixed = normalizeKioskYmd(cRules.fixed_end_dt);
+      if (!cFixed) continue;
+      const cName = String(childObj?.prod_nm ?? childObj?.child_prod_nm ?? prod.prod_nm ?? '구성품');
+      if (todayYmdForBundle > cFixed) {
+        return {
+          sellable: false,
+          reason: `구성품 '${cName}'의 절대 만료일(${cFixed.replace(/-/g, '.')})이 경과하여 판매가 종료되었습니다.`,
+          saleStartDt,
+          saleEndDt,
+          fixedEndDt: cFixed,
+        };
+      }
+      const cLogic = String(childObj?.logic_type ?? childObj?.child_logic_type ?? '').trim().toUpperCase();
+      if (['PERIOD', 'MEMBERSHIP', 'PASS'].includes(cLogic)) {
+        const key = String(childObj?.child_prod_cd ?? cName);
+        const rawCDays = childObj?.child_period_days ?? childObj?.period_days ?? childObj?.days;
+        const cQty = Math.max(1, Math.floor(Number(childObj?.quantity ?? 1) || 1)) * safeParentQty;
+        const prev = periodChildTotals.get(key);
+        periodChildTotals.set(key, {
+          label: cName,
+          fixedEndDt: cFixed,
+          rules: cRules,
+          daysRaw: rawCDays !== undefined && rawCDays !== null ? Number(rawCDays) : undefined,
+          totalQty: (prev?.totalQty || 0) + cQty,
+        });
+      }
+    }
+    for (const entry of periodChildTotals.values()) {
+      const chunkRes = validateKioskPeriodChunksFromStart({
+        label: entry.label,
+        startYmd: todayYmdForBundle,
+        fixedEndDt: entry.fixedEndDt,
+        rules: entry.rules,
+        daysRaw: entry.daysRaw,
+        totalQty: entry.totalQty,
+      });
+      if (!chunkRes.ok) {
+        return {
+          sellable: false,
+          reason: chunkRes.reason,
+          saleStartDt,
+          saleEndDt,
+          fixedEndDt: entry.fixedEndDt,
+        };
+      }
+    }
+  }
+  const todayYmd = getKstYmdHyphen(now);
+  const effectiveEnd =
+    saleEndDt && fixedEndDt
+      ? saleEndDt <= fixedEndDt
+        ? saleEndDt
+        : fixedEndDt
+      : saleEndDt || fixedEndDt;
+
+  if (saleStartDt && effectiveEnd && saleStartDt > effectiveEnd) {
+    return {
+      sellable: false,
+      reason: '상품 판매 기간이 종료되었습니다.',
+      saleStartDt,
+      saleEndDt,
+      fixedEndDt,
+    };
+  }
+  if (saleStartDt && todayYmd < saleStartDt) {
+    return {
+      sellable: false,
+      reason: `${saleStartDt.replace(/-/g, '.')}부터 판매 예정인 상품입니다.`,
+      saleStartDt,
+      saleEndDt,
+      fixedEndDt,
+    };
+  }
+  if (effectiveEnd && todayYmd > effectiveEnd) {
+    return {
+      sellable: false,
+      reason:
+        fixedEndDt && todayYmd > fixedEndDt
+          ? `시즌 이용 만료일(${fixedEndDt.replace(/-/g, '.')})이 경과하여 판매가 종료되었습니다.`
+          : `판매 종료일(${(saleEndDt || effectiveEnd).replace(/-/g, '.')})이 경과한 상품입니다.`,
+      saleStartDt,
+      saleEndDt,
+      fixedEndDt,
+    };
+  }
+  return { sellable: true, saleStartDt, saleEndDt, fixedEndDt };
+}
+
+const KIOSK_INACTIVE_ASSET_STATUSES = new Set([
+  'EXPIRED',
+  'CANCELLED',
+  'CANCELED',
+  'REFUNDED',
+  'CONVERTED',
+  'REVOKED',
+  'TERMINATED',
+  'USED',
+  'COMPLETED',
+]);
+
+function extractKioskChainingCategoryKeys(params: {
+  name?: string | null;
+  logicType?: string | null;
+  allowedCategories?: unknown;
+  allowedZones?: unknown;
+}): Set<string> {
+  const nm = String(params.name || '').trim().toLowerCase();
+  const lt = String(params.logicType || '').trim().toUpperCase();
+  if (lt === 'RENTAL' || nm.includes('라카') || nm.includes('락커') || nm.includes('사물함')) {
+    return new Set(['LOCKER']);
+  }
+  const keys = new Set<string>();
+  const rawList: string[] = [];
+  for (const src of [params.allowedCategories, params.allowedZones]) {
+    if (Array.isArray(src)) {
+      src.forEach((v) => rawList.push(String(v || '')));
+    } else if (typeof src === 'string' && src.trim()) {
+      src.split(',').forEach((v) => rawList.push(v));
+    }
+  }
+  for (const raw of rawList) {
+    const cu = raw.trim().toUpperCase();
+    if (!cu) continue;
+    if (['BAY', 'BAT', 'TEEBOX', 'MAIN', 'GENERAL', 'ALL', 'PRACTICE', 'GOLF', '타석', '연습장', '일반타석'].includes(cu)) {
+      keys.add('BAY');
+    } else if (cu.includes('PAR3') || cu.includes('파3')) {
+      keys.add('PAR3');
+    } else if (cu.includes('SCREEN') || cu.includes('ROOM') || cu.includes('스크린')) {
+      keys.add('SCREEN');
+    } else if (cu.includes('FITNESS') || cu.includes('GYM') || cu.includes('헬스') || cu.includes('피트니스')) {
+      keys.add('FITNESS');
+    } else if (cu.includes('SAUNA') || cu.includes('SPA') || cu.includes('사우나')) {
+      keys.add('SAUNA');
+    } else if (cu.includes('LOCKER') || cu.includes('라카') || cu.includes('락커')) {
+      keys.add('LOCKER');
+    } else {
+      keys.add(cu);
+    }
+  }
+  if (keys.size === 0) {
+    if (nm.includes('파3') || nm.includes('par3')) keys.add('PAR3');
+    else if (nm.includes('스크린') || nm.includes('룸')) keys.add('SCREEN');
+    else if (nm.includes('헬스') || nm.includes('피트니스')) keys.add('FITNESS');
+    else if (nm.includes('사우나')) keys.add('SAUNA');
+    else keys.add('BAY');
+  }
+  return keys;
+}
+
+export interface KioskSeasonChainingEval {
+  allowed: boolean;
+  reason?: string;
+  fixedEndDt?: string;
+  latestActiveEndDt?: string;
+}
+
+export function evaluateKioskSeasonChainingEligibility(
+  prod: {
+    prod_nm?: string | null;
+    logic_type?: string | null;
+    days?: number | null;
+    access_rules?: unknown;
+    rules_detail?: unknown;
+    meta_data?: unknown;
+    bundle_items?: unknown[] | null;
+  },
+  memberAssets: ReadonlyArray<{
+    item_name?: string;
+    prod_nm?: string;
+    logic_type?: string;
+    pass_type?: string;
+    status?: string;
+    status_cd?: string;
+    expiry_date?: string;
+    end_date?: string;
+    end_dt?: string;
+    total_count?: number;
+    rem_count?: number;
+    remain_cnt?: number;
+    allowed_categories?: string[];
+    is_co_member_view?: boolean;
+  }> | undefined,
+  now: Date,
+  purchaseQty = 1
+): KioskSeasonChainingEval {
+  const { fixedEndDt } = extractKioskProductValidityMeta({
+    access_rules: prod.access_rules,
+    rules_detail: prod.rules_detail,
+    meta_data: prod.meta_data,
+    bundle_items: Array.isArray(prod.bundle_items) ? prod.bundle_items : undefined,
+  });
+  if (!fixedEndDt) return { allowed: true };
+
+  const todayYmd = getKstYmdHyphen(now);
+  const safePurchaseQty = Math.max(1, Math.floor(purchaseQty || 1));
+
+  const findLatestActiveEndForTarget = (
+    targetName: string | null | undefined,
+    targetLogicUpper: string,
+    targetRules: Record<string, unknown>,
+    targetDetail: Record<string, unknown>
+  ): string | null => {
+    if (!Array.isArray(memberAssets) || memberAssets.length === 0) return null;
+    const targetKeys = extractKioskChainingCategoryKeys({
+      name: targetName,
+      logicType: targetLogicUpper,
+      allowedCategories:
+        targetRules.allowed_scheduler_categories ??
+        targetRules.allowed_categories ??
+        targetDetail.allowed_scheduler_categories,
+      allowedZones: targetRules.allowed_zones ?? targetDetail.allowed_zones,
+    });
+    if (targetKeys.has('LOCKER')) return null;
+
+    let latest: string | null = null;
+    for (const asset of memberAssets) {
+      // Why(CP-08b / BLOCKER-2): 배우자 2인 공용 공유권(is_co_member_view=true)은 본인 기간권 체이닝 대상에서 제외한다.
+      if (asset.is_co_member_view === true) continue;
+      const statusU = String(asset.status || asset.status_cd || '').trim().toUpperCase();
+      if (statusU && KIOSK_INACTIVE_ASSET_STATUSES.has(statusU)) continue;
+      const assetLogicU = String(asset.logic_type || asset.pass_type || '').trim().toUpperCase();
+      const isCountOrTime =
+        ['COUNT', 'COUPON', 'TICKET', 'TIME', 'LESSON', 'DAILY', 'RENTAL'].includes(assetLogicU) ||
+        (!assetLogicU && (Number(asset.total_count ?? 0) > 0 || Number(asset.rem_count ?? asset.remain_cnt ?? 0) > 0));
+      if (isCountOrTime) continue;
+
+      const assetKeys = extractKioskChainingCategoryKeys({
+        name: asset.prod_nm || asset.item_name,
+        logicType: assetLogicU,
+        allowedCategories: asset.allowed_categories,
+      });
+      if (assetKeys.has('LOCKER')) continue;
+
+      let hasOverlapCat = false;
+      for (const k of targetKeys) {
+        if (assetKeys.has(k)) {
+          hasOverlapCat = true;
+          break;
+        }
+      }
+      if (!hasOverlapCat) continue;
+
+      const assetEndYmd = normalizeKioskYmd(asset.expiry_date || asset.end_date || asset.end_dt);
+      if (!assetEndYmd || assetEndYmd < todayYmd) continue;
+
+      if (!latest || assetEndYmd > latest) {
+        latest = assetEndYmd;
+      }
+    }
+    return latest;
+  };
+
+  // [HGH-02] COMPLEX 번들 하위 PERIOD 구성품의 체이닝 + 다수량 청크(bi.quantity * purchaseQty) VAN 전 사전 차단
+  if (Array.isArray(prod.bundle_items) && prod.bundle_items.length > 0) {
+    const childTotals = new Map<
+      string,
+      { label: string; fixedEndDt: string; rules: Record<string, unknown>; daysRaw?: number | null; totalQty: number; logicUpper: string }
+    >();
+    for (const bi of prod.bundle_items) {
+      const childObj = bi as Record<string, unknown>;
+      const cRules = parseRecord(childObj?.child_access_rules ?? childObj?.access_rules);
+      const cFixed = normalizeKioskYmd(cRules.fixed_end_dt);
+      if (!cFixed) continue;
+      const cLogic = String(childObj?.logic_type ?? childObj?.child_logic_type ?? '').trim().toUpperCase();
+      if (!['PERIOD', 'MEMBERSHIP', 'PASS'].includes(cLogic)) continue;
+      const cName = String(childObj?.prod_nm ?? childObj?.child_prod_nm ?? prod.prod_nm ?? '구성품');
+      const key = String(childObj?.child_prod_cd ?? cName);
+      const rawCDays = childObj?.child_period_days ?? childObj?.period_days ?? childObj?.days;
+      const cQty = Math.max(1, Math.floor(Number(childObj?.quantity ?? 1) || 1)) * safePurchaseQty;
+      const prev = childTotals.get(key);
+      childTotals.set(key, {
+        label: cName,
+        fixedEndDt: cFixed,
+        rules: cRules,
+        daysRaw: rawCDays !== undefined && rawCDays !== null ? Number(rawCDays) : undefined,
+        totalQty: (prev?.totalQty || 0) + cQty,
+        logicUpper: cLogic,
+      });
+    }
+    for (const entry of childTotals.values()) {
+      const latestChildEnd = findLatestActiveEndForTarget(entry.label, entry.logicUpper, entry.rules, {});
+      if (latestChildEnd && latestChildEnd >= entry.fixedEndDt) {
+        return {
+          allowed: false,
+          fixedEndDt: entry.fixedEndDt,
+          latestActiveEndDt: latestChildEnd,
+          reason: `이미 시즌 만료일(${entry.fixedEndDt.replace(/-/g, '.')}) 이후까지 이용 가능한 회원권(~${latestChildEnd.replace(/-/g, '.')})을 보유 중이어서 '${entry.label}'이 포함된 상품을 구매할 수 없습니다.`,
+        };
+      }
+      const chainStart = latestChildEnd ? addKioskDaysToYmd(latestChildEnd, 1) : todayYmd;
+      const chunkRes = validateKioskPeriodChunksFromStart({
+        label: entry.label,
+        startYmd: chainStart,
+        fixedEndDt: entry.fixedEndDt,
+        rules: entry.rules,
+        daysRaw: entry.daysRaw,
+        totalQty: entry.totalQty,
+      });
+      if (!chunkRes.ok) {
+        return {
+          allowed: false,
+          fixedEndDt: entry.fixedEndDt,
+          latestActiveEndDt: latestChildEnd || undefined,
+          reason: chunkRes.reason,
+        };
+      }
+    }
+    return { allowed: true, fixedEndDt };
+  }
+
+  const logicUpper = String(prod.logic_type || '').trim().toUpperCase();
+  if (logicUpper && !['PERIOD', 'MEMBERSHIP', 'PASS'].includes(logicUpper)) {
+    return { allowed: true, fixedEndDt };
+  }
+
+  const rules = parseRecord(prod.access_rules);
+  const detail = parseRecord(prod.rules_detail);
+  const latestActiveEndDt = findLatestActiveEndForTarget(prod.prod_nm, logicUpper, rules, detail);
+
+  if (latestActiveEndDt && latestActiveEndDt >= fixedEndDt) {
+    return {
+      allowed: false,
+      fixedEndDt,
+      latestActiveEndDt,
+      reason: `이미 시즌 만료일(${fixedEndDt.replace(/-/g, '.')}) 이후까지 이용 가능한 회원권(~${latestActiveEndDt.replace(/-/g, '.')})을 보유 중이어서 구매할 수 없습니다.`,
+    };
+  }
+  const chainStartYmd = latestActiveEndDt ? addKioskDaysToYmd(latestActiveEndDt, 1) : todayYmd;
+  if (safePurchaseQty > 1) {
+    const chunkRes = validateKioskPeriodChunksFromStart({
+      label: String(prod.prod_nm || '이용권'),
+      startYmd: chainStartYmd,
+      fixedEndDt,
+      rules,
+      daysRaw: prod.days,
+      totalQty: safePurchaseQty,
+    });
+    if (!chunkRes.ok) {
+      return {
+        allowed: false,
+        fixedEndDt,
+        latestActiveEndDt: latestActiveEndDt || undefined,
+        reason: chunkRes.reason,
+      };
+    }
+  }
+  return { allowed: true, fixedEndDt, latestActiveEndDt: latestActiveEndDt || undefined };
+}
+
 /**
- * 백엔드 `_compute_kiosk_product_end_date` 규약(OPT-1)과 동일하게
+ * 백엔드 `_compute_kiosk_product_end_date` 규약(OPT-1 + FIXED 시즌권)과 동일하게
  * KST 오늘 개시 기준 예상 유효기간(시작일 ~ 만료일)을 산출합니다.
  */
 export function computeExpectedKioskPassEndDate(params: {
@@ -1707,15 +2279,46 @@ export function computeExpectedKioskPassEndDate(params: {
   periodType?: string | null;
   periodCount?: number;
   days?: number;
-}): { startDisplay: string; endDisplay: string; periodLabel: string } | null {
-  const { now, periodType, periodCount = 0, days = 0 } = params;
+  fixedEndDt?: string | null;
+}): {
+  startDisplay: string;
+  endDisplay: string;
+  periodLabel: string;
+  isCappedByHardExpiry?: boolean;
+  effectiveDays?: number;
+  fixedEndDisplay?: string;
+} | null {
+  const { now, periodType, periodCount = 0, days = 0, fixedEndDt } = params;
   const normalizedType = String(periodType || '').trim().toUpperCase();
   const safePeriodCount = Number.isFinite(periodCount) && periodCount > 0 ? Math.floor(periodCount) : 0;
   const safeDays = Number.isFinite(days) && days > 0 ? Math.floor(days) : 0;
+  const normFixed = normalizeKioskYmd(fixedEndDt);
+  const fixedEndDisplay = normFixed ? normFixed.replace(/-/g, '.') : undefined;
 
   const { year, month, day } = getKstYmdTuple(now);
   const startDisplay = formatYmdDot(year, month, day);
+  const startUtcMs = Date.UTC(year, month - 1, day);
+  const calcInclusiveDays = (endYmd: string): number => {
+    const [ey, em, ed] = endYmd.split('-').map(Number);
+    const endUtcMs = Date.UTC(ey, em - 1, ed);
+    return Math.max(1, Math.round((endUtcMs - startUtcMs) / 86400000) + 1);
+  };
 
+  // Mode 3 순수 시즌권 (FIXED 또는 유효기간 0 + fixedEndDt)
+  if (normalizedType === 'FIXED' || (normFixed && safePeriodCount <= 0 && safeDays <= 0)) {
+    if (!normFixed || !fixedEndDisplay) return null;
+    return {
+      startDisplay,
+      endDisplay: fixedEndDisplay,
+      periodLabel: `~${fixedEndDisplay} 마감`,
+      isCappedByHardExpiry: false,
+      effectiveDays: calcInclusiveDays(normFixed),
+      fixedEndDisplay,
+    };
+  }
+
+  let relEndYmd: string | null = null;
+  let nominalLabel = '';
   if (normalizedType === 'MONTH' && safePeriodCount > 0) {
     // relativedelta(months=N) - 1일 (말일 클램핑 포함)
     const zeroBasedMonth = month - 1 + safePeriodCount;
@@ -1725,32 +2328,39 @@ export function computeExpectedKioskPassEndDate(params: {
     const clampedDay = Math.min(day, lastDayOfTargetMonth);
     const endUtc = new Date(Date.UTC(targetYear, targetMonth - 1, clampedDay));
     endUtc.setUTCDate(endUtc.getUTCDate() - 1);
+    relEndYmd = `${endUtc.getUTCFullYear()}-${String(endUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(endUtc.getUTCDate()).padStart(2, '0')}`;
+    nominalLabel = `${safePeriodCount}개월`;
+  } else {
+    const effectiveDays = normalizedType === 'DAY' && safePeriodCount > 0 ? safePeriodCount : safeDays;
+    if (effectiveDays <= 0) {
+      return null;
+    }
+    const endUtc = new Date(Date.UTC(year, month - 1, day));
+    endUtc.setUTCDate(endUtc.getUTCDate() + Math.max(0, effectiveDays - 1));
+    relEndYmd = `${endUtc.getUTCFullYear()}-${String(endUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(endUtc.getUTCDate()).padStart(2, '0')}`;
+    nominalLabel = `${effectiveDays}일`;
+  }
+
+  // Mode 2 기간 + 절대 만료일 상한 클램프
+  if (normFixed && fixedEndDisplay && relEndYmd > normFixed) {
+    const cappedDays = calcInclusiveDays(normFixed);
     return {
       startDisplay,
-      endDisplay: formatYmdDot(
-        endUtc.getUTCFullYear(),
-        endUtc.getUTCMonth() + 1,
-        endUtc.getUTCDate()
-      ),
-      periodLabel: `${safePeriodCount}개월`,
+      endDisplay: fixedEndDisplay,
+      periodLabel: `${nominalLabel} (실제 ${cappedDays}일)`,
+      isCappedByHardExpiry: true,
+      effectiveDays: cappedDays,
+      fixedEndDisplay,
     };
   }
 
-  const effectiveDays = normalizedType === 'DAY' && safePeriodCount > 0 ? safePeriodCount : safeDays;
-  if (effectiveDays <= 0) {
-    return null;
-  }
-
-  const endUtc = new Date(Date.UTC(year, month - 1, day));
-  endUtc.setUTCDate(endUtc.getUTCDate() + Math.max(0, effectiveDays - 1));
   return {
     startDisplay,
-    endDisplay: formatYmdDot(
-      endUtc.getUTCFullYear(),
-      endUtc.getUTCMonth() + 1,
-      endUtc.getUTCDate()
-    ),
-    periodLabel: `${effectiveDays}일`,
+    endDisplay: relEndYmd.replace(/-/g, '.'),
+    periodLabel: nominalLabel,
+    isCappedByHardExpiry: false,
+    effectiveDays: calcInclusiveDays(relEndYmd),
+    fixedEndDisplay,
   };
 }
 
@@ -2416,8 +3026,12 @@ export function buildKioskProductDetailSpec(
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   };
 
-  const periodType = String(rules.period_type ?? detail.period_type ?? '').trim().toUpperCase();
+  // Why(HGH-4): extractKioskProductValidityMeta 단일 SSOT를 재사용해 Mode 2(기간+상한)도 상세 모달에 정확 반영한다.
+  const validityMeta = extractKioskProductValidityMeta(prod);
+  const periodType = validityMeta.periodType;
   const periodCount = toPosInt(rules.period_count ?? detail.period_count ?? 0);
+  const fixedEndDt = validityMeta.fixedEndDt;
+  const saleEndDt = validityMeta.saleEndDt;
   const monthlyLimit = toPosInt(
     rules.monthly_limit_count ?? rules.monthly_limit ?? detail.monthly_limit_count ?? 0
   );
@@ -2451,6 +3065,7 @@ export function buildKioskProductDetailSpec(
     periodType,
     periodCount,
     days: summary.days,
+    fixedEndDt,
   });
 
   // 1. 상단 핵심 제공량 KPI 타일 (최대 4개)
@@ -2497,7 +3112,15 @@ export function buildKioskProductDetailSpec(
         label: '유효기간',
         value: expectedRange.periodLabel,
         subLabel:
-          periodType === 'MONTH' && periodCount > 0 ? '달력 월 단위 적용' : '개시일로부터 적용',
+          periodType === 'FIXED'
+            ? '시즌 고정 만료일'
+            : expectedRange.isCappedByHardExpiry && expectedRange.fixedEndDisplay
+              ? `절대 만료일(~${expectedRange.fixedEndDisplay}) 상한 적용`
+              : expectedRange.fixedEndDisplay
+                ? `최대 ~${expectedRange.fixedEndDisplay} 만료`
+                : periodType === 'MONTH' && periodCount > 0
+                  ? '달력 월 단위 적용'
+                  : '개시일로부터 적용',
       });
     }
     if (!isDispenserMode && summary.durationMin > 0) {
@@ -2529,7 +3152,14 @@ export function buildKioskProductDetailSpec(
         key: 'period',
         label: '유효기간',
         value: expectedRange.periodLabel,
-        subLabel: '개시일로부터 적용',
+        subLabel:
+          periodType === 'FIXED'
+            ? '시즌 고정 만료일'
+            : expectedRange.isCappedByHardExpiry && expectedRange.fixedEndDisplay
+              ? `절대 만료일(~${expectedRange.fixedEndDisplay}) 상한 적용`
+              : expectedRange.fixedEndDisplay
+                ? `최대 ~${expectedRange.fixedEndDisplay} 만료`
+                : '개시일로부터 적용',
       });
     }
     if (summary.durationMin > 0) {
@@ -2548,13 +3178,21 @@ export function buildKioskProductDetailSpec(
         label: '이용 기간',
         value: expectedRange.periodLabel,
         subLabel:
-          periodType === 'MONTH' && periodCount > 0
-            ? '달력 월 기준 정확 산출'
-            : summary.days === 365 || summary.days === 366
-              ? '약 1년 (12개월)'
-              : summary.days >= 30 && summary.days % 30 === 0
-                ? `약 ${Math.round(summary.days / 30)}개월`
-                : '개시일로부터 적용',
+          periodType === 'FIXED'
+            ? saleEndDt
+              ? `시즌 고정 만료 (판매 ~${saleEndDt.replace(/-/g, '.')})`
+              : '시즌 고정 만료일'
+            : expectedRange.isCappedByHardExpiry && expectedRange.fixedEndDisplay
+              ? `절대 만료일(~${expectedRange.fixedEndDisplay}) 상한 단축 적용`
+              : expectedRange.fixedEndDisplay
+                ? `최대 ~${expectedRange.fixedEndDisplay} 만료`
+                : periodType === 'MONTH' && periodCount > 0
+                  ? '달력 월 기준 정확 산출'
+                  : summary.days === 365 || summary.days === 366
+                    ? '약 1년 (12개월)'
+                    : summary.days >= 30 && summary.days % 30 === 0
+                      ? `약 ${Math.round(summary.days / 30)}개월`
+                      : '개시일로부터 적용',
       });
     }
     if (summary.totalCount > 0 && summary.resolvedLogicType === 'COMPLEX') {
@@ -2619,7 +3257,9 @@ export function buildKioskProductDetailSpec(
         }
       : {
           title: expectedRange
-            ? `오늘 개시 기준 · ${expectedRange.startDisplay} ~ ${expectedRange.endDisplay}`
+            ? expectedRange.isCappedByHardExpiry && expectedRange.fixedEndDisplay
+              ? `절대 만료일(~${expectedRange.fixedEndDisplay}) 적용 · 오늘 개시 시 실제 ${expectedRange.effectiveDays}일 이용`
+              : `오늘 개시 기준 · ${expectedRange.startDisplay} ~ ${expectedRange.endDisplay}`
             : '결제 완료 즉시 회원 계정에 자동 적립',
           detail:
             isPar3Product

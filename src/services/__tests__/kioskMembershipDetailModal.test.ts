@@ -155,6 +155,9 @@ describe('Kiosk Membership Detail Modal & Detailed Spec Engine', () => {
       startDisplay: '2026.01.31',
       endDisplay: '2026.02.27',
       periodLabel: '1개월',
+      effectiveDays: 28,
+      isCappedByHardExpiry: false,
+      fixedEndDisplay: undefined,
     });
   });
 

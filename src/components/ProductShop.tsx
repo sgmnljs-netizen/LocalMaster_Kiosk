@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Clock, Coffee, Compass, Layers, Minus, Plus, ShieldAlert, ShoppingBag, ShoppingCart, Trash2, UserCheck, X } from 'lucide-react';
-import { api, Bay, Product } from '../services/api';
+import { api, Bay, MemberAsset, Product } from '../services/api';
 import {
   buildKioskProductSpecSummary,
   checkIfKioskDailyProduct,
   evaluateDailyPassEligibility,
+  evaluateKioskProductSaleWindow,
+  evaluateKioskSeasonChainingEligibility,
+  getKstYmdHyphen,
   normalizeTargetGenderLabel,
   resolveKioskProductDurationMin,
   shouldOpenMembershipDetailModal,
@@ -80,6 +83,7 @@ interface ProductShopProps {
   allStoreFloors?: string[];
   zoneLabelMap?: Record<string, string>;
   hasActiveMembership?: boolean;
+  memberAssets?: MemberAsset[];
   operationMode?: 'STANDARD' | 'BALL_DISPENSER';
   isForegroundBlocked?: boolean;
   isStoreClosed?: boolean;
@@ -158,6 +162,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   allStoreFloors,
   zoneLabelMap,
   hasActiveMembership = false,
+  memberAssets,
   operationMode = 'STANDARD',
   isForegroundBlocked = false,
   isStoreClosed = false,
@@ -202,8 +207,23 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   // 일일 타석 배정권 여부 판별 헬퍼 (상품 DB 속성 + KIOSK 판매채널 허용 여부 직접 참조)
   const checkIfDaily = (prod: Product) => isKioskChannelProduct(prod) && checkIfKioskDailyProduct(prod);
 
+  const [kstDateKey, setKstDateKey] = useState<string>(() =>
+    getKstYmdHyphen(nowOverride ?? TimeMaster.getSyncedDate())
+  );
+
+  useEffect(() => {
+    if (nowOverride) return;
+    const timer = window.setInterval(() => {
+      const nextYmd = getKstYmdHyphen(TimeMaster.getSyncedDate());
+      setKstDateKey((prev) => (prev === nextYmd ? prev : nextYmd));
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [nowOverride]);
+
   const nonDailyFilter = (p: Product) => {
     if (!isKioskChannelProduct(p)) return false;
+    const effectiveNow = nowOverride ?? TimeMaster.getSyncedDate();
+    if (!evaluateKioskProductSaleWindow(p, effectiveNow).sellable) return false;
     const lt = (p.logic_type || '').toUpperCase();
     return lt !== 'DAILY' && lt !== 'RENTAL' && !checkIfDaily(p);
   };
@@ -283,7 +303,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     return () => {
       mounted = false;
     };
-  }, [memberNo, purposeType, initialProducts]);
+  }, [memberNo, purposeType, initialProducts, kstDateKey]);
 
   // 일일 타석 배정권 시간(분) 추출 헬퍼 (DB 물리 컬럼 ➔ time_min ➔ JSON access_rules/rules_detail 직접 참조)
   const getDurationMin = (prod: Product) => resolveKioskProductDurationMin(prod);
@@ -449,6 +469,27 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       setWarningTitle('판매 제한 안내');
       setWarningMessage('현재 키오스크에서 구매할 수 없는 상품입니다.');
       return;
+    }
+    const effectiveNowForCheckout = nowOverride ?? TimeMaster.getSyncedDate();
+    const saleWindowCheck = evaluateKioskProductSaleWindow(prod, effectiveNowForCheckout);
+    if (!saleWindowCheck.sellable) {
+      setWarningTitle('판매 기간 안내');
+      setWarningMessage(saleWindowCheck.reason || '현재 판매 기간이 아닌 상품입니다.');
+      return;
+    }
+    if (memberNo) {
+      const seasonCheck = evaluateKioskSeasonChainingEligibility(
+        prod,
+        memberAssets,
+        effectiveNowForCheckout
+      );
+      if (!seasonCheck.allowed) {
+        setWarningTitle('시즌권 중복 보유 안내');
+        setWarningMessage(
+          seasonCheck.reason || '이미 시즌 만료일 이후까지 이용 가능한 회원권을 보유 중입니다.'
+        );
+        return;
+      }
     }
     if (!memberNo && (prod.logic_type || '').toUpperCase() !== 'DAILY' && !checkIfDaily(prod)) {
       if (requiresMemberAuthForKioskProduct(prod)) {
@@ -2539,6 +2580,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           allStoreFloors={allStoreFloors}
           zoneLabelMap={zoneLabelMap}
           hasActiveMembership={hasActiveMembership}
+          memberAssets={memberAssets}
           operationMode={operationMode}
           isForegroundBlocked={Boolean(isForegroundBlocked || warningMessage)}
           nowOverride={nowOverride}

@@ -20,12 +20,15 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { Product } from '../services/api';
+import type { MemberAsset, Product } from '../services/api';
 import {
   buildKioskProductDetailSpec,
+  evaluateKioskProductSaleWindow,
+  evaluateKioskSeasonChainingEligibility,
   normalizeTargetGenderLabel,
   type KioskProductPolicyItem,
 } from '../utils/kioskProductSpecSummary';
+import { TimeMaster } from '../utils/timeMaster';
 import {
   evaluateKioskGenderEligibility,
   requiresMemberAuthForKioskProduct,
@@ -46,6 +49,7 @@ export interface MembershipDetailModalProps {
   allStoreFloors?: string[];
   zoneLabelMap?: Record<string, string>;
   hasActiveMembership?: boolean;
+  memberAssets?: MemberAsset[];
   operationMode?: 'STANDARD' | 'BALL_DISPENSER';
   isForegroundBlocked?: boolean;
   nowOverride?: Date;
@@ -160,6 +164,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
   allStoreFloors,
   zoneLabelMap,
   hasActiveMembership = false,
+  memberAssets,
   operationMode = 'STANDARD',
   isForegroundBlocked = false,
   nowOverride,
@@ -183,6 +188,17 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
   // 인증 완료 상태에서 성별 불일치/성별 미등록이면 결제 차단 (비회원은 인증 단계로 안내)
   const isBlockedByGender =
     Boolean(memberNo) && !genderEligibility.allowed && genderEligibility.reason !== 'AUTH_REQUIRED';
+  const effectiveNow = nowOverride ?? TimeMaster.getSyncedDate();
+  const saleWindowEval = evaluateKioskProductSaleWindow(product, effectiveNow);
+  const seasonChainingEval = memberNo
+    ? evaluateKioskSeasonChainingEligibility(product, memberAssets, effectiveNow)
+    : { allowed: true };
+  const seasonOrSaleBlockReason = !saleWindowEval.sellable
+    ? saleWindowEval.reason || '현재 판매 기간이 아닌 상품입니다.'
+    : !seasonChainingEval.allowed
+      ? seasonChainingEval.reason || '이미 시즌 만료일 이후까지 이용권을 보유 중입니다.'
+      : null;
+  const isCheckoutBlocked = isBlockedByGender || Boolean(seasonOrSaleBlockReason);
 
   // 동기 연타(Double-Tap) 중복 결제 진입 방지 락
   const isSubmittingRef = useRef(false);
@@ -191,7 +207,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
   }, [product.prod_cd]);
 
   const handleConfirmClick = () => {
-    if (isBlockedByGender || isForegroundBlocked || isSubmittingRef.current) return;
+    if (isCheckoutBlocked || isForegroundBlocked || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     onConfirmCheckout();
   };
@@ -1210,6 +1226,30 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
             </div>
           </div>
 
+          {seasonOrSaleBlockReason && (
+            <div
+              role="alert"
+              data-testid="membership-detail-season-block-banner"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '14px 18px',
+                marginBottom: '12px',
+                borderRadius: '16px',
+                background: '#fff1f2',
+                border: '2px solid #fda4af',
+                color: '#be123c',
+                fontSize: '15.5px',
+                fontWeight: 800,
+                lineHeight: 1.4,
+              }}
+            >
+              <ShieldAlert size={22} strokeWidth={2.4} style={{ flexShrink: 0 }} />
+              <span>{seasonOrSaleBlockReason}</span>
+            </div>
+          )}
+
           {/* 듀얼 대형 터치 버튼 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <button
@@ -1241,15 +1281,15 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
             <button
               type="button"
               data-testid="membership-detail-confirm-btn"
-              disabled={isBlockedByGender}
+              disabled={isCheckoutBlocked}
               onClick={handleConfirmClick}
               className={
-                isBlockedByGender
+                isCheckoutBlocked
                   ? undefined
                   : 'decision-tactile-btn decision-btn-emerald kiosk-action-tactile-btn'
               }
               style={
-                isBlockedByGender
+                isCheckoutBlocked
                   ? {
                       flex: 1,
                       height: '80px',
@@ -1280,11 +1320,13 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
               <span style={{ position: 'relative', zIndex: 2, whiteSpace: 'nowrap' }}>
                 {isBlockedByGender
                   ? '구매 제한 상품입니다'
-                  : needsAuthOnProceed
-                    ? '위 조건 확인 · 회원 인증 후 결제'
-                    : '위 조건 확인 및 결제 진행'}
+                  : seasonOrSaleBlockReason
+                    ? '구매할 수 없는 상품입니다'
+                    : needsAuthOnProceed
+                      ? '위 조건 확인 · 회원 인증 후 결제'
+                      : '위 조건 확인 및 결제 진행'}
               </span>
-              {!isBlockedByGender && (
+              {!isCheckoutBlocked && (
                 <ArrowRight
                   size={25}
                   strokeWidth={3}

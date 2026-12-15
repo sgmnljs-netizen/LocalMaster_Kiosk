@@ -3,8 +3,12 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Bay, Product } from '../api';
 import {
+  buildKioskProductDetailSpec,
   buildKioskProductSpecSummary,
+  computeExpectedKioskPassEndDate,
   evaluateDailyPassEligibility,
+  evaluateKioskProductSaleWindow,
+  extractKioskProductValidityMeta,
 } from '../../utils/kioskProductSpecSummary';
 
 const storageMap = new Map<string, string>();
@@ -429,5 +433,44 @@ describe('Kiosk Product Options & Restrictions Smart Display (Exception-Only)', 
     expect(zoneBlocked.eligible).toBe(false);
     expect(zoneBlocked.reasonCode).toBe('ZONE_MISMATCH');
     expect(zoneBlocked.badgeLabel).toBe('📍 1층 좌타존 전용');
+  });
+
+  it('Option 2 (Mode 2): 기간+절대만료 상한 상품은 정상/단축 구간을 정확 계산하고 상세 모달에 단축 안내를 표출한다', () => {
+    const winterProd = {
+      prod_cd: 'WIN-1M',
+      prod_nm: '동계 특가 1개월권',
+      logic_type: 'PERIOD',
+      days: 30,
+      duration_min: 60,
+      sale_price: 150000,
+      standard_price: 200000,
+      access_rules: { period_type: 'MONTH', period_count: 1, fixed_end_dt: '2027-03-31' },
+      meta_data: { sale_start_dt: '2026-11-01', sale_end_dt: '2027-03-31' },
+    } as unknown as Product;
+
+    const meta = extractKioskProductValidityMeta(winterProd);
+    expect(meta.fixedEndDt).toBe('2027-03-31');
+    expect(meta.hasInvalidDate).toBe(false);
+    expect(evaluateKioskProductSaleWindow(winterProd, new Date('2027-04-01T10:00:00+09:00')).sellable).toBe(false);
+
+    // 11/01: 정상 1개월 (비단축)
+    const novRange = computeExpectedKioskPassEndDate({
+      now: new Date('2026-11-01T10:00:00+09:00'),
+      periodType: 'MONTH',
+      periodCount: 1,
+      days: 30,
+      fixedEndDt: '2027-03-31',
+    });
+    expect(novRange?.endDisplay).toBe('2026.11.30');
+    expect(novRange?.isCappedByHardExpiry).toBe(false);
+
+    // 03/15: 03/31 상한 단축(실제 17일) + 상세 스펙 모달 반영(HGH-4)
+    const mar15Spec = buildKioskProductDetailSpec(winterProd, {
+      now: new Date('2027-03-15T10:00:00+09:00'),
+    });
+    const periodTile = mar15Spec.heroMetrics.find((m) => m.key === 'period');
+    expect(periodTile?.value).toContain('실제 17일');
+    expect(periodTile?.subLabel).toContain('2027.03.31');
+    expect(mar15Spec.activationGuide.title).toContain('실제 17일');
   });
 });
