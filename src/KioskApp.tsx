@@ -13,6 +13,7 @@ import { LockerExtend } from './components/LockerExtend';
 import { PaymentTerminal } from './components/PaymentTerminal';
 import { Par3Allocation } from './components/Par3Allocation';
 import { TopTeeboxDashboard } from './components/TopTeeboxDashboard';
+import { KioskBayDotMiniMap } from './components/KioskBayDotMiniMap';
 import { KioskLiveClock } from './components/KioskLiveClock';
 import { PracticeSelect } from './components/PracticeSelect';
 import { INTER_RESERVATION_GAP_MIN, TimeMaster } from './utils/timeMaster';
@@ -312,6 +313,7 @@ export default function KioskApp() {
     setJustAllocatedBayNo(null);
   };
   const [toast, setToast] = useState<{ message: string; success: boolean } | null>(null);
+  const [authCenterHud, setAuthCenterHud] = useState<{ displayName: string; subtitle: string; shownAt: number } | null>(null);
   const [errorMasterCard, setErrorMasterCard] = useState<{ code: string; detail: string; traceId: string } | null>(null);
   const [errorModal, setErrorModal] = useState<ErrorModalData>({ isVisible: false, message: '' });
   const [storeName, setStoreName] = useState<string>('SGM Golf Academy');
@@ -697,6 +699,7 @@ export default function KioskApp() {
     setStoreMonitoringMode('LIVE');
     setStoreDispenserLocationLabel(null);
     setShowDispenserFlow(false);
+    setAuthCenterHud(null);
     setStoreOperationMode(getCachedStoreOperationMode());
     const syncMasterAndStoreInfo = async () => {
       const seq = ++syncMasterSeqRef.current;
@@ -924,8 +927,32 @@ export default function KioskApp() {
     }
   }, [toast]);
 
+  // 1-1. 회원 인증 완료 전용 모니터 중앙 HUD (1.7초 노출 + 다음 터치 시 200ms 유예 후 즉시 조기 소멸)
+  useEffect(() => {
+    if (!authCenterHud) return;
+    if (errorMasterCard || errorModal.isVisible) {
+      setAuthCenterHud(null);
+      return;
+    }
+    const hideTimer = setTimeout(() => setAuthCenterHud(null), 1700);
+    const handlePointerDismiss = () => {
+      if (Date.now() - authCenterHud.shownAt >= 200) {
+        setAuthCenterHud(null);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDismiss, true);
+    return () => {
+      clearTimeout(hideTimer);
+      window.removeEventListener('pointerdown', handlePointerDismiss, true);
+    };
+  }, [authCenterHud, errorMasterCard, errorModal.isVisible]);
+
   const showToast = (message: string, success = true) => {
     setToast({ message, success });
+  };
+
+  const showAuthCenterHud = (displayName: string, subtitle: string) => {
+    setAuthCenterHud({ displayName, subtitle, shownAt: Date.now() });
   };
 
   // 🔄 [Self-Healing] 네트워크 단절(isNetworkOffline) 상태일 때 3초 주기로 백그라운드 헬스체크 및 무인 자동 복구
@@ -1058,6 +1085,7 @@ export default function KioskApp() {
     setIsSettingsOpen(false);
     setIsParkingPopupOpen(false);
     setShowDispenserFlow(false);
+    setAuthCenterHud(null);
     setCustomMenuNotice(null);
     setErrorModal(prev => ({ ...prev, isVisible: false }));
     setHwFailAlert(null);
@@ -1735,10 +1763,10 @@ export default function KioskApp() {
           : `⚠️ ${maskDisplayName(member.member_name, 'Member')}, Locker #${overdueLockerLabel}${extraSuffix} is overdue. Please renew or contact desk.`
       );
     } else {
-      showToast(
-        lang === 'KO'
-          ? `${maskDisplayName(member.member_name)} 님 인증되었습니다.`
-          : `${maskDisplayName(member.member_name, 'Member')} verified.`
+      const maskedName = maskDisplayName(member.member_name, lang === 'KO' ? '회원' : 'Member');
+      showAuthCenterHud(
+        lang === 'KO' ? `${maskedName} 님` : maskedName,
+        lang === 'KO' ? '인증되었습니다' : 'Verified'
       );
     }
     
@@ -3726,6 +3754,25 @@ export default function KioskApp() {
         </div>
       )}
 
+      {/* 회원 인증 완료 전용 모니터 중앙 HUD (27인치 시야 골든존 · 터치 통과 · 1.7초 자동 소멸) */}
+      {authCenterHud && !errorMasterCard && !errorModal.isVisible && (
+        <div
+          data-testid="kiosk-auth-center-hud"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="kiosk-auth-center-hud"
+        >
+          <span className="kiosk-auth-center-hud-icon" aria-hidden="true">
+            <CheckCircle2 size={36} strokeWidth={2.6} />
+          </span>
+          <div className="kiosk-auth-center-hud-body">
+            <span className="kiosk-auth-center-hud-name">{authCenterHud.displayName}</span>
+            <span className="kiosk-auth-center-hud-sub">{authCenterHud.subtitle}</span>
+          </div>
+        </div>
+      )}
+
       {/* 🛡️ [Layer 2] 결제 승인 후 백엔드 매출/배정 전송 재시도 대기 오버레이 */}
       {paymentRetryStatus.active && (
         <div
@@ -4609,7 +4656,9 @@ export default function KioskApp() {
                 📥 STEP 4: 회원권 / 일일권 상품 매대 (일일권 배정 시 모달 오버레이로 렌더링)
                 ---------------------------------------------------------------- */}
             {step === 'PRODUCT_SHOP' && (
-              purpose === 'ALLOCATE_DAILY' ? (
+              purpose === 'ALLOCATE_DAILY' ? (() => {
+                const showDailyDotMiniMap = selectedBayNo !== null && bays.length > 0;
+                return (
                 <div style={{
                   position: 'fixed',
                   top: 0, left: 0, right: 0, bottom: 0,
@@ -4618,11 +4667,30 @@ export default function KioskApp() {
                   WebkitBackdropFilter: 'blur(3px)',
                   zIndex: 9000,
                   display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '24px'
+                  padding: showDailyDotMiniMap ? '24px 24px 124px 24px' : '24px',
+                  boxSizing: 'border-box',
                 }}>
-                  <div style={{ maxWidth: '1000px', width: '100%', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{
+                    maxWidth: '980px',
+                    width: '100%',
+                    maxHeight: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                  }}>
+                    {showDailyDotMiniMap && (
+                      <KioskBayDotMiniMap
+                        bays={bays}
+                        selectedBayNo={selectedBayNo}
+                        lang={lang}
+                        bayNumberOrder={bayNumberOrder}
+                        selectedZoneIds={selectedZoneIds}
+                        maxWidth="100%"
+                      />
+                    )}
                     <ProductShop
                       memberNo={authMember?.member_no}
                       memberName={authMember?.member_name}
@@ -4634,6 +4702,7 @@ export default function KioskApp() {
                       }
                       gradeName={authMember?.member_grade || authMember?.grade_cd}
                       purposeType={purpose as 'ALLOCATE_DAILY' | 'PURCHASE_PRODUCT'}
+                      hasTopDotMap={showDailyDotMiniMap}
                       maxAssignableMin={bays.find(b => b.bay_no === selectedBayNo)?.max_assignable_min}
                       nextLimitResStartTime={bays.find(b => b.bay_no === selectedBayNo)?.next_limit_res_start_time}
                       selectedBay={bays.find(b => b.bay_no === selectedBayNo) || null}
@@ -4694,7 +4763,8 @@ export default function KioskApp() {
                     />
                   </div>
                 </div>
-              ) : (
+                );
+              })() : (
                 <ProductShop
                   memberNo={authMember?.member_no}
                   memberName={authMember?.member_name}
@@ -5014,6 +5084,8 @@ export default function KioskApp() {
                 selectedBayNo={selectedBayNo}
                 bays={bays}
                 lang={lang}
+                bayNumberOrder={bayNumberOrder}
+                selectedZoneIds={selectedZoneIds}
                 selectedAssetId={selectedAssetId}
                 prepareMin={storePrepareMin}
                 storeCloseTime={storeCloseTime}

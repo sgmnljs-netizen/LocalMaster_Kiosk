@@ -76,6 +76,7 @@ interface ProductShopProps {
   discountRate?: number;
   gradeName?: string;
   purposeType?: 'ALLOCATE_DAILY' | 'PURCHASE_PRODUCT' | 'SELECT_DAILY_PASS';
+  hasTopDotMap?: boolean;
   maxAssignableMin?: number | null;
   nextLimitResStartTime?: string | null;
   selectedBay?: Bay | null;
@@ -155,6 +156,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   discountRate = 0,
   gradeName,
   purposeType,
+  hasTopDotMap = false,
   maxAssignableMin = null,
   nextLimitResStartTime = null,
   selectedBay = null,
@@ -536,11 +538,12 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         width: '100%',
         maxWidth: isDailyPurpose ? '980px' : '1052px',
         height: isDailyPurpose ? undefined : 'calc(100vh - 188px)',
-        minHeight: isDailyPurpose ? undefined : '640px',
-        maxHeight: isDailyPurpose ? 'calc(100vh - 170px)' : 'calc(100vh - 188px)',
+        minHeight: isDailyPurpose ? (hasTopDotMap ? 0 : undefined) : '640px',
+        maxHeight: isDailyPurpose ? (hasTopDotMap ? 'none' : 'calc(100vh - 170px)') : 'calc(100vh - 188px)',
+        flex: isDailyPurpose && hasTopDotMap ? '0 1 auto' : undefined,
         overflowY: isDailyPurpose ? 'auto' : 'hidden',
-        margin: isDailyPurpose ? '0 auto 76px auto' : '0 auto',
-        padding: isDailyPurpose ? '44px 48px' : '24px 24px 20px 24px',
+        margin: isDailyPurpose ? (hasTopDotMap ? '0 auto' : '0 auto 76px auto') : '0 auto',
+        padding: isDailyPurpose ? (hasTopDotMap ? '36px 44px' : '44px 48px') : '24px 24px 20px 24px',
         display: 'flex',
         flexDirection: 'column',
         gap: isDailyPurpose ? '24px' : '16px',

@@ -5,8 +5,9 @@ import { useKioskSettings } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
 import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
-import { parseNullableFloorNumber } from '../utils/floorUtils';
+import { parseNullableFloorNumber, type BayNumberOrder } from '../utils/floorUtils';
 import { normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
+import { KioskBayDotMiniMap } from './KioskBayDotMiniMap';
 
 const DEFAULT_SESSION_MIN = 60;
 
@@ -66,6 +67,8 @@ export interface AssetSelectModalProps {
   selectedBayNo: number | null;
   bays: Bay[];
   lang?: 'KO' | 'EN';
+  bayNumberOrder?: BayNumberOrder;
+  selectedZoneIds?: Array<string | number>;
   selectedAssetId: number | null;
   prepareMin?: number;
   storeCloseTime?: string | null;
@@ -242,6 +245,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
   selectedBayNo,
   bays,
   lang = 'KO',
+  bayNumberOrder,
+  selectedZoneIds,
   selectedAssetId,
   prepareMin,
   storeCloseTime,
@@ -346,6 +351,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
     !isBayZeroAssignable &&
     !hasZeroAssignableDuration;
 
+  const showTopDotMiniMap = selectedBayNo !== null && bays.length > 0;
+
   return (
     <div
       style={{
@@ -358,17 +365,35 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
         WebkitBackdropFilter: 'blur(18px)',
         zIndex: 9000,
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '24px 24px 132px 24px',
+        gap: '16px',
+        padding: '24px 24px 124px 24px',
         boxSizing: 'border-box'
       }}
     >
+      {/* 상단 모바일앱형 실시간 타석 위치 도트 현황판 (Read-Only · 선택 타석 대형 핀) */}
+      {showTopDotMiniMap && (
+        <div style={{ width: '1008px', maxWidth: '96%', flexShrink: 0 }}>
+          <KioskBayDotMiniMap
+            bays={bays}
+            selectedBayNo={selectedBayNo}
+            lang={lang}
+            bayNumberOrder={bayNumberOrder}
+            selectedZoneIds={selectedZoneIds}
+            maxWidth="100%"
+          />
+        </div>
+      )}
+
       {/* 애플 미니멀 화이트 시트 (1008px 초대형 고시인성) */}
       <div 
         style={{
           width: '1008px',
           maxWidth: '96%',
+          flex: '0 1 auto',
+          minHeight: 0,
           maxHeight: '100%',
           overflowY: 'auto',
           background: '#ffffff',

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { api, type Member } from '../api';
+import { api, resolveDevTestFaceAutoQuery, type Member } from '../api';
 import { resolveFaceScanErrorAction } from '../../components/MemberAuth';
 import { TimeMaster } from '../../utils/timeMaster';
 
@@ -250,5 +250,55 @@ describe('Kiosk Face Auth Error Propagation & Future Scheduled Pause Fallback', 
     const resUnknown = resolveFaceScanErrorAction(new Error('Socket hang up'));
     expect(resUnknown.errorMsg).toBe('안면인식 장치 응답 지연이 발생했습니다.');
     expect(resUnknown.hardwareTimeout?.code).toBe('ERR_HARDWARE_TIMEOUT');
+  });
+
+  it('resolveDevTestFaceAutoQuery는 운영(PROD)·데모·Vitest 테스트 런타임에서는 Fail-Closed로 null을 반환하고, 로컬 DEV 명시 설정 시에만 쿼리를 반환한다', () => {
+    expect(
+      resolveDevTestFaceAutoQuery({
+        isProd: true,
+        mode: 'production',
+        isDemo: false,
+        envQuery: 'L2601281419',
+        storageQuery: 'L2601281419',
+      })
+    ).toBeNull();
+
+    expect(
+      resolveDevTestFaceAutoQuery({
+        isProd: false,
+        mode: 'development',
+        isDemo: true,
+        envQuery: 'L2601281419',
+      })
+    ).toBeNull();
+
+    expect(
+      resolveDevTestFaceAutoQuery({
+        isProd: false,
+        mode: 'test',
+        isDemo: false,
+        envQuery: 'L2601281419',
+      })
+    ).toBeNull();
+
+    expect(
+      resolveDevTestFaceAutoQuery({
+        isProd: false,
+        mode: 'development',
+        isDemo: false,
+        envQuery: 'off',
+        storageQuery: null,
+      })
+    ).toBeNull();
+
+    expect(
+      resolveDevTestFaceAutoQuery({
+        isProd: false,
+        mode: 'development',
+        isDemo: false,
+        envQuery: 'L2601281419',
+        storageQuery: null,
+      })
+    ).toBe('L2601281419');
   });
 });

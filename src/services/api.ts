@@ -817,6 +817,44 @@ export const isStrictOnlineStoreRuntime = (forceProdCheck?: boolean): boolean =>
   return Boolean(((forceProdCheck ?? import.meta.env.PROD) || isForcedStrict) && !isDemoEnvironment());
 };
 
+/**
+ * 로컬 개발/테스트 모드 전용 안면인식 자동 매칭 쿼리 리졸버 (Fail-Closed)
+ * - Why: 실운영 프로덕션 빌드(PROD)·웹 데모·Vitest 테스트 런타임에서는 절대 동작하지 않도록
+ *        컴파일/런타임 이중 차단하고, 로컬 개발(.env VITE_TEST_FACE_AUTO_QUERY 또는 localStorage)
+ *        명시 설정 시에만 실제 백엔드 회원 조회로 안면 스캔을 시뮬레이션한다.
+ */
+export const resolveDevTestFaceAutoQuery = (options?: {
+  isProd?: boolean;
+  mode?: string;
+  isDemo?: boolean;
+  envQuery?: string;
+  storageQuery?: string | null;
+}): string | null => {
+  const isProd = options?.isProd ?? Boolean(import.meta.env.PROD);
+  const mode = options?.mode ?? String(import.meta.env.MODE || '');
+  const isDemo = options?.isDemo ?? isDemoEnvironment();
+  if (isProd || isDemo || mode === 'test') {
+    return null;
+  }
+  const rawEnv =
+    options?.envQuery !== undefined
+      ? options.envQuery
+      : String(import.meta.env.VITE_TEST_FACE_AUTO_QUERY || '');
+  let rawStorage = options?.storageQuery;
+  if (rawStorage === undefined && typeof window !== 'undefined') {
+    try {
+      rawStorage = window.localStorage?.getItem('LM_TEST_FACE_AUTO_QUERY') ?? null;
+    } catch {
+      rawStorage = null;
+    }
+  }
+  const candidate = String(rawStorage || rawEnv || '').trim();
+  if (!candidate || candidate.toLowerCase() === 'false' || candidate.toLowerCase() === 'off') {
+    return null;
+  }
+  return candidate;
+};
+
 // --------------------------------------------------------------------------
 // 💾 Edge DB Initializer (LocalStorage 기반 가상 DB — 데모 시드는 명시적 데모 모드에서만 적재)
 // --------------------------------------------------------------------------
@@ -5432,6 +5470,38 @@ class HybridAPIClient {
           discount_rate: 0,
         }
       );
+    }
+
+    // 로컬 개발/테스트 모드 전용: .env.development.local(VITE_TEST_FACE_AUTO_QUERY) 설정 시 실물 단말기 없이 0.7초 스캔 후 실제 백엔드 회원 조회로 자동 인식
+    // Why: 컴파일 타임 !import.meta.env.PROD 가드로 프로덕션 번들에서 호출부 전체를 데드코드 제거(Tree-Shake)한다.
+    if (!import.meta.env.PROD) {
+      const devTestAutoQuery = resolveDevTestFaceAutoQuery();
+      if (devTestAutoQuery) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 700);
+          if (externalSignal) {
+            externalSignal.addEventListener(
+              'abort',
+              () => {
+                clearTimeout(timer);
+                resolve();
+              },
+              { once: true }
+            );
+          }
+        });
+        if (externalSignal?.aborted) {
+          return null;
+        }
+        console.log(`[Kiosk Face Auth · TEST] 로컬 테스트모드 자동 안면인식 실행 (query=${maskAuthQueryForLog(devTestAutoQuery)})`);
+        const matched = await this.getMember(devTestAutoQuery);
+        if (externalSignal?.aborted) {
+          return null;
+        }
+        if (matched) {
+          return matched;
+        }
+      }
     }
 
     const ip = deviceIp || this.resolveKioskFaceTerminalIp();
