@@ -112,7 +112,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
 
     // 2. 메인 대시보드에서 [연습타석 배정] 클릭
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
-    await page.locator('text=연습타석 배정').first().click();
+    await page.locator('text=/(연습)?타석 배정/').first().click();
 
     // 3. 타석 그리드 표출 확인 후 11번 빈 타석 카드 클릭
     await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
@@ -165,7 +165,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await page.locator('text=화면을 터치하여 시작하세요').click();
 
     // 2. [연습타석 배정] 클릭
-    await page.locator('text=연습타석 배정').first().click();
+    await page.locator('text=/(연습)?타석 배정/').first().click();
 
     // 3. 타석 그리드에서 14번 빈 타석 카드 클릭
     await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
@@ -493,7 +493,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
 
     // 2. 메인 대시보드에서 [연습타석 배정] 클릭
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
-    await page.locator('text=연습타석 배정').first().click();
+    await page.locator('text=/(연습)?타석 배정/').first().click();
 
     // 3. 15번 빈 타석 카드 클릭 후 보유 회원권 배정 진입
     await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });

@@ -974,7 +974,10 @@ export default function KioskMainDashboard({
     lang
   );
   const showSelfServiceExtend = Boolean(
-    selfServiceExtendEnabled && !isDispenserMode && onSelfServiceExtend
+    selfServiceExtendEnabled &&
+      !isDispenserMode &&
+      onSelfServiceExtend &&
+      isKioskMenuEnabled('SELF_SERVICE_EXTEND', effectiveOverrides, true)
   );
   const gridSubMenus = insertSelfServiceExtendIntoSubMenus(
     gridSubMenusWithFace,

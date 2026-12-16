@@ -100,4 +100,25 @@ describe('KioskBayDotMiniMap 순수 모델 및 상태 판정', () => {
     expect(fallbackModel.isCompact).toBe(true);
     expect(fallbackModel.selectedSummary).toEqual([{ bayNo: 31, floorLabel: '4F' }]);
   });
+
+  it('buildBayDotMiniMapModel: 빈 문자열 floor("")에서도 floor_no를 정상 추출하고, 빈 selectedBayNos/비배열 bays 유입을 안전 방어한다', () => {
+    const bays: Bay[] = [
+      makeBay({ bay_no: 101, floor: '', floor_no: 2, status: 'AVAILABLE' }),
+      makeBay({ bay_no: 1, floor: '1F', status: 'AVAILABLE' }),
+    ];
+    const model = buildBayDotMiniMapModel({
+      bays,
+      selectedBayNo: null,
+      selectedBayNos: ['' as unknown as number, 0, 101],
+    });
+    expect(model.floors.map((f) => f.floorLabel)).toEqual(['2F', '1F']);
+    expect(model.selectedSummary).toEqual([{ bayNo: 101, floorLabel: '2F' }]);
+
+    const emptyModel = buildBayDotMiniMapModel({
+      bays: null as unknown as Bay[],
+      selectedBayNo: null,
+    });
+    expect(emptyModel.floors).toEqual([]);
+    expect(emptyModel.overallMaxBays).toBe(1);
+  });
 });

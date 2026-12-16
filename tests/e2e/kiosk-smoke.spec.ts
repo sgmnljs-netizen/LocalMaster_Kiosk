@@ -22,7 +22,7 @@ test.describe('Layer 1: 키오스크 스모크 크롤러 (Smoke Crawler)', () =>
 
     // 메인 대시보드 6대 메뉴 확인
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('text=연습타석 배정').first()).toBeVisible();
+    await expect(page.locator('text=/(연습)?타석 배정/').first()).toBeVisible();
     await expect(page.locator('text=파3 코스 배정').first()).toBeVisible();
     await expect(page.locator('text=회원권/상품 구매').first()).toBeVisible();
     await expect(page.locator('text=/라카.*연장/').first()).toBeVisible();
@@ -37,7 +37,7 @@ test.describe('Layer 1: 키오스크 스모크 크롤러 (Smoke Crawler)', () =>
     await page.locator('text=화면을 터치하여 시작하세요').click();
 
     // 연습타석 배정 카드 클릭
-    await page.locator('text=연습타석 배정').first().click();
+    await page.locator('text=/(연습)?타석 배정/').first().click();
 
     // 층별 탭 및 필터 버튼 노출 확인
     await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });

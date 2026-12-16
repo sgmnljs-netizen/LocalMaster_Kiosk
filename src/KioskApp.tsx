@@ -831,12 +831,14 @@ export default function KioskApp() {
           } catch {
             setFaceTerminalEnabled(true);
             setHasKioskFaceTerminal(isDemoRuntime);
+            setSelfServiceExtendEnabled(false);
             if (info.bay_number_order) {
               setBayNumberOrder(info.bay_number_order);
             }
           }
         } else {
           setHasKioskFaceTerminal(isDemoRuntime);
+          setSelfServiceExtendEnabled(false);
         }
         syncedStorePolicyRef.current = {
           openTime: info.open_time || '06:00',
@@ -968,7 +970,16 @@ export default function KioskApp() {
   // 1-1. 회원 인증 완료 전용 모니터 중앙 HUD (1.7초 노출 + 다음 터치 시 200ms 유예 후 즉시 조기 소멸)
   useEffect(() => {
     if (!authCenterHud) return;
-    if (errorMasterCard || errorModal.isVisible) {
+    if (
+      !authMember ||
+      errorMasterCard ||
+      errorModal.isVisible ||
+      isNetworkOffline ||
+      paymentRetryStatus.active ||
+      isSettingsOpen ||
+      isAdminPinOpen ||
+      inactivityCountdown !== null
+    ) {
       setAuthCenterHud(null);
       return;
     }
@@ -983,7 +994,17 @@ export default function KioskApp() {
       clearTimeout(hideTimer);
       window.removeEventListener('pointerdown', handlePointerDismiss, true);
     };
-  }, [authCenterHud, errorMasterCard, errorModal.isVisible]);
+  }, [
+    authCenterHud,
+    authMember,
+    errorMasterCard,
+    errorModal.isVisible,
+    isNetworkOffline,
+    paymentRetryStatus.active,
+    isSettingsOpen,
+    isAdminPinOpen,
+    inactivityCountdown,
+  ]);
 
   const showToast = (message: string, success = true) => {
     setToast({ message, success });
@@ -1134,6 +1155,8 @@ export default function KioskApp() {
     setForceInitialAuthMode(false);
     isVanBusyRef.current = false;
     setIsVanBusy(false);
+    isSelfServiceSubmittingRef.current = false;
+    setIsSelfServiceSubmitting(false);
     setStep(targetStep);
   };
 
@@ -1227,6 +1250,7 @@ export default function KioskApp() {
         if (
           isAllocatingRef.current ||
           isVanBusyRef.current ||
+          isSelfServiceSubmittingRef.current ||
           paymentRetryActiveRef.current ||
           isAdminPinOpenRef.current ||
           isSettingsOpenRef.current ||
@@ -1247,6 +1271,7 @@ export default function KioskApp() {
         if (
           isAllocatingRef.current ||
           isVanBusyRef.current ||
+          isSelfServiceSubmittingRef.current ||
           paymentRetryActiveRef.current ||
           isAdminPinOpenRef.current ||
           isSettingsOpenRef.current ||
@@ -1714,6 +1739,7 @@ export default function KioskApp() {
     authSessionGenRef.current += 1;
     api.clearLocalBleCache();
     setClosingPromptModal(null);
+    setAuthCenterHud(null);
     setPreservedAuthSession(false);
     setAuthMember(null);
     setSelectedAssetId(null);
@@ -3798,7 +3824,15 @@ export default function KioskApp() {
       )}
 
       {/* 회원 인증 완료 전용 모니터 중앙 HUD (27인치 시야 골든존 · 터치 통과 · 1.7초 자동 소멸) */}
-      {authCenterHud && !errorMasterCard && !errorModal.isVisible && (
+      {authCenterHud &&
+        Boolean(authMember) &&
+        !errorMasterCard &&
+        !errorModal.isVisible &&
+        !isNetworkOffline &&
+        !paymentRetryStatus.active &&
+        !isSettingsOpen &&
+        !isAdminPinOpen &&
+        inactivityCountdown === null && (
         <div
           data-testid="kiosk-auth-center-hud"
           role="status"

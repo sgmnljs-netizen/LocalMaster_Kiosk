@@ -82,19 +82,24 @@ export function buildBayDotMiniMapModel(params: {
   const effectiveBayOrder = normalizeBayNumberOrder(bayNumberOrder);
 
   const selectedSet = new Set<number>();
-  if (selectedBayNo !== null && Number.isFinite(Number(selectedBayNo))) {
-    selectedSet.add(Number(selectedBayNo));
-  }
+  const addValidBayNo = (raw: unknown) => {
+    if (raw === null || raw === undefined || typeof raw === 'boolean') return;
+    if (typeof raw === 'string' && raw.trim() === '') return;
+    const n = Number(raw);
+    if (Number.isFinite(n) && n > 0) {
+      selectedSet.add(n);
+    }
+  };
+  addValidBayNo(selectedBayNo);
   if (Array.isArray(selectedBayNos)) {
     for (const no of selectedBayNos) {
-      if (Number.isFinite(Number(no))) {
-        selectedSet.add(Number(no));
-      }
+      addValidBayNo(no);
     }
   }
 
   // PAR3 제외 (PracticeSelect·TopTeeboxDashboard와 동일 기준)
-  const nonPar3Bays = bays.filter((bay) => {
+  const safeBays = Array.isArray(bays) ? bays : [];
+  const nonPar3Bays = safeBays.filter((bay) => {
     const zCode = String(bay.zone_code || bay.zoneCode || '').toUpperCase();
     return zCode !== 'PAR3';
   });
@@ -125,8 +130,12 @@ export function buildBayDotMiniMapModel(params: {
   const floorsMap: Record<string, Bay[]> = {};
   for (const bay of practiceBays) {
     const floorKey =
-      normalizeFloorZoneToken(bay.floor ?? bay.floor_no) ||
-      (bay.floor ? String(bay.floor).trim() : '1F');
+      normalizeFloorZoneToken(bay.floor) ||
+      normalizeFloorZoneToken(bay.floor_no) ||
+      (typeof bay.floor === 'string' && bay.floor.trim() ? bay.floor.trim() : '') ||
+      (bay.floor_no !== undefined && bay.floor_no !== null && String(bay.floor_no).trim()
+        ? String(bay.floor_no).trim()
+        : '1F');
     if (!floorsMap[floorKey]) {
       floorsMap[floorKey] = [];
     }
@@ -413,7 +422,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
                   const resolvedPinFontSize = isLongBayNo ? Math.max(12, pinFontSize - 4) : pinFontSize;
                   return (
                     <div
-                      key={bay.bay_no}
+                      key={`${row.floorLabel}-${bay.bay_no}-${idx}`}
                       style={{
                         position: 'relative',
                         display: 'flex',
@@ -507,7 +516,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
 
                 return (
                   <div
-                    key={bay.bay_no}
+                    key={`${row.floorLabel}-${bay.bay_no}-${idx}`}
                     data-testid={`dot-minimap-dot-${bayNo}`}
                     data-dot-status={status}
                     style={{

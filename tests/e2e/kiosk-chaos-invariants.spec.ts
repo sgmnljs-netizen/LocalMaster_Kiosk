@@ -57,7 +57,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
       await sentinel.assertKioskViewportFit('Kiosk Main Dashboard');
 
       // 3. Practice Bay Map (1F / 2F)
-      await page.locator('text=연습타석 배정').first().click();
+      await page.locator('text=/(연습)?타석 배정/').first().click();
       await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
       await page.waitForTimeout(400);
       await sentinel.assertKioskViewportFit('Kiosk Practice Map (1F)');
@@ -133,7 +133,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
 
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
-      await page.locator('text=연습타석 배정').first().click();
+      await page.locator('text=/(연습)?타석 배정/').first().click();
       await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
 
       const bayTile15 = page.locator('span:text-is("15")').first();
@@ -167,7 +167,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
     try {
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
-      await page.locator('text=연습타석 배정').first().click();
+      await page.locator('text=/(연습)?타석 배정/').first().click();
       await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
 
       const bayTile15 = page.locator('span:text-is("15")').first();
@@ -244,7 +244,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
 
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
-      await page.locator('text=연습타석 배정').first().click();
+      await page.locator('text=/(연습)?타석 배정/').first().click();
       await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
 
       const bayTile15 = page.locator('span:text-is("15")').first();
