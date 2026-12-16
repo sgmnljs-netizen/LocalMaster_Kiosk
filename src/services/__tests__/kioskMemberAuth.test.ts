@@ -321,6 +321,9 @@ describe('Kiosk Member Authentication Audit Fixes (BUG-M01 ~ BUG-M08)', () => {
   });
 
   it('BUG-L01, BUG-L04, BUG-L05: extendLocker supports alphanumeric locker_no & SSOT expiry formula, and cancelHoldReservation cancels RES_LOCKER_ holds on backend', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-19T03:00:00Z'));
+    try {
     localStorage.setItem(
       'LM_LOCKERS',
       JSON.stringify([
@@ -373,6 +376,9 @@ describe('Kiosk Member Authentication Audit Fixes (BUG-M01 ~ BUG-M08)', () => {
     expect(cancelRes.success).toBe(true);
     expect(mockFetch).toHaveBeenCalledTimes(2);
     expect(String(mockFetch.mock.calls[1][0])).toContain('/reservations/RES_LOCKER_20261019_25_ABCD/cancel');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('BLE & QR Hardware Bridge: authenticateSmartTag forwards rssi and explicit auth_type to /v1/kiosk/smart-auth', async () => {

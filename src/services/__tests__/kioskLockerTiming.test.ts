@@ -100,6 +100,9 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
       localStorage.setItem('LM_LOCKERS', JSON.stringify([activeLocker]));
 
       // 1. 만료일 연쇄 연장(Chaining) 순수 로직 검증: 2026-11-15 + 30 days = 2026-12-15
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-20T03:00:00Z'));
+      try {
       const mockToday = new Date(2026, 9, 20); // 2026-10-20
       mockToday.setHours(0, 0, 0, 0);
       const projected = computeProjectedEndYmd(activeLocker, 30, mockToday);
@@ -168,6 +171,9 @@ describe('Kiosk Locker Core & Timing Simulation (L01, L02, L03, L05)', () => {
       const updatedLockers = JSON.parse(localStorage.getItem('LM_LOCKERS') || '[]');
       expect(updatedLockers[0].status).toBe('OCCUPIED');
       expect(updatedLockers[0].end_dt).toBe('2026-12-15');
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
