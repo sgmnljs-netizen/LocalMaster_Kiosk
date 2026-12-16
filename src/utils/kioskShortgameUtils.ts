@@ -150,7 +150,7 @@ export function resolveKioskWalkinPackageBayChildRules(
       ...(Array.isArray(childRules.allowed_zones) ? childRules.allowed_zones : []),
     ];
     const cats = rawCats.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean);
-    const isPar3Child = cats.includes('PAR3') && !cats.includes('BAY');
+    const isPar3Child = cats.includes('PAR3') && !cats.some(isKioskBayZoneToken);
     if (!isPar3Child) {
       return childRules;
     }
@@ -203,7 +203,8 @@ export function computeKioskShortgamePricing(
     };
   }
 
-  const maxQ = Math.floor(Number(input.memberBenefitMaxQty));
+  const rawMaxQ = Number(input.memberBenefitMaxQty);
+  const maxQ = Number.isFinite(rawMaxQ) ? Math.floor(rawMaxQ) : 1;
   const used = Math.max(0, Math.floor(Number(input.memberBenefitUsedToday) || 0));
   const benefitAppliedQty =
     maxQ <= 0 ? qty : Math.min(qty, Math.max(0, maxQ - used));

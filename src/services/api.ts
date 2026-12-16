@@ -7267,7 +7267,7 @@ export interface KioskShortgameMemberPass {
   product_id: string;
   product_nm: string;
   shortgame_label: string;
-  item_type: 'COUNT' | 'PERIOD';
+  item_type: 'COUNT' | 'PERIOD' | 'TIME';
   rem_count: number;
   total_count: number;
   start_dt?: string | null;

@@ -370,10 +370,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           payment_method: payAmt > 0 ? 'CARD' : 'FREE',
           amount: payAmt,
           member_benefit_discount: pricing.memberBenefitDiscount,
-          approval_no:
-            cardApproval?.auth_code ||
-            cardApproval?.apprNo ||
-            (payAmt === 0 ? attemptKey : null),
+          approval_no: cardApproval?.auth_code || cardApproval?.apprNo || null,
           approval_dt: cardApproval?.approved_at || null,
           van_tr_no: cardApproval?.van_tr_no || cardApproval?.auth_code || null,
           van_terminal_id: resolvedTerminalId,
@@ -397,6 +394,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             isTaxFree,
             vat: vatAmt,
             terminalId: resolvedTerminalId || undefined,
+            storeCd: settings.storeCode,
             memberNo: member?.member_no || null,
             prodCd: selectedProduct.prod_cd,
           });
@@ -423,6 +421,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             isTaxFree,
             vat: vatAmt,
             terminalId: cardApproval.terminal_id || routedTerminalId || undefined,
+            storeCd: settings.storeCode,
             memberNo: member?.member_no || null,
             prodCd: selectedProduct.prod_cd,
           });
@@ -567,6 +566,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     );
   }
 
+  const isBusy = isIssuing || vanPayment.isProcessing;
+
   return (
     <div
       data-testid="shortgame-walkin-kiosk"
@@ -630,8 +631,10 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button
             type="button"
-            onClick={() => void loadCatalog(member?.member_no ?? null)}
-            disabled={loading}
+            onClick={() => {
+              if (!isBusy) void loadCatalog(member?.member_no ?? null);
+            }}
+            disabled={loading || isBusy}
             style={{
               height: '54px',
               padding: '0 18px',
@@ -644,7 +647,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              cursor: 'pointer',
+              cursor: loading || isBusy ? 'not-allowed' : 'pointer',
+              opacity: loading || isBusy ? 0.55 : 1,
             }}
           >
             <RefreshCw size={20} />
@@ -652,7 +656,10 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           </button>
           <button
             type="button"
-            onClick={onCancel}
+            onClick={() => {
+              if (!isBusy) onCancel();
+            }}
+            disabled={isBusy}
             style={{
               height: '54px',
               padding: '0 20px',
@@ -665,7 +672,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              cursor: 'pointer',
+              cursor: isBusy ? 'not-allowed' : 'pointer',
+              opacity: isBusy ? 0.55 : 1,
             }}
           >
             <ArrowLeft size={20} />
@@ -724,7 +732,16 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
         <button
           type="button"
-          onClick={() => (member ? setMember(null) : setShowAuthModal(true))}
+          disabled={isBusy}
+          onClick={() => {
+            if (!isBusy) {
+              if (member) {
+                setMember(null);
+              } else {
+                setShowAuthModal(true);
+              }
+            }
+          }}
           style={{
             height: '54px',
             padding: '0 22px',
@@ -734,7 +751,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             color: member ? '#334155' : '#ffffff',
             fontSize: '18px',
             fontWeight: 800,
-            cursor: 'pointer',
+            cursor: isBusy ? 'not-allowed' : 'pointer',
+            opacity: isBusy ? 0.55 : 1,
             flexShrink: 0,
           }}
         >
@@ -794,14 +812,18 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                       <div style={{ fontSize: '15px', color: '#047857', marginTop: '4px' }}>
                         {pass.item_type === 'COUNT'
                           ? `잔여 ${pass.rem_count}/${pass.total_count}회`
-                          : `기간권 (~${pass.end_dt || ''})`}
+                          : pass.item_type === 'TIME'
+                            ? `잔여 ${pass.rem_count}/${pass.total_count}분`
+                            : `기간권 (~${pass.end_dt || ''})`}
                         {pass.unusable_reason ? ` · ${pass.unusable_reason}` : ''}
                       </div>
                     </div>
                     <button
                       type="button"
-                      disabled={!pass.is_usable || isIssuing}
-                      onClick={() => void handleIssueWithPass(pass.item_id)}
+                      disabled={!pass.is_usable || isBusy}
+                      onClick={() => {
+                        if (!isBusy) void handleIssueWithPass(pass.item_id);
+                      }}
                       style={{
                         height: '56px',
                         padding: '0 22px',
@@ -845,7 +867,9 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                       <button
                         key={prod.prod_cd}
                         type="button"
+                        disabled={isBusy}
                         onClick={() => {
+                          if (isBusy) return;
                           setSelectedProdCd(prod.prod_cd);
                           setQty(1);
                         }}
@@ -855,7 +879,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                           padding: '20px 22px',
                           border: isSelected ? '3px solid #059669' : '1.5px solid #e2e8f0',
                           background: isSelected ? '#ecfdf5' : '#ffffff',
-                          cursor: 'pointer',
+                          cursor: isBusy ? 'not-allowed' : 'pointer',
+                          opacity: isBusy ? 0.65 : 1,
                           display: 'flex',
                           flexDirection: 'column',
                           gap: '8px',
