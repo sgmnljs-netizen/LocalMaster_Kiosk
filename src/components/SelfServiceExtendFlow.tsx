@@ -1,0 +1,513 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Clock, Gift, RefreshCw } from 'lucide-react';
+import {
+  api,
+  type KioskSelfServiceApplyResult,
+  type KioskSelfServiceEligibility,
+} from '../services/api';
+import { maskDisplayName } from '../utils/masking';
+
+interface SelfServiceExtendFlowProps {
+  memberNo: string;
+  memberName?: string;
+  lang?: 'KO' | 'EN';
+  onDone: () => void;
+  onRefreshBays?: () => Promise<unknown> | void;
+  onSubmittingChange?: (submitting: boolean) => void;
+}
+
+function addMinutesToHhmm(hhmm: string | null | undefined, addMin: number): string {
+  if (!hhmm || !hhmm.includes(':')) return '-';
+  const [hStr, mStr] = hhmm.split(':');
+  const hh = Number(hStr);
+  const mm = Number(mStr);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return '-';
+  const shifted = new Date(Date.UTC(2000, 0, 1, hh, mm + addMin));
+  return `${String(shifted.getUTCHours()).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
+  memberNo,
+  memberName,
+  lang = 'KO',
+  onDone,
+  onRefreshBays,
+  onSubmittingChange,
+}) => {
+  const [loading, setLoading] = useState(true);
+  const [eligibility, setEligibility] = useState<KioskSelfServiceEligibility | null>(null);
+  const [selectedMin, setSelectedMin] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [result, setResult] = useState<KioskSelfServiceApplyResult | null>(null);
+  const [countdown, setCountdown] = useState(8);
+
+  const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      onSubmittingChange?.(false);
+    };
+  }, [onSubmittingChange]);
+
+  const fetchEligibility = useCallback(
+    async (preserveError = false) => {
+      setLoading(true);
+      if (!preserveError) {
+        setSubmitError(null);
+      }
+      const data = await api.getSelfServiceEligibility(memberNo);
+      if (!mountedRef.current) return;
+      setEligibility(data);
+      if (data.eligible && data.selectable_minutes.length > 0) {
+        setSelectedMin(data.selectable_minutes[data.selectable_minutes.length - 1]);
+      } else {
+        setSelectedMin(null);
+      }
+      setLoading(false);
+    },
+    [memberNo]
+  );
+
+  useEffect(() => {
+    void fetchEligibility(false);
+  }, [fetchEligibility]);
+
+  useEffect(() => {
+    if (!result?.success) return;
+    setCountdown(8);
+    const timer = window.setInterval(() => {
+      setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [result]);
+
+  useEffect(() => {
+    if (result?.success && countdown === 0) {
+      onDone();
+    }
+  }, [result?.success, countdown, onDone]);
+
+  const previewNewEnd = useMemo(() => {
+    if (!eligibility?.current_end_hhmm || !selectedMin) return '-';
+    return addMinutesToHhmm(eligibility.current_end_hhmm, selectedMin);
+  }, [eligibility?.current_end_hhmm, selectedMin]);
+
+  const handleApply = async () => {
+    if (submittingRef.current || !eligibility?.eligible || !eligibility.bay_no || !selectedMin) {
+      return;
+    }
+    submittingRef.current = true;
+    setSubmitting(true);
+    onSubmittingChange?.(true);
+    setSubmitError(null);
+    try {
+      const res = await api.applySelfServiceExtension({
+        memberNo,
+        bayNo: eligibility.bay_no,
+        extendMin: selectedMin,
+      });
+      if (!mountedRef.current) return;
+      if (res.success) {
+        setResult(res);
+        void onRefreshBays?.();
+      } else {
+        setSubmitError(res.message || '서비스 시간 연장에 실패했습니다.');
+        void fetchEligibility(true);
+      }
+    } finally {
+      submittingRef.current = false;
+      onSubmittingChange?.(false);
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
+    }
+  };
+
+  const maskedName = maskDisplayName(memberName || eligibility?.member_name || '회원');
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        maxWidth: 940,
+        margin: '0 auto',
+        padding: '32px 24px 120px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 24,
+      }}
+    >
+      <div
+        style={{
+          background: '#ffffff',
+          borderRadius: 32,
+          padding: '36px 36px 32px',
+          border: '1.5px solid #e2e8f0',
+          boxShadow: '0 16px 40px rgba(15, 23, 42, 0.08)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: 20,
+                background: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#e11d48',
+              }}
+            >
+              <Gift size={34} />
+            </div>
+            <div>
+              <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                {lang === 'KO' ? '무료 서비스 시간 연장' : 'Complimentary Time Extension'}
+              </div>
+              <div style={{ fontSize: 18, color: '#64748b', marginTop: 4, fontWeight: 600 }}>
+                {lang === 'KO'
+                  ? `${maskedName} 회원님의 현재 이용 타석을 확인했습니다.`
+                  : `Checking active teebox for ${maskedName}.`}
+              </div>
+            </div>
+          </div>
+          {!result && (
+            <button
+              type="button"
+              onClick={() => void fetchEligibility(false)}
+              disabled={loading || submitting}
+              style={{
+                height: 52,
+                padding: '0 20px',
+                borderRadius: 999,
+                border: '1.5px solid #cbd5e1',
+                background: '#f8fafc',
+                color: '#334155',
+                fontSize: 17,
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                cursor: loading ? 'not-allowed' : 'pointer',
+              }}
+            >
+              <RefreshCw size={18} />
+              {lang === 'KO' ? '새로고침' : 'Refresh'}
+            </button>
+          )}
+        </div>
+
+        {loading ? (
+          <div style={{ padding: '72px 0', textAlign: 'center', color: '#475569', fontSize: 22, fontWeight: 700 }}>
+            {lang === 'KO' ? '이용 중인 타석과 서비스 시간 한도를 확인하고 있습니다...' : 'Checking eligibility...'}
+          </div>
+        ) : result?.success ? (
+          <div style={{ textAlign: 'center', padding: '24px 12px' }}>
+            <div
+              style={{
+                width: 88,
+                height: 88,
+                borderRadius: 999,
+                background: '#ecfdf5',
+                color: '#059669',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 20,
+              }}
+            >
+              <CheckCircle2 size={54} />
+            </div>
+            <div style={{ fontSize: 34, fontWeight: 900, color: '#0f172a' }}>
+              {result.bay_no}번 타석 +{result.extended_minutes}분 연장 완료!
+            </div>
+            <div style={{ fontSize: 22, color: '#475569', marginTop: 12, fontWeight: 700 }}>
+              변경 종료 시각:{' '}
+              <span style={{ color: '#059669', fontSize: 28, fontWeight: 900 }}>
+                {result.new_end_hhmm || previewNewEnd}
+              </span>
+            </div>
+            {result.daily_limit_min > 0 && (
+              <div style={{ fontSize: 17, color: '#64748b', marginTop: 10 }}>
+                오늘 누적 서비스 이용: {result.daily_used_min}분 / {result.daily_limit_min}분
+              </div>
+            )}
+            {!result.hardware_success && (
+              <div
+                style={{
+                  marginTop: 20,
+                  padding: '14px 20px',
+                  borderRadius: 16,
+                  background: '#fffbeb',
+                  border: '1px solid #fcd34d',
+                  color: '#92400e',
+                  fontSize: 17,
+                  fontWeight: 700,
+                }}
+              >
+                연장 처리는 완료되었으며, 타석 기기 시간 동기화가 잠시 지연되어 자동 재전송 중입니다.
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onDone}
+              style={{
+                marginTop: 32,
+                width: '100%',
+                height: 76,
+                borderRadius: 999,
+                border: 'none',
+                background: '#0f172a',
+                color: '#ffffff',
+                fontSize: 24,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              확인 ({countdown}초 후 처음으로)
+            </button>
+          </div>
+        ) : !eligibility?.eligible ? (
+          <div style={{ textAlign: 'center', padding: '36px 16px' }}>
+            {submitError && (
+              <div
+                style={{
+                  marginBottom: 18,
+                  padding: '14px 18px',
+                  borderRadius: 14,
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#b91c1c',
+                  fontSize: 17,
+                  fontWeight: 700,
+                }}
+              >
+                {submitError}
+              </div>
+            )}
+            <div
+              style={{
+                width: 80,
+                height: 80,
+                borderRadius: 999,
+                background: '#fff1f2',
+                color: '#e11d48',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 18,
+              }}
+            >
+              <AlertCircle size={46} />
+            </div>
+            <div style={{ fontSize: 28, fontWeight: 900, color: '#0f172a' }}>
+              {lang === 'KO' ? '현재 서비스 시간을 추가할 수 없습니다' : 'Service Extension Unavailable'}
+            </div>
+            <div
+              data-testid="self-service-ineligible-message"
+              style={{
+                marginTop: 14,
+                fontSize: 21,
+                fontWeight: 700,
+                color: '#be123c',
+                lineHeight: 1.5,
+              }}
+            >
+              {eligibility?.reason_message || '현재 조건에 맞는 무료 서비스 시간 연장 대상이 아닙니다.'}
+            </div>
+            {eligibility?.bay_no && (
+              <div style={{ marginTop: 16, fontSize: 18, color: '#64748b', fontWeight: 600 }}>
+                이용 타석: {eligibility.bay_no}번 · 종료 예정 {eligibility.current_end_hhmm || '-'} (잔여{' '}
+                {eligibility.remaining_minutes}분)
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onDone}
+              style={{
+                marginTop: 36,
+                width: '100%',
+                height: 74,
+                borderRadius: 999,
+                border: 'none',
+                background: '#1e293b',
+                color: '#ffffff',
+                fontSize: 23,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {lang === 'KO' ? '처음 화면으로 돌아가기' : 'Return to Home'}
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            {/* 현재 타석 요약 박스 */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 16,
+                background: '#f8fafc',
+                borderRadius: 22,
+                padding: '22px 24px',
+                border: '1.5px solid #e2e8f0',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 15, color: '#64748b', fontWeight: 700 }}>이용 타석</div>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', marginTop: 4 }}>
+                  {eligibility.bay_no}번
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 15, color: '#64748b', fontWeight: 700 }}>현재 종료 시각</div>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', marginTop: 4 }}>
+                  {eligibility.current_end_hhmm || '-'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 15, color: '#64748b', fontWeight: 700 }}>오늘 남은 서비스 한도</div>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#e11d48', marginTop: 4 }}>
+                  {eligibility.daily_limit_min > 0
+                    ? `${eligibility.daily_remaining_min}분`
+                    : `최대 ${eligibility.max_extendable_min}분`}
+                </div>
+              </div>
+            </div>
+
+            {eligibility.cap_reason && (
+              <div
+                style={{
+                  padding: '14px 20px',
+                  borderRadius: 16,
+                  background: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  color: '#92400e',
+                  fontSize: 17,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <Clock size={20} />
+                <span>{eligibility.cap_reason}</span>
+              </div>
+            )}
+
+            {/* 선택 시간 칩 */}
+            <div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginBottom: 14 }}>
+                추가할 무료 서비스 시간을 선택해 주세요
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, eligibility.selectable_minutes.length))}, 1fr)`,
+                  gap: 14,
+                }}
+              >
+                {eligibility.selectable_minutes.map((min) => {
+                  const active = selectedMin === min;
+                  return (
+                    <button
+                      key={min}
+                      type="button"
+                      data-testid={`self-service-option-${min}`}
+                      disabled={submitting}
+                      onClick={() => setSelectedMin(min)}
+                      style={{
+                        height: 92,
+                        borderRadius: 22,
+                        border: active ? '3px solid #e11d48' : '1.5px solid #cbd5e1',
+                        background: active ? '#fff1f2' : '#ffffff',
+                        color: active ? '#be123c' : '#0f172a',
+                        fontSize: 30,
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                        boxShadow: active ? '0 8px 20px rgba(225, 29, 72, 0.16)' : 'none',
+                      }}
+                    >
+                      +{min}분
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 연장 후 종료시각 미리보기 */}
+            {selectedMin && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '20px 26px',
+                  borderRadius: 20,
+                  background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                  color: '#ffffff',
+                }}
+              >
+                <span style={{ fontSize: 19, fontWeight: 700, color: '#cbd5e1' }}>
+                  연장 후 예상 종료 시각
+                </span>
+                <span style={{ fontSize: 30, fontWeight: 900, letterSpacing: '0.02em' }}>
+                  {eligibility.current_end_hhmm} →{' '}
+                  <span style={{ color: '#34d399' }}>{previewNewEnd}</span>
+                </span>
+              </div>
+            )}
+
+            {submitError && (
+              <div
+                style={{
+                  padding: '14px 18px',
+                  borderRadius: 14,
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#b91c1c',
+                  fontSize: 17,
+                  fontWeight: 700,
+                }}
+              >
+                {submitError}
+              </div>
+            )}
+
+            <button
+              type="button"
+              data-testid="self-service-confirm-btn"
+              disabled={submitting || !selectedMin}
+              onClick={() => void handleApply()}
+              style={{
+                width: '100%',
+                height: 82,
+                borderRadius: 999,
+                border: 'none',
+                background: submitting || !selectedMin ? '#94a3b8' : 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
+                color: '#ffffff',
+                fontSize: 26,
+                fontWeight: 900,
+                cursor: submitting || !selectedMin ? 'not-allowed' : 'pointer',
+                boxShadow: '0 12px 28px rgba(225, 29, 72, 0.28)',
+              }}
+            >
+              {submitting
+                ? '서비스 시간 적용 중...'
+                : selectedMin
+                  ? `+${selectedMin}분 무료 서비스 시간 추가하기`
+                  : '추가할 시간을 선택해 주세요'}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -8,6 +8,7 @@ import {
   Clock,
   Compass,
   Flag,
+  Gift,
   Grid,
   KeyRound,
   MapPin,
@@ -80,6 +81,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   REPEAT: ArrowLeftRight,
   USER_PLUS: UserPlus,
   SCAN_FACE: ScanFace,
+  GIFT: Gift,
   COMPASS: Compass,
   CALENDAR: Calendar,
   GRID: Grid,
@@ -121,6 +123,38 @@ export function insertFaceSelfEnrollIntoSubMenus(
   return [faceMenu, ...cleaned];
 }
 
+export function insertSelfServiceExtendIntoSubMenus(
+  subMenus: ReadonlyArray<KioskMenuConfig>,
+  enabled: boolean,
+  lang: 'KO' | 'EN' = 'KO'
+): KioskMenuConfig[] {
+  const cleaned = subMenus.filter(
+    (m) => canonicalizeKioskMenuId(m.menu_id) !== 'SELF_SERVICE_EXTEND'
+  );
+  if (!enabled) {
+    return cleaned;
+  }
+  const selfServiceMenu: KioskMenuConfig = {
+    menu_id: 'SELF_SERVICE_EXTEND',
+    menu_name: lang === 'KO' ? '서비스 시간 연장' : 'Free Time Extend',
+    description:
+      lang === 'KO'
+        ? '이용 중인 타석에 무료 추가 서비스 시간을 간편하게 연장합니다.'
+        : 'Add complimentary extra practice time to your active teebox.',
+    zone_ids: [],
+    is_active: true,
+    sort_order: 5.5,
+    icon_type: 'GIFT',
+  };
+  const moveIdx = cleaned.findIndex(
+    (m) => canonicalizeKioskMenuId(m.menu_id) === 'MOVE_BAY'
+  );
+  if (moveIdx >= 0) {
+    return [...cleaned.slice(0, moveIdx + 1), selfServiceMenu, ...cleaned.slice(moveIdx + 1)];
+  }
+  return [...cleaned, selfServiceMenu];
+}
+
 interface KioskMainDashboardProps {
   lang: 'KO' | 'EN';
   bays?: Bay[];
@@ -143,6 +177,8 @@ interface KioskMainDashboardProps {
   faceSelfEnrollEnabled?: boolean;
   faceSelfEnrollPlacement?: KioskFaceSelfEnrollPlacement;
   onOpenFaceSelfEnroll?: () => void;
+  selfServiceExtendEnabled?: boolean;
+  onSelfServiceExtend?: () => void;
   onMenuClick?: (menuId: string, zoneIds: (string | number)[]) => void;
   /** true: 상단 타석 현황판이 비표시(HIDDEN)되어 전체 가용 높이(~1,816px)를 여유 중앙 배치로 활용할 수 있는 상태 */
   topDashboardHidden?: boolean;
@@ -827,6 +863,8 @@ export default function KioskMainDashboard({
   faceSelfEnrollEnabled = false,
   faceSelfEnrollPlacement,
   onOpenFaceSelfEnroll,
+  selfServiceExtendEnabled = false,
+  onSelfServiceExtend,
   onMenuClick,
   topDashboardHidden = false,
   topNoticeDockedInShell = false,
@@ -837,7 +875,7 @@ export default function KioskMainDashboard({
   // [BALL_DISPENSER 플러그인] 무타석 볼배급 매장에서는 타석 전용 메뉴(이동·파3·체크인) 자동 은닉
   const effectiveOverrides: KioskMenuVisibilityMap | undefined =
     operationMode === 'BALL_DISPENSER'
-      ? { ...(baseOverrides ?? {}), MOVE_BAY: false, CHANGE_BAY: false, PAR3: false, CHECKIN: false }
+      ? { ...(baseOverrides ?? {}), MOVE_BAY: false, CHANGE_BAY: false, PAR3: false, CHECKIN: false, SELF_SERVICE_EXTEND: false }
       : baseOverrides;
   const lastCardTapAtRef = useRef<number>(0);
 
@@ -885,6 +923,10 @@ export default function KioskMainDashboard({
       onOpenFaceSelfEnroll?.();
       return;
     }
+    if (canonId === 'SELF_SERVICE_EXTEND') {
+      onSelfServiceExtend?.();
+      return;
+    }
     if (onMenuClick) {
       onMenuClick(canonId, zoneIds);
     }
@@ -926,9 +968,17 @@ export default function KioskMainDashboard({
       !(effectiveOnCheckin && canonId === 'CHECKIN')
     );
   });
-  const gridSubMenus = insertFaceSelfEnrollIntoSubMenus(
+  const gridSubMenusWithFace = insertFaceSelfEnrollIntoSubMenus(
     baseGridSubMenus,
     showFaceSelfEnrollInMainGrid,
+    lang
+  );
+  const showSelfServiceExtend = Boolean(
+    selfServiceExtendEnabled && !isDispenserMode && onSelfServiceExtend
+  );
+  const gridSubMenus = insertSelfServiceExtendIntoSubMenus(
+    gridSubMenusWithFace,
+    showSelfServiceExtend,
     lang
   );
 
@@ -980,6 +1030,25 @@ export default function KioskMainDashboard({
           ctaShadow:
             'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(5, 150, 105, 0.18), 0 4px 10px rgba(5, 150, 105, 0.08)',
           actionLabel: lang === 'KO' ? '안면 등록하기' : 'Register Face',
+        };
+      case 'SELF_SERVICE_EXTEND':
+        return {
+          iconBg: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
+          iconColor: '#e11d48',
+          border: '1px solid rgba(225, 29, 72, 0.28)',
+          wideBg: 'radial-gradient(circle at 92% 24%, rgba(244, 63, 94, 0.1) 0%, rgba(244, 63, 94, 0.02) 45%, transparent 70%), #ffffff',
+          wideBorder: '1.5px solid #fecdd3',
+          BadgeIcon: Gift,
+          badgeText: lang === 'KO' ? '무료 혜택' : 'FREE BONUS',
+          badgeColor: '#be123c',
+          badgeBg: '#fff1f2',
+          badgeBorder: '1px solid #fecdd3',
+          ctaBg: 'linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)',
+          ctaBorder: '1.5px solid #fda4af',
+          ctaColor: '#9f1239',
+          ctaShadow:
+            'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(225, 29, 72, 0.18), 0 4px 10px rgba(225, 29, 72, 0.08)',
+          actionLabel: lang === 'KO' ? '서비스 연장하기' : 'Extend Free',
         };
       case 'PURCHASE_PRODUCT':
       case 'PRODUCTS':

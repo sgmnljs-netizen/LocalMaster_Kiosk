@@ -35,6 +35,7 @@ import { kioskVanClient } from './services/van/van_client';
 import { executeKioskAutoReversal } from './services/van/kioskPaymentReversal';
 import { runKioskPowerNetworkCheckin } from './services/hardware/kioskPowerCheckin';
 import KioskMainDashboard, { FaceSelfEnrollTopNoticeBoard } from './components/MainPage/KioskMainDashboard';
+import { SelfServiceExtendFlow } from './components/SelfServiceExtendFlow';
 import { KioskBottomBar } from './components/KioskBottomBar';
 import {
   useKioskSettings,
@@ -116,7 +117,8 @@ type KioskStep =
   | 'LOCKER_EXTEND'
   | 'PAR3_ALLOCATION'
   | 'PAYMENT'
-  | 'ASSET_SELECT';
+  | 'ASSET_SELECT'
+  | 'SELF_SERVICE_EXTEND';
 
 type KioskPurpose = 
   | 'ALLOCATE_DAILY'       // 일일 타석 배정
@@ -125,7 +127,8 @@ type KioskPurpose =
   | 'EXTEND_LOCKER'        // 라카 대여 및 연장
   | 'MOVE_BAY'             // 사용 중인 타석 변경
   | 'BOOK_PAR3'            // 파3 연습 라운딩 예약
-  | 'CHECKIN_RESERVATION'; // 사전 예약 타석 체크인
+  | 'CHECKIN_RESERVATION'  // 사전 예약 타석 체크인
+  | 'SELF_SERVICE_EXTEND'; // 무료 셀프 서비스 시간 연장
 
 // 🌐 글로벌 다국어 번역 딕셔너리 (i18n)
 const TRANSLATIONS = {
@@ -343,6 +346,13 @@ export default function KioskApp() {
   const [bayNumberOrder, setBayNumberOrder] = useState<BayNumberOrder>(() =>
     normalizeBayNumberOrder(settings.bayNumberOrder)
   );
+  const [selfServiceExtendEnabled, setSelfServiceExtendEnabled] = useState<boolean>(false);
+  const [isSelfServiceSubmitting, setIsSelfServiceSubmitting] = useState<boolean>(false);
+  const isSelfServiceSubmittingRef = useRef<boolean>(false);
+  const handleSelfServiceSubmittingChange = useCallback((submitting: boolean) => {
+    isSelfServiceSubmittingRef.current = submitting;
+    setIsSelfServiceSubmitting(submitting);
+  }, []);
   const [hwFailAlert, setHwFailAlert] = useState<{ bayNo: number; resId: string } | null>(null);
   const [hwFailCountdown, setHwFailCountdown] = useState<number>(10);
 
@@ -770,6 +780,10 @@ export default function KioskApp() {
             }
             const resolvedBayOrder = info.bay_number_order ?? extractBayNumberOrderFromMeta(meta) ?? 'ASC';
             setBayNumberOrder(resolvedBayOrder);
+            const sseCfg = meta?.operation?.self_service_extension;
+            setSelfServiceExtendEnabled(
+              Boolean(sseCfg && sseCfg.enabled === true && sseCfg.allow_kiosk !== false)
+            );
             if (getKioskSettings().bayNumberOrder !== resolvedBayOrder) {
               saveKioskSettings({ bayNumberOrder: resolvedBayOrder }, { syncRemote: false });
             }
@@ -1068,7 +1082,10 @@ export default function KioskApp() {
   }, []);
 
   const isCriticalPaymentLocked = () =>
-    isVanBusyRef.current || isAllocatingRef.current || paymentRetryActiveRef.current;
+    isVanBusyRef.current ||
+    isAllocatingRef.current ||
+    paymentRetryActiveRef.current ||
+    isSelfServiceSubmittingRef.current;
 
   const handleLogout = () => {
     if (isCriticalPaymentLocked()) {
@@ -1534,6 +1551,7 @@ export default function KioskApp() {
         purpose === 'EXTEND_LOCKER' ||
         purpose === 'MOVE_BAY' ||
         purpose === 'CHECKIN_RESERVATION' ||
+        purpose === 'SELF_SERVICE_EXTEND' ||
         ((purpose === 'ALLOCATE_MEMBERSHIP' || purpose === 'ALLOCATE_DAILY') && ((selectedBayNo ?? selectedBayNoRef.current) !== null || selectedBayNos.length > 0))
       ) {
         setStep('MEMBER_AUTH');
@@ -1900,6 +1918,8 @@ export default function KioskApp() {
       setStep('TEEBOX_MAP');
     } else if (purpose === 'CHECKIN_RESERVATION') {
       setStep('CHECKIN_SELECT');
+    } else if (purpose === 'SELF_SERVICE_EXTEND') {
+      setStep('SELF_SERVICE_EXTEND');
     } else {
       setStep('MAIN_DASHBOARD');
     }
@@ -4089,6 +4109,22 @@ export default function KioskApp() {
                   setAuthMember(null);
                   setStep('FACE_SELF_ENROLL');
                 }}
+                selfServiceExtendEnabled={
+                  selfServiceExtendEnabled && storeOperationMode !== 'BALL_DISPENSER'
+                }
+                onSelfServiceExtend={() => {
+                  if (!guardStoreOperatingHours('서비스 시간 연장')) {
+                    return;
+                  }
+                  setPurpose('SELF_SERVICE_EXTEND');
+                  setInitialAuthMode('FACE');
+                  setForceInitialAuthMode(false);
+                  if (authMember) {
+                    setStep('SELF_SERVICE_EXTEND');
+                  } else {
+                    setStep('MEMBER_AUTH');
+                  }
+                }}
                 menuOverrides={effectiveMenuOverrides}
                 onPracticeTeebox={handlePracticeTeeboxAction}
                 onPar3Allocation={() => {
@@ -4493,6 +4529,17 @@ export default function KioskApp() {
             {/* ----------------------------------------------------------------
                 📥 STEP 3: 타석 배치 맵 (선점 락 연동)
                 ---------------------------------------------------------------- */}
+            {step === 'SELF_SERVICE_EXTEND' && authMember && (
+              <SelfServiceExtendFlow
+                memberNo={authMember.member_no}
+                memberName={authMember.member_name}
+                lang={lang}
+                onDone={handleGoHome}
+                onRefreshBays={loadBays}
+                onSubmittingChange={handleSelfServiceSubmittingChange}
+              />
+            )}
+
             {step === 'TEEBOX_MAP' && (
               <div style={{
                 flex: 1,
@@ -5541,6 +5588,7 @@ export default function KioskApp() {
         hidden={
           isVanBusy ||
           isMemberRegisterLoading ||
+          isSelfServiceSubmitting ||
           paymentRetryStatus.active ||
           Boolean(closingPromptModal?.isVisible) ||
           Boolean(hwFailAlert) ||

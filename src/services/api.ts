@@ -6845,6 +6845,194 @@ class HybridAPIClient {
       if (signal) signal.removeEventListener('abort', onExternalAbort);
     }
   }
+
+  async getSelfServiceEligibility(
+    memberNo: string,
+    bayNo?: number
+  ): Promise<KioskSelfServiceEligibility> {
+    const storeCd = this.getStoreCd();
+    const params = new URLSearchParams({
+      store_cd: storeCd,
+      member_no: memberNo,
+      terminal_id: this.getTerminalId(),
+    });
+    if (typeof bayNo === 'number' && bayNo > 0) {
+      params.set('bay_no', String(bayNo));
+    }
+    try {
+      const res = await fetchWithPaymentRetry(
+        `${this.getBaseUrl()}/v1/kiosk/self-service-extension/eligibility?${params.toString()}`,
+        {
+          method: 'GET',
+          headers: this.getSecureHeaders(),
+        },
+        {
+          label: '셀프 서비스 연장 가능 여부 조회',
+          idempotencyKey: buildAttemptIdempotencyKey(`SELF_SVC_ELIG_${storeCd}_${memberNo}`),
+        }
+      );
+      if (res.ok) {
+        return (await res.json()) as KioskSelfServiceEligibility;
+      }
+      const errData = await res.json().catch(() => ({ detail: `조회 실패 (HTTP ${res.status})` }));
+      const errMsg =
+        typeof errData.detail === 'string'
+          ? errData.detail
+          : errData.detail?.message || errData.message || '서비스 시간 연장 가능 여부를 확인할 수 없습니다.';
+      return {
+        enabled: false,
+        channel_allowed: false,
+        eligible: false,
+        reason_code: 'REQUEST_FAILED',
+        reason_message: errMsg,
+        remaining_minutes: 0,
+        slot_max_minutes: 0,
+        daily_limit_min: 0,
+        daily_used_min: 0,
+        daily_remaining_min: 0,
+        session_used_min: 0,
+        max_extendable_min: 0,
+        selectable_minutes: [],
+        trigger_mode: 'BEFORE_END',
+        trigger_minutes: 20,
+        allow_split: true,
+        step_minutes: 10,
+      };
+    } catch (err) {
+      console.error('getSelfServiceEligibility failed:', err);
+      return {
+        enabled: false,
+        channel_allowed: false,
+        eligible: false,
+        reason_code: 'NETWORK_ERROR',
+        reason_message: '네트워크 통신 지연으로 연장 가능 여부를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+        remaining_minutes: 0,
+        slot_max_minutes: 0,
+        daily_limit_min: 0,
+        daily_used_min: 0,
+        daily_remaining_min: 0,
+        session_used_min: 0,
+        max_extendable_min: 0,
+        selectable_minutes: [],
+        trigger_mode: 'BEFORE_END',
+        trigger_minutes: 20,
+        allow_split: true,
+        step_minutes: 10,
+      };
+    }
+  }
+
+  async applySelfServiceExtension(params: {
+    memberNo: string;
+    bayNo: number;
+    extendMin: number;
+  }): Promise<KioskSelfServiceApplyResult> {
+    const storeCd = this.getStoreCd();
+    try {
+      const res = await fetchWithPaymentRetry(
+        `${this.getBaseUrl()}/v1/kiosk/self-service-extension/apply`,
+        {
+          method: 'POST',
+          headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            store_cd: storeCd,
+            member_no: params.memberNo,
+            bay_no: params.bayNo,
+            extend_min: params.extendMin,
+            terminal_id: this.getTerminalId(),
+            extension_type: 'SELF_SERVICE',
+          }),
+        },
+        {
+          label: '셀프 서비스 시간 연장',
+          idempotencyKey: buildAttemptIdempotencyKey(
+            `SELF_SVC_APPLY_${storeCd}_${params.memberNo}_${params.bayNo}_${params.extendMin}`
+          ),
+        }
+      );
+      if (res.ok) {
+        return (await res.json()) as KioskSelfServiceApplyResult;
+      }
+      const errData = await res.json().catch(() => ({ detail: `연장 실패 (HTTP ${res.status})` }));
+      const errMsg =
+        typeof errData.detail === 'string'
+          ? errData.detail
+          : errData.detail?.message || errData.message || '서비스 시간 연장을 처리할 수 없습니다.';
+      return {
+        success: false,
+        message: errMsg,
+        bay_no: params.bayNo,
+        extended_minutes: 0,
+        total_self_service_minutes: 0,
+        daily_used_min: 0,
+        daily_limit_min: 0,
+        hardware_success: false,
+      };
+    } catch (err) {
+      console.error('applySelfServiceExtension failed:', err);
+      return {
+        success: false,
+        message: '네트워크 오류로 서비스 시간 연장에 실패했습니다. 다시 시도해 주세요.',
+        bay_no: params.bayNo,
+        extended_minutes: 0,
+        total_self_service_minutes: 0,
+        daily_used_min: 0,
+        daily_limit_min: 0,
+        hardware_success: false,
+      };
+    }
+  }
+}
+
+export interface KioskSelfServiceEligibility {
+  enabled: boolean;
+  channel_allowed: boolean;
+  eligible: boolean;
+  reason_code?: string | null;
+  reason_message?: string | null;
+  bay_no?: number | null;
+  zone_code?: string | null;
+  zone_name?: string | null;
+  member_no?: string | null;
+  member_name?: string | null;
+  res_id?: string | null;
+  usage_id?: string | null;
+  bay_status?: string | null;
+  current_end_time?: string | null;
+  current_end_hhmm?: string | null;
+  current_end_epoch_ms?: number | null;
+  remaining_minutes: number;
+  slot_max_minutes: number;
+  slot_window_label?: string | null;
+  daily_limit_min: number;
+  daily_used_min: number;
+  daily_remaining_min: number;
+  session_used_min: number;
+  max_extendable_min: number;
+  selectable_minutes: number[];
+  cap_reason?: string | null;
+  trigger_mode: string;
+  trigger_minutes: number;
+  trigger_available_in_min?: number | null;
+  allow_split: boolean;
+  step_minutes: number;
+}
+
+export interface KioskSelfServiceApplyResult {
+  success: boolean;
+  message: string;
+  bay_no: number;
+  extended_minutes: number;
+  previous_end_time?: string | null;
+  previous_end_hhmm?: string | null;
+  new_end_time?: string | null;
+  new_end_hhmm?: string | null;
+  new_end_epoch_ms?: number | null;
+  total_self_service_minutes: number;
+  daily_used_min: number;
+  daily_limit_min: number;
+  hardware_success: boolean;
+  event_id?: string | null;
 }
 
 export const api = new HybridAPIClient();

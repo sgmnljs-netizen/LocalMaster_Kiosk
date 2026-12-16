@@ -341,6 +341,7 @@ export const QR_DISALLOWED_KIOSK_PURPOSES = new Set([
   'LOCKER',
   'PURCHASE_PRODUCT',
   'ALLOCATE_DAILY',
+  'SELF_SERVICE_EXTEND',
 ]);
 
 export function isQrDisallowedForPurpose(purpose?: string | null): boolean {
