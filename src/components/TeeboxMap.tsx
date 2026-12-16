@@ -700,7 +700,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 <>
                   <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName, '고객')}</strong> 회원님 명의로 점유 중인 타석을 찾을 수 없습니다.<br/>
                   무인 키오스크의 <strong style={{ color: '#0071e3' }}>[타석 이동]</strong>은 현재 연습 중인 타석의 위치를 변경하는 메뉴입니다.<br/>
-                  새로운 타석을 배정받으시려면 <strong style={{ color: '#059669', textDecoration: 'underline' }}>[연습타석 배정]</strong> 메뉴를 이용해 주세요.
+                  새로운 타석을 배정받으시려면 <strong style={{ color: '#059669', textDecoration: 'underline' }}>[타석 배정]</strong> 메뉴를 이용해 주세요.
                 </>
               ) : (
                 <>
@@ -735,7 +735,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
               >
                 <Compass size={22} />
-                <span>{lang === 'KO' ? '연습타석 배정하기' : 'Assign Practice Teebox'}</span>
+                <span>{lang === 'KO' ? '타석 배정하기' : 'Assign Practice Teebox'}</span>
               </button>
             )}
             <button

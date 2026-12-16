@@ -345,7 +345,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
               </h3>
               <p style={{ fontSize: '16px', color: '#86868b', fontWeight: 600, margin: '0 0 28px 0' }}>
                 {lang === 'KO'
-                  ? '현장 타석을 이용하시려면 [연습타석배정] 메뉴에서 즉시 배정을 진행해 주세요.'
+                  ? '현장 타석을 이용하시려면 [타석 배정] 메뉴에서 즉시 배정을 진행해 주세요.'
                   : 'Please use [Practice Bay] menu to allocate an available bay immediately.'}
               </p>
               <button

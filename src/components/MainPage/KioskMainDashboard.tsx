@@ -41,7 +41,7 @@ const TRANSLATIONS = {
     welcome: '원하시는 서비스를 선택해 주세요',
     subWelcome: '터치 한 번으로 빠르게 회원인증 및 타석을 배정받으실 수 있습니다.',
     recommend: '가장 빠른 예약',
-    practiceTeebox: '연습타석 배정',
+    practiceTeebox: '타석 배정',
     practiceTeeboxSub: '원하시는 타석을 직접 선택하거나 자동 배정받습니다.',
     par3Course: '파3 코스 배정',
     par3CourseSub: '천연 잔디 파3 연습 라운딩 코스를 간편하게 예약하고 배정받습니다.',

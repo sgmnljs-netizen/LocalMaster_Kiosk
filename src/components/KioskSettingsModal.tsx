@@ -65,7 +65,7 @@ interface TerminalDeviceItem {
 
 const STANDARD_KIOSK_MENUS = [
   { id: 'CHECKIN', label: '예약 타석 체크인', desc: '사전 예약 본인인증 및 체크인', emoji: '📌' },
-  { id: 'ALLOCATE_DAILY', label: '연습타석 배정', desc: '회원권/일일권 연습타석 배정', emoji: '🎯' },
+  { id: 'ALLOCATE_DAILY', label: '타석 배정', desc: '회원권/일일권 타석 배정', emoji: '🎯' },
   { id: 'PAR3', label: '파3 코스 배정', desc: '야외 파3 라운딩 티오프 예약', emoji: '⛳' },
   { id: 'PURCHASE_PRODUCT', label: '회원권/상품 구매', desc: '기간권·횟수권·일일권 구매', emoji: '🛍️' },
   { id: 'LOCKER', label: '라카 대여/연장', desc: '개인 사물함 기간 연장 결제', emoji: '🔑' },
