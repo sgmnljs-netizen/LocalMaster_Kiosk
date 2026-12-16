@@ -1354,13 +1354,8 @@ export default function KioskApp() {
         setSelectedBayNo(bayNo);
         selectedBayNoRef.current = bayNo;
         void loadBays();
-        if (tapPolicy.skipDecisionModal) {
-          // ⚡ 분기 모달 생략 모드: 선점 타석을 유지한 채 회원 인증 화면으로 1-Tap 직행
-          void handlePracticeSelectConfirm(bayNo, 'ALLOCATE_MEMBERSHIP');
-        } else {
-          // 타석이 선점된 상태로 연습타석 분기 선택으로 직행
-          setStep('PRACTICE_SELECT');
-        }
+        // 타석이 선점된 상태로 연습타석 배정 방식(회원권/일일권) 분기 모달로 직행
+        setStep('PRACTICE_SELECT');
       } else {
         showToast(
           api.resolvePreoccupyFailureMessage(
@@ -4506,7 +4501,6 @@ export default function KioskApp() {
                 bayNumberOrder={bayNumberOrder}
                 initialSelectedBayNo={selectedBayNo}
                 externalSelectedBayNos={selectedBayNos}
-                skipDecisionModal={tapPolicy.skipDecisionModal}
                 isParentFlowConfirmed={step !== 'PRACTICE_SELECT'}
                 activeMemberDisplayName={
                   step === 'PRACTICE_SELECT' && hasPreservedAuthSession && authMember

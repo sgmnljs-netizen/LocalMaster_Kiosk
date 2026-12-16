@@ -120,11 +120,10 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await expect(bayTile11).toBeVisible({ timeout: 5000 });
     await bayTile11.click();
 
-    // 4. 배정 방식 선택 모달(표시 시) 경유 또는 분기 생략 모드 회원인증 직행
+    // 4. 회원권/일일권 배정 방식 선택 분기 모달 필수 표출 확인 후 [보유 회원권으로 배정] 클릭
     const decisionHeading11 = page.locator('text=배정 방식을 선택해 주세요');
-    if (await decisionHeading11.isVisible({ timeout: 1500 }).catch(() => false)) {
-      await page.locator('text=보유 회원권으로 배정').click();
-    }
+    await expect(decisionHeading11).toBeVisible({ timeout: 5000 });
+    await page.locator('text=보유 회원권으로 배정').click();
 
     // 5~6. 회원 인증 모달 (전화번호 키패드로 11자리 입력 -> 자동/수동 조회, 일반 퍼널은 본인확인 팝업 생략)
     await authenticateWithKeypad(page, '01012345678');
@@ -174,15 +173,10 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await expect(bayTile14).toBeVisible({ timeout: 5000 });
     await bayTile14.click();
 
-    // 4. [일일권 즉시 결제] 분기 모달 선택 또는 분기 생략 모드 MemberAuth 내 [비회원 · 일일권 바로 결제] 전환
+    // 4. 회원권/일일권 배정 방식 선택 분기 모달 필수 표출 확인 후 [일일권 즉시 결제] 클릭
     const decisionHeading14 = page.locator('text=배정 방식을 선택해 주세요');
-    if (await decisionHeading14.isVisible({ timeout: 1500 }).catch(() => false)) {
-      await page.locator('text=일일권 즉시 결제').click();
-    } else {
-      const switchDailyBtn = page.locator('[data-testid="member-auth-switch-daily-btn"]');
-      await expect(switchDailyBtn).toBeVisible({ timeout: 5000 });
-      await switchDailyBtn.click();
-    }
+    await expect(decisionHeading14).toBeVisible({ timeout: 5000 });
+    await page.locator('text=일일권 즉시 결제').click();
 
     // 5. 일일권 상품 매대 표출 확인 -> 비동기 상품 목록 로드 대기 후 60분 상품(야간 마감시각 가드 준수) 선택
     await expect(page.locator('text=일일 타석권 선택 및 결제')).toBeVisible({ timeout: 5000 });

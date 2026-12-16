@@ -167,8 +167,6 @@ export interface KioskSettings {
   introScreenMode?: KioskIntroScreenMode;
   /** 안면인식 단말기 고객 접근 시 대기화면 자동 해제(Auto-Wake) 여부 (기본 true) */
   faceApproachAutoWake?: boolean;
-  /** 타석 터치 시 회원권/일일권 분기 모달 생략 후 회원인증 직행 여부 (기본 true) */
-  skipDecisionModal?: boolean;
   /** 결제 영수증(카드 매출전표) 출력 방식: ASK(완료 화면 선택 출력, 기본) | AUTO(자동 출력) | OFF(미출력). 배정표·라카확인증은 기본 자동 출력 */
   receiptPrintMode?: KioskReceiptPrintMode;
   /** 볼 배급기(BALL_DISPENSER) 모드 입실/일일권 결제 완료 시 내장 한국어 음성 안내 자동 재생 여부 (기본값: true) */
@@ -414,7 +412,6 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   parkingConfig: { ...DEFAULT_PARKING_CONFIG },
   introScreenMode: 'BANNER',
   faceApproachAutoWake: true,
-  skipDecisionModal: true,
   receiptPrintMode: 'ASK',
   dispenserVoiceGuideEnabled: true,
   dispenserSlipPrintMode: 'ALL',
@@ -597,12 +594,6 @@ export function getKioskSettings(): KioskSettings {
           : typeof parsed.face_approach_auto_wake === 'boolean'
             ? parsed.face_approach_auto_wake
             : DEFAULT_KIOSK_SETTINGS.faceApproachAutoWake ?? true,
-      skipDecisionModal:
-        typeof parsed.skipDecisionModal === 'boolean'
-          ? parsed.skipDecisionModal
-          : typeof parsed.skip_decision_modal === 'boolean'
-            ? parsed.skip_decision_modal
-            : DEFAULT_KIOSK_SETTINGS.skipDecisionModal ?? true,
       receiptPrintMode: normalizeReceiptPrintMode(
         parsed.receiptPrintMode ?? parsed.receipt_print_mode,
         DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
@@ -873,10 +864,6 @@ export function saveKioskSettings(
       typeof (settings.faceApproachAutoWake ?? current.faceApproachAutoWake) === 'boolean'
         ? Boolean(settings.faceApproachAutoWake ?? current.faceApproachAutoWake)
         : true,
-    skipDecisionModal:
-      typeof (settings.skipDecisionModal ?? current.skipDecisionModal) === 'boolean'
-        ? Boolean(settings.skipDecisionModal ?? current.skipDecisionModal)
-        : true,
     receiptPrintMode: normalizeReceiptPrintMode(
       settings.receiptPrintMode ?? current.receiptPrintMode,
       current.receiptPrintMode ?? DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
@@ -1010,7 +997,6 @@ export async function pushKioskDeviceSettingsToServer(
       ),
       intro_screen_mode: normalizeIntroScreenMode(settings.introScreenMode, 'BANNER'),
       face_approach_auto_wake: settings.faceApproachAutoWake !== false,
-      skip_decision_modal: settings.skipDecisionModal !== false,
       receipt_print_mode: normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'),
       dispenser_voice_guide_enabled: settings.dispenserVoiceGuideEnabled !== false,
       dispenser_slip_print_mode: normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'),
@@ -1151,11 +1137,6 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
       patch.faceApproachAutoWake = srv.faceApproachAutoWake;
     } else if (typeof srv.face_approach_auto_wake === 'boolean') {
       patch.faceApproachAutoWake = srv.face_approach_auto_wake;
-    }
-    if (typeof srv.skipDecisionModal === 'boolean') {
-      patch.skipDecisionModal = srv.skipDecisionModal;
-    } else if (typeof srv.skip_decision_modal === 'boolean') {
-      patch.skipDecisionModal = srv.skip_decision_modal;
     }
     const rawReceiptMode = srv.receiptPrintMode ?? srv.receipt_print_mode;
     if (typeof rawReceiptMode === 'string' && rawReceiptMode.trim()) {

@@ -99,14 +99,13 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
   });
 
   describe('1. 중앙 정책 해석기 (resolveKioskTapReductionPolicy)', () => {
-    it('TR-01: 일반 운영 기본값은 BANNER + 안면 Auto-Wake(단말기 연동 시) + 분기생략 + 확인모달 생략 + 단일권 선선택 + 8자리 400ms 자동조회이다', () => {
+    it('TR-01: 일반 운영 기본값은 BANNER + 안면 Auto-Wake(단말기 연동 시) + 확인모달 생략 + 단일권 선선택 + 8자리 400ms 자동조회이며 분기창 생략 옵션은 존재하지 않는다', () => {
       const policyWithFace = resolveKioskTapReductionPolicy(DEFAULT_KIOSK_SETTINGS, {
         faceTerminalEnabled: true,
       });
       expect(policyWithFace).toEqual({
         introScreenMode: 'BANNER',
         faceApproachAutoWake: true,
-        skipDecisionModal: true,
         requireAuthConfirmModal: false,
         autoSelectSingleAsset: true,
         autoSubmitPhone8: true,
@@ -122,7 +121,7 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
 
       // SKIP 모드에서는 대기화면 자체가 없으므로 Auto-Wake 비활성화
       const policySkip = resolveKioskTapReductionPolicy(
-        { introScreenMode: 'SKIP', faceApproachAutoWake: true, skipDecisionModal: true },
+        { introScreenMode: 'SKIP', faceApproachAutoWake: true },
         { faceTerminalEnabled: true }
       );
       expect(policySkip.introScreenMode).toBe('SKIP');
@@ -131,30 +130,28 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
 
     it('TR-02: 데모 환경(isDemoEnv=true)은 쇼룸 인트로 보호 및 1.2초 자동인증 일일권 납치 차단을 위해 보수 기본값으로 강등한다', () => {
       const policy = resolveKioskTapReductionPolicy(
-        { introScreenMode: 'SKIP', faceApproachAutoWake: true, skipDecisionModal: true },
+        { introScreenMode: 'SKIP', faceApproachAutoWake: true },
         { isDemoEnv: true, faceTerminalEnabled: true }
       );
       expect(policy.introScreenMode).toBe('BANNER');
       expect(policy.faceApproachAutoWake).toBe(false);
-      expect(policy.skipDecisionModal).toBe(false);
       expect(policy.requireAuthConfirmModal).toBe(true);
       expect(policy.autoSubmitPhone8).toBe(false);
     });
 
     it('TR-03: 배리어프리(isBarrierFreeActive=true)는 자동 전환 및 Auto-Wake를 해제하고 SKIP 설정만 존중한다', () => {
       const skipPolicy = resolveKioskTapReductionPolicy(
-        { introScreenMode: 'SKIP', faceApproachAutoWake: true, skipDecisionModal: true },
+        { introScreenMode: 'SKIP', faceApproachAutoWake: true },
         { isBarrierFreeActive: true, faceTerminalEnabled: true }
       );
       expect(skipPolicy.introScreenMode).toBe('SKIP');
       expect(skipPolicy.faceApproachAutoWake).toBe(false);
-      expect(skipPolicy.skipDecisionModal).toBe(false);
       expect(skipPolicy.requireAuthConfirmModal).toBe(true);
       expect(skipPolicy.autoSelectSingleAsset).toBe(false);
       expect(skipPolicy.autoSubmitPhone8).toBe(false);
 
       const bannerPolicy = resolveKioskTapReductionPolicy(
-        { introScreenMode: 'BANNER', faceApproachAutoWake: true, skipDecisionModal: true },
+        { introScreenMode: 'BANNER', faceApproachAutoWake: true },
         { isBarrierFreeActive: true, faceTerminalEnabled: true }
       );
       expect(bannerPolicy.introScreenMode).toBe('BANNER');
@@ -183,13 +180,25 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       expect(normalizeIntroScreenMode(undefined)).toBe('BANNER');
 
       saveKioskSettings(
-        { introScreenMode: 'SKIP', faceApproachAutoWake: false, skipDecisionModal: false },
+        { introScreenMode: 'SKIP', faceApproachAutoWake: false },
         { syncRemote: false }
       );
       const saved = getKioskSettings();
       expect(saved.introScreenMode).toBe('SKIP');
       expect(saved.faceApproachAutoWake).toBe(false);
-      expect(saved.skipDecisionModal).toBe(false);
+
+      // 회원권/일일권 선택 분기창은 필수 화면이므로 설정 모달 및 PracticeSelect에서 생략 옵션이 완전히 제거되어 있어야 한다
+      const settingsModalSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/KioskSettingsModal.tsx'),
+        'utf-8'
+      );
+      const practiceSelectSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/PracticeSelect.tsx'),
+        'utf-8'
+      );
+      expect(settingsModalSrc).not.toContain('toggle-skip-decision-modal');
+      expect(settingsModalSrc).not.toContain('skipDecisionModal');
+      expect(practiceSelectSrc).not.toContain('skipDecisionModal');
     });
 
     it('TR-06: resolveEffectiveAuthMode는 forceRequestedMode=true 시 preferredAuthMode보다 요청 수단(PHONE_KEYPAD)을 최우선한다', () => {

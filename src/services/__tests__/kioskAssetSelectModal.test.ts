@@ -551,7 +551,7 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(decisionHtml).toContain('배정 방식을 선택해 주세요');
     expect(decisionHtml).toContain('보유 회원권으로 배정');
 
-    // 분기 모달 생략 모드(skipDecisionModal=true)에서는 초기 선점 타석이 있어도 분기 모달을 중복 띄우지 않는다
+    // 상위 단계 진입 확정 배경 유지 상태(isParentFlowConfirmed=true)에서는 초기 선점 타석이 있어도 분기 모달을 중복 띄우지 않는다
     const skippedDecisionHtml = renderToString(
       React.createElement(PracticeSelect, {
         bays: [
@@ -566,7 +566,6 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
         ],
         lang: 'KO',
         initialSelectedBayNo: 11,
-        skipDecisionModal: true,
         isParentFlowConfirmed: true,
         onBaySelected: vi.fn(),
         onCancel: vi.fn(),

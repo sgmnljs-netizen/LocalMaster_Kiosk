@@ -144,9 +144,6 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const [formFaceApproachAutoWake, setFormFaceApproachAutoWake] = useState<boolean>(
     settings.faceApproachAutoWake !== false
   );
-  const [formSkipDecisionModal, setFormSkipDecisionModal] = useState<boolean>(
-    settings.skipDecisionModal !== false
-  );
   const [formReceiptPrintMode, setFormReceiptPrintMode] = useState<KioskReceiptPrintMode>(
     normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK')
   );
@@ -277,7 +274,6 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       );
       setFormIntroScreenMode(settings.introScreenMode === 'SKIP' ? 'SKIP' : 'BANNER');
       setFormFaceApproachAutoWake(settings.faceApproachAutoWake !== false);
-      setFormSkipDecisionModal(settings.skipDecisionModal !== false);
       setFormReceiptPrintMode(normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'));
       setFormDispenserSlipPrintMode(normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'));
       setFormDispenserVoiceGuideEnabled(settings.dispenserVoiceGuideEnabled !== false);
@@ -605,7 +601,6 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       faceSelfEnrollPlacement: formFaceSelfEnrollPlacement,
       introScreenMode: formIntroScreenMode,
       faceApproachAutoWake: formFaceApproachAutoWake,
-      skipDecisionModal: formSkipDecisionModal,
       receiptPrintMode: formReceiptPrintMode,
       dispenserSlipPrintMode: formDispenserSlipPrintMode,
       dispenserVoiceGuideEnabled: formDispenserVoiceGuideEnabled,
@@ -1781,7 +1776,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     ⚡ 빠른 배정 UX &amp; 대기화면 동작 모드
                   </h4>
                   <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
-                    광고 대기화면 유지/생략, 안면 단말기 고객 접근 자동 해제(Auto-Wake) 및 회원권·일일권 분기창 생략 여부를 기기별로 설정합니다.
+                    광고 대기화면 유지/생략, 안면 단말기 고객 접근 자동 해제(Auto-Wake) 및 영수증 출력 방식을 기기별로 설정합니다.
                   </p>
                 </div>
 
@@ -1860,45 +1855,6 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     }}
                   >
                     {formFaceApproachAutoWake ? '자동 해제 ON' : '자동 해제 OFF'}
-                  </button>
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    paddingTop: '10px',
-                    borderTop: '1px solid #e2e8f0',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
-                      타석 터치 후 바로 회원인증 진입 (분기창 생략)
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
-                      ON 시 회원권/일일권 선택 팝업을 생략하고 인증 화면(비회원 일일권 버튼 내장)으로 직행합니다.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="toggle-skip-decision-modal"
-                    onClick={() => setFormSkipDecisionModal((prev) => !prev)}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: '10px',
-                      fontSize: '12px',
-                      fontWeight: 800,
-                      border: formSkipDecisionModal ? '1px solid #059669' : '1px solid #cbd5e1',
-                      background: formSkipDecisionModal ? '#059669' : '#ffffff',
-                      color: formSkipDecisionModal ? '#ffffff' : '#475569',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {formSkipDecisionModal ? '생략 ON (빠름)' : '표시 OFF (기존)'}
                   </button>
                 </div>
 

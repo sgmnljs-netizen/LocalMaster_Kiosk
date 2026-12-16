@@ -1185,7 +1185,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         </div>
       )}
 
-      {/* 💳 [비회원 일일권 즉시 전환 배너] 분기 모달 생략 모드에서 선점 락을 유지한 채 일일권 결제로 1-Tap 직행 */}
+      {/* 💳 [비회원 일일권 즉시 전환 배너] 회원권 배정 인증 화면으로 진입한 경우에도 선점 락을 유지한 채 일일권 결제로 1-Tap 전환 */}
       {authAllocationPreview.hasTargetBay && onSwitchToDaily && (
         <button
           type="button"
