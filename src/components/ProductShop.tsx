@@ -15,6 +15,10 @@ import {
 } from '../utils/kioskProductSpecSummary';
 import { MembershipDetailModal } from './MembershipDetailModal';
 import {
+  isKioskGuestWalkinPackage,
+  isKioskShortgameDailyOnlyProduct,
+} from '../utils/kioskShortgameUtils';
+import {
   buildAutoFallbackKioskDisplayCategories,
   canAddProductToKioskCart,
   clampKioskProductOrderQty,
@@ -207,8 +211,13 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   const apiBaseUrl = typeof api.getBaseUrl === 'function' ? api.getBaseUrl() : '';
 
   // 일일 타석 배정권 여부 판별 헬퍼 (상품 DB 속성 + KIOSK 판매채널 + 판매기간 SSOT 직접 참조, HGH-23)
+  // Way A(allow_guest_package_walkin) 일일+파3 패키지는 비회원 일일 타석 배정 목록에 포함하고, 숏게임 단독 일일권은 제외한다.
   const checkIfDaily = (prod: Product) => {
-    if (!isKioskChannelProduct(prod) || !checkIfKioskDailyProduct(prod)) return false;
+    if (!isKioskChannelProduct(prod)) return false;
+    if (isKioskShortgameDailyOnlyProduct(prod)) return false;
+    const isRegularDaily = checkIfKioskDailyProduct(prod);
+    const isWayAGuestPkg = isKioskGuestWalkinPackage(prod);
+    if (!isRegularDaily && !isWayAGuestPkg) return false;
     const effectiveNow = nowOverride ?? TimeMaster.getSyncedDate();
     return evaluateKioskProductSaleWindow(prod, effectiveNow).sellable;
   };
@@ -497,7 +506,12 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         return;
       }
     }
-    if (!memberNo && (prod.logic_type || '').toUpperCase() !== 'DAILY' && !checkIfDaily(prod)) {
+    if (
+      !memberNo &&
+      (prod.logic_type || '').toUpperCase() !== 'DAILY' &&
+      !checkIfDaily(prod) &&
+      !isKioskGuestWalkinPackage(prod)
+    ) {
       if (requiresMemberAuthForKioskProduct(prod)) {
         if (onRequireMemberAuthForProduct) {
           onRequireMemberAuthForProduct(prod, 1);

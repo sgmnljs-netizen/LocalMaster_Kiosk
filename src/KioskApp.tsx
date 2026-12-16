@@ -23,7 +23,8 @@ import { CheckinSelect } from './components/CheckinSelect';
 import { AllocationCompleteModal } from './components/AllocationCompleteModal';
 import { AssetSelectModal, isNonAssignableKioskAssetStatus, resolveDefaultSelectedAssetId } from './components/AssetSelectModal';
 import { PurchaseCompleteModal, CompletedPurchaseInfo } from './components/PurchaseCompleteModal';
-import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode } from './services/api';
+import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode, type KioskShortgameConfig, type KioskShortgameTicket } from './services/api';
+import { resolveKioskWalkinPackageBayDurationMin } from './utils/kioskShortgameUtils';
 const DispenserFlowModal = React.lazy(() => import('./components/dispenser/DispenserFlowModal'));
 const DispenserTopBanner = React.lazy(() => import('./components/dispenser/DispenserTopBanner'));
 import {
@@ -409,6 +410,7 @@ export default function KioskApp() {
     vatYn?: string;
     checkinMode?: string;
     noticeMessage?: string;
+    issuedShortgameTickets?: KioskShortgameTicket[];
   } | null>(null);
   const [completedPurchaseInfo, setCompletedPurchaseInfo] = useState<CompletedPurchaseInfo | null>(null);
   const completedAllocationInfoRef = useRef(completedAllocationInfo);
@@ -432,7 +434,43 @@ export default function KioskApp() {
   const [isKioskActive, setIsKioskActive] = useState(true);
   const [inactiveNotice, setInactiveNotice] = useState<string>('');
   const [kioskMenuConfigs, setKioskMenuConfigs] = useState<KioskMenuConfig[]>([]);
+  const [shortgameConfig, setShortgameConfig] = useState<KioskShortgameConfig | null>(null);
   const [customMenuNotice, setCustomMenuNotice] = useState<{ title: string; desc: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    // Why(Zero-Regression L-3): 매장 코드 전환 시 이전 매장의 shortgameConfig 상태가 잔류하지 않도록 즉시 초기화한다.
+    setShortgameConfig(null);
+    api.getShortgameConfig().then((cfg) => {
+      if (active) setShortgameConfig(cfg ?? null);
+    }).catch((err) => {
+      console.warn('[KioskApp] getShortgameConfig failed:', err);
+      if (active) setShortgameConfig(null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [settings.storeCode]);
+
+  const effectiveKioskMenuConfigs = React.useMemo(() => {
+    if (!shortgameConfig?.is_walk_in_mode || !shortgameConfig.category_name) {
+      return kioskMenuConfigs;
+    }
+    const sgLabel = `${shortgameConfig.category_name} 발권`;
+    const sgDesc = `${shortgameConfig.category_name} 현장 줄서기 입장권을 간편하게 발권합니다.`;
+    if (!kioskMenuConfigs || kioskMenuConfigs.length === 0) {
+      return kioskMenuConfigs;
+    }
+    return kioskMenuConfigs.map((m) =>
+      canonicalizeKioskMenuId(m.menu_id) === 'PAR3'
+        ? {
+            ...m,
+            menu_name: m.menu_name && !m.menu_name.includes('파3') ? m.menu_name : sgLabel,
+            description: m.description && !m.description.includes('파3') ? m.description : sgDesc,
+          }
+        : m
+    );
+  }, [kioskMenuConfigs, shortgameConfig]);
 
   // ⚡ [안면인식 접근 시 대기화면 자동 해제 (Auto-Wake)]
   // - POS PII WS(/v1/face-terminal/ws/events)를 구독하지 않고, 기존 키오스크 전용 인증 WS(/ws/kiosk)
@@ -2639,7 +2677,7 @@ export default function KioskApp() {
           if (bObj && (bObj.status === 'OCCUPIED' || bObj.status === 'PREPARE')) {
             const w = TimeMaster.getTotalWaitMinutes(bObj, now);
             const isSlot =
-              String(bObj.booking_mode || '').toUpperCase() === 'TIME_SLOT' ||
+              ['TIME_SLOT', 'WALK_IN_TICKET'].includes(String(bObj.booking_mode || '').toUpperCase()) ||
               (Boolean(bObj.facility_type) && String(bObj.facility_type).toUpperCase() !== 'BAY');
             const gap = isSlot ? 0 : (typeof bObj.inter_gap_min === 'number' ? bObj.inter_gap_min : INTER_RESERVATION_GAP_MIN);
             return Math.max(maxW, w + (w > 0 ? gap : 0));
@@ -2649,7 +2687,7 @@ export default function KioskApp() {
         const hasContinuousBay = targets.some((t) => {
           const bObj = bays.find(b => b.bay_no === t.bayNo);
           return !bObj || (
-            String(bObj.booking_mode || '').toUpperCase() !== 'TIME_SLOT' &&
+            !['TIME_SLOT', 'WALK_IN_TICKET'].includes(String(bObj.booking_mode || '').toUpperCase()) &&
             (!bObj.facility_type || String(bObj.facility_type).toUpperCase() === 'BAY')
           );
         });
@@ -2791,12 +2829,16 @@ export default function KioskApp() {
           return;
         }
       }
-      const prodDuration =
-        prod.duration_min ??
-        prod.time_min ??
-        prod.access_rules?.duration_min ??
-        prod.rules_detail?.duration_min ??
-        DEFAULT_SESSION_MIN;
+      const prodDuration = resolveKioskWalkinPackageBayDurationMin(
+        prod,
+        Number(
+          prod.duration_min ??
+            prod.time_min ??
+            prod.access_rules?.duration_min ??
+            prod.rules_detail?.duration_min ??
+            DEFAULT_SESSION_MIN
+        )
+      );
 
       // 1) 중간 빈타석(또는 뒤 예약)으로 인한 최대 가용 시간(max_assignable_min) 초과 사전 차단 (일일권 초과 결제 원천 방어)
       if (
@@ -2844,7 +2886,7 @@ export default function KioskApp() {
 
       const isSelectedTimeSlot = Boolean(
         selectedBay && (
-          String(selectedBay.booking_mode || '').toUpperCase() === 'TIME_SLOT' ||
+          ['TIME_SLOT', 'WALK_IN_TICKET'].includes(String(selectedBay.booking_mode || '').toUpperCase()) ||
           (Boolean(selectedBay.facility_type) && String(selectedBay.facility_type).toUpperCase() !== 'BAY')
         )
       );
@@ -3111,7 +3153,7 @@ export default function KioskApp() {
             : effectiveDailyBasePrice
         );
         try {
-          const finalDuration = selectedProduct.duration_min ?? selectedProduct.durationMin ?? selectedProduct.time_min ?? DEFAULT_SESSION_MIN;
+          const finalDuration = resolveKioskWalkinPackageBayDurationMin(selectedProduct, DEFAULT_SESSION_MIN);
           const couponDiscount = payResult?.couponDiscount || 0;
           const gradeDiscount = Math.max(0, (payResult?.discountAmount || 0) - couponDiscount);
           const allocResult = await api.allocateBay(
@@ -3197,6 +3239,7 @@ export default function KioskApp() {
                 authNo: payResult?.apprNo || payResult?.cardApproval?.auth_code,
                 installmentMonths: payResult?.installmentMonths ?? payResult?.cardApproval?.installment_months ?? 0,
                 vatYn: selectedProduct.vat_yn || 'Y',
+                issuedShortgameTickets: allocResult.issued_shortgame_tickets,
               });
             }
           }
@@ -4170,7 +4213,7 @@ export default function KioskApp() {
                     ? () => handleLogout()
                     : undefined
                 }
-                kioskMenuConfigs={kioskMenuConfigs}
+                kioskMenuConfigs={effectiveKioskMenuConfigs}
                 operationMode={storeOperationMode}
                 dispenserLocationLabel={storeDispenserLocationLabel}
                 parkingConfig={

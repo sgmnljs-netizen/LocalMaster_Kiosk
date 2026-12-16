@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Calendar, User, Users, Clock, ArrowLeft, ArrowRight, CreditCard, Check, HelpCircle, CreditCard as CardIcon, Loader2, RefreshCw, X, Plus, Ticket, UserCheck, UserPlus } from 'lucide-react';
-import { api, isDemoEnvironment, Par3Slot, Product, KioskZone, Member, MemberAsset, KioskCompanionItem, isPeriodMembershipAsset } from '../services/api';
+import { api, isDemoEnvironment, Par3Slot, Product, KioskZone, Member, MemberAsset, KioskCompanionItem, isPeriodMembershipAsset, type KioskShortgameConfig } from '../services/api';
+import { ShortgameWalkinKiosk } from './ShortgameWalkinKiosk';
 import { ReceiptPrinter, ReceiptData } from './ReceiptPrinter';
 import { MemberAuth } from './MemberAuth';
 import { maskDisplayName, maskHp } from '../utils/masking';
@@ -57,6 +58,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 }) => {
   const { settings } = useKioskSettings();
   const [zones, setZones] = useState<KioskZone[]>([]);
+  const [walkInConfig, setWalkInConfig] = useState<KioskShortgameConfig | null>(null);
   const [course, setCourse] = useState<string>(''); // zone_code 매핑
   const [slots, setSlots] = useState<Par3Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Par3Slot | null>(null);
@@ -115,12 +117,17 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     let cancelled = false;
     const initData = async () => {
       try {
-        const [kioskZones, kioskProducts, info] = await Promise.all([
+        const [kioskZones, kioskProducts, info, sgConfig] = await Promise.all([
           api.getKioskZones(),
           api.getProducts(),
-          api.getStoreInfo()
+          api.getStoreInfo(),
+          api.getShortgameConfig().catch(() => null),
         ]);
         if (cancelled) return;
+        if (sgConfig?.is_walk_in_mode) {
+          setWalkInConfig(sgConfig);
+          return;
+        }
         
         setProducts(kioskProducts);
         setStoreInfo(info);
@@ -1164,6 +1171,20 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     resetPaymentState();
     onCancel();
   };
+
+  // [Shortgame WALK_IN_TICKET] 줄서기 입장권 발권 모드일 때 전용 키오스크 발권 화면 렌더
+  if (walkInConfig?.is_walk_in_mode) {
+    return (
+      <ShortgameWalkinKiosk
+        initialConfig={walkInConfig}
+        authenticatedMember={authenticatedMember}
+        faceTerminalEnabled={faceTerminalEnabled}
+        lang={lang}
+        onVanBusyChange={onVanBusyChange}
+        onCancel={onCancel}
+      />
+    );
+  }
 
   return (
     <div 

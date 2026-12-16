@@ -363,3 +363,85 @@ export async function printKioskDispenserSlip(options: KioskDispenserSlipOptions
   const payload = buildKioskDispenserSlipPayload(options);
   return kioskHardwareBridge.printReceipt(payload);
 }
+
+export interface KioskShortgameTicketSlipOptions {
+  seqDisplay: string;
+  shortgameLabel: string;
+  productName?: string;
+  categoryName?: string;
+  memberName?: string;
+  memberNo?: string | null;
+  issuedAt?: string | null;
+  expiresAt?: string | null;
+  expectedMin?: number;
+  storeInfo: ReceiptStoreData;
+  tradeDt?: string;
+}
+
+export function buildKioskShortgameTicketSlipPayload(
+  options: KioskShortgameTicketSlipOptions
+): ReceiptPrintData {
+  const nowStr = options.tradeDt || TimeMaster.formatKstDateTime(new Date());
+  const categoryTitle = (options.categoryName || '숏게임').trim();
+  const seqDisplay = (options.seqDisplay || '#001').trim();
+  const holeLabel = (options.shortgameLabel || options.productName || '입장권').trim();
+  const issuedHhMm = formatKioskHhMm(options.issuedAt) || nowStr.slice(11, 16);
+  const expiresHhMm = formatKioskHhMm(options.expiresAt);
+  const durationLabel =
+    options.expectedMin && options.expectedMin > 0
+      ? `${options.expectedMin}분 (권장)`
+      : '무제한 (당일)';
+  const seqToken = seqDisplay.replace(/[^A-Za-z0-9]/g, '') || '001';
+
+  return {
+    sale_id: `SLIP-SG-${seqToken}-${Date.now()}`,
+    receipt_no: `SG-${seqToken}`,
+    trade_dt: nowStr,
+    member_name: options.memberName || '비회원',
+    member_no: options.memberNo || undefined,
+    pay_method: 'SHORTGAME_SLIP',
+    client_type: 'KIOSK',
+    store_info: options.storeInfo,
+    items: [
+      {
+        name: `${seqDisplay} ${holeLabel}`,
+        qty: 1,
+        unit_price: 0,
+        amount: 0,
+      },
+    ],
+    tax_summary: {
+      supply_amt: 0,
+      tax_amt: 0,
+      tax_free_amt: 0,
+      total_amt: 0,
+      discount_amt: 0,
+      pay_amt: 0,
+    },
+    slip_meta: {
+      is_shortgame_ticket: true,
+      category_name: categoryTitle,
+      seq_display: seqDisplay,
+      badge_text: seqDisplay,
+      shortgame_label: holeLabel,
+      product_name: options.productName || holeLabel,
+      issued_at: issuedHhMm,
+      expires_at: expiresHhMm || undefined,
+      duration_label: durationLabel,
+    },
+    barcode_text: '',
+    header_message: `[ ${categoryTitle} 입 장 권 ]`,
+    footer_message: expiresHhMm
+      ? `유효시각 ~${expiresHhMm} · 입장 시 직원에게 제시해 주세요.`
+      : '입장 시 현장 직원에게 제시해 주세요.',
+    print_mode: 'AUTO',
+    open_cash_drawer: false,
+  };
+}
+
+export async function printKioskShortgameTicketSlip(
+  options: KioskShortgameTicketSlipOptions
+): Promise<PrintResult> {
+  const payload = buildKioskShortgameTicketSlipPayload(options);
+  return kioskHardwareBridge.printReceipt(payload);
+}

@@ -1,10 +1,14 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Check, Printer, ArrowRight, Clock } from 'lucide-react';
 import { kioskHardwareBridge } from '../services/hardware/services/HardwareBridgeClient';
-import { printKioskBayAllocationSlip, formatKioskHhMm } from '../utils/kioskSlipPrinter';
+import {
+  printKioskBayAllocationSlip,
+  printKioskShortgameTicketSlip,
+  formatKioskHhMm,
+} from '../utils/kioskSlipPrinter';
 import { useKioskSettings, normalizeReceiptPrintMode } from '../stores/kioskSettings';
 import { TimeMaster, formatBayFloorLabel } from '../utils/timeMaster';
-import { api, type KioskStoreInfo } from '../services/api';
+import { api, type KioskStoreInfo, type KioskShortgameTicket } from '../services/api';
 import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
 
 interface AllocationCompleteModalProps {
@@ -32,6 +36,7 @@ interface AllocationCompleteModalProps {
   installmentMonths?: number;
   checkinMode?: string;
   noticeMessage?: string;
+  issuedShortgameTickets?: KioskShortgameTicket[];
   pauseCountdown?: boolean;
   lang?: 'KO' | 'EN';
   onClose: () => void;
@@ -75,6 +80,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
   installmentMonths = 0,
   checkinMode,
   noticeMessage,
+  issuedShortgameTickets,
   pauseCountdown = false,
   lang = 'KO',
   onClose
@@ -242,6 +248,26 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         if (!slipOk && slipRes?.message && !failureDetail) {
           failureDetail = slipRes.message;
         }
+        // Way A(일일타석+숏게임 패키지) 결제 시 타석 배정표 직후 숏게임 입장권 연속 서멀 출력
+        if (Array.isArray(issuedShortgameTickets) && issuedShortgameTickets.length > 0) {
+          for (const sgTicket of issuedShortgameTickets) {
+            await printKioskShortgameTicketSlip({
+              seqDisplay: sgTicket.ticket_display || `#${String(sgTicket.ticket_no).padStart(3, '0')}`,
+              shortgameLabel: sgTicket.shortgame_label || sgTicket.product_name,
+              productName: sgTicket.product_name,
+              categoryName: sgTicket.zone_name || '숏게임',
+              memberName: sgTicket.user_name || memberName || '비회원',
+              memberNo: sgTicket.member_no || memberNo || null,
+              issuedAt: sgTicket.start_dt,
+              expiresAt: sgTicket.expires_at_utc,
+              expectedMin: sgTicket.expected_min,
+              storeInfo: resolvedStoreInfo,
+              tradeDt: nowStr,
+            }).catch((sgErr) => {
+              console.warn('[AllocationCompleteModal] shortgame slip print failed:', sgErr);
+            });
+          }
+        }
       }
 
       const finalOk = cardReceiptOk && slipOk;
@@ -275,7 +301,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
       setIsPrintingCardReceipt(false);
       setIsPrinting(false);
     }
-  }, [bayNo, oldBayNo, floor, durationMin, startTime, endTime, resId, memberName, memberNo, productName, actionLabel, remainInfo, payAmount, originalAmount, discountAmount, usedPoints, vatYn, cardIssuer, cardNoMasked, terminalId, authNo, installmentMonths, checkinMode, noticeMessage, lang, storeName, storeInfo, settings.terminalId, receiptPrintMode, showAskReceiptButton]);
+  }, [bayNo, oldBayNo, floor, durationMin, startTime, endTime, resId, memberName, memberNo, productName, actionLabel, remainInfo, payAmount, originalAmount, discountAmount, usedPoints, vatYn, cardIssuer, cardNoMasked, terminalId, authNo, installmentMonths, checkinMode, noticeMessage, issuedShortgameTickets, lang, storeName, storeInfo, settings.terminalId, receiptPrintMode, showAskReceiptButton]);
 
   // 마운트 시 자동 인쇄 (배정표는 기본 자동 출력, 카드 영수증은 AUTO일 때만 자동 출력)
   useEffect(() => {
@@ -521,6 +547,25 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
             }}
           >
             {noticeMessage}
+          </div>
+        )}
+
+        {Array.isArray(issuedShortgameTickets) && issuedShortgameTickets.length > 0 && (
+          <div
+            style={{
+              width: '100%',
+              marginBottom: '18px',
+              padding: '16px 22px',
+              borderRadius: '20px',
+              background: '#ecfdf5',
+              border: '2px solid #6ee7b7',
+              color: '#065f46',
+              fontSize: '20px',
+              fontWeight: 800,
+              textAlign: 'center',
+            }}
+          >
+            ⛳ 숏게임 입장권 {issuedShortgameTickets.map((t) => `${t.ticket_display} (${t.shortgame_label})`).join(', ')} 함께 발권 완료
           </div>
         )}
 

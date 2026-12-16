@@ -64,6 +64,13 @@ export interface ReceiptSlipMeta {
   is_daily_dispenser?: boolean;
   location_label?: string;
   guide_text?: string;
+  /** 숏게임(파3) 현장 줄서기 입장권 식별 플래그 및 필드 */
+  is_shortgame_ticket?: boolean;
+  seq_display?: string;
+  shortgame_label?: string;
+  category_name?: string;
+  issued_at?: string;
+  expires_at?: string;
 }
 
 export interface ReceiptPrintData {

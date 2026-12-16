@@ -191,6 +191,7 @@ export interface Member {
     [key: string]: unknown;
   } | null;
   assets?: MemberAsset[];
+  has_active_practice_pass?: boolean;
   face_registered?: boolean;
   face_enroll_pending?: boolean;
   face_vector_id?: string | null;
@@ -453,8 +454,13 @@ export interface Product {
     logic_type?: string | null;
     quantity: number;
     child_period_days?: number | null;
+    child_duration_min?: number | null;
     child_access_rules?: ProductRulesSpec | Record<string, unknown> | null;
   }> | null;
+  linked_member_price?: number | null;
+  shortgame_label?: string | null;
+  shortgame_expected_min?: number | null;
+  allow_guest_package_walkin?: boolean;
   zone_labels?: Record<string, string> | null;
   evaluated_ymd?: string | null;
   today_day_type?: 'WEEKDAY' | 'WEEKEND' | 'PUBLIC_HOLIDAY' | 'STORE_CLOSED' | string | null;
@@ -3548,6 +3554,7 @@ class HybridAPIClient {
     start_date?: string;
     end_date?: string;
     is_chained?: boolean;
+    issued_shortgame_tickets?: KioskShortgameTicket[];
     closingPrompt?: {
       code: string;
       reason?: string;
@@ -3691,7 +3698,10 @@ class HybridAPIClient {
             end_time: data.end_time,
             start_date: data.start_date,
             end_date: data.end_date,
-            is_chained: data.is_chained
+            is_chained: data.is_chained,
+            issued_shortgame_tickets: Array.isArray(data.issued_shortgame_tickets)
+              ? (data.issued_shortgame_tickets as KioskShortgameTicket[])
+              : [],
           };
         } else {
           const errData = await res.json().catch(() => ({ detail: `HTTP ${res.status} 오류가 발생했습니다.` }));
@@ -7052,6 +7062,266 @@ class HybridAPIClient {
       };
     }
   }
+
+  /**
+   * 숏게임(파3) 현장 줄서기 발권 설정 조회
+   */
+  async getShortgameConfig(): Promise<KioskShortgameConfig | null> {
+    if (isDemoEnvironment()) return null;
+    try {
+      const storeCd = this.getStoreCd();
+      const res = await fetch(
+        `${this.getBaseUrl()}/v1/kiosk/shortgame/config?store_cd=${encodeURIComponent(storeCd)}`,
+        {
+          method: 'GET',
+          headers: this.getSecureHeaders(),
+        }
+      );
+      if (!res.ok) return null;
+      return (await res.json()) as KioskShortgameConfig;
+    } catch (err) {
+      console.warn('[getShortgameConfig] failed:', err);
+      return null;
+    }
+  }
+
+  /**
+   * 숏게임(파3) 키오스크 카탈로그 및 회원 우대가/보유 이용권 조회
+   */
+  async getShortgameCatalog(memberNo?: string | null): Promise<KioskShortgameCatalog | null> {
+    if (isDemoEnvironment()) return null;
+    try {
+      const storeCd = this.getStoreCd();
+      const qs = new URLSearchParams({ store_cd: storeCd });
+      if (memberNo) qs.set('member_no', memberNo);
+      const res = await fetch(
+        `${this.getBaseUrl()}/v1/kiosk/shortgame/catalog?${qs.toString()}`,
+        {
+          method: 'GET',
+          headers: this.getSecureHeaders(),
+        }
+      );
+      if (!res.ok) return null;
+      return (await res.json()) as KioskShortgameCatalog;
+    } catch (err) {
+      console.warn('[getShortgameCatalog] failed:', err);
+      return null;
+    }
+  }
+
+  /**
+   * 숏게임(파3) 키오스크 발권 (PASS 0원 이용권 발권 또는 PAID VAN 카드 결제 발권)
+   */
+  async issueShortgameTicket(
+    payload: KioskShortgameIssuePayload,
+    idempotencyKey?: string
+  ): Promise<KioskShortgameIssueResponse> {
+    const storeCd = this.getStoreCd();
+    const isPaidCard = payload.issue_mode === 'PAID' && (payload.amount ?? 0) > 0 && Boolean(payload.approval_no);
+    const walId = isPaidCard && payload.approval_no
+      ? PaymentOutboxManager.recordWalInFlight({
+          storeCd,
+          terminalId: payload.van_terminal_id || this.getTerminalId(),
+          authCode: payload.approval_no,
+          vanTrNo: payload.van_tr_no || payload.approval_no,
+          amount: payload.amount ?? 0,
+          purpose: 'SHORTGAME_TICKET',
+          endpoint: '/v1/kiosk/shortgame/issue',
+          payload: { prodCd: payload.prod_cd, qty: payload.qty, memberNo: payload.member_no },
+        })
+      : null;
+
+    try {
+      const effIdemKey =
+        idempotencyKey ||
+        payload.van_tr_no ||
+        payload.approval_no ||
+        buildAttemptIdempotencyKey(
+          `SG_${storeCd}_${payload.issue_mode}_${payload.member_no || 'GUEST'}_${payload.member_item_id || payload.prod_cd || 'X'}`
+        );
+      const res = await fetchWithPaymentRetry(
+        `${this.getBaseUrl()}/v1/kiosk/shortgame/issue`,
+        {
+          method: 'POST',
+          headers: this.getSecureHeaders({
+            'Content-Type': 'application/json',
+            'X-Idempotency-Key': effIdemKey,
+          }),
+          body: JSON.stringify({
+            ...payload,
+            approval_dt: payload.approval_dt ? normalizeApprovalDtToIso(payload.approval_dt) : null,
+            store_cd: storeCd,
+            terminal_id: payload.terminal_id || this.getTerminalId(),
+            van_terminal_id: payload.van_terminal_id || this.getTerminalId(),
+          }),
+        },
+        {
+          label: '숏게임 입장권 발권',
+          idempotencyKey: effIdemKey,
+        }
+      );
+
+      if (res.ok) {
+        PaymentOutboxManager.removeEntry(walId);
+        if (payload.approval_no) {
+          PaymentOutboxManager.removeByAuthCode(payload.approval_no, storeCd);
+        }
+        const data = (await res.json()) as KioskShortgameIssueResponse;
+        return {
+          success: data.success !== false,
+          replayed: Boolean(data.replayed),
+          sale_log_id: data.sale_log_id ?? null,
+          tickets: Array.isArray(data.tickets) ? data.tickets : [],
+        };
+      }
+
+      const errData = await res.json().catch(() => ({ detail: `발권 실패 (HTTP ${res.status})` }));
+      return {
+        success: false,
+        replayed: false,
+        tickets: [],
+        message: extractFastApiErrorMessage(errData, `숏게임 발권 실패 (HTTP ${res.status})`),
+      };
+    } catch (err) {
+      console.error('[issueShortgameTicket] failed:', err);
+      return {
+        success: false,
+        replayed: false,
+        tickets: [],
+        message: '네트워크 오류로 숏게임 발권에 실패했습니다.',
+      };
+    }
+  }
+}
+
+export interface KioskShortgameConfig {
+  store_cd: string;
+  category_id: string;
+  category_name: string;
+  booking_mode: 'CONTINUOUS' | 'TIME_SLOT' | 'WALK_IN_TICKET';
+  is_walk_in_mode: boolean;
+  is_active: boolean;
+  start_time: string;
+  end_time: string;
+  walk_in_ticket_config: {
+    mobile_issue_enabled: boolean;
+    member_benefit_max_qty: number;
+    default_stay_warn_min: number;
+    auto_expire_hours: number;
+    settlement_mode: 'PREPAID_FIXED' | 'POSTPAID_CHECKOUT';
+  };
+  crowd_summary: {
+    today_total_count: number;
+    active_running_count: number;
+    recent_1h_count: number;
+    recent_2h_count: number;
+    congestion_level: 'LOW' | 'MEDIUM' | 'HIGH';
+  };
+}
+
+export interface KioskShortgameTicket {
+  usage_id: string;
+  store_cd?: string;
+  ticket_no: number;
+  seq_band: 'S' | 'M';
+  ticket_display: string;
+  ticket_code: string;
+  issue_date?: string;
+  status_cd: 'RUN' | 'FIN' | 'CANCEL';
+  access_channel?: string;
+  member_no?: string | null;
+  user_name: string;
+  product_cd?: string | null;
+  product_name: string;
+  shortgame_label: string;
+  zone_code?: string;
+  zone_name?: string;
+  expected_min: number;
+  start_dt?: string | null;
+  expires_at_utc?: string | null;
+  remaining_sec?: number;
+  member_benefit_applied?: boolean;
+  member_benefit_discount?: number;
+  paid_amount?: number;
+}
+
+export interface KioskShortgameCatalogProduct {
+  prod_cd: string;
+  prod_nm: string;
+  shortgame_label: string;
+  logic_type: string;
+  standard_price: number;
+  sale_price: number;
+  linked_member_price?: number | null;
+  effective_unit_price: number;
+  member_benefit_discount: number;
+  member_benefit_eligible_now: boolean;
+  shortgame_expected_min: number;
+  vat_yn: string;
+  merchant_id: string;
+  allow_guest_package_walkin: boolean;
+}
+
+export interface KioskShortgameMemberPass {
+  item_id: number;
+  product_id: string;
+  product_nm: string;
+  shortgame_label: string;
+  item_type: 'COUNT' | 'PERIOD';
+  rem_count: number;
+  total_count: number;
+  start_dt?: string | null;
+  end_dt?: string | null;
+  is_usable: boolean;
+  unusable_reason?: string | null;
+  is_co_member_view?: boolean;
+}
+
+export interface KioskShortgameCatalog {
+  config: KioskShortgameConfig;
+  member_no?: string | null;
+  has_active_practice_pass: boolean;
+  member_benefit_max_qty: number;
+  member_benefit_used_today: number;
+  member_benefit_remaining_today?: number | null;
+  daily_products: KioskShortgameCatalogProduct[];
+  pass_products: KioskShortgameCatalogProduct[];
+  package_products: KioskShortgameCatalogProduct[];
+  member_passes: KioskShortgameMemberPass[];
+}
+
+export interface KioskShortgameIssuePayload {
+  issue_mode: 'PASS' | 'PAID';
+  member_no?: string | null;
+  guest_name?: string | null;
+  member_item_id?: number | null;
+  prod_cd?: string | null;
+  qty?: number;
+  payment_method?: string;
+  amount?: number;
+  used_points?: number;
+  member_benefit_discount?: number;
+  grade_discount_amount?: number;
+  coupon_discount_amount?: number;
+  coupon_no?: string | null;
+  terminal_id?: string | null;
+  van_terminal_id?: string | null;
+  approval_no?: string | null;
+  approval_dt?: string | null;
+  van_tr_no?: string | null;
+  issuer_name?: string | null;
+  acquirer_name?: string | null;
+  card_no_masked?: string | null;
+  installment_months?: number;
+  raw_data?: unknown;
+}
+
+export interface KioskShortgameIssueResponse {
+  success: boolean;
+  replayed?: boolean;
+  sale_log_id?: string | null;
+  tickets: KioskShortgameTicket[];
+  message?: string;
 }
 
 export interface KioskSelfServiceEligibility {

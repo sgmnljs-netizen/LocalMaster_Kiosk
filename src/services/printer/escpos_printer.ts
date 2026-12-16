@@ -33,6 +33,12 @@ export interface KioskReceiptPrintData {
     is_daily_dispenser?: boolean;
     location_label?: string;
     guide_text?: string;
+    is_shortgame_ticket?: boolean;
+    seq_display?: string;
+    shortgame_label?: string;
+    category_name?: string;
+    issued_at?: string;
+    expires_at?: string;
   };
   itemName?: string;
   items?: Array<{
@@ -178,12 +184,64 @@ export class KioskEscPosPrinterService {
 
     // 2. 모드 판별
     const normalizedMethod = String(data.payMethod || '').toUpperCase();
-    const isSlipMode = normalizedMethod === 'ALLOCATION_SLIP' || normalizedMethod === 'LOCKER_SLIP';
+    const rawSgTicketFlag = data.slipMeta?.is_shortgame_ticket;
+    const isShortgameMetaFlag =
+      rawSgTicketFlag === true || String(rawSgTicketFlag ?? '').trim().toLowerCase() === 'true';
+    const isShortgameSlip = normalizedMethod === 'SHORTGAME_SLIP' || isShortgameMetaFlag;
+    const isSlipMode =
+      normalizedMethod === 'ALLOCATION_SLIP' ||
+      normalizedMethod === 'LOCKER_SLIP' ||
+      isShortgameSlip;
     const isLockerSlip = normalizedMethod === 'LOCKER_SLIP';
 
     if (isSlipMode) {
       const isDispenserSlip = Boolean(data.slipMeta?.is_dispenser_slip);
-      if (isDispenserSlip) {
+      if (isShortgameSlip) {
+        // ===== [숏게임(파3) 현장 줄서기 입장권 전용 서멀 티켓] =====
+        const cleanSg = (raw?: string | null) =>
+          String(raw || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+        const catTitle = cleanSg(data.slipMeta?.category_name) || '숏게임';
+        const seqText = cleanSg(data.slipMeta?.seq_display || data.slipMeta?.badge_text) || '#001';
+        const holeText = cleanSg(data.slipMeta?.shortgame_label || data.slipMeta?.product_name) || '입장권';
+        const tradeShort = data.tradeDate
+          ? (data.tradeDate.length >= 16 ? data.tradeDate.slice(5, 16) : data.tradeDate)
+          : '';
+
+        appendBytes(0x1b, 0x61, 0x01); // Center Align
+        appendBytes(0x1d, 0x21, 0x01); // Double Height
+        append(`[ ${catTitle} 입 장 권 ]\n`);
+        appendBytes(0x1d, 0x21, 0x00); // Normal Size
+        appendBytes(0x1b, 0x61, 0x00); // Left Align
+        append(`${divider}\n`);
+        append(`${formatTwoCol(cleanSg(data.storeName), tradeShort, colWidth)}\n`);
+        append(`${divider}\n`);
+
+        appendBytes(0x1b, 0x61, 0x01); // Center Align
+        appendBytes(0x1d, 0x21, 0x11); // Double Size (2x2)
+        append(`${seqText}\n`);
+        appendBytes(0x1d, 0x21, 0x01); // Double Height
+        append(`${holeText}\n`);
+        appendBytes(0x1d, 0x21, 0x00); // Normal Size
+        appendBytes(0x1b, 0x61, 0x00); // Left Align
+        append(`${divider}\n`);
+
+        append(`${formatTwoCol('고객명', cleanSg(data.memberName) || '비회원', colWidth)}\n`);
+        if (data.slipMeta?.issued_at) {
+          append(`${formatTwoCol('발권시각', cleanSg(data.slipMeta.issued_at), colWidth)}\n`);
+        }
+        if (data.slipMeta?.expires_at) {
+          append(`${formatTwoCol('유효시각', `~ ${cleanSg(data.slipMeta.expires_at)}`, colWidth)}\n`);
+        }
+        if (data.slipMeta?.duration_label) {
+          append(`${formatTwoCol('이용안내', cleanSg(data.slipMeta.duration_label), colWidth)}\n`);
+        }
+        append(`${divider}\n`);
+        appendBytes(0x1b, 0x61, 0x01);
+        append(`${cleanSg(data.footerMessage) || '입장 시 현장 직원에게 제시해 주세요.'}\n`);
+        appendBytes(0x1b, 0x61, 0x00);
+        appendBytes(0x1b, 0x64, 0x02); // Feed 2 lines
+        appendBytes(0x1d, 0x56, 0x41, 0x00); // Full Cut
+      } else if (isDispenserSlip) {
         // ===== [볼 배급기 에코 입실 확인표 (약 4.6~5.0cm, 바코드 없음)] =====
         const cleanInline = (raw?: string | null) =>
           String(raw || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();

@@ -1,0 +1,221 @@
+import type { Product } from '../services/api';
+
+function parseMetaSafe(raw: unknown): Record<string, unknown> {
+  if (!raw) return {};
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function isTruthyFlag(val: unknown): boolean {
+  if (val === true || val === 1) return true;
+  if (typeof val === 'string') {
+    const up = val.trim().toUpperCase();
+    return up === 'TRUE' || up === '1' || up === 'Y' || up === 'YES';
+  }
+  return false;
+}
+
+/**
+ * Way A: 비회원 워크인 일일타석+숏게임 패키지 여부 판별
+ * (COMPLEX 상품에 meta_data.allow_guest_package_walkin = true가 설정된 경우)
+ */
+export function isKioskGuestWalkinPackage(prod?: Product | null): boolean {
+  if (!prod) return false;
+  if (prod.allow_guest_package_walkin === true) return true;
+  const meta = parseMetaSafe(prod.meta_data);
+  return isTruthyFlag(meta.allow_guest_package_walkin);
+}
+
+const KIOSK_BAY_ALIAS_TOKENS = new Set([
+  'BAY',
+  'BAT',
+  'TEEBOX',
+  'TEE_BOX',
+  'MAIN',
+  'ALL',
+  'GENERAL',
+  '전체',
+  '타석',
+]);
+
+function isKioskBayZoneToken(raw: string): boolean {
+  const token = raw.trim().toUpperCase();
+  if (!token) return false;
+  if (KIOSK_BAY_ALIAS_TOKENS.has(token)) return true;
+  if (
+    token.startsWith('BAY-') ||
+    token.startsWith('BAY_') ||
+    token.startsWith('BAT-') ||
+    token.startsWith('BAT_')
+  ) {
+    return true;
+  }
+  return /^(B?\d+F|\d+층|B\d+)$/.test(token);
+}
+
+function hasValidLinkedMemberPrice(val: unknown): boolean {
+  if (val === undefined || val === null || typeof val === 'boolean') return false;
+  if (typeof val === 'string' && val.trim() === '') return false;
+  const num = Number(val);
+  return Number.isFinite(num) && num >= 0;
+}
+
+/**
+ * 숏게임(PAR3) 전용 일일권 여부 판별 — 타석 일일권 배정 탭에서 숏게임 단독 일일권을 분리
+ */
+export function isKioskShortgameDailyOnlyProduct(prod?: Product | null): boolean {
+  if (!prod) return false;
+  const lt = String(prod.logic_type || '').trim().toUpperCase();
+  if (lt !== 'DAILY') return false;
+  const rules = parseMetaSafe(prod.access_rules || prod.rules_detail);
+  // Why(Zero-Regression H-4): 빈 배열([]) 단락으로 후속 키가 누락되거나 allowed_zones의 BAY/층수 토큰이 빠지지 않도록 3개 배열을 모두 병합한다.
+  const rawCats: unknown[] = [
+    ...(Array.isArray(rules.allowed_categories) ? rules.allowed_categories : []),
+    ...(Array.isArray(rules.allowed_scheduler_categories) ? rules.allowed_scheduler_categories : []),
+    ...(Array.isArray(rules.allowed_zones) ? rules.allowed_zones : []),
+  ];
+  const cats = rawCats.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean);
+  const hasBayToken = cats.some(isKioskBayZoneToken);
+  if (cats.includes('PAR3') && !hasBayToken) {
+    return true;
+  }
+  const meta = parseMetaSafe(prod.meta_data);
+  const hasSgMeta =
+    hasValidLinkedMemberPrice(prod.linked_member_price) ||
+    hasValidLinkedMemberPrice(meta.linked_member_price) ||
+    Boolean(String(prod.shortgame_label || meta.shortgame_label || '').trim());
+  return hasSgMeta && !hasBayToken;
+}
+
+/**
+ * Way A 복합 패키지의 타석 배정 시간(분) 추출 — 부모 duration_min이 0이면 BAY 하위 상품 duration_min 사용
+ */
+export function resolveKioskWalkinPackageBayDurationMin(
+  prod?: Product | null,
+  fallbackMin: number = 60
+): number {
+  if (!prod) return fallbackMin;
+  if (isKioskGuestWalkinPackage(prod) && Array.isArray(prod.bundle_items)) {
+    for (const bi of prod.bundle_items) {
+      const childRules = parseMetaSafe(bi.child_access_rules);
+      const rawCats: unknown[] = [
+        ...(Array.isArray(childRules.allowed_categories) ? childRules.allowed_categories : []),
+        ...(Array.isArray(childRules.allowed_scheduler_categories) ? childRules.allowed_scheduler_categories : []),
+        ...(Array.isArray(childRules.allowed_zones) ? childRules.allowed_zones : []),
+      ];
+      const cats = rawCats.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean);
+      const isPar3Child = cats.includes('PAR3') && !cats.some(isKioskBayZoneToken);
+      const childDur = Number(
+        (bi as { child_duration_min?: number | null; duration_min?: number | null }).child_duration_min ??
+          (bi as { duration_min?: number | null }).duration_min ??
+          (childRules.duration_min as number | undefined) ??
+          0
+      );
+      if (!isPar3Child && Number.isFinite(childDur) && childDur > 0) {
+        return Math.floor(childDur);
+      }
+    }
+  }
+  const direct = prod.duration_min ?? prod.durationMin ?? prod.time_min ?? 0;
+  return Number.isFinite(Number(direct)) && Number(direct) > 0 ? Math.floor(Number(direct)) : fallbackMin;
+}
+
+/**
+ * [DH-9] Way A 복합 패키지의 BAY 하위 구성품 child_access_rules(층/존/요일/시간대)를 추출합니다.
+ */
+export function resolveKioskWalkinPackageBayChildRules(
+  prod?: Product | null
+): Record<string, unknown> | null {
+  if (!prod || !isKioskGuestWalkinPackage(prod) || !Array.isArray(prod.bundle_items)) {
+    return null;
+  }
+  for (const bi of prod.bundle_items) {
+    const childRules = parseMetaSafe(bi.child_access_rules);
+    if (Object.keys(childRules).length === 0) continue;
+    const rawCats: unknown[] = [
+      ...(Array.isArray(childRules.allowed_categories) ? childRules.allowed_categories : []),
+      ...(Array.isArray(childRules.allowed_scheduler_categories) ? childRules.allowed_scheduler_categories : []),
+      ...(Array.isArray(childRules.allowed_zones) ? childRules.allowed_zones : []),
+    ];
+    const cats = rawCats.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean);
+    const isPar3Child = cats.includes('PAR3') && !cats.includes('BAY');
+    if (!isPar3Child) {
+      return childRules;
+    }
+  }
+  return null;
+}
+
+export interface KioskShortgamePricingInput {
+  salePrice: number;
+  linkedMemberPrice?: number | null;
+  qty: number;
+  hasActivePracticePass: boolean;
+  memberBenefitMaxQty: number;
+  memberBenefitUsedToday?: number;
+}
+
+export interface KioskShortgamePricingResult {
+  unitPrice: number;
+  qty: number;
+  grossAmount: number;
+  benefitAppliedQty: number;
+  regularQty: number;
+  memberBenefitDiscount: number;
+  finalPayAmount: number;
+}
+
+export function computeKioskShortgamePricing(
+  input: KioskShortgamePricingInput
+): KioskShortgamePricingResult {
+  const qty = Math.max(1, Math.min(20, Math.floor(Number(input.qty) || 1)));
+  const unitPrice = Math.max(0, Math.floor(Number(input.salePrice) || 0));
+  const grossAmount = unitPrice * qty;
+  const lmp =
+    typeof input.linkedMemberPrice === 'number' &&
+    Number.isFinite(input.linkedMemberPrice) &&
+    input.linkedMemberPrice >= 0 &&
+    input.linkedMemberPrice < unitPrice
+      ? Math.floor(input.linkedMemberPrice)
+      : null;
+
+  if (!input.hasActivePracticePass || lmp === null) {
+    return {
+      unitPrice,
+      qty,
+      grossAmount,
+      benefitAppliedQty: 0,
+      regularQty: qty,
+      memberBenefitDiscount: 0,
+      finalPayAmount: grossAmount,
+    };
+  }
+
+  const maxQ = Math.floor(Number(input.memberBenefitMaxQty));
+  const used = Math.max(0, Math.floor(Number(input.memberBenefitUsedToday) || 0));
+  const benefitAppliedQty =
+    maxQ <= 0 ? qty : Math.min(qty, Math.max(0, maxQ - used));
+  const memberBenefitDiscount = (unitPrice - lmp) * benefitAppliedQty;
+
+  return {
+    unitPrice,
+    qty,
+    grossAmount,
+    benefitAppliedQty,
+    regularQty: qty - benefitAppliedQty,
+    memberBenefitDiscount,
+    finalPayAmount: Math.max(0, grossAmount - memberBenefitDiscount),
+  };
+}

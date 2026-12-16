@@ -2,6 +2,11 @@ import type { Bay, Product } from '../services/api';
 import { resolveProductRestrictedGender } from './kioskPurchaseEligibility';
 import { normalizeFloorZoneToken } from './floorUtils';
 import { TimeMaster } from './timeMaster';
+import {
+  isKioskGuestWalkinPackage,
+  resolveKioskWalkinPackageBayChildRules,
+  resolveKioskWalkinPackageBayDurationMin,
+} from './kioskShortgameUtils';
 
 const FALLBACK_SESSION_MIN = 60;
 
@@ -219,6 +224,9 @@ export function checkIfKioskDailyProduct(prod: Product): boolean {
 }
 
 export function resolveKioskProductDurationMin(prod: Product): number {
+  if (isKioskGuestWalkinPackage(prod)) {
+    return resolveKioskWalkinPackageBayDurationMin(prod, FALLBACK_SESSION_MIN);
+  }
   if (prod.duration_min != null && prod.duration_min > 0) return Number(prod.duration_min);
   if (prod.time_min != null && prod.time_min > 0) return Number(prod.time_min);
   const rules = parseRecord(prod.access_rules);
@@ -1231,7 +1239,9 @@ function checkBayZoneCompatibility(
   selectedBay: Bay,
   zoneLabelMap?: Record<string, string>
 ): { ok: boolean; requiredLabel: string | null } {
-  const rules = parseRecord(prod.access_rules);
+  // [DH-9] Way A 패키지는 부모가 아닌 BAY 하위 구성품의 child_access_rules로 타석 층/구역 적격성을 검증한다.
+  const bayChildRules = isKioskGuestWalkinPackage(prod) ? resolveKioskWalkinPackageBayChildRules(prod) : null;
+  const rules = bayChildRules ?? parseRecord(prod.access_rules);
   const allowedCats = (
     Array.isArray(rules.allowed_scheduler_categories)
       ? rules.allowed_scheduler_categories
@@ -1339,7 +1349,10 @@ export function evaluateDailyPassEligibility(
   }
 
   // 3순위: 현재 KST 요일 · 공휴일(today_day_type) · 시간대 적합성 검증
-  const rules = parseRecord(prod.access_rules);
+  // [DH-9] Way A 패키지는 BAY 하위 구성품의 child_access_rules(요일·시간대·공휴일)도 함께 평가한다.
+  const parentRules = parseRecord(prod.access_rules);
+  const bayChildRules = isKioskGuestWalkinPackage(prod) ? resolveKioskWalkinPackageBayChildRules(prod) : null;
+  const rules = bayChildRules ? { ...parentRules, ...bayChildRules } : parentRules;
   const metaObj = parseRecord(prod.meta_data);
   const timeSummary = summarizeTimeRestriction(rules, metaObj, prod.schedule_notice);
   const daySummary = summarizeDayRestriction(rules);
