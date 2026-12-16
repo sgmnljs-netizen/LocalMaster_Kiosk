@@ -84,5 +84,40 @@ describe('Wave 3 Kiosk Shortgame & Option 2 Validity Guards', () => {
       2
     );
     expect(chainingEval.allowed).toBe(false);
+
+    // [NP-09 HIGH-01] child_total_count 미전달(undefined) 또는 횟수제(>0) 시즌 레슨권은 무제한 레슨권으로 오차단 금지
+    const omittedCountBundleEval = evaluateKioskProductSaleWindow(
+      {
+        prod_nm: '겨울 레슨 10회 패키지',
+        logic_type: 'COMPLEX',
+        bundle_items: [
+          {
+            child_prod_cd: 'CNT_LESSON_10',
+            child_prod_nm: '시즌 레슨 10회',
+            child_logic_type: 'LESSON',
+            child_period_days: 0,
+            quantity: 2,
+            child_access_rules: { period_type: 'FIXED', fixed_end_dt: '2026-12-31' },
+          },
+        ],
+      },
+      now,
+      1
+    );
+    expect(omittedCountBundleEval.sellable).toBe(true);
+
+    const omittedCountChainingEval = evaluateKioskSeasonChainingEligibility(
+      {
+        prod_cd: 'CNT_LESSON_10',
+        prod_nm: '시즌 레슨 10회',
+        logic_type: 'LESSON',
+        days: 0,
+        access_rules: { period_type: 'FIXED', fixed_end_dt: '2026-12-31' },
+      },
+      [],
+      now,
+      2
+    );
+    expect(omittedCountChainingEval.allowed).toBe(true);
   });
 });

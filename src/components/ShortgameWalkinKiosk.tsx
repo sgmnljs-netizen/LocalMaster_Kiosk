@@ -949,7 +949,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         <button
                           type="button"
                           onClick={() => setQty((q) => Math.max(1, q - 1))}
-                          disabled={qty <= 1 || isIssuing}
+                          disabled={qty <= 1 || isBusy}
                           style={{
                             width: '40px',
                             height: '40px',
@@ -971,7 +971,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         <button
                           type="button"
                           onClick={() => setQty((q) => Math.min(10, q + 1))}
-                          disabled={qty >= 10 || isIssuing}
+                          disabled={qty >= 10 || isBusy}
                           style={{
                             width: '40px',
                             height: '40px',

@@ -2028,10 +2028,12 @@ export function evaluateKioskProductSaleWindow(
         };
       }
       const cLogic = String(childObj?.logic_type ?? childObj?.child_logic_type ?? '').trim().toUpperCase();
-      const cTotalCount = Number(childObj?.child_total_count ?? childObj?.total_count ?? 0);
+      const rawCCount = childObj?.child_total_count ?? childObj?.total_count;
+      const hasCCount = rawCCount !== undefined && rawCCount !== null;
+      const cTotalCount = hasCCount ? Number(rawCCount) : Number.NaN;
       const isPeriodChild =
         ['PERIOD', 'MEMBERSHIP', 'PASS'].includes(cLogic) ||
-        (cLogic === 'LESSON' && (!Number.isFinite(cTotalCount) || cTotalCount <= 0));
+        (cLogic === 'LESSON' && hasCCount && Number.isFinite(cTotalCount) && cTotalCount <= 0);
       if (isPeriodChild) {
         const key = String(childObj?.child_prod_cd ?? cName);
         const rawCDays = childObj?.child_period_days ?? childObj?.period_days ?? childObj?.days;
@@ -2298,10 +2300,12 @@ export function evaluateKioskSeasonChainingEligibility(
       const cFixed = normalizeKioskYmd(cRules.fixed_end_dt);
       if (!cFixed) continue;
       const cLogic = String(childObj?.logic_type ?? childObj?.child_logic_type ?? '').trim().toUpperCase();
-      const cTotalCount = Number(childObj?.child_total_count ?? childObj?.total_count ?? 0);
+      const rawCCount = childObj?.child_total_count ?? childObj?.total_count;
+      const hasCCount = rawCCount !== undefined && rawCCount !== null;
+      const cTotalCount = hasCCount ? Number(rawCCount) : Number.NaN;
       const isPeriodChild =
         ['PERIOD', 'MEMBERSHIP', 'PASS'].includes(cLogic) ||
-        (cLogic === 'LESSON' && (!Number.isFinite(cTotalCount) || cTotalCount <= 0));
+        (cLogic === 'LESSON' && hasCCount && Number.isFinite(cTotalCount) && cTotalCount <= 0);
       if (!isPeriodChild) continue;
       const cName = String(childObj?.prod_nm ?? childObj?.child_prod_nm ?? prod.prod_nm ?? '구성품');
       const cProdCd = childObj?.child_prod_cd ? String(childObj.child_prod_cd) : undefined;
@@ -2351,10 +2355,12 @@ export function evaluateKioskSeasonChainingEligibility(
   }
 
   const logicUpper = String(prod.logic_type || '').trim().toUpperCase();
-  const rawTotalCount = Number(prod.total_count ?? prod.count ?? 0);
+  const rawTotalCountObj = prod.total_count ?? prod.count;
+  const hasTotalCount = rawTotalCountObj !== undefined && rawTotalCountObj !== null;
+  const rawTotalCount = hasTotalCount ? Number(rawTotalCountObj) : Number.NaN;
   const isPeriodLifecycle =
     ['PERIOD', 'MEMBERSHIP', 'PASS'].includes(logicUpper) ||
-    (logicUpper === 'LESSON' && (!Number.isFinite(rawTotalCount) || rawTotalCount <= 0));
+    (logicUpper === 'LESSON' && hasTotalCount && Number.isFinite(rawTotalCount) && rawTotalCount <= 0);
   if (logicUpper && !isPeriodLifecycle) {
     return { allowed: true, fixedEndDt };
   }
