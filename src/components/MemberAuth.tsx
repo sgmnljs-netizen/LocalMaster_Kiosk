@@ -338,7 +338,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   onAuthSuccessRef.current = onAuthSuccess;
 
   // 단일 인증 완료 헬퍼 (4개 채널 경로 통합 · requireConfirmModal=false 시 2차 팝업 없이 즉시 직행 + BLE 10초 대칭 쿨다운)
-  // 단, 안면인식 2.5초 Lookback 과거 이벤트 매칭(face_matched_via_lookback=true)은 선행 통행자 교차 오인식 방어를 위해 Fail-Closed로 2차 팝업 강제
+  // Why(옵션 A): 일반 단일 타석배정·라카·구매 퍼널은 후속 화면(ASSET_SELECT 등)이 성명·이용권·[다른 회원으로 변경]·확정 버튼을
+  //              제공하므로 1.5초 단축 Lookback 매칭에서도 중복 2차 팝업을 생략하고, 파3·동반자·배리어프리·데모(requireConfirmModal=true)에서만 팝업을 유지한다.
   const completeAuth = useCallback(
     (
       resolved: Member,
@@ -359,9 +360,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       }
 
       const mustRequireConfirm =
-        requireConfirmModal ||
-        Boolean(options?.forceConfirmModal) ||
-        Boolean(resolved.face_matched_via_lookback);
+        requireConfirmModal || Boolean(options?.forceConfirmModal);
 
       if (!mustRequireConfirm) {
         if (autoSubmitTimerRef.current) {
@@ -858,13 +857,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       }
 
       if (member) {
-        // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 실시간 신규 안면 스캔은 단일 completeAuth로 즉시 처리하되,
-        // 2.5초 Lookback 과거 이벤트 매칭(face_matched_via_lookback=true)은 본인확인 2차 팝업을 Fail-Closed 강제한다.
+        // 🛡️ BUG-M06 & 즉시 반응 최적화(0ms): 단일 completeAuth로 즉시 처리 (requireConfirmModal 정책 준수 — 일반 타석배정은 Lookback도 직행, 민감 퍼널은 2차 팝업 유지)
         setFaceMatchResult(null);
         setFaceScanning(false);
-        completeAuth(member, 'FACE', {
-          forceConfirmModal: Boolean(member.face_matched_via_lookback),
-        });
+        completeAuth(member, 'FACE');
       } else {
         setErrorMsg('등록된 안면 정보가 없습니다. 다른 인증 수단(전화번호·스마트태그 등)을 이용해 주세요.');
         setFaceScanning(false);
@@ -1587,7 +1583,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   {faceMatchResult.masked_name || buildMaskedName(faceMatchResult.member_name)} 회원
                 </p>
                 <p style={{ fontSize: '18px', color: '#cbd5e1', fontWeight: 600, margin: 0 }}>
-                  {requireConfirmModal || faceMatchResult.face_matched_via_lookback
+                  {requireConfirmModal
                     ? '본인 확인 창으로 이동합니다...'
                     : '인증 완료! 다음 화면으로 이동합니다...'}
                 </p>

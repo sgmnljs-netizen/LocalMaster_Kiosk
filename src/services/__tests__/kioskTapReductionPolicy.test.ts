@@ -963,12 +963,12 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       }
     });
 
-    it('TR-23: [DEFECT-01] api.scanFace는 matched_via_lookback=true 시 Fail-Closed 플래그를 전파하고 MemberAuth가 2차 팝업을 강제한다', async () => {
+    it('TR-23: [옵션 A] api.scanFace는 matched_via_lookback 메타를 전파하고 MemberAuth는 requireConfirmModal 정책에 따라 일반 퍼널 직행·민감 퍼널 팝업을 유지한다', async () => {
       const originalFetch = globalThis.fetch;
       const getMemberSpy = vi.spyOn(api, 'getMember').mockResolvedValue({ ...sampleMember });
 
       try {
-        // 1) Lookback 매칭 응답 ➔ face_matched_via_lookback: true 부여
+        // 1) Lookback 매칭 응답 ➔ face_matched_via_lookback: true 메타 보존
         globalThis.fetch = vi.fn().mockResolvedValue({
           ok: true,
           json: async () => ({
@@ -983,7 +983,7 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
         expect(lbMember?.member_no).toBe('M001');
         expect(lbMember?.face_matched_via_lookback).toBe(true);
 
-        // 2) 실시간 신규 촬영 응답 ➔ face_matched_via_lookback 미부여 (안 A 직행 허용)
+        // 2) 실시간 신규 촬영 응답 ➔ face_matched_via_lookback 미부여
         globalThis.fetch = vi.fn().mockResolvedValue({
           ok: true,
           json: async () => ({
@@ -998,12 +998,13 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
         expect(liveMember?.member_no).toBe('M001');
         expect(liveMember?.face_matched_via_lookback).toBeUndefined();
 
-        // MemberAuth completeAuth가 face_matched_via_lookback 시 requireConfirmModal=false여도 2차 팝업 강제
+        // MemberAuth completeAuth는 requireConfirmModal=false인 일반 타석배정에서 Lookback 중복 2차 팝업을 강제하지 않고 직행
         const memberAuthSrc = fs.readFileSync(
           path.resolve(__dirname, '../../components/MemberAuth.tsx'),
           'utf-8'
         );
-        expect(memberAuthSrc).toContain('Boolean(resolved.face_matched_via_lookback)');
+        expect(memberAuthSrc).not.toContain('Boolean(resolved.face_matched_via_lookback)');
+        expect(memberAuthSrc).toContain('requireConfirmModal || Boolean(options?.forceConfirmModal)');
         expect(memberAuthSrc).toContain('if (effectiveSuffix8.length >= 8) return;');
       } finally {
         getMemberSpy.mockRestore();

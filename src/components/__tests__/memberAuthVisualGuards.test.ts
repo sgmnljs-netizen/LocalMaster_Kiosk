@@ -112,8 +112,8 @@ describe('MemberAuth 4대 탭 UX · 디자인 고도화 및 블러 배경 정합
     expect(memberAuthSrc).toContain("faceScanning && !faceMatchResult ? 'auth-face-bracket-active' : undefined");
     expect(memberAuthSrc).not.toContain("animation: 'face-scanner");
     expect(memberAuthSrc).not.toContain('animation: "face-scanner');
-    // BUG-M06 0ms 즉시 확정 가드 보존 및 지연 문구 분기
-    expect(memberAuthSrc).toContain('requireConfirmModal || faceMatchResult.face_matched_via_lookback');
+    // BUG-M06 0ms 즉시 확정 가드 보존 및 requireConfirmModal 기준 분기 (일반 타석배정 Lookback 직행)
+    expect(memberAuthSrc).toContain('requireConfirmModal\n                    ? \'본인 확인 창으로 이동합니다...\'');
   });
 
   it('MAV-04: SMART_TAG(BLE 2중 파동·Zero-Emoji·NFC 배제) 및 QR_SCAN(레이저 스캔 빔) 렌더링 검증', () => {
