@@ -1859,11 +1859,15 @@ export default function KioskApp() {
     } else if (purpose === 'PURCHASE_PRODUCT') {
       if (authReturnStepRef.current === 'PAYMENT' && (selectedProduct || selectedCartItems.length > 0)) {
         authReturnStepRef.current = null;
+        const singleQtyForCheck = Math.max(
+          1,
+          Math.min(99, Math.floor(Number(selectedProductQty) || 1))
+        );
         const linesToCheck =
           selectedCartItems.length > 0
             ? selectedCartItems.map((l) => ({ product: l.product, qty: l.quantity || 1 }))
             : selectedProduct
-              ? [{ product: selectedProduct, qty: 1 }]
+              ? [{ product: selectedProduct, qty: singleQtyForCheck }]
               : [];
         const memberAssetsForCheck = Array.isArray(member.assets) ? member.assets : [];
         for (const { product: pCheck, qty: pQty } of linesToCheck) {
@@ -1998,11 +2002,15 @@ export default function KioskApp() {
       );
       if (authReturnStepRef.current === 'PAYMENT' && (selectedProduct || selectedCartItems.length > 0)) {
         authReturnStepRef.current = null;
+        const singleQtyForCheck = Math.max(
+          1,
+          Math.min(99, Math.floor(Number(selectedProductQty) || 1))
+        );
         const linesToCheck =
           selectedCartItems.length > 0
             ? selectedCartItems.map((l) => ({ product: l.product, qty: l.quantity || 1 }))
             : selectedProduct
-              ? [{ product: selectedProduct, qty: 1 }]
+              ? [{ product: selectedProduct, qty: singleQtyForCheck }]
               : [];
         const memberAssetsForCheck = Array.isArray(member.assets) ? member.assets : [];
         for (const { product: pCheck, qty: pQty } of linesToCheck) {
@@ -2698,6 +2706,19 @@ export default function KioskApp() {
       showErrorModal('현재 품절(재고 소진)된 상품입니다. 다른 상품을 선택해 주세요.', '품절 안내');
       return;
     }
+    // 🛡️ [HGH-23]: 단건 상품(일일권·이용권·현물·복합권) 결제 진입 전 판매기간·절대만료일·청크 VAN 사전 차단
+    const saleWindowCheck = evaluateKioskProductSaleWindow(
+      prod,
+      TimeMaster.getSyncedDate(),
+      resolvedQty
+    );
+    if (!saleWindowCheck.sellable) {
+      showErrorModal(
+        saleWindowCheck.reason || '현재 판매 기간이 아니거나 만료된 상품입니다. 다른 상품을 선택해 주세요.',
+        '판매 기간 안내'
+      );
+      return;
+    }
     // 🛡️ [BUG-S03 / H-08]: 성별 전용 상품 결제 진입 전 Fail-Closed 선제 검증 (비회원 및 성별 미등록 회원 우회 차단)
     const genderCheck = evaluateKioskGenderEligibility(prod, {
       isAuthenticated: Boolean(authMember),
@@ -2885,7 +2906,21 @@ export default function KioskApp() {
     }
 
     let cartRequiresGenderAuth = false;
+    const nowForCartWindow = TimeMaster.getSyncedDate();
     for (const line of validItems) {
+      // 🛡️ [HGH-23]: 현물/음료 장바구니 결제 진입 전 판매기간 만료·예정 상품 VAN 승인 사전 차단
+      const cartSaleWindow = evaluateKioskProductSaleWindow(
+        line.product,
+        nowForCartWindow,
+        line.quantity
+      );
+      if (!cartSaleWindow.sellable) {
+        showErrorModal(
+          cartSaleWindow.reason || `장바구니의 [${line.product.prod_nm}] 상품은 현재 판매 기간이 아닙니다.`,
+          '판매 기간 안내'
+        );
+        return;
+      }
       const genderCheck = evaluateKioskGenderEligibility(line.product, {
         isAuthenticated: Boolean(authMember),
         memberGender: authMember?.gender,

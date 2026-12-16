@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildKioskProductDetailSpec,
+  buildKioskProductSpecSummary,
   computeExpectedKioskPassEndDate,
   evaluateKioskProductSaleWindow,
   evaluateKioskSeasonChainingEligibility,
 } from '../utils/kioskProductSpecSummary';
+import { reconcileKioskCartWithProducts } from '../utils/kioskPurchaseEligibility';
 
 describe('키오스크 시즌권 고정 만료일 · 판매기간 · 체이닝 사전차단 회귀 검증', () => {
   const now = new Date('2026-12-15T05:00:00Z'); // 2026-12-15 14:00 KST
@@ -125,5 +127,119 @@ describe('키오스크 시즌권 고정 만료일 · 판매기간 · 체이닝 �
     expect(marchBlocked.reason).toContain('2번째 이용 구간');
     const chainBlocked = evaluateKioskSeasonChainingEligibility(bundleProd, [], new Date('2027-03-15T05:00:00Z'));
     expect(chainBlocked.allowed).toBe(false);
+  });
+
+  it('[Wave 3 HGH-22/23] buildKioskProductSpecSummary는 Mode 2 단축·Mode 3 마감일을 카드/결제요약에 반영하고, reconcileKioskCartWithProducts는 판매종료 현물을 제거한다', () => {
+    const mode2CappedProd = {
+      prod_cd: 'M2_30D_CAP',
+      prod_nm: '동계 특가 30일권',
+      logic_type: 'PERIOD',
+      days: 30,
+      duration_min: 60,
+      access_rules: { period_type: 'DAY', fixed_end_dt: '2027-03-31', allowed_zones: ['BAY'] },
+    };
+    const specCapped = buildKioskProductSpecSummary(mode2CappedProd, {
+      now: new Date('2027-03-22T03:00:00Z'), // 2027-03-22 KST -> 10일 단축
+    });
+    expect(specCapped.checkoutSummaryLine).toContain('실제 10일');
+    expect(specCapped.checkoutSummaryLine).toContain('~2027.03.31');
+    expect(specCapped.benefitTokens.some((t) => (t.highlight || t.label).includes('실제 10일'))).toBe(true);
+
+    const mode3Prod = {
+      prod_cd: 'M3_FIXED',
+      prod_nm: '순수 시즌권',
+      logic_type: 'PERIOD',
+      days: 75,
+      duration_min: 60,
+      access_rules: { period_type: 'FIXED', fixed_end_dt: '2027-02-28', allowed_zones: ['BAY'] },
+    };
+    const specM3 = buildKioskProductSpecSummary(mode3Prod, { now });
+    expect(specM3.checkoutSummaryLine).toContain('~2027.02.28 마감');
+
+    // HGH-23: 판매종료된 현물 장바구니 항목 자동 제거
+    const expiredRetail = {
+      prod_cd: 'RET_EXP',
+      prod_nm: '시즌 음료',
+      logic_type: 'RETAIL',
+      use_yn: 'Y',
+      sale_price: 5000,
+      is_stock_managed: false,
+      meta_data: { sales_channels: ['KIOSK'], sale_end_dt: '2026-12-15' },
+    };
+    const activeRetail = {
+      prod_cd: 'RET_LIVE',
+      prod_nm: '상시 음료',
+      logic_type: 'RETAIL',
+      use_yn: 'Y',
+      sale_price: 4000,
+      is_stock_managed: false,
+      meta_data: { sales_channels: ['KIOSK'] },
+    };
+    const reconciled = reconcileKioskCartWithProducts(
+      [
+        { product: expiredRetail, quantity: 1 },
+        { product: activeRetail, quantity: 1 },
+      ],
+      [expiredRetail, activeRetail],
+      new Date('2026-12-16T03:00:00Z')
+    );
+    expect(reconciled.map((l) => l.product.prod_cd)).toEqual(['RET_LIVE']);
+  });
+
+  it('[Wave 2-B MED-15] DAY 단위 잔류 period_count=1 방어(safeDays 우선) 및 동일 구역 체이닝·Mode 2 상한 단축 안내 병기', () => {
+    const now = new Date('2027-03-20T03:00:00Z');
+    // DAY 단위 + 잔류 period_count=1이더라도 days=45를 우선 산출 (Backend 일치)
+    const dayRange = computeExpectedKioskPassEndDate({
+      now: new Date('2027-01-01T03:00:00Z'),
+      periodType: 'DAY',
+      periodCount: 1,
+      days: 45,
+      fixedEndDt: null,
+    });
+    expect(dayRange?.periodLabel).toBe('45일');
+    expect(dayRange?.effectiveDays).toBe(45);
+
+    // 타 구역(PAR3) 정기권만 보유 시 BAY 상품 상세에서 "자동 연장" 오표기 금지 + Mode 2 상한 단축 유지
+    const bayMode2: any = {
+      prod_cd: 'BAY_M2',
+      prod_nm: '타석 30일권',
+      logic_type: 'PERIOD',
+      days: 30,
+      duration_min: 60,
+      access_rules: { period_type: 'DAY', fixed_end_dt: '2027-03-31', allowed_zones: ['BAY'] },
+    };
+    const otherZoneDetail = buildKioskProductDetailSpec(bayMode2, {
+      now,
+      hasActiveMembership: true,
+      memberAssets: [
+        {
+          prod_nm: '파3 1개월권',
+          logic_type: 'PERIOD',
+          status: 'ACTIVE',
+          expiry_date: '2027-04-30',
+          allowed_categories: ['PAR3'],
+        },
+      ],
+    });
+    expect(otherZoneDetail.activationGuide.isExtension).toBe(false);
+    expect(otherZoneDetail.activationGuide.title).toContain('절대 만료일(~2027.03.31)');
+
+    // 동일 구역(BAY) 정기권 보유 + Mode 2 상한 단축 구간이면 연장과 상한 단축을 함께 표기
+    const sameZoneDetail = buildKioskProductDetailSpec(bayMode2, {
+      now: new Date('2027-02-15T03:00:00Z'),
+      hasActiveMembership: true,
+      memberAssets: [
+        {
+          prod_nm: '타석 1개월권',
+          logic_type: 'PERIOD',
+          status: 'ACTIVE',
+          expiry_date: '2027-03-20',
+          allowed_zones: ['BAY'],
+        },
+      ],
+    });
+    expect(sameZoneDetail.activationGuide.isExtension).toBe(true);
+    expect(sameZoneDetail.activationGuide.title).toContain('절대 만료일(~2027.03.31)');
+    expect(sameZoneDetail.activationGuide.title).toContain('실제 11일');
   });
 });

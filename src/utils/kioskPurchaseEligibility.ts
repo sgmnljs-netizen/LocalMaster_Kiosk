@@ -888,6 +888,39 @@ export function allocateKioskCartDiscounts(
  * 결제창/회원인증에서 상점으로 복귀해 최신 카탈로그가 재조회되었을 때
  * 보존된 장바구니 품목의 가격·재고·채널·판매활성·사업자·과세구분을 최신 스냅샷으로 재동기화한다.
  */
+function isCartMetaWithinKstSaleWindow(
+  meta: Record<string, unknown> | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!meta || typeof meta !== 'object') return true;
+  const kstParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const y = kstParts.find((p) => p.type === 'year')?.value || '1970';
+  const m = kstParts.find((p) => p.type === 'month')?.value || '01';
+  const d = kstParts.find((p) => p.type === 'day')?.value || '01';
+  const todayKst = `${y}-${m}-${d}`;
+
+  const normYmd = (raw: unknown): string | null => {
+    if (typeof raw !== 'string') return null;
+    const t = raw.trim();
+    if (!t) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+    if (/^\d{8}$/.test(t)) return `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`;
+    return 'INVALID';
+  };
+  const s = normYmd(meta.sale_start_dt);
+  const e = normYmd(meta.sale_end_dt);
+  if (s === 'INVALID' || e === 'INVALID') return false;
+  if (s && e && s > e) return false;
+  if (s && todayKst < s) return false;
+  if (e && todayKst > e) return false;
+  return true;
+}
+
 export function reconcileKioskCartWithProducts<
   T extends KioskCartProductLike & {
     use_yn?: string | null;
@@ -896,7 +929,8 @@ export function reconcileKioskCartWithProducts<
   },
 >(
   cart: ReadonlyArray<KioskCartLine<T>>,
-  latestProducts: ReadonlyArray<T>
+  latestProducts: ReadonlyArray<T>,
+  now?: Date
 ): KioskCartLine<T>[] {
   if (cart.length === 0) return [];
   const latestByCode = new Map<string, T>();
@@ -913,6 +947,8 @@ export function reconcileKioskCartWithProducts<
     if (String(fresh.use_yn ?? 'Y').trim().toUpperCase() === 'N') continue;
     if (!isKioskChannelProduct(fresh)) continue;
     if (!isKioskRetailStoreProduct(fresh)) continue;
+    // Why(HGH-23): 자정 경과 등으로 판매기간이 종료/예정된 현물 상품은 장바구니 재동기화 시 즉시 제거한다.
+    if (!isCartMetaWithinKstSaleWindow(fresh.meta_data as Record<string, unknown> | undefined, now)) continue;
     if (fresh.meta_data && fresh.meta_data.is_price_open === true) continue;
     const maxQty = resolveKioskProductMaxOrderQty(fresh);
     if (maxQty <= 0) continue;

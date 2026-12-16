@@ -204,8 +204,12 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   const [failedImageCodes, setFailedImageCodes] = useState<Record<string, boolean>>({});
   const apiBaseUrl = typeof api.getBaseUrl === 'function' ? api.getBaseUrl() : '';
 
-  // 일일 타석 배정권 여부 판별 헬퍼 (상품 DB 속성 + KIOSK 판매채널 허용 여부 직접 참조)
-  const checkIfDaily = (prod: Product) => isKioskChannelProduct(prod) && checkIfKioskDailyProduct(prod);
+  // 일일 타석 배정권 여부 판별 헬퍼 (상품 DB 속성 + KIOSK 판매채널 + 판매기간 SSOT 직접 참조, HGH-23)
+  const checkIfDaily = (prod: Product) => {
+    if (!isKioskChannelProduct(prod) || !checkIfKioskDailyProduct(prod)) return false;
+    const effectiveNow = nowOverride ?? TimeMaster.getSyncedDate();
+    return evaluateKioskProductSaleWindow(prod, effectiveNow).sellable;
+  };
 
   const [kstDateKey, setKstDateKey] = useState<string>(() =>
     getKstYmdHyphen(nowOverride ?? TimeMaster.getSyncedDate())

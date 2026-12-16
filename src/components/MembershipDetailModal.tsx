@@ -175,6 +175,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
     allStoreFloors,
     zoneLabelMap,
     hasActiveMembership,
+    memberAssets,
     operationMode,
     now: nowOverride,
   });
