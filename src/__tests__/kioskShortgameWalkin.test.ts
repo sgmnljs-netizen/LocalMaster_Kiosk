@@ -300,6 +300,33 @@ describe('Kiosk Shortgame Walk-in, Way-A Guest Package & Thermal Ticket', () => 
     };
     expect(isKioskShortgameDailyOnlyProduct(floor1Par3)).toBe(false);
     expect(isKioskShortgameDailyOnlyProduct(batPar3)).toBe(false);
+
+    // 5) logic_type='PAR3': 1회성/워크인 입장권은 차단하되, 기간권(days>0)·횟수권(total_count>0) 파3 정기권은 ProductShop 노출 보존
+    const par3WalkinSingle: Product = {
+      prod_cd: 'PAR3-SINGLE',
+      prod_nm: '파3 1회 입장권',
+      standard_price: 15000,
+      logic_type: 'PAR3',
+    };
+    const par3WalkinMeta: Product = {
+      prod_cd: 'PAR3-WALKIN-META',
+      prod_nm: '숏게임 9홀',
+      standard_price: 13000,
+      logic_type: 'PAR3',
+      days: 1,
+      meta_data: { shortgame_label: '9홀', linked_member_price: 6000 },
+    };
+    const par3MonthlyPass: Product = {
+      prod_cd: 'PAR3-PASS-1M',
+      prod_nm: '파3 정기권 1개월',
+      standard_price: 200000,
+      logic_type: 'PAR3',
+      days: 30,
+      duration_min: 60,
+    };
+    expect(isKioskShortgameDailyOnlyProduct(par3WalkinSingle)).toBe(true);
+    expect(isKioskShortgameDailyOnlyProduct(par3WalkinMeta)).toBe(true);
+    expect(isKioskShortgameDailyOnlyProduct(par3MonthlyPass)).toBe(false);
   });
 
   it('[Zero-Regression L-4] does not treat string "false" is_shortgame_ticket as a shortgame thermal ticket', () => {

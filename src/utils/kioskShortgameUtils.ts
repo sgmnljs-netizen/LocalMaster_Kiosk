@@ -78,6 +78,19 @@ function hasValidLinkedMemberPrice(val: unknown): boolean {
 export function isKioskShortgameDailyOnlyProduct(prod?: Product | null): boolean {
   if (!prod) return false;
   const lt = String(prod.logic_type || '').trim().toUpperCase();
+  if (lt === 'PAR3') {
+    // Why(P0-6 / DET-08): 1회성 PAR3 워크인 입장권(기간·횟수 미설정 또는 숏게임 워크인 메타 보유)은
+    // 일반 상품 구매(ProductShop) 역류를 차단하되, 기간권(days>0)·횟수권(total_count>0) 형태의
+    // 파3 정기권/쿠폰은 TIME_SLOT·BALL_DISPENSER 매장 구매 탭 노출을 보존한다.
+    const hasPassTerm =
+      Number(prod.days || 0) > 0 || Number(prod.total_count || 0) > 0;
+    const meta = parseMetaSafe(prod.meta_data);
+    const hasWalkinMeta =
+      hasValidLinkedMemberPrice(prod.linked_member_price) ||
+      hasValidLinkedMemberPrice(meta.linked_member_price) ||
+      Boolean(String(prod.shortgame_label || meta.shortgame_label || '').trim());
+    return !hasPassTerm || hasWalkinMeta;
+  }
   if (lt !== 'DAILY') return false;
   const rules = parseMetaSafe(prod.access_rules || prod.rules_detail);
   // Why(Zero-Regression H-4): 빈 배열([]) 단락으로 후속 키가 누락되거나 allowed_zones의 BAY/층수 토큰이 빠지지 않도록 3개 배열을 모두 병합한다.
