@@ -553,6 +553,7 @@ export function isKioskRetailStoreProduct(
 
 export interface KioskTargetGroupProductLike {
   is_target_group_exclusive?: boolean | null;
+  has_deleted_target_group?: boolean | null;
   target_group_ids?: readonly number[] | null;
   target_group_names?: readonly string[] | null;
   meta_data?: Record<string, unknown> | string | null;
@@ -563,6 +564,7 @@ export function isKioskTargetGroupExclusiveProduct(
 ): boolean {
   if (!prod) return false;
   if (prod.is_target_group_exclusive === true) return true;
+  if (prod.has_deleted_target_group === true) return true;
   if (Array.isArray(prod.target_group_ids) && prod.target_group_ids.length > 0) return true;
   if (Array.isArray(prod.target_group_names) && prod.target_group_names.length > 0) return true;
   let metaObj: Record<string, unknown> | null = null;
@@ -585,6 +587,50 @@ export function isKioskTargetGroupExclusiveProduct(
     }
   }
   return false;
+}
+
+/**
+ * [W3-A02] 키오스크 회원 변경·신규가입·이전단계 복귀 시 선택된 대상 단체 전용 상품의 구매 자격을 Fail-Closed 선검증한다.
+ */
+export function evaluateKioskTargetGroupEligibility(
+  prod: KioskTargetGroupProductLike | null | undefined,
+  opts: {
+    isAuthenticated: boolean;
+    memberGroupId?: number | string | null;
+  }
+): { allowed: boolean; message?: string } {
+  if (!prod || !isKioskTargetGroupExclusiveProduct(prod)) {
+    return { allowed: true };
+  }
+  if (!opts.isAuthenticated) {
+    return {
+      allowed: false,
+      message: '선택하신 상품은 지정 단체 전용 상품입니다. 해당 단체 소속 회원 인증 후 이용해 주세요.',
+    };
+  }
+  const allowedIds = Array.isArray(prod.target_group_ids)
+    ? prod.target_group_ids
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0)
+    : [];
+  if (allowedIds.length === 0) {
+    return {
+      allowed: false,
+      message: '소속 단체 자격이 확인되지 않아 해당 단체 전용 상품을 이용할 수 없습니다. 다른 상품을 선택해 주세요.',
+    };
+  }
+  const memberGid = Number(opts.memberGroupId);
+  if (!Number.isInteger(memberGid) || memberGid <= 0 || !allowedIds.includes(memberGid)) {
+    const groupLabel =
+      Array.isArray(prod.target_group_names) && prod.target_group_names.length > 0
+        ? `[${prod.target_group_names.join(', ')}] `
+        : '';
+    return {
+      allowed: false,
+      message: `선택하신 상품은 ${groupLabel}단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.`,
+    };
+  }
+  return { allowed: true };
 }
 
 export function formatKioskTargetGroupBadge(

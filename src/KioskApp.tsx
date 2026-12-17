@@ -80,6 +80,7 @@ import {
   canAllocatePracticeBayImmediately,
   clampKioskProductOrderQty,
   evaluateKioskGenderEligibility,
+  evaluateKioskTargetGroupEligibility,
   extractProductAllowedCategories,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
@@ -1574,10 +1575,15 @@ export default function KioskApp() {
       if (purpose === 'ALLOCATE_DAILY' && (selectedBayNo ?? selectedBayNoRef.current) !== null) {
         if (authReturnStepRef.current === 'PAYMENT' && selectedProduct) {
           authReturnStepRef.current = null;
-          const canReturnToDailyPayment = evaluateKioskGenderEligibility(selectedProduct, {
-            isAuthenticated: Boolean(authMember),
-            memberGender: authMember?.gender,
-          }).allowed;
+          const canReturnToDailyPayment =
+            evaluateKioskGenderEligibility(selectedProduct, {
+              isAuthenticated: Boolean(authMember),
+              memberGender: authMember?.gender,
+            }).allowed &&
+            evaluateKioskTargetGroupEligibility(selectedProduct, {
+              isAuthenticated: Boolean(authMember),
+              memberGroupId: authMember?.group_id,
+            }).allowed;
           if (canReturnToDailyPayment) {
             setStep('PAYMENT');
             return;
@@ -1939,6 +1945,20 @@ export default function KioskApp() {
           );
           return;
         }
+        // Why(W3-A02): 결제창 내 회원 변경 시 단체 전용 상품의 소속 단체 자격을 Fail-Closed 재검증한다.
+        const tgCheck = evaluateKioskTargetGroupEligibility(selectedProduct, {
+          isAuthenticated: true,
+          memberGroupId: member.group_id,
+        });
+        if (!tgCheck.allowed) {
+          setSelectedProduct(null);
+          setStep('PRODUCT_SHOP');
+          showErrorModal(
+            tgCheck.message || '선택하신 상품은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.',
+            '단체 전용 상품 안내'
+          );
+          return;
+        }
         setStep('PAYMENT');
       } else {
         authReturnStepRef.current = null;
@@ -1970,6 +1990,20 @@ export default function KioskApp() {
             showErrorModal(
               genderCheck.message || `선택하신 상품(${pCheck.prod_nm})은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.`,
               '성별 제한 상품 안내'
+            );
+            return;
+          }
+          const tgCheck = evaluateKioskTargetGroupEligibility(pCheck, {
+            isAuthenticated: true,
+            memberGroupId: member.group_id,
+          });
+          if (!tgCheck.allowed) {
+            setSelectedProduct(null);
+            setSelectedCartItems([]);
+            setStep('PRODUCT_SHOP');
+            showErrorModal(
+              tgCheck.message || `선택하신 상품(${pCheck.prod_nm})은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.`,
+              '단체 전용 상품 안내'
             );
             return;
           }
@@ -2058,6 +2092,25 @@ export default function KioskApp() {
           );
           return;
         }
+        const tgCheck = evaluateKioskTargetGroupEligibility(selectedProduct, {
+          isAuthenticated: true,
+          memberGroupId: member.group_id,
+        });
+        if (!tgCheck.allowed) {
+          setSelectedProduct(null);
+          setStep('PRODUCT_SHOP');
+          showToast(
+            lang === 'KO'
+              ? `${maskDisplayName(member.member_name)} 님 가입이 완료되었습니다! 이용 가능한 일일권을 선택해 주세요.${warnSuffix}`
+              : `Welcome ${maskDisplayName(member.member_name, 'Member')}! Please select an eligible daily pass.${warnSuffix}`,
+            resolveSignupToastSuccess(member)
+          );
+          showErrorModal(
+            tgCheck.message || `선택하신 상품(${selectedProduct.prod_nm})은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.`,
+            '단체 전용 상품 안내'
+          );
+          return;
+        }
         showToast(
           lang === 'KO'
             ? `${maskDisplayName(member.member_name)} 님 가입이 완료되었습니다! 선택하신 ${activeBayNo}번 타석 일일권 결제로 이동합니다.${warnSuffix}`
@@ -2113,6 +2166,20 @@ export default function KioskApp() {
             showErrorModal(
               genderCheck.message || `선택하신 상품(${pCheck.prod_nm})은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.`,
               '성별 제한 상품 안내'
+            );
+            return;
+          }
+          const tgCheck = evaluateKioskTargetGroupEligibility(pCheck, {
+            isAuthenticated: true,
+            memberGroupId: member.group_id,
+          });
+          if (!tgCheck.allowed) {
+            setSelectedProduct(null);
+            setSelectedCartItems([]);
+            setStep('PRODUCT_SHOP');
+            showErrorModal(
+              tgCheck.message || `선택하신 상품(${pCheck.prod_nm})은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.`,
+              '단체 전용 상품 안내'
             );
             return;
           }
@@ -3307,6 +3374,7 @@ export default function KioskApp() {
               paymentMethod: t.price > 0 ? 'CARD' : 'TICKET',
               amount: t.price,
               prodCd: t.price > 0 ? t.prodCd : undefined,
+              isTargetGroupExclusive: Boolean(t.isTargetGroupExclusive),
             })),
             payResult?.cardApproval,
             {
@@ -3316,6 +3384,7 @@ export default function KioskApp() {
               usedPoints: payResult?.usedPoints || 0,
               gradeDiscountAmount: groupGradeDiscount,
               authChannel: authMember?.auth_channel,
+              leaderMemberNo: authMember?.member_no || null,
             }
           );
           if (!groupRes.success) {
@@ -5155,7 +5224,12 @@ export default function KioskApp() {
                   authMember && companionTargets.length === 0 && purpose !== 'BOOK_PAR3'
                     ? (
                         purpose === 'ALLOCATE_DAILY'
-                          ? () => handleReauthenticate({ returnStep: 'PAYMENT' })
+                          ? () =>
+                              handleReauthenticate(
+                                selectedProduct && isKioskTargetGroupExclusiveProduct(selectedProduct)
+                                  ? { returnStep: 'PRODUCT_SHOP', clearSelectedProduct: true }
+                                  : { returnStep: 'PAYMENT' }
+                              )
                           : purpose === 'EXTEND_LOCKER'
                             ? () => handleReauthenticate({
                                 returnStep: null,
