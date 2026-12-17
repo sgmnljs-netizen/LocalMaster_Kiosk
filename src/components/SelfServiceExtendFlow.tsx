@@ -14,6 +14,7 @@ interface SelfServiceExtendFlowProps {
   onDone: () => void;
   onRefreshBays?: () => Promise<unknown> | void;
   onSubmittingChange?: (submitting: boolean) => void;
+  onReauthenticate?: () => void;
 }
 
 function addMinutesToHhmm(hhmm: string | null | undefined, addMin: number): string {
@@ -33,6 +34,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
   onDone,
   onRefreshBays,
   onSubmittingChange,
+  onReauthenticate,
 }) => {
   const [loading, setLoading] = useState(true);
   const [eligibility, setEligibility] = useState<KioskSelfServiceEligibility | null>(null);
@@ -178,28 +180,53 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
             </div>
           </div>
           {!result && (
-            <button
-              type="button"
-              onClick={() => void fetchEligibility(false)}
-              disabled={loading || submitting}
-              style={{
-                height: 52,
-                padding: '0 20px',
-                borderRadius: 999,
-                border: '1.5px solid #cbd5e1',
-                background: '#f8fafc',
-                color: '#334155',
-                fontSize: 17,
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                cursor: loading ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <RefreshCw size={18} />
-              {lang === 'KO' ? '새로고침' : 'Refresh'}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+              {onReauthenticate && (
+                <button
+                  type="button"
+                  data-testid="self-service-reauthenticate-btn"
+                  onClick={onReauthenticate}
+                  disabled={submitting}
+                  style={{
+                    height: 52,
+                    padding: '0 20px',
+                    borderRadius: 999,
+                    border: '1.5px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#334155',
+                    fontSize: 16,
+                    fontWeight: 800,
+                    whiteSpace: 'nowrap',
+                    cursor: submitting ? 'not-allowed' : 'pointer',
+                    opacity: submitting ? 0.55 : 1,
+                  }}
+                >
+                  {lang === 'KO' ? '다른 회원으로 변경' : 'Switch Member'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void fetchEligibility(false)}
+                disabled={loading || submitting}
+                style={{
+                  height: 52,
+                  padding: '0 20px',
+                  borderRadius: 999,
+                  border: '1.5px solid #cbd5e1',
+                  background: '#f8fafc',
+                  color: '#334155',
+                  fontSize: 17,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: loading ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <RefreshCw size={18} />
+                {lang === 'KO' ? '새로고침' : 'Refresh'}
+              </button>
+            </div>
           )}
         </div>
 

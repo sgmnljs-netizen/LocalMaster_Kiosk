@@ -40,7 +40,7 @@ export interface DispenserFlowModalProps {
   dispenserLocationLabel?: string | null;
   /** true: StoreInfo.meta_data.operation.monitoring_mode === 'TEST'(사무실 사전세팅 격리 매장) 전용 — LIVE 전환 시 자동 false */
   isTestStoreMode?: boolean;
-  /** false(기본): 인증 직후 불필요한 본인확인 팝업 생략 (2.5초 Lookback 과거 안면·중복 후보는 MemberAuth 내부 가드로 자동 유지) */
+  /** false(기본·T-B01 현행 유지): 현장 1-Tap 입실 UX를 위해 인증 직후 본인확인 팝업 생략 (다중 동명이인/중복 후보만 MemberAuth 선택 목록 노출) */
   requireConfirmModal?: boolean;
   autoSubmitPhone8?: boolean;
   autoSubmitPhoneDelayMs?: number;

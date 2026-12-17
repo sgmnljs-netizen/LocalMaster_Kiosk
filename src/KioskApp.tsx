@@ -4690,6 +4690,7 @@ export default function KioskApp() {
                 onDone={handleGoHome}
                 onRefreshBays={loadBays}
                 onSubmittingChange={handleSelfServiceSubmittingChange}
+                onReauthenticate={() => handleReauthenticate({ returnStep: null, preserveBayLock: false })}
               />
             )}
 
