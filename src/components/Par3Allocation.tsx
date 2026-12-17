@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Calendar, User, Users, Clock, ArrowLeft, ArrowRight, CreditCard, Check, HelpCircle, CreditCard as CardIcon, Loader2, RefreshCw, X, Plus, Ticket, UserCheck, UserPlus } from 'lucide-react';
 import { api, isDemoEnvironment, Par3Slot, Product, KioskZone, Member, MemberAsset, KioskCompanionItem, isPeriodMembershipAsset, type KioskShortgameConfig } from '../services/api';
 import { ShortgameWalkinKiosk } from './ShortgameWalkinKiosk';
@@ -17,6 +17,7 @@ import {
   formatKioskTargetGroupBadge,
   isKioskChannelProduct,
   isKioskTargetGroupExclusiveProduct,
+  resolveEffectivePar3LeaderMemberNo,
 } from '../utils/kioskPurchaseEligibility';
 import { isNonAssignableKioskAssetStatus } from './AssetSelectModal';
 
@@ -118,13 +119,17 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     };
   }, [loading, paymentState, createdReceipt, onVanBusyChange]);
 
+  const effectiveLeaderMemberNo = useMemo(
+    () => resolveEffectivePar3LeaderMemberNo(memberNo, players),
+    [memberNo, players]
+  );
+
   useEffect(() => {
     let cancelled = false;
     const initData = async () => {
       try {
-        const [kioskZones, kioskProducts, info, sgConfig] = await Promise.all([
+        const [kioskZones, info, sgConfig] = await Promise.all([
           api.getKioskZones(),
-          api.getProducts(memberNo),
           api.getStoreInfo(),
           api.getShortgameConfig().catch(() => null),
         ]);
@@ -134,7 +139,6 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           return;
         }
         
-        setProducts(kioskProducts);
         setStoreInfo(info);
 
         // 1. 관리자 구역 매칭(selectedZoneIds) 우선 적용 + 파3 전용 코스 구역 필터링
@@ -164,7 +168,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         if (displayZones.length > 0) {
           setCourse(displayZones[0].zone_code);
         }
-      } catch {
+      } catch (err) {
+        console.error('[Par3Allocation] 초기 설정 조회 실패:', err);
         if (!cancelled) {
           setErrorMsg('초기 설정 정보를 불러오는 데 실패했습니다.');
         }
@@ -174,7 +179,28 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedZoneIds, memberNo]);
+  }, [selectedZoneIds]);
+
+  // Why(W3-A04): 비로그인 상태로 Par3 진입 후 화면 내부에서 대표자 회원 인증을 완료한 경우에도
+  // 코스·슬롯 상태를 초기화하지 않고 해당 회원의 단체 전용 Par3 상품을 즉시 재조회한다.
+  useEffect(() => {
+    if (walkInConfig?.is_walk_in_mode) return;
+    let cancelled = false;
+    const loadPar3Products = async () => {
+      try {
+        const kioskProducts = await api.getProducts(effectiveLeaderMemberNo);
+        if (!cancelled) {
+          setProducts(kioskProducts);
+        }
+      } catch (err) {
+        console.error('[Par3Allocation] 파3 상품 목록 조회 실패:', effectiveLeaderMemberNo, err);
+      }
+    };
+    void loadPar3Products();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveLeaderMemberNo, walkInConfig]);
 
   const getTodayStr = () => {
     return TimeMaster.getKstYmd(TimeMaster.getSyncedDate()).replace(/-/g, '');
@@ -355,14 +381,16 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             setSelectedMemberForTicket({ member: { ...detail, assets: assignable }, isLeader: true });
             setModalState('TICKET_SELECT');
           }
-        } catch {
+        } catch (err) {
+          console.error('[Par3Allocation] 대표자 회원 상세 조회 실패 — 인증 세션 정보로 폴백:', memberNo, err);
           if (cancelled) return;
           const fallbackSlot: PlayerSlot = {
             id: 'LEADER',
             member_no: memberNo,
             guest_nm: memberName,
-            hp_no: '',
+            hp_no: authenticatedMember?.hp || '',
             is_member: true,
+            group_id: Number(authenticatedMember?.group_id) || null,
             discount_rate: 0
           };
           setPlayers(prev => (prev.length === 0 ? [fallbackSlot] : [fallbackSlot, ...prev.slice(1)]));

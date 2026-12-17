@@ -7,6 +7,7 @@ import {
   isKioskGuestPurchasableProduct,
   isKioskTargetGroupExclusiveProduct,
   requiresMemberAuthForKioskProduct,
+  resolveEffectivePar3LeaderMemberNo,
   summarizeKioskCart,
 } from '../../utils/kioskPurchaseEligibility';
 
@@ -269,5 +270,19 @@ describe('[TargetGroup] Kiosk 단체 전용 상품 캐시 격리·노출·등급
     expect(sentBody.items?.[1].bay_no).toBe(2);
     expect(sentBody.items?.[1].grade_discount_amount).toBe(2000);
     expect(sentBody.items?.[1].amount).toBe(18000);
+  });
+
+  it('[W3-A04] resolveEffectivePar3LeaderMemberNo는 비로그인 Par3 진입 후 화면 내 대표자 인증 시 member_no를 추출한다', () => {
+    expect(resolveEffectivePar3LeaderMemberNo(undefined, [])).toBeUndefined();
+    expect(
+      resolveEffectivePar3LeaderMemberNo(undefined, [
+        { id: 'LEADER', is_member: true, member_no: 'M_INNER_1' },
+      ])
+    ).toBe('M_INNER_1');
+    expect(
+      resolveEffectivePar3LeaderMemberNo('M_PROP_1', [
+        { id: 'LEADER', is_member: true, member_no: 'M_INNER_1' },
+      ])
+    ).toBe('M_PROP_1');
   });
 });

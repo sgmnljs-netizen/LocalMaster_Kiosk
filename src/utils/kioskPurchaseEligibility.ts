@@ -633,6 +633,20 @@ export function evaluateKioskTargetGroupEligibility(
   return { allowed: true };
 }
 
+/**
+ * [W3-A04] Par3 화면 내 대표자 인증 완료 시에도 최신 대표자 member_no를 추출해 단체 전용 상품 재조회를 트리거한다.
+ */
+export function resolveEffectivePar3LeaderMemberNo(
+  propMemberNo: string | null | undefined,
+  players: ReadonlyArray<{ id: string; is_member?: boolean; member_no?: string | null }>
+): string | undefined {
+  const fromProp = String(propMemberNo || '').trim();
+  if (fromProp) return fromProp;
+  const leader = players.find((p) => p.id === 'LEADER' && p.is_member);
+  const fromPlayer = String(leader?.member_no || '').trim();
+  return fromPlayer || undefined;
+}
+
 export function formatKioskTargetGroupBadge(
   prod?: KioskTargetGroupProductLike | null
 ): string | null {
