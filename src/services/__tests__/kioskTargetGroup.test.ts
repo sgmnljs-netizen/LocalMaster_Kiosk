@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Product } from '../api';
+import { filterDailyDispenserProducts } from '../../components/dispenser/dispenserFlowUtils';
 import {
   formatKioskTargetGroupBadge,
   isKioskGuestPurchasableProduct,
@@ -161,5 +162,32 @@ describe('[TargetGroup] Kiosk 단체 전용 상품 캐시 격리·노출·등급
     vi.spyOn(api, 'checkConnection').mockResolvedValue(false);
     const offlineList = await api.getProducts();
     expect(offlineList.map((p) => p.prod_cd)).toEqual(['PUB-001']);
+  });
+
+  it('[P1-1] filterDailyDispenserProducts는 비회원 일일 볼배급기 목록에서 대상 단체 전용 상품을 제외한다', () => {
+    const pubDaily: Product = {
+      prod_cd: 'BD-PUB',
+      prod_nm: '일반 일일 볼배급권',
+      standard_price: 15000,
+      sale_price: 15000,
+      logic_type: 'DAILY',
+      vat_yn: 'Y',
+      is_target_group_exclusive: false,
+      meta_data: { sales_channels: ['POS', 'KIOSK'] },
+    };
+    const seniorDaily: Product = {
+      prod_cd: 'BD-SEN',
+      prod_nm: '시니어 일일 볼배급권',
+      standard_price: 10000,
+      sale_price: 10000,
+      logic_type: 'DAILY',
+      vat_yn: 'Y',
+      is_target_group_exclusive: true,
+      target_group_ids: [30],
+      target_group_names: ['시니어'],
+      meta_data: { sales_channels: ['POS', 'KIOSK'], target_group_uids: ['uid-30'] },
+    };
+    const filtered = filterDailyDispenserProducts([pubDaily, seniorDaily]);
+    expect(filtered.map((p) => p.prod_cd)).toEqual(['BD-PUB']);
   });
 });

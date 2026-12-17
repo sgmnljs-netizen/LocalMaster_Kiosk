@@ -44,6 +44,7 @@ interface PlayerSlot {
   guest_nm: string;
   hp_no: string;
   is_member: boolean;
+  group_id?: number | null;
   discount_rate?: number;
   use_ticket_id?: string;
   use_ticket_name?: string;
@@ -341,6 +342,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             guest_nm: memberName,
             hp_no: detail?.hp || '',
             is_member: true,
+            group_id: Number(detail?.group_id ?? authenticatedMember?.group_id) || null,
             discount_rate: isLeaderQrRestricted ? 0 : (detail?.discount_rate || 0),
             use_ticket_id: undefined,
             use_ticket_name: undefined
@@ -517,6 +519,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       guest_nm: displayName,
       hp_no: formatHp(member.hp),
       is_member: true,
+      group_id: Number(member.group_id) || null,
       discount_rate: isQrRestricted ? 0 : (member.discount_rate || 0),
       use_ticket_id: ticket?.member_item_id,
       use_ticket_name: ticket?.item_name,
@@ -567,14 +570,19 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       return true;
     };
 
-    // Why(H-2): 결제 대상 중 비회원이 포함된 파티는 단체 전용 상품 대신 공용 파3 상품을 우선 매칭한다.
-    const hasUnpaidGuest = players.some(p => !p.use_ticket_id && !p.is_member);
-    const eligiblePar3Products = hasUnpaidGuest
-      ? (() => {
-          const publicOnly = par3Products.filter(p => !isKioskTargetGroupExclusiveProduct(p));
-          return publicOnly.length > 0 ? publicOnly : par3Products;
-        })()
-      : par3Products;
+    // Why(H-2 / P1-11): 결제 대상 중 비회원 또는 해당 상품의 대상 단체에 미소속인 회원 동반자가 포함된 파티는
+    // 단체 전용 상품 대신 공용 파3 상품을 우선 매칭해 사전 선점(403) 거절 UX를 예방한다.
+    const unpaidPlayers = players.filter(p => !p.use_ticket_id);
+    const eligibleForAllUnpaid = par3Products.filter(prod => {
+      if (!isKioskTargetGroupExclusiveProduct(prod)) return true;
+      const reqIds = Array.isArray(prod.target_group_ids)
+        ? prod.target_group_ids.map(id => Number(id)).filter(id => Number.isInteger(id) && id > 0)
+        : [];
+      if (reqIds.length === 0) return false;
+      return unpaidPlayers.every(p => p.is_member && p.group_id != null && reqIds.includes(p.group_id));
+    });
+    const eligiblePar3Products =
+      eligibleForAllUnpaid.length > 0 ? eligibleForAllUnpaid : par3Products;
 
     const matchedCourseProducts = eligiblePar3Products.filter(p =>
       (selectedZoneName && p.prod_nm.includes(selectedZoneName)) ||

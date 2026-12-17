@@ -36,6 +36,7 @@ import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
 import { printKioskShortgameTicketSlip, formatKioskHhMm } from '../utils/kioskSlipPrinter';
 import { computeKioskShortgamePricing } from '../utils/kioskShortgameUtils';
 import { formatKioskTargetGroupBadge } from '../utils/kioskPurchaseEligibility';
+import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
 import { maskDisplayName } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
 
@@ -272,6 +273,16 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
   const handlePaidCheckout = async () => {
     if (!selectedProduct || !pricing || isSubmittingRef.current) return;
+    // Why(P1-4 / NEW-R2-5): 유휴 키오스크 자정 경과 상태에서 물리 VAN 승인 전 판매기간·시즌 만료를 선검증해
+    // 실카드 과금 후 백엔드 400 거절·망취소를 원천 차단한다.
+    const saleWin = evaluateKioskProductSaleWindow(
+      selectedProduct as Parameters<typeof evaluateKioskProductSaleWindow>[0],
+      TimeMaster.getSyncedDate()
+    );
+    if (!saleWin.sellable) {
+      setErrorMsg(saleWin.reason || '현재 판매 기간이 종료되었거나 이용할 수 없는 숏게임 상품입니다.');
+      return;
+    }
     isSubmittingRef.current = true;
     setIsIssuing(true);
     setErrorMsg(null);

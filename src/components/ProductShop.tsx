@@ -240,10 +240,13 @@ export const ProductShop: React.FC<ProductShopProps> = ({
 
   const nonDailyFilter = (p: Product) => {
     if (!isKioskChannelProduct(p)) return false;
+    // Why(P0-6 / R2-B3): Way A 워크인 패키지 및 숏게임 단독 일일권이 일반 상품 구매 탭으로 역류해
+    // MemberItem으로 오발급(또는 백엔드 400 거절)되는 것을 원천 차단한다.
+    if (isKioskGuestWalkinPackage(p) || isKioskShortgameDailyOnlyProduct(p)) return false;
     const effectiveNow = nowOverride ?? TimeMaster.getSyncedDate();
     if (!evaluateKioskProductSaleWindow(p, effectiveNow).sellable) return false;
     const lt = (p.logic_type || '').toUpperCase();
-    return lt !== 'DAILY' && lt !== 'RENTAL' && !checkIfDaily(p);
+    return lt !== 'DAILY' && lt !== 'PAR3' && lt !== 'RENTAL' && !checkIfDaily(p);
   };
 
   useEffect(() => {

@@ -1,6 +1,9 @@
 import type { Product } from '../../services/api';
 import type { CardApprovalResult } from '../../services/van/van_types';
-import { isKioskChannelProduct } from '../../utils/kioskPurchaseEligibility';
+import {
+  isKioskChannelProduct,
+  isKioskTargetGroupExclusiveProduct,
+} from '../../utils/kioskPurchaseEligibility';
 
 export const DEFAULT_DISPENSER_LOCATION_LABEL = '볼 배급기';
 export const MAX_DISPENSER_LOCATION_LABEL_LEN = 40;
@@ -484,6 +487,8 @@ export function filterDailyDispenserProducts(allProducts: Product[]): Product[] 
     const isDaily = lt === 'DAILY' || cat.includes('DAILY') || cat.includes('일일');
     if (!isDaily) return false;
     if (!isKioskChannelProduct(p)) return false;
+    // Why(P1-1 / NEW-5): 비회원 일일 볼배급기 결제 경로에 대상 단체 전용 상품이 노출되지 않도록 제외한다.
+    if (isKioskTargetGroupExclusiveProduct(p)) return false;
     return resolveDailyProductPrice(p) > 0;
   });
 }
