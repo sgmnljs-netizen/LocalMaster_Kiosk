@@ -65,6 +65,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   const { settings } = useKioskSettings();
   const [zones, setZones] = useState<KioskZone[]>([]);
   const [walkInConfig, setWalkInConfig] = useState<KioskShortgameConfig | null>(null);
+  const [walkInChecked, setWalkInChecked] = useState(false);
   const [course, setCourse] = useState<string>(''); // zone_code 매핑
   const [slots, setSlots] = useState<Par3Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Par3Slot | null>(null);
@@ -173,6 +174,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         if (!cancelled) {
           setErrorMsg('초기 설정 정보를 불러오는 데 실패했습니다.');
         }
+      } finally {
+        if (!cancelled) {
+          setWalkInChecked(true);
+        }
       }
     };
     initData();
@@ -181,10 +186,11 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     };
   }, [selectedZoneIds]);
 
-  // Why(W3-A04): 비로그인 상태로 Par3 진입 후 화면 내부에서 대표자 회원 인증을 완료한 경우에도
-  // 코스·슬롯 상태를 초기화하지 않고 해당 회원의 단체 전용 Par3 상품을 즉시 재조회한다.
+  // Why(W3-A04 / NP-09): 비로그인 진입 후 대표자 인증 또는 화면 내 대표자 교체 시에도
+  // 코스·슬롯 상태를 유지한 채 단체 전용 Par3 상품을 재조회하며, walk-in 판별 완료 전 불필요 호출을 방지한다.
+  const isWalkInMode = Boolean(walkInConfig?.is_walk_in_mode);
   useEffect(() => {
-    if (walkInConfig?.is_walk_in_mode) return;
+    if (!walkInChecked || isWalkInMode) return;
     let cancelled = false;
     const loadPar3Products = async () => {
       try {
@@ -200,7 +206,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [effectiveLeaderMemberNo, walkInConfig]);
+  }, [effectiveLeaderMemberNo, walkInChecked, isWalkInMode]);
 
   const getTodayStr = () => {
     return TimeMaster.getKstYmd(TimeMaster.getSyncedDate()).replace(/-/g, '');

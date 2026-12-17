@@ -37,6 +37,7 @@ import { printKioskShortgameTicketSlip, formatKioskHhMm } from '../utils/kioskSl
 import { computeKioskShortgamePricing } from '../utils/kioskShortgameUtils';
 import {
   evaluateKioskGenderEligibility,
+  evaluateKioskTargetGroupEligibility,
   formatKioskTargetGroupBadge,
 } from '../utils/kioskPurchaseEligibility';
 import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
@@ -294,6 +295,15 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     });
     if (!genderCheck.allowed) {
       setErrorMsg(genderCheck.message || '선택하신 상품은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.');
+      return;
+    }
+    // Why(NP-09): 숏게임 유료 결제 전 대상 단체 자격·삭제단체 잠금 상품도 VAN 승인 전에 선차단한다.
+    const tgCheck = evaluateKioskTargetGroupEligibility(selectedProduct, {
+      isAuthenticated: Boolean(member),
+      memberGroupId: member?.group_id,
+    });
+    if (!tgCheck.allowed) {
+      setErrorMsg(tgCheck.message || '선택하신 상품은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.');
       return;
     }
     isSubmittingRef.current = true;

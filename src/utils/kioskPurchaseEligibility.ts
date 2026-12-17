@@ -640,11 +640,15 @@ export function resolveEffectivePar3LeaderMemberNo(
   propMemberNo: string | null | undefined,
   players: ReadonlyArray<{ id: string; is_member?: boolean; member_no?: string | null }>
 ): string | undefined {
+  // Why(NP-09): 화면 내에서 초기 대표자(propMemberNo)를 삭제하고 타 회원으로 교체한 경우에도
+  // players 목록이 존재하면 현재 LEADER 슬롯 기준으로 상품 카탈로그를 재조회한다.
+  if (players.length > 0) {
+    const leader = players.find((p) => p.id === 'LEADER' && p.is_member);
+    const fromPlayer = String(leader?.member_no || '').trim();
+    return fromPlayer || undefined;
+  }
   const fromProp = String(propMemberNo || '').trim();
-  if (fromProp) return fromProp;
-  const leader = players.find((p) => p.id === 'LEADER' && p.is_member);
-  const fromPlayer = String(leader?.member_no || '').trim();
-  return fromPlayer || undefined;
+  return fromProp || undefined;
 }
 
 export function formatKioskTargetGroupBadge(

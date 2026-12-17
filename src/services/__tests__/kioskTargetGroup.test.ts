@@ -272,17 +272,25 @@ describe('[TargetGroup] Kiosk 단체 전용 상품 캐시 격리·노출·등급
     expect(sentBody.items?.[1].amount).toBe(18000);
   });
 
-  it('[W3-A04] resolveEffectivePar3LeaderMemberNo는 비로그인 Par3 진입 후 화면 내 대표자 인증 시 member_no를 추출한다', () => {
+  it('[W3-A04 / NP-09] resolveEffectivePar3LeaderMemberNo는 화면 내 대표자 인증·교체 시 최신 LEADER의 member_no를 우선 추출한다', () => {
     expect(resolveEffectivePar3LeaderMemberNo(undefined, [])).toBeUndefined();
+    expect(resolveEffectivePar3LeaderMemberNo('M_PROP_1', [])).toBe('M_PROP_1');
     expect(
       resolveEffectivePar3LeaderMemberNo(undefined, [
         { id: 'LEADER', is_member: true, member_no: 'M_INNER_1' },
       ])
     ).toBe('M_INNER_1');
+    // 초기 로그인 대표자(M_PROP_1)를 삭제 후 M_INNER_2로 교체하면 players 기준 M_INNER_2 반환
     expect(
       resolveEffectivePar3LeaderMemberNo('M_PROP_1', [
-        { id: 'LEADER', is_member: true, member_no: 'M_INNER_1' },
+        { id: 'LEADER', is_member: true, member_no: 'M_INNER_2' },
       ])
-    ).toBe('M_PROP_1');
+    ).toBe('M_INNER_2');
+    // 대표자를 비회원 게스트로 교체한 경우 M_PROP_1 잔상 대신 undefined 반환
+    expect(
+      resolveEffectivePar3LeaderMemberNo('M_PROP_1', [
+        { id: 'LEADER', is_member: false, member_no: undefined },
+      ])
+    ).toBeUndefined();
   });
 });
