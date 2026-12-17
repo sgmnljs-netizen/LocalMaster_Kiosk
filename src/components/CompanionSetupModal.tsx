@@ -6,7 +6,11 @@ import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName, maskHp } from '../utils/masking';
 import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
 import { parseNullableFloorNumber } from '../utils/floorUtils';
-import { isKioskChannelProduct, normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
+import {
+  isKioskChannelProduct,
+  isKioskTargetGroupExclusiveProduct,
+  normalizeYmdDigits,
+} from '../utils/kioskPurchaseEligibility';
 import { checkIfKioskDailyProduct, evaluateDailyPassEligibility } from '../utils/kioskProductSpecSummary';
 
 export interface CompanionTargetItem {
@@ -26,6 +30,7 @@ export interface CompanionTargetItem {
   businessUnitType?: string;
   businessMerchantId?: string;
   proId?: string | number;
+  isTargetGroupExclusive?: boolean;
 }
 
 interface CompanionSetupModalProps {
@@ -353,6 +358,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
       const resolvedUnitType = matched?.business_unit_type || 'MAIN';
       const resolvedMerchantId = matched?.business_merchant_id || 'MAIN';
       const resolvedProId = matched?.pro_id ?? undefined;
+      const resolvedIsTargetGroupExclusive = isKioskTargetGroupExclusiveProduct(matched);
       if (resolvedProdCd) {
         setDailyProdCd(resolvedProdCd);
       }
@@ -389,6 +395,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                   businessUnitType: resolvedUnitType,
                   businessMerchantId: resolvedMerchantId,
                   proId: resolvedProId,
+                  isTargetGroupExclusive: resolvedIsTargetGroupExclusive,
                   durationMin: matchedDur,
                   ticketName: `일일 타석권 ${matchedDur}분`,
                 }

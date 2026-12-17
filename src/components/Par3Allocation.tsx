@@ -13,7 +13,11 @@ import { KIOSK_VAN_APPROVAL_TIMEOUT_SEC } from '../services/van/adapters/BaseVan
 import { PaymentOutboxManager } from '../services/paymentResilience';
 import { useKioskSettings, resolveEnabledAuthModesForPurpose, resolveDefaultVanPort } from '../stores/kioskSettings';
 import { sanitizeVanPort } from '../hooks/useKioskVanPayment';
-import { isKioskChannelProduct } from '../utils/kioskPurchaseEligibility';
+import {
+  formatKioskTargetGroupBadge,
+  isKioskChannelProduct,
+  isKioskTargetGroupExclusiveProduct,
+} from '../utils/kioskPurchaseEligibility';
 import { isNonAssignableKioskAssetStatus } from './AssetSelectModal';
 
 interface Par3AllocationProps {
@@ -119,7 +123,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       try {
         const [kioskZones, kioskProducts, info, sgConfig] = await Promise.all([
           api.getKioskZones(),
-          api.getProducts(),
+          api.getProducts(memberNo),
           api.getStoreInfo(),
           api.getShortgameConfig().catch(() => null),
         ]);
@@ -169,7 +173,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedZoneIds]);
+  }, [selectedZoneIds, memberNo]);
 
   const getTodayStr = () => {
     return TimeMaster.getKstYmd(TimeMaster.getSyncedDate()).replace(/-/g, '');
@@ -563,7 +567,16 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       return true;
     };
 
-    const matchedCourseProducts = par3Products.filter(p =>
+    // Why(H-2): 결제 대상 중 비회원이 포함된 파티는 단체 전용 상품 대신 공용 파3 상품을 우선 매칭한다.
+    const hasUnpaidGuest = players.some(p => !p.use_ticket_id && !p.is_member);
+    const eligiblePar3Products = hasUnpaidGuest
+      ? (() => {
+          const publicOnly = par3Products.filter(p => !isKioskTargetGroupExclusiveProduct(p));
+          return publicOnly.length > 0 ? publicOnly : par3Products;
+        })()
+      : par3Products;
+
+    const matchedCourseProducts = eligiblePar3Products.filter(p =>
       (selectedZoneName && p.prod_nm.includes(selectedZoneName)) ||
       (course && p.prod_nm.includes(course))
     );
@@ -571,19 +584,23 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     if (singleMatched.length > 0) {
       return singleMatched[singleMatched.length - 1];
     }
-    const singleAnyPar3 = par3Products.filter(isSingleRoundPar3Product);
+    const singleAnyPar3 = eligiblePar3Products.filter(isSingleRoundPar3Product);
     if (singleAnyPar3.length > 0) {
       return singleAnyPar3[singleAnyPar3.length - 1];
     }
     if (matchedCourseProducts.length > 0) {
       return matchedCourseProducts[matchedCourseProducts.length - 1];
     }
-    return par3Products[par3Products.length - 1];
-  }, [zones, course, products]);
+    return eligiblePar3Products[eligiblePar3Products.length - 1];
+  }, [zones, course, products, players]);
+
+  const matchedCourseProduct = getMatchedCourseProduct();
+  const isMatchedCourseTargetGroupExclusive = isKioskTargetGroupExclusiveProduct(matchedCourseProduct);
+  const matchedCourseTargetGroupBadge = formatKioskTargetGroupBadge(matchedCourseProduct);
 
   // 인당 코스 일반 기준 요금 산출
   const getCoursePriceLabel = () => {
-    const matchedProd = getMatchedCourseProduct();
+    const matchedProd = matchedCourseProduct;
     if (matchedProd) {
       const price = (matchedProd.sale_price && matchedProd.sale_price > 0)
         ? matchedProd.sale_price
@@ -599,9 +616,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     return isComplex ? 45000 : 30000;
   };
 
-  // [BUG-P3-03] 개별 플레이어 결제 요금 계산 (이용권 사용 시 0원, 인증 회원 일반 결제 시 등급 할인 반영)
+  // [BUG-P3-03 & H-2] 개별 플레이어 결제 요금 계산 (이용권 사용 시 0원, 단체 전용 상품은 등급할인 0원, 일반 상품만 회원 등급 할인 반영)
   const calculatePlayerPrice = (p: PlayerSlot, baseUnitPrice: number): number => {
     if (p.use_ticket_id) return 0;
+    if (isMatchedCourseTargetGroupExclusive) return baseUnitPrice;
     if (p.is_member && p.discount_rate && p.discount_rate > 0) {
       const rawRate = Number(p.discount_rate);
       const ratePct = rawRate > 0 && rawRate < 1 ? rawRate * 100 : rawRate;
@@ -1497,8 +1515,17 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                         </div>
                       )}
 
+                      {/* 단체 전용 상품 안내 배지 (등급할인 제외) */}
+                      {!p.use_ticket_id && isMatchedCourseTargetGroupExclusive && matchedCourseTargetGroupBadge && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#4338ca', marginTop: '2px' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 800 }}>
+                            {matchedCourseTargetGroupBadge} (₩{calculatePlayerPrice(p, getCoursePriceLabel()).toLocaleString()} · 등급할인 제외)
+                          </span>
+                        </div>
+                      )}
+
                       {/* 회원 등급 할인 배지 */}
-                      {!p.use_ticket_id && p.is_member && (p.discount_rate || 0) > 0 && (
+                      {!p.use_ticket_id && !isMatchedCourseTargetGroupExclusive && p.is_member && (p.discount_rate || 0) > 0 && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#059669', marginTop: '2px' }}>
                           <UserCheck size={12} />
                           <span style={{ fontSize: '12px', fontWeight: 800 }}>

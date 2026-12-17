@@ -83,6 +83,7 @@ import {
   extractProductAllowedCategories,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
+  isKioskTargetGroupExclusiveProduct,
   normalizeKioskDiscountRatePercent,
   requiresMemberAuthForKioskProduct,
   resolveKioskProductUnitPrice,
@@ -5053,18 +5054,49 @@ export default function KioskApp() {
                     ? 0
                     : (authMember?.total_point || 0)
                 }
-                discountRate={
-                  authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
-                    ? 0
-                    : normalizeKioskDiscountRatePercent(authMember?.discount_rate)
-                }
-                discountableAmount={
-                  companionTargets.length > 0
-                    ? companionTargets
-                        .filter(t => Boolean(t.memberNo && authMember?.member_no && t.memberNo === authMember.member_no))
-                        .reduce((sum, t) => sum + (t.price || 0), 0)
-                    : undefined
-                }
+                discountRate={(() => {
+                  const baseRate =
+                    authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
+                      ? 0
+                      : normalizeKioskDiscountRatePercent(authMember?.discount_rate);
+                  if (baseRate <= 0) return 0;
+                  if (purpose === 'PURCHASE_PRODUCT' && selectedCartItems.length >= 2) {
+                    const cartEligible = summarizeKioskCart(selectedCartItems, baseRate).eligibleGradeBase;
+                    return cartEligible > 0 ? baseRate : 0;
+                  }
+                  if (companionTargets.length > 0) {
+                    const compEligible = companionTargets
+                      .filter(
+                        t =>
+                          !t.isTargetGroupExclusive &&
+                          Boolean(t.memberNo && authMember?.member_no && t.memberNo === authMember.member_no)
+                      )
+                      .reduce((sum, t) => sum + (t.price || 0), 0);
+                    return compEligible > 0 ? baseRate : 0;
+                  }
+                  if (selectedProduct && isKioskTargetGroupExclusiveProduct(selectedProduct)) {
+                    return 0;
+                  }
+                  return baseRate;
+                })()}
+                discountableAmount={(() => {
+                  if (purpose === 'PURCHASE_PRODUCT' && selectedCartItems.length >= 2) {
+                    return summarizeKioskCart(selectedCartItems).eligibleGradeBase;
+                  }
+                  if (companionTargets.length > 0) {
+                    return companionTargets
+                      .filter(
+                        t =>
+                          !t.isTargetGroupExclusive &&
+                          Boolean(t.memberNo && authMember?.member_no && t.memberNo === authMember.member_no)
+                      )
+                      .reduce((sum, t) => sum + (t.price || 0), 0);
+                  }
+                  if (selectedProduct && isKioskTargetGroupExclusiveProduct(selectedProduct)) {
+                    return 0;
+                  }
+                  return undefined;
+                })()}
                 productCategory={
                   purpose === 'PURCHASE_PRODUCT' && selectedCartItems.length >= 2
                     ? (selectedCartItems[0]?.product?.logic_type || selectedCartItems[0]?.product?.category)

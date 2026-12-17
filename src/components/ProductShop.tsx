@@ -23,9 +23,11 @@ import {
   canAddProductToKioskCart,
   clampKioskProductOrderQty,
   evaluateKioskGenderEligibility,
+  formatKioskTargetGroupBadge,
   isKioskChannelProduct,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
+  isKioskTargetGroupExclusiveProduct,
   normalizeKioskDiscountRatePercent,
   reconcileKioskCartWithProducts,
   requiresMemberAuthForKioskProduct,
@@ -214,6 +216,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   // Way A(allow_guest_package_walkin) 일일+파3 패키지는 비회원 일일 타석 배정 목록에 포함하고, 숏게임 단독 일일권은 제외한다.
   const checkIfDaily = (prod: Product) => {
     if (!isKioskChannelProduct(prod)) return false;
+    if (!memberNo && isKioskTargetGroupExclusiveProduct(prod)) return false;
     if (isKioskShortgameDailyOnlyProduct(prod)) return false;
     const isRegularDaily = checkIfKioskDailyProduct(prod);
     const isWayAGuestPkg = isKioskGuestWalkinPackage(prod);
@@ -252,10 +255,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     const loadKioskShopData = async () => {
       setLoading(true);
       try {
-        // 1. KIOSK 전시 카테고리 및 전체 상품을 병렬 조회하여 체감 응답 지연 절반 단축
+        // 1. KIOSK 전시 카테고리 및 전체 상품을 병렬 조회하여 체감 응답 지연 절반 단축 (인증 회원 시 소속 단체 전용 상품 자동 노출)
         const [categories, products] = await Promise.all([
-          api.getKioskDisplayCategories(),
-          api.getProducts(),
+          api.getKioskDisplayCategories(memberNo),
+          api.getProducts(memberNo),
         ]);
         if (!mounted) return;
         setAllProducts(products);
@@ -454,7 +457,12 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       : 0;
     const effectiveSalePrice = safeSalePrice > 0 ? safeSalePrice : safeStandardPrice;
     const hasSaleDiscount = safeStandardPrice > effectiveSalePrice;
-    const safeDiscountRate = normalizeKioskDiscountRatePercent(discountRate);
+    const isTargetGroupExclusive = isKioskTargetGroupExclusiveProduct(prod);
+    const targetGroupBadge = formatKioskTargetGroupBadge(prod);
+    // Why(TargetGroup SSOT): 단체 전용 상품은 백엔드와 동일하게 회원등급 할인(%) 중복 적용을 제외한다.
+    const safeDiscountRate = isTargetGroupExclusive
+      ? 0
+      : normalizeKioskDiscountRatePercent(discountRate);
     const hasGradeDiscount = safeDiscountRate > 0;
     const gradeDiscountAmt = hasGradeDiscount ? Math.round(effectiveSalePrice * (safeDiscountRate / 100)) : 0;
     const finalPrice = Math.max(0, effectiveSalePrice - gradeDiscountAmt);
@@ -474,6 +482,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       hasAnyDiscount,
       priceFormatted: finalPrice.toLocaleString(),
       customBadge,
+      targetGroupBadge,
       displayName,
     };
   };
@@ -910,6 +919,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             hasAnyDiscount,
             priceFormatted,
             customBadge,
+            targetGroupBadge,
             displayName,
           } = resolveProductPricing(prod);
           const genderInfo = normalizeTargetGenderLabel(prod);
@@ -968,6 +978,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             hasAnyDiscount,
             priceFormatted,
             customBadge,
+            targetGroupBadge,
             targetGenderNorm,
             genderBadge,
             dailyEligibility,
@@ -1047,6 +1058,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     hasAnyDiscount,
                     priceFormatted,
                     customBadge,
+                    targetGroupBadge,
                     targetGenderNorm,
                     genderBadge,
                     isRetailStoreItem,
@@ -1187,6 +1199,22 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 gap: '4px',
                               }}
                             >
+                              {targetGroupBadge ? (
+                                <span
+                                  data-testid="kiosk-target-group-badge"
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: 900,
+                                    padding: '3px 8px',
+                                    borderRadius: '999px',
+                                    background: '#4f46e5',
+                                    color: '#ffffff',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {targetGroupBadge}
+                                </span>
+                              ) : null}
                               {customBadge ? (
                                 <span
                                   style={{
@@ -1710,6 +1738,23 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 {genderBadge}
                               </span>
                             )}
+                            {targetGroupBadge && (
+                              <span
+                                data-testid="kiosk-target-group-badge"
+                                style={{
+                                  fontSize: '11.5px',
+                                  fontWeight: 900,
+                                  padding: '2px 9px',
+                                  borderRadius: '999px',
+                                  background: '#eef2ff',
+                                  color: '#4338ca',
+                                  border: '1px solid #c7d2fe',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {targetGroupBadge}
+                              </span>
+                            )}
                             {customBadge && (
                               <span style={{
                                 fontSize: '11.5px',
@@ -1959,6 +2004,22 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe'
                             }}>
                               {genderBadge}
+                            </span>
+                          )}
+                          {targetGroupBadge && (
+                            <span
+                              data-testid="kiosk-target-group-badge"
+                              style={{
+                                fontSize: '12.5px',
+                                fontWeight: 900,
+                                padding: '5px 12px',
+                                borderRadius: '999px',
+                                background: '#eef2ff',
+                                color: '#4338ca',
+                                border: '1px solid #c7d2fe',
+                              }}
+                            >
+                              {targetGroupBadge}
                             </span>
                           )}
                           {customBadge && (
@@ -2514,7 +2575,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 700, color: '#94a3b8' }}>
-                    {discountRate && discountRate > 0 ? `회원 등급 할인(${discountRate}%) 예상 합계` : '장바구니 총 결제 금액'}
+                    {discountRate && discountRate > 0 && cartSummary.eligibleGradeBase > 0 ? `회원 등급 할인(${discountRate}%) 예상 합계` : '장바구니 총 결제 금액'}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
                     <span

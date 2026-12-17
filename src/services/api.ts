@@ -14,7 +14,10 @@ import {
   normalizeBayNumberOrder,
   type BayNumberOrder,
 } from '../utils/floorUtils';
-import { isKioskChannelProduct } from '../utils/kioskPurchaseEligibility';
+import {
+  isKioskChannelProduct,
+  isKioskTargetGroupExclusiveProduct,
+} from '../utils/kioskPurchaseEligibility';
 import { maskDisplayName, maskHp } from '../utils/masking';
 import { normalizeApprovalDtToIso } from './van/adapters/BaseVanAdapter';
 import type { CardApprovalResult } from './van/van_types';
@@ -157,6 +160,8 @@ export interface Member {
   hp: string;
   email: string;
   member_grade: string;
+  group_id?: number | string | null;
+  group_nm?: string | null;
   status_cd: string;
   gender?: string;
   recent_product_nm?: string | null;
@@ -442,6 +447,9 @@ export interface Product {
   business_merchant_id?: string;
   pro_id?: string | number;
   target_gender?: string | null;
+  is_target_group_exclusive?: boolean;
+  target_group_ids?: number[];
+  target_group_names?: string[];
   access_rules?: ProductRulesSpec | null;
   rules_detail?: ProductRulesSpec | null;
   badge?: string | null;
@@ -4308,12 +4316,17 @@ class HybridAPIClient {
     }
   }
 
-  // 7. 상품 목록 가져오기
-  async getProducts(): Promise<Product[]> {
+  // 7. 상품 목록 가져오기 (memberNo 전달 시 해당 회원의 소속 단체 전용 상품 포함 — 공용 LM_PRODUCTS 캐시 오염 절대 차단)
+  async getProducts(memberNo?: string | null): Promise<Product[]> {
+    const cleanMemberNo = typeof memberNo === 'string' ? memberNo.trim() : '';
     const isConnected = !isDemoEnvironment() && (await this.checkConnection());
     if (isConnected) {
       try {
-        const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/products?store_cd=${encodeURIComponent(this.getStoreCd())}`, {
+        const qs = new URLSearchParams({ store_cd: this.getStoreCd() });
+        if (cleanMemberNo) {
+          qs.set('member_no', cleanMemberNo);
+        }
+        const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/products?${qs.toString()}`, {
           headers: this.getSecureHeaders()
         });
         if (res.ok) {
@@ -4322,7 +4335,11 @@ class HybridAPIClient {
             const normalizedProds = normalizeKioskProductsForCache(
               prods as Array<Product & Record<string, unknown>>
             );
-            setJsonStorageIfChanged('LM_PRODUCTS', normalizedProds);
+            // Why(TargetGroup Cache Isolation): 회원 인증 카탈로그에는 단체 전용 상품이 포함되므로
+            // 공용 localStorage('LM_PRODUCTS')에는 비회원 공개 카탈로그만 기록한다.
+            if (!cleanMemberNo) {
+              setJsonStorageIfChanged('LM_PRODUCTS', normalizedProds);
+            }
             return normalizedProds;
           }
         }
@@ -4331,7 +4348,9 @@ class HybridAPIClient {
       }
     }
     const cachedRaw = safeReadLocalJsonArray<Product>('LM_PRODUCTS');
-    return cachedRaw.filter((p) => isKioskChannelProduct(p));
+    return cachedRaw.filter(
+      (p) => isKioskChannelProduct(p) && !isKioskTargetGroupExclusiveProduct(p)
+    );
   }
 
   // 8. 신규 회원권/일일권 구매 처리
@@ -4360,7 +4379,7 @@ class HybridAPIClient {
   ): Promise<{ success: boolean; message: string; sale_id?: string; item_id?: number; start_date?: string; end_date?: string }> {
     let targetProd: Product | undefined;
     try {
-      const products = await this.getProducts();
+      const products = await this.getProducts(memberNo);
       targetProd = products.find(p => p.prod_cd === prodCd);
     } catch {
       // ignore getProducts transient error when submitting already-approved payment
@@ -6497,13 +6516,18 @@ class HybridAPIClient {
     return { success: false, message: '보류 예약 정보를 찾을 수 없습니다. (Edge DB)' };
   }
 
-  // 18. 키오스크 전용 전시 카테고리 로드 API
-  async getKioskDisplayCategories(): Promise<KioskDisplayCategory[]> {
+  // 18. 키오스크 전용 전시 카테고리 로드 API (memberNo 전달 시 해당 회원의 소속 단체 전용 상품 자동 노출)
+  async getKioskDisplayCategories(memberNo?: string | null): Promise<KioskDisplayCategory[]> {
+    const cleanMemberNo = typeof memberNo === 'string' ? memberNo.trim() : '';
     const isConnected = !isDemoEnvironment() && (await this.checkConnection());
     const storeCd = this.getStoreCd();
     if (isConnected) {
       try {
-        const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/display-categories?store_cd=${encodeURIComponent(storeCd)}`, {
+        const qs = new URLSearchParams({ store_cd: storeCd });
+        if (cleanMemberNo) {
+          qs.set('member_no', cleanMemberNo);
+        }
+        const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/display-categories?${qs.toString()}`, {
           headers: this.getSecureHeaders(),
         });
         if (res.ok) {
@@ -6553,8 +6577,8 @@ class HybridAPIClient {
     return []; // EdgeDB Fallback 시 빈 리스트
   }
 
-  async getDisplayCategories(): Promise<KioskDisplayCategory[]> {
-    return this.getKioskDisplayCategories();
+  async getDisplayCategories(memberNo?: string | null): Promise<KioskDisplayCategory[]> {
+    return this.getKioskDisplayCategories(memberNo);
   }
 
   // 19. 고아 결제(Ghost Charge) 긴급 DLQ 보고 API
@@ -7260,6 +7284,8 @@ export interface KioskShortgameCatalogProduct {
   vat_yn: string;
   merchant_id: string;
   allow_guest_package_walkin: boolean;
+  is_target_group_exclusive?: boolean;
+  target_group_names?: string[];
 }
 
 export interface KioskShortgameMemberPass {

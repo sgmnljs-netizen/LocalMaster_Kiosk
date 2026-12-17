@@ -551,12 +551,66 @@ export function isKioskRetailStoreProduct(
   return true;
 }
 
+export interface KioskTargetGroupProductLike {
+  is_target_group_exclusive?: boolean | null;
+  target_group_ids?: readonly number[] | null;
+  target_group_names?: readonly string[] | null;
+  meta_data?: Record<string, unknown> | string | null;
+}
+
+export function isKioskTargetGroupExclusiveProduct(
+  prod?: KioskTargetGroupProductLike | null
+): boolean {
+  if (!prod) return false;
+  if (prod.is_target_group_exclusive === true) return true;
+  if (Array.isArray(prod.target_group_ids) && prod.target_group_ids.length > 0) return true;
+  if (Array.isArray(prod.target_group_names) && prod.target_group_names.length > 0) return true;
+  let metaObj: Record<string, unknown> | null = null;
+  if (prod.meta_data && typeof prod.meta_data === 'object' && !Array.isArray(prod.meta_data)) {
+    metaObj = prod.meta_data;
+  } else if (typeof prod.meta_data === 'string' && prod.meta_data.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(prod.meta_data);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        metaObj = parsed as Record<string, unknown>;
+      }
+    } catch {
+      metaObj = null;
+    }
+  }
+  if (metaObj) {
+    const rawUids = metaObj.target_group_uids;
+    if (Array.isArray(rawUids) && rawUids.some((u) => typeof u === 'string' && u.trim().length > 0)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function formatKioskTargetGroupBadge(
+  prod?: KioskTargetGroupProductLike | null
+): string | null {
+  if (!isKioskTargetGroupExclusiveProduct(prod)) return null;
+  const names = Array.isArray(prod?.target_group_names)
+    ? prod.target_group_names
+        .map((n) => String(n || '').trim())
+        .filter((n) => n.length > 0)
+    : [];
+  if (names.length === 1) return `🏢 ${names[0]} 전용`;
+  if (names.length > 1) return `🏢 ${names[0]} 외 ${names.length - 1}`;
+  return '🏢 단체 전용';
+}
+
 export function isKioskGuestPurchasableProduct(
   prod?: {
     logic_type?: string | null;
     is_bundle?: boolean | null;
     bundle_summary?: unknown[] | null;
     target_gender?: string | null;
+    is_target_group_exclusive?: boolean | null;
+    target_group_ids?: readonly number[] | null;
+    target_group_names?: readonly string[] | null;
+    meta_data?: Record<string, unknown> | string | null;
     access_rules?: Record<string, unknown> | string | null;
     rules_detail?: Record<string, unknown> | string | null;
   } | null
@@ -565,6 +619,9 @@ export function isKioskGuestPurchasableProduct(
     return false;
   }
   if (resolveProductRestrictedGender(prod) !== 'ALL') {
+    return false;
+  }
+  if (isKioskTargetGroupExclusiveProduct(prod)) {
     return false;
   }
   return true;
@@ -730,6 +787,9 @@ export interface KioskCartProductLike {
   is_bundle?: boolean | null;
   bundle_summary?: unknown[] | null;
   target_gender?: string | null;
+  is_target_group_exclusive?: boolean | null;
+  target_group_ids?: readonly number[] | null;
+  target_group_names?: readonly string[] | null;
   access_rules?: Record<string, unknown> | string | null;
   rules_detail?: Record<string, unknown> | string | null;
   is_stock_managed?: boolean | null;
@@ -972,6 +1032,7 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
 ): {
   totalQty: number;
   totalBaseAmount: number;
+  eligibleGradeBase: number;
   totalDiscountedAmount: number;
   requiresMemberAuth: boolean;
   summaryProductName: string;
@@ -982,6 +1043,7 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
     return {
       totalQty: 0,
       totalBaseAmount: 0,
+      eligibleGradeBase: 0,
       totalDiscountedAmount: 0,
       requiresMemberAuth: false,
       summaryProductName: '',
@@ -991,6 +1053,7 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
   }
   let totalQty = 0;
   let totalBaseAmount = 0;
+  let eligibleGradeBase = 0;
   let requiresMemberAuth = false;
   let allTaxFree = true;
   const parts: string[] = [];
@@ -998,8 +1061,12 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
   for (const line of cart) {
     const qty = Math.max(1, Math.min(99, Math.floor(Number(line.quantity) || 1)));
     const unit = resolveKioskProductUnitPrice(line.product);
+    const lineAmt = unit * qty;
     totalQty += qty;
-    totalBaseAmount += unit * qty;
+    totalBaseAmount += lineAmt;
+    if (!isKioskTargetGroupExclusiveProduct(line.product)) {
+      eligibleGradeBase += lineAmt;
+    }
     if (requiresMemberAuthForKioskProduct(line.product)) {
       requiresMemberAuth = true;
     }
@@ -1017,7 +1084,8 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
     typeof discountRate === 'number' && Number.isFinite(discountRate)
       ? Math.min(100, Math.max(0, discountRate))
       : 0;
-  const gradeDisc = safeRate > 0 ? Math.round(totalBaseAmount * (safeRate / 100)) : 0;
+  // Why(TargetGroup SSOT): 단체 전용 상품은 백엔드 purchase_kiosk_cart와 동일하게 등급할인 대상 합산에서 제외한다.
+  const gradeDisc = safeRate > 0 && eligibleGradeBase > 0 ? Math.round(eligibleGradeBase * (safeRate / 100)) : 0;
   const totalDiscountedAmount = Math.max(0, totalBaseAmount - gradeDisc);
 
   const first = cart[0].product;
@@ -1031,6 +1099,7 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
   return {
     totalQty,
     totalBaseAmount,
+    eligibleGradeBase,
     totalDiscountedAmount,
     requiresMemberAuth,
     summaryProductName,

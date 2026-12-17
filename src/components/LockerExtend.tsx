@@ -5,7 +5,9 @@ import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
 import {
   evaluateLockerRenewalWindow,
+  formatKioskTargetGroupBadge,
   isKioskLockerExtensionProduct,
+  isKioskTargetGroupExclusiveProduct,
   resolveLockerExtendDays,
 } from '../utils/kioskPurchaseEligibility';
 
@@ -202,8 +204,8 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
         setSelectedLockerKey(null);
       }
 
-      // 2. 라카 연장 전용 상품 목록 로드 (주차권 PARKING / 보관함 STORAGE / 단독 보증금 DEPOSIT / 일일 타석·파3 FACILITY 혼입 차단 + KIOSK 판매채널 검증)
-      const allProds = await api.getProducts();
+      // 2. 라카 연장 전용 상품 목록 로드 (인증 회원 소속 단체 전용 상품 포함 + KIOSK 판매채널 검증)
+      const allProds = await api.getProducts(effMemberNo);
       if (isCancelled?.()) return;
       const lockerProds = allProds.filter((p) => isKioskLockerExtensionProduct(p));
       setLockerProducts(lockerProds);
@@ -707,9 +709,12 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                   Number.isFinite(salePrice) && salePrice > 0
                     ? salePrice
                     : safeStdPrice;
+                const isTargetGroupExclusive = isKioskTargetGroupExclusiveProduct(prod);
+                const targetGroupBadge = formatKioskTargetGroupBadge(prod);
+                const prodDiscountRate = isTargetGroupExclusive ? 0 : effDiscountRate;
                 const finalPrice =
-                  effDiscountRate > 0
-                    ? Math.max(0, effectivePrice - Math.round(effectivePrice * (effDiscountRate / 100)))
+                  prodDiscountRate > 0
+                    ? Math.max(0, effectivePrice - Math.round(effectivePrice * (prodDiscountRate / 100)))
                     : effectivePrice;
                 const hasSaleDiscount = safeStdPrice > finalPrice;
                 const projected = myLockers.length > 0 ? computeProjectedEndYmd(selectedLockerObj, prod, extendDays) : null;
@@ -757,13 +762,32 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                         <CalendarRange size={28} color={canExtend ? '#0071e3' : '#9ca3af'} strokeWidth={2} />
                       </div>
                       <div style={{ minWidth: 0 }}>
-                        <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#1d1d1f', margin: '0 0 4px 0', wordBreak: 'keep-all' }}>
-                          {prod.display_nm || parseProductJsonSafe(prod.meta_data).display_nm || parseProductJsonSafe(prod.meta_data).short_nm || prod.prod_nm}
-                        </h4>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                          <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#1d1d1f', margin: 0, wordBreak: 'keep-all' }}>
+                            {prod.display_nm || parseProductJsonSafe(prod.meta_data).display_nm || parseProductJsonSafe(prod.meta_data).short_nm || prod.prod_nm}
+                          </h4>
+                          {targetGroupBadge && (
+                            <span
+                              data-testid="locker-target-group-badge"
+                              style={{
+                                fontSize: '13px',
+                                fontWeight: 900,
+                                padding: '2px 10px',
+                                borderRadius: '999px',
+                                background: '#eef2ff',
+                                color: '#4338ca',
+                                border: '1px solid #c7d2fe',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {targetGroupBadge}
+                            </span>
+                          )}
+                        </div>
                         <p style={{ fontSize: '17px', color: '#4b5563', margin: 0, fontWeight: 600 }}>
                           {isEn
-                            ? `Extend ${extendDays} days${effDiscountRate > 0 ? ` (${effDiscountRate}% grade discount)` : ''}`
-                            : `사물함 ${extendDays}일 연장${effDiscountRate > 0 ? ` (${effDiscountRate}% 등급할인 적용)` : ''}`}
+                            ? `Extend ${extendDays} days${prodDiscountRate > 0 ? ` (${prodDiscountRate}% grade discount)` : ''}`
+                            : `사물함 ${extendDays}일 연장${prodDiscountRate > 0 ? ` (${prodDiscountRate}% 등급할인 적용)` : ''}`}
                         </p>
                         {renewalWindow.badgeText ? (
                           <p

@@ -35,6 +35,7 @@ import { normalizeVanProvider } from '../services/van/van_types';
 import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
 import { printKioskShortgameTicketSlip, formatKioskHhMm } from '../utils/kioskSlipPrinter';
 import { computeKioskShortgamePricing } from '../utils/kioskShortgameUtils';
+import { formatKioskTargetGroupBadge } from '../utils/kioskPurchaseEligibility';
 import { maskDisplayName } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
 
@@ -863,6 +864,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                       prod.member_benefit_eligible_now &&
                       prod.linked_member_price !== null &&
                       prod.linked_member_price !== undefined;
+                    const tgBadge = formatKioskTargetGroupBadge(prod);
                     return (
                       <button
                         key={prod.prod_cd}
@@ -894,7 +896,24 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                             {prod.shortgame_expected_min > 0 ? `권장 ${prod.shortgame_expected_min}분` : '종일 무제한'}
                           </span>
                         </div>
-                        <div style={{ fontSize: '14px', color: '#64748b' }}>{prod.prod_nm}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '14px', color: '#64748b' }}>{prod.prod_nm}</span>
+                          {tgBadge && (
+                            <span
+                              style={{
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                color: '#4338ca',
+                                background: '#eef2ff',
+                                border: '1px solid #c7d2fe',
+                                padding: '2px 8px',
+                                borderRadius: '8px',
+                              }}
+                            >
+                              {tgBadge}
+                            </span>
+                          )}
+                        </div>
                         <div style={{ marginTop: '4px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
                           {hasBenefit ? (
                             <>
