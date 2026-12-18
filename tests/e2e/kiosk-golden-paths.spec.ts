@@ -10,7 +10,7 @@ async function authenticateWithKeypad(page: any, phone: string = '01012345678') 
   await keypadTab.click();
 
   for (const char of phone.split('')) {
-    await page.locator(`button.keypad-num-btn:text-is("${char}")`).first().click();
+    await page.locator(`button.kiosk-signup-num-key:text-is("${char}")`).first().click();
   }
   const submitBtn = page.locator('button:has-text("회원 조회하기")');
   if (await submitBtn.isVisible({ timeout: 500 }).catch(() => false)) {
@@ -289,7 +289,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     const randSuffix = Math.floor(10000000 + Math.random() * 90000000).toString();
     const testDigits = ['0', '1', '0', ...randSuffix.split('')];
     for (const d of testDigits) {
-      await page.locator(`button[type="button"]:has-text("${d}")`).click();
+      await page.locator(`button.kiosk-signup-num-key:text-is("${d}")`).first().click();
     }
 
     // 5. [전체 약관 동의] 클릭
@@ -386,10 +386,10 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     // 5. LockerExtend 화면 표출 확인
     await expect(page.locator('text=개인 사물함 연장')).toBeVisible({ timeout: 10000 });
 
-    // 3번 라카 카드 명시적 선택
-    const lockerTile = page.locator('div:has-text("3")').filter({ hasText: '만료일' }).first();
-    if (await lockerTile.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await lockerTile.click({ force: true });
+    // 3번 라카 카드 명시적 선택 (루트 div 오매칭 방지를 위해 data-testid 사용)
+    const lockerTile = page.getByTestId('locker-item-3').first();
+    if (await lockerTile.isVisible().catch(() => false)) {
+      await lockerTile.click();
     }
 
     // 3번 라카 연장 상품 카드 클릭
@@ -502,18 +502,17 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await bayTile15.click();
 
     const decisionHeading15 = page.locator('text=배정 방식을 선택해 주세요');
-    if (await decisionHeading15.isVisible({ timeout: 1500 }).catch(() => false)) {
-      await page.locator('text=보유 회원권으로 배정').click();
-    }
+    await expect(decisionHeading15).toBeVisible({ timeout: 5000 });
+    await page.locator('text=보유 회원권으로 배정').click();
 
-    // 4. 회원 인증 모달에서 [전화번호 입력] 탭 전환
-    const keypadTab = page.locator('button:has-text("전화번호 입력")').first();
+    // 4. 회원 인증 모달에서 [전화번호] 탭 전환
+    const keypadTab = page.locator('button:has-text("전화번호")').first();
     await expect(keypadTab).toBeVisible({ timeout: 5000 });
     await keypadTab.click();
 
     // 5. 가상 키패드로 미등록 번호(010-0000-9999) 입력 테스트 (400ms 자동조회 또는 수동 버튼 조회)
     for (const char of ['0', '1', '0', '0', '0', '0', '0', '9', '9', '9', '9']) {
-      await page.locator(`button.keypad-num-btn:text-is("${char}")`).first().click();
+      await page.locator(`button.kiosk-signup-num-key:text-is("${char}")`).first().click();
     }
     
     const notFoundText = page.locator('text=/등록되지 않은 모바일 회원/');

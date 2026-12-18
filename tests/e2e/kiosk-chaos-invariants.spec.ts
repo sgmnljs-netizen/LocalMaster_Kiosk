@@ -183,12 +183,15 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
 
       sentinel.clearMutations();
 
-      // Abandon immediately via cancel/back button
-      const abandonBtn = page
-        .locator('button:has-text("돌아가기")')
-        .or(page.locator('button:has-text("취소")'))
-        .or(page.locator('button:has-text("닫기")'))
-        .first();
+      // Abandon immediately via decision modal close button or auth cancel/back button
+      const decisionCloseBtn = page.getByTestId('practice-decision-close-btn');
+      const abandonBtn = (await decisionCloseBtn.isVisible().catch(() => false))
+        ? decisionCloseBtn
+        : page
+            .locator('button:has-text("돌아가기")')
+            .or(page.locator('button:has-text("취소")'))
+            .or(page.locator('button:has-text("닫기")'))
+            .first();
       await expect(abandonBtn).toBeVisible({ timeout: 5000 });
       await abandonBtn.click();
       await page.waitForTimeout(1000);
@@ -342,7 +345,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
       await keypadTab.click();
 
       for (const digit of '01012345678'.split('')) {
-        await page.locator(`button.keypad-num-btn:text-is("${digit}")`).first().click();
+        await page.locator(`button.kiosk-signup-num-key:text-is("${digit}")`).first().click();
       }
 
       const submitBtn = page.locator('button:has-text("회원 조회하기")').first();

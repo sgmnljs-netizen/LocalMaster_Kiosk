@@ -1259,6 +1259,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             {/* 우측 상단 60px 원형 [×] 닫기 버튼 */}
             <button
               type="button"
+              data-testid="practice-decision-close-btn"
+              aria-label={lang === 'KO' ? '닫기' : 'Close'}
+              title={lang === 'KO' ? '닫기' : 'Close'}
               onClick={() => {
                 void handleReleaseAll();
                 setShowDecisionModal(false);
