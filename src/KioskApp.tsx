@@ -3047,6 +3047,29 @@ export default function KioskApp() {
       );
       return;
     }
+    // Why(W1-05): 단건 상품(일일권·회원권·현물) 결제 진입 전 대상 단체 자격·삭제단체 잠금 여부를
+    // 실물 VAN 승인 전에 Fail-Closed 선제 검증해 타 단체/비회원 403 사후 망취소를 원천 차단한다.
+    const targetGroupCheck = evaluateKioskTargetGroupEligibility(prod, {
+      isAuthenticated: Boolean(authMember),
+      memberGroupId: authMember?.group_id,
+    });
+    if (!targetGroupCheck.allowed) {
+      if (targetGroupCheck.reason === 'AUTH_REQUIRED') {
+        setSelectedCartItems([]);
+        setSelectedProduct(prod);
+        setSelectedProductQty(resolvedQty);
+        authReturnStepRef.current = 'PAYMENT';
+        setInitialAuthMode(purpose === 'PURCHASE_PRODUCT' ? 'FACE' : 'SMART_TAG');
+        setForceInitialAuthMode(false);
+        setStep('MEMBER_AUTH');
+        return;
+      }
+      showErrorModal(
+        targetGroupCheck.message || '선택하신 상품은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.',
+        '단체 전용 상품 안내'
+      );
+      return;
+    }
 
     if (purpose === 'ALLOCATE_DAILY' && selectedBayNo) {
       // ⏰ [일일권 결제 전 중간 빈타석 한도 및 마감시간 사전 점검 (SSOT)]
@@ -3216,6 +3239,7 @@ export default function KioskApp() {
     }
 
     let cartRequiresGenderAuth = false;
+    let cartRequiresTargetGroupAuth = false;
     const nowForCartWindow = TimeMaster.getSyncedDate();
     for (const line of validItems) {
       // 🛡️ [HGH-23]: 현물/음료 장바구니 결제 진입 전 판매기간 만료·예정 상품 VAN 승인 사전 차단
@@ -3238,13 +3262,28 @@ export default function KioskApp() {
       if (!genderCheck.allowed) {
         if (genderCheck.reason === 'AUTH_REQUIRED') {
           cartRequiresGenderAuth = true;
-          continue;
+        } else {
+          showErrorModal(
+            genderCheck.message || `장바구니의 [${line.product.prod_nm}] 상품은 성별 제한 상품입니다.`,
+            '성별 제한 상품 안내'
+          );
+          return;
         }
-        showErrorModal(
-          genderCheck.message || `장바구니의 [${line.product.prod_nm}] 상품은 성별 제한 상품입니다.`,
-          '성별 제한 상품 안내'
-        );
-        return;
+      }
+      const targetGroupCheck = evaluateKioskTargetGroupEligibility(line.product, {
+        isAuthenticated: Boolean(authMember),
+        memberGroupId: authMember?.group_id,
+      });
+      if (!targetGroupCheck.allowed) {
+        if (targetGroupCheck.reason === 'AUTH_REQUIRED') {
+          cartRequiresTargetGroupAuth = true;
+        } else {
+          showErrorModal(
+            targetGroupCheck.message || `장바구니의 [${line.product.prod_nm}] 상품은 지정 단체 전용 상품입니다.`,
+            '단체 전용 상품 안내'
+          );
+          return;
+        }
       }
     }
 
@@ -3253,7 +3292,7 @@ export default function KioskApp() {
     setSelectedProduct(validItems[0].product);
     setSelectedProductQty(validItems[0].quantity);
 
-    if (!authMember && (summary.requiresMemberAuth || cartRequiresGenderAuth)) {
+    if (!authMember && (summary.requiresMemberAuth || cartRequiresGenderAuth || cartRequiresTargetGroupAuth)) {
       authReturnStepRef.current = 'PAYMENT';
       setInitialAuthMode('FACE');
       setForceInitialAuthMode(false);

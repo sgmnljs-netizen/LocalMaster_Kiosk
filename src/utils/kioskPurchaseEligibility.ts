@@ -598,25 +598,33 @@ export function evaluateKioskTargetGroupEligibility(
     isAuthenticated: boolean;
     memberGroupId?: number | string | null;
   }
-): { allowed: boolean; message?: string } {
+): {
+  allowed: boolean;
+  reason?: 'AUTH_REQUIRED' | 'DELETED_GROUP_LOCKED' | 'GROUP_MISMATCH';
+  message?: string;
+} {
   if (!prod || !isKioskTargetGroupExclusiveProduct(prod)) {
     return { allowed: true };
-  }
-  if (!opts.isAuthenticated) {
-    return {
-      allowed: false,
-      message: '선택하신 상품은 지정 단체 전용 상품입니다. 해당 단체 소속 회원 인증 후 이용해 주세요.',
-    };
   }
   const allowedIds = Array.isArray(prod.target_group_ids)
     ? prod.target_group_ids
         .map((id) => Number(id))
         .filter((id) => Number.isInteger(id) && id > 0)
     : [];
+  // Why(W1-05): 삭제된 단체만 연결되어 활성 대상 단체가 0건인 잠금 상품은 비회원에게 불필요한 로그인을
+  // 유도하지 않도록 인증 여부와 무관하게 즉시 DELETED_GROUP_LOCKED로 Fail-Closed 차단한다.
   if (allowedIds.length === 0) {
     return {
       allowed: false,
+      reason: 'DELETED_GROUP_LOCKED',
       message: '소속 단체 자격이 확인되지 않아 해당 단체 전용 상품을 이용할 수 없습니다. 다른 상품을 선택해 주세요.',
+    };
+  }
+  if (!opts.isAuthenticated) {
+    return {
+      allowed: false,
+      reason: 'AUTH_REQUIRED',
+      message: '선택하신 상품은 지정 단체 전용 상품입니다. 해당 단체 소속 회원 인증 후 이용해 주세요.',
     };
   }
   const memberGid = Number(opts.memberGroupId);
@@ -627,6 +635,7 @@ export function evaluateKioskTargetGroupEligibility(
         : '';
     return {
       allowed: false,
+      reason: 'GROUP_MISMATCH',
       message: `선택하신 상품은 ${groupLabel}단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.`,
     };
   }
