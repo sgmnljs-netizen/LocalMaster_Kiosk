@@ -31,8 +31,9 @@ import {
 } from '../stores/kioskSettings';
 import { sanitizeVanPort, useKioskVanPayment } from '../hooks/useKioskVanPayment';
 import { kioskVanClient } from '../services/van/van_client';
-import { normalizeVanProvider } from '../services/van/van_types';
+import { normalizeVanProvider, type CardApprovalResult } from '../services/van/van_types';
 import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
+import { PaymentOutboxManager } from '../services/paymentResilience';
 import { printKioskShortgameTicketSlip, formatKioskHhMm } from '../utils/kioskSlipPrinter';
 import { computeKioskShortgamePricing } from '../utils/kioskShortgameUtils';
 import {
@@ -316,9 +317,16 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     const taxFreeAmt = isTaxFree ? payAmt : 0;
     const attemptKey = `KIOSK-SG-PAID-${Date.now()}-${selectedProduct.prod_cd}`;
 
-    let cardApproval: Awaited<ReturnType<typeof vanPayment.startPayment>> | undefined;
+    let cardApproval: CardApprovalResult | undefined;
     let didOverrideVanConfig = false;
     let routedTerminalId: string | null = null;
+    let routedProvider = normalizeVanProvider(String(settings.providerType || 'KCP'));
+    let routedPort = sanitizeVanPort(
+      settings.vcatPort,
+      sanitizeVanPort(resolveDefaultVanPort(String(settings.providerType || 'KCP')), 9099)
+    );
+    let walAuthCode = '';
+    const activeStoreCd = api.getStoreCd() || settings.storeCode;
     try {
       if (payAmt > 0) {
         // [H-1 Layer 0 Pre-Flight Gate] VAN 리더기 활성화 전 백엔드 온라인 가용성 검증
@@ -369,6 +377,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               : normRouteProvider === normDefaultProvider
                 ? sanitizeVanPort(settings.vcatPort, routeDefaultPort)
                 : routeDefaultPort;
+            routedProvider = normRouteProvider;
+            routedPort = effectivePort;
             kioskVanClient.setConfig({
               provider: normRouteProvider,
               providerType: rawRouteProvider,
@@ -380,16 +390,63 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           }
         }
 
-        cardApproval = await vanPayment.startPayment({
+        const rawApproval = await vanPayment.startPayment({
           amount: payAmt,
           installmentMonths: 0,
           vatAmount: vatAmt,
           taxFreeAmount: taxFreeAmt,
+          isTaxFree,
+          terminalId: routedTerminalId || undefined,
         });
-        if (!cardApproval.success) {
+        if (!rawApproval.success) {
           if (isMountedRef.current) {
-            setErrorMsg(cardApproval.error_message || '카드 결제가 취소되었거나 승인에 실패했습니다.');
+            setErrorMsg(rawApproval.error_message || '카드 결제가 취소되었거나 승인에 실패했습니다.');
           }
+          return;
+        }
+        const normalizedAuthCode = String(rawApproval.auth_code || rawApproval.apprNo || '').trim();
+        const committedTerminalId = rawApproval.terminal_id || routedTerminalId || settings.terminalId || '';
+        cardApproval = {
+          ...rawApproval,
+          auth_code: normalizedAuthCode || rawApproval.auth_code,
+          apprNo: normalizedAuthCode || rawApproval.apprNo,
+          terminal_id: committedTerminalId,
+          van_provider: rawApproval.van_provider ?? routedProvider,
+          vcat_port: rawApproval.vcat_port ?? routedPort,
+        };
+        if (normalizedAuthCode) {
+          walAuthCode = normalizedAuthCode;
+          PaymentOutboxManager.recordWalInFlight({
+            storeCd: activeStoreCd,
+            terminalId: committedTerminalId,
+            authCode: normalizedAuthCode,
+            vanTrNo: cardApproval.van_tr_no,
+            amount: payAmt,
+            purpose: 'SHORTGAME_WALKIN_PAID',
+            endpoint: '/v1/kiosk/shortgame/issue',
+            payload: {
+              member_no: member?.member_no || null,
+              prod_cd: selectedProduct.prod_cd,
+              product_name: selectedProduct.prod_nm,
+              qty: pricing.qty,
+              approved_at: cardApproval.approved_at || '',
+            },
+          });
+        }
+        // Why(W1-06a): VAN 승인 대기 중 화면 이탈(언마운트) 이후 지연 승인이 도착한 경우
+        // 미출력 유령 입장권을 발권·청구하지 않고 원거래 VAN/포트 스냅샷으로 즉시 자동 망취소한다.
+        if (!isMountedRef.current) {
+          await executeKioskAutoReversal({
+            cardApproval,
+            payAmount: payAmt,
+            reason: '숏게임 결제 중 화면 이탈 후 지연 승인 자동 망취소',
+            isTaxFree,
+            vat: vatAmt,
+            terminalId: committedTerminalId || undefined,
+            storeCd: activeStoreCd,
+            memberNo: member?.member_no || null,
+            prodCd: selectedProduct.prod_cd,
+          });
           return;
         }
       }
@@ -429,7 +486,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             isTaxFree,
             vat: vatAmt,
             terminalId: resolvedTerminalId || undefined,
-            storeCd: settings.storeCode,
+            storeCd: activeStoreCd,
             memberNo: member?.member_no || null,
             prodCd: selectedProduct.prod_cd,
           });
@@ -439,6 +496,10 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           setErrorMsg((res.message || '입장권 발권에 실패했습니다.') + cancelNote);
         }
         return;
+      }
+
+      if (walAuthCode) {
+        PaymentOutboxManager.removeByAuthCode(walAuthCode, activeStoreCd);
       }
 
       if (!isMountedRef.current) return;
@@ -456,7 +517,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             isTaxFree,
             vat: vatAmt,
             terminalId: cardApproval.terminal_id || routedTerminalId || undefined,
-            storeCd: settings.storeCode,
+            storeCd: activeStoreCd,
             memberNo: member?.member_no || null,
             prodCd: selectedProduct.prod_cd,
           });
