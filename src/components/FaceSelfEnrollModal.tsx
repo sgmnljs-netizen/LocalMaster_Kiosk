@@ -578,14 +578,18 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             : '얼굴이 감지되지 않았습니다. 단말기 카메라 정면에 서서 다시 시도해 주세요.'
         );
         setCapturePhase('FAILED');
-        api.cancelFaceCaptureMode().catch(() => {});
+        api.cancelFaceCaptureMode().catch((err) => {
+          console.warn('[FaceSelfEnrollModal] cancelFaceCaptureMode failed after no-face detect:', err);
+        });
       } catch {
         captureFinished = true;
         if (countdownTimer) window.clearInterval(countdownTimer);
         if (captureCancelledRef.current) return;
         setCaptureError('안면인식 단말기 통신 오류가 발생했습니다. 다시 시도하거나 프런트 데스크에 문의해 주세요.');
         setCapturePhase('FAILED');
-        api.cancelFaceCaptureMode().catch(() => {});
+        api.cancelFaceCaptureMode().catch((err) => {
+          console.warn('[FaceSelfEnrollModal] cancelFaceCaptureMode failed after detect error:', err);
+        });
       }
     };
 
@@ -601,7 +605,9 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
       if (countdownTimer) window.clearInterval(countdownTimer);
       if (demoTimer) window.clearTimeout(demoTimer);
       if (captureStarted && !captureFinished && !isDemoEnvironment()) {
-        api.cancelFaceCaptureMode().catch(() => {});
+        api.cancelFaceCaptureMode().catch((err) => {
+          console.warn('[FaceSelfEnrollModal] cancelFaceCaptureMode failed on cleanup:', err);
+        });
       }
     };
   }, [stage, targetMember, captureAttemptKey]);
@@ -622,7 +628,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
   const isEnrollInFlight = stage === 'CAPTURING' && capturePhase === 'ENROLLING';
 
   const handleCloseAction = () => {
-    if (isEnrollInFlight) {
+    if (isEnrollInFlight || isSubmittingRef.current) {
       return;
     }
     if (stage === 'RESULT') {
@@ -1795,7 +1801,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             <button
               type="button"
               disabled={capturePhase === 'ENROLLING'}
-              onClick={onCancel}
+              onClick={handleCloseAction}
               style={{
                 flex: 1,
                 height: '82px',
