@@ -14,11 +14,13 @@ import { PaymentOutboxManager } from '../services/paymentResilience';
 import { useKioskSettings, resolveEnabledAuthModesForPurpose, resolveDefaultVanPort } from '../stores/kioskSettings';
 import { sanitizeVanPort } from '../hooks/useKioskVanPayment';
 import {
+  evaluateKioskTargetGroupEligibility,
   formatKioskTargetGroupBadge,
   isKioskChannelProduct,
   isKioskTargetGroupExclusiveProduct,
   resolveEffectivePar3LeaderMemberNo,
 } from '../utils/kioskPurchaseEligibility';
+import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
 import { isNonAssignableKioskAssetStatus } from './AssetSelectModal';
 
 interface Par3AllocationProps {
@@ -50,6 +52,59 @@ interface PlayerSlot {
   use_ticket_id?: string;
   use_ticket_name?: string;
   ticket_allowed_categories?: string[];
+}
+
+/**
+ * Why(W3-Review): getMatchedCourseProduct()는 매장에 단체 전용/삭제단체 잠금 파3 상품만 존재할 때
+ * 비적격 상품으로 폴백할 수 있으므로, bookPar3Course HOLD 생성 및 실물 VAN 결제 진입 직전에
+ * 유료 결제 대상 인원 전원의 대상단체·삭제단체·판매기간 자격을 Fail-Closed 선검증한다.
+ */
+export function evaluatePar3BookingProductEligibility(
+  matchedProd: Product | null | undefined,
+  players: ReadonlyArray<Pick<PlayerSlot, 'is_member' | 'group_id' | 'use_ticket_id'>>,
+  nowDate: Date = TimeMaster.getSyncedDate()
+): {
+  allowed: boolean;
+  reason?: 'SALE_WINDOW_BLOCKED' | 'AUTH_REQUIRED' | 'DELETED_GROUP_LOCKED' | 'GROUP_MISMATCH';
+  message?: string;
+} {
+  if (!matchedProd) return { allowed: true };
+  const unpaidPlayers = players.filter((p) => !p.use_ticket_id);
+  if (unpaidPlayers.length === 0) {
+    return { allowed: true };
+  }
+
+  const saleWin = evaluateKioskProductSaleWindow(
+    matchedProd as Parameters<typeof evaluateKioskProductSaleWindow>[0],
+    nowDate
+  );
+  if (!saleWin.sellable) {
+    return {
+      allowed: false,
+      reason: 'SALE_WINDOW_BLOCKED',
+      message: saleWin.reason || '현재 판매 기간이 아니거나 만료된 파3 상품입니다. 카운터에 문의해 주세요.',
+    };
+  }
+
+  if (isKioskTargetGroupExclusiveProduct(matchedProd)) {
+    for (const p of unpaidPlayers) {
+      const tg = evaluateKioskTargetGroupEligibility(matchedProd, {
+        isAuthenticated: Boolean(p.is_member),
+        memberGroupId: p.group_id ?? null,
+      });
+      if (!tg.allowed) {
+        return {
+          allowed: false,
+          reason: tg.reason,
+          message:
+            tg.message ||
+            '선택하신 파3 상품은 지정 단체 소속 회원 전용입니다. 비회원/타단체 동반자가 포함된 경우 카운터에 문의해 주세요.',
+        };
+      }
+    }
+  }
+
+  return { allowed: true };
 }
 
 export const Par3Allocation: React.FC<Par3AllocationProps> = ({
@@ -713,12 +768,24 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       return;
     }
 
+    const totalAmount = calculateTotalAmount();
+    const matchedProd = getMatchedCourseProduct();
+    const par3Eligibility = evaluatePar3BookingProductEligibility(
+      matchedProd,
+      players,
+      TimeMaster.getSyncedDate()
+    );
+    if (!par3Eligibility.allowed) {
+      setErrorMsg(
+        par3Eligibility.message ||
+          '선택하신 파3 상품은 현재 이용 자격이 충족되지 않아 결제를 진행할 수 없습니다.'
+      );
+      return;
+    }
+
     isSubmittingRef.current = true;
     setLoading(true);
     setErrorMsg('');
-
-    const totalAmount = calculateTotalAmount();
-    const matchedProd = getMatchedCourseProduct();
 
     // 백엔드 preoccupy 페이로드 포맷 빌드
     const leaderSlot = players[0];
