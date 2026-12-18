@@ -841,6 +841,12 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
       // [C-4] 다중 사업자/서브가맹점 단말기 라우팅(resolveTerminalRoute) 정합 인자 전달 및 422 Fail-Fast 차단
       let routedTerminalId: string | undefined = undefined;
+      const mainProvider = normalizeVanProvider(settings.providerType);
+      let routedProvider = mainProvider;
+      let routedPort = sanitizeVanPort(
+        settings.vcatPort,
+        sanitizeVanPort(resolveDefaultVanPort(settings.providerType), 9099)
+      );
       const businessUnitType = matchedProd?.business_unit_type || 'MAIN';
       const businessMerchantId = matchedProd?.business_merchant_id || 'MAIN';
       const proIdStr = matchedProd?.pro_id ? String(matchedProd.pro_id) : null;
@@ -884,11 +890,26 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         if (routeRes.terminal_id) {
           routedTerminalId = routeRes.terminal_id;
           const rawRouteProvider = String(routeRes.van_provider || routeRes.provider_type || settings.providerType || 'KCP');
+          routedProvider = normalizeVanProvider(rawRouteProvider);
           const routeDefaultPort = sanitizeVanPort(resolveDefaultVanPort(rawRouteProvider), 9099);
+          // Why(W1-06b / AUD-H04 대칭): 이종 서브 VAN에서 vcat_port 미지정 시 메인 매장 포트로 오폴백하지 않고
+          // 해당 VAN 기본 포트(routeDefaultPort)를 사용하며, 스냅샷(routedProvider/routedPort)을 망취소에도 전달한다.
+          const rawRoutePort = routeRes.vcat_port;
+          const hasExplicitRoutePort =
+            rawRoutePort !== undefined &&
+            rawRoutePort !== null &&
+            String(rawRoutePort).trim() !== '' &&
+            Number(rawRoutePort) !== 0;
+          const fallbackPortCandidate = hasExplicitRoutePort
+            ? rawRoutePort
+            : routedProvider === mainProvider
+              ? settings.vcatPort
+              : undefined;
+          routedPort = sanitizeVanPort(fallbackPortCandidate, routeDefaultPort);
           kioskVanClient.setConfig({
-            provider: normalizeVanProvider(rawRouteProvider),
+            provider: routedProvider,
             providerType: rawRouteProvider,
-            vcatPort: sanitizeVanPort(routeRes.vcat_port || settings.vcatPort, routeDefaultPort),
+            vcatPort: routedPort,
             terminalId: routeRes.terminal_id,
           });
         }
@@ -966,6 +987,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 auth_code: lateAuthCode,
                 apprNo: lateAuthCode,
                 terminal_id: approval.terminal_id || routedTerminalId || settings.terminalId || '',
+                van_provider: approval.van_provider ?? routedProvider,
+                vcat_port: approval.vcat_port ?? routedPort,
                 prodCd,
               },
               isUnmounted ? '화면 이탈 후 지연 승인 자동 망취소' : '결제 취소 후 지연 승인 자동 망취소'
@@ -1021,6 +1044,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         {
           ...approval,
           terminal_id: committedPar3Tid,
+          van_provider: approval.van_provider ?? routedProvider,
+          vcat_port: approval.vcat_port ?? routedPort,
           prodCd,
           gradeDiscountAmount: calculateTotalGradeDiscount(),
         }
