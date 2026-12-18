@@ -38,6 +38,12 @@ import { executeKioskAutoReversal } from './services/van/kioskPaymentReversal';
 import { runKioskPowerNetworkCheckin } from './services/hardware/kioskPowerCheckin';
 import KioskMainDashboard, { FaceSelfEnrollTopNoticeBoard } from './components/MainPage/KioskMainDashboard';
 import { SelfServiceExtendFlow } from './components/SelfServiceExtendFlow';
+import {
+  evaluateKioskSelfServiceBadgeState,
+  extractKioskSelfServiceWindowMeta,
+  getKstCompactDate,
+  type KioskSelfServiceWindowMeta,
+} from './utils/selfServiceWindow';
 import { KioskBottomBar } from './components/KioskBottomBar';
 import {
   useKioskSettings,
@@ -352,12 +358,112 @@ export default function KioskApp() {
     normalizeBayNumberOrder(settings.bayNumberOrder)
   );
   const [selfServiceExtendEnabled, setSelfServiceExtendEnabled] = useState<boolean>(false);
+  const [selfServiceWindowMeta, setSelfServiceWindowMeta] = useState<KioskSelfServiceWindowMeta | null>(null);
+  const lastSelfServiceRefreshAttemptAtRef = useRef<number>(0);
   const [isSelfServiceSubmitting, setIsSelfServiceSubmitting] = useState<boolean>(false);
   const isSelfServiceSubmittingRef = useRef<boolean>(false);
   const handleSelfServiceSubmittingChange = useCallback((submitting: boolean) => {
     isSelfServiceSubmittingRef.current = submitting;
     setIsSelfServiceSubmitting(submitting);
   }, []);
+
+  const parseStoreMetaSafe = useCallback((raw: unknown): Record<string, unknown> | null => {
+    if (!raw) return null;
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      const parsed = JSON.parse(trimmed) as unknown;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    }
+    if (typeof raw === 'object' && !Array.isArray(raw)) {
+      return raw as Record<string, unknown>;
+    }
+    return null;
+  }, []);
+
+  // 자정(KST) 일자 롤오버 및 심야 영업 전환 시 당일 공휴일·셀프 서비스 연장·영업시간 정책을 자동 재동기화
+  // Why(HIGH-01/MEDIUM-04): 선제 일일 래치 대신 5분 쿨다운 + 서버 evaluated_date === todayCompact 확인 시에만
+  // 완료 처리하여 심야 00:00→02:01 전환 및 일시 오프라인 복구 후에도 누락 없이 재동기화한다.
+  useEffect(() => {
+    if (!selfServiceExtendEnabled || isDemoRuntime) return;
+    let cancelled = false;
+    const ROLLOVER_RETRY_COOLDOWN_MS = 5 * 60 * 1000;
+    const checkDateRollover = async () => {
+      const todayCompact = getKstCompactDate();
+      const evaluated = selfServiceWindowMeta?.todaySummary?.evaluated_date || '';
+      if (evaluated && evaluated === todayCompact) {
+        return;
+      }
+      const nowMs = Date.now();
+      if (nowMs - lastSelfServiceRefreshAttemptAtRef.current < ROLLOVER_RETRY_COOLDOWN_MS) {
+        return;
+      }
+      lastSelfServiceRefreshAttemptAtRef.current = nowMs;
+      try {
+        const info = await api.getStoreInfo();
+        if (cancelled) return;
+        let parsedMetaObj: Record<string, unknown> | null = null;
+        try {
+          parsedMetaObj = parseStoreMetaSafe(info.meta_data);
+        } catch {
+          parsedMetaObj = null;
+        }
+        if (info.open_time) setStoreOpenTime(info.open_time);
+        if (info.close_time) setStoreCloseTime(info.close_time);
+        setIsStore24h(Boolean(info.is_24h));
+        setIsStoreClosed(Boolean(info.is_closed));
+        setStoreClosedReason(info.closed_reason ?? null);
+        syncedStorePolicyRef.current = {
+          openTime: info.open_time || '06:00',
+          closeTime: info.close_time || '24:00',
+          is24h: Boolean(info.is_24h),
+          isClosed: Boolean(info.is_closed),
+          closedReason: info.closed_reason ?? null,
+        };
+        const opObj =
+          parsedMetaObj?.operation &&
+          typeof parsedMetaObj.operation === 'object' &&
+          !Array.isArray(parsedMetaObj.operation)
+            ? (parsedMetaObj.operation as Record<string, unknown>)
+            : null;
+        const sseCfg =
+          opObj?.self_service_extension &&
+          typeof opObj.self_service_extension === 'object' &&
+          !Array.isArray(opObj.self_service_extension)
+            ? (opObj.self_service_extension as Record<string, unknown>)
+            : null;
+        if (sseCfg !== null) {
+          const isSseOn = Boolean(sseCfg.enabled === true && sseCfg.allow_kiosk !== false);
+          setSelfServiceExtendEnabled(isSseOn);
+          if (!isSseOn) {
+            setSelfServiceWindowMeta(null);
+            return;
+          }
+        }
+        setSelfServiceWindowMeta(
+          extractKioskSelfServiceWindowMeta({
+            todaySelfService: info.today_self_service ?? null,
+            parsedMeta: parsedMetaObj,
+            openTime: info.open_time,
+            closeTime: info.close_time,
+            is24h: info.is_24h,
+            isClosed: info.is_closed,
+          })
+        );
+      } catch {
+        // 자정 갱신 실패 시 5분 후 재시도 (Fail-Open 로컬 폴백 유지)
+      }
+    };
+    const timerId = window.setInterval(() => {
+      void checkDateRollover();
+    }, 60000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timerId);
+    };
+  }, [selfServiceExtendEnabled, isDemoRuntime, selfServiceWindowMeta?.todaySummary?.evaluated_date, parseStoreMetaSafe]);
   const [hwFailAlert, setHwFailAlert] = useState<{ bayNo: number; resId: string } | null>(null);
   const [hwFailCountdown, setHwFailCountdown] = useState<number>(10);
 
@@ -738,6 +844,9 @@ export default function KioskApp() {
     // 실운영 LIVE 매장으로 누수되지 않도록 Fail-Closed 기본값으로 선제 리셋한다.
     setStoreMonitoringMode('LIVE');
     setStoreDispenserLocationLabel(null);
+    setSelfServiceExtendEnabled(false);
+    setSelfServiceWindowMeta(null);
+    lastSelfServiceRefreshAttemptAtRef.current = 0;
     setShowDispenserFlow(false);
     setAuthCenterHud(null);
     setStoreOperationMode(getCachedStoreOperationMode());
@@ -812,21 +921,37 @@ export default function KioskApp() {
         setLogoUrl(info.logo_url);
         setPhotoUrl(info.photo_url);
 
-        if (info.meta_data || info.bay_number_order) {
+        if (info.meta_data || info.bay_number_order || info.today_self_service) {
           try {
-            const meta = typeof info.meta_data === 'string' ? JSON.parse(info.meta_data) : info.meta_data;
+            const parsedMetaObj = parseStoreMetaSafe(info.meta_data);
+            const meta = parsedMetaObj as {
+              integration?: { face_terminal_yn?: boolean };
+              operation?: { self_service_extension?: { enabled?: boolean; allow_kiosk?: boolean } };
+            } | null;
             const faceYn = meta?.integration?.face_terminal_yn ?? true;
             setFaceTerminalEnabled(faceYn);
-            setHasKioskFaceTerminal(isDemoRuntime ? true : api.hasDedicatedKioskFaceTerminal(meta));
-            if (meta) {
-              api.resolveKioskFaceTerminalIp(meta);
+            setHasKioskFaceTerminal(isDemoRuntime ? true : api.hasDedicatedKioskFaceTerminal(parsedMetaObj));
+            if (parsedMetaObj) {
+              api.resolveKioskFaceTerminalIp(parsedMetaObj);
             }
-            const resolvedBayOrder = info.bay_number_order ?? extractBayNumberOrderFromMeta(meta) ?? 'ASC';
+            const resolvedBayOrder = info.bay_number_order ?? extractBayNumberOrderFromMeta(parsedMetaObj) ?? 'ASC';
             setBayNumberOrder(resolvedBayOrder);
             const sseCfg = meta?.operation?.self_service_extension;
-            setSelfServiceExtendEnabled(
-              Boolean(sseCfg && sseCfg.enabled === true && sseCfg.allow_kiosk !== false)
+            const isSseOn = Boolean(sseCfg && sseCfg.enabled === true && sseCfg.allow_kiosk !== false);
+            setSelfServiceExtendEnabled(isSseOn);
+            setSelfServiceWindowMeta(
+              isSseOn
+                ? extractKioskSelfServiceWindowMeta({
+                    todaySelfService: info.today_self_service ?? null,
+                    parsedMeta: parsedMetaObj,
+                    openTime: info.open_time,
+                    closeTime: info.close_time,
+                    is24h: info.is_24h,
+                    isClosed: info.is_closed,
+                  })
+                : null
             );
+            lastSelfServiceRefreshAttemptAtRef.current = 0;
             if (getKioskSettings().bayNumberOrder !== resolvedBayOrder) {
               saveKioskSettings({ bayNumberOrder: resolvedBayOrder }, { syncRemote: false });
             }
@@ -834,6 +959,7 @@ export default function KioskApp() {
             setFaceTerminalEnabled(true);
             setHasKioskFaceTerminal(isDemoRuntime);
             setSelfServiceExtendEnabled(false);
+            setSelfServiceWindowMeta(null);
             if (info.bay_number_order) {
               setBayNumberOrder(info.bay_number_order);
             }
@@ -841,6 +967,7 @@ export default function KioskApp() {
         } else {
           setHasKioskFaceTerminal(isDemoRuntime);
           setSelfServiceExtendEnabled(false);
+          setSelfServiceWindowMeta(null);
         }
         syncedStorePolicyRef.current = {
           openTime: info.open_time || '06:00',
@@ -4336,8 +4463,18 @@ export default function KioskApp() {
                 selfServiceExtendEnabled={
                   selfServiceExtendEnabled && storeOperationMode !== 'BALL_DISPENSER'
                 }
+                selfServiceWindowMeta={selfServiceWindowMeta}
+                isStoreClosed={isStoreClosed}
                 onSelfServiceExtend={() => {
                   if (!guardStoreOperatingHours('서비스 시간 연장')) {
+                    return;
+                  }
+                  const badgeState = evaluateKioskSelfServiceBadgeState(selfServiceWindowMeta, {
+                    isStoreClosed,
+                    lang,
+                  });
+                  if (badgeState.canShortCircuitBlock && badgeState.shortCircuitToastMessage) {
+                    showToast(badgeState.shortCircuitToastMessage, false);
                     return;
                   }
                   setPurpose('SELF_SERVICE_EXTEND');

@@ -7,6 +7,7 @@
  */
 
 import { TimeMaster } from '../utils/timeMaster';
+import type { KioskTodaySelfServiceSummary } from '../utils/selfServiceWindow';
 import {
   parseNullableFloorNumber,
   normalizeFloorZoneToken,
@@ -702,6 +703,7 @@ export interface KioskStoreInfo {
   monitoring_mode?: 'LIVE' | 'TEST';
   dispenser_location_label?: string;
   meta_data?: KioskStoreMetaData | string | null;
+  today_self_service?: KioskTodaySelfServiceSummary | null;
 }
 
 export interface KioskCheckinReservation {
@@ -2506,7 +2508,8 @@ class HybridAPIClient {
               String((parsedMeta.dispenser as { location_label?: string }).location_label).trim()
                 ? String((parsedMeta.dispenser as { location_label?: string }).location_label).trim().slice(0, 40)
                 : undefined,
-            meta_data: data.meta_data
+            meta_data: data.meta_data,
+            today_self_service: (data.today_self_service ?? parsedMeta.today_self_service ?? null) as KioskTodaySelfServiceSummary | null,
           };
         }
       } catch (err) {
@@ -2544,6 +2547,7 @@ class HybridAPIClient {
       bayNumberOrder?: string;
       operation_mode?: string;
       meta_data?: Record<string, unknown>;
+      today_self_service?: KioskTodaySelfServiceSummary | null;
     };
     // Why([H-05] + [AUD-M05]): 매장 전환 직후 오프라인 폴백 시 타 매장 또는 store_cd 누락 손상 LM_STORE_INFO의
     // BALL_DISPENSER/TEST 누수를 Fail-Closed 차단한다.
@@ -2617,7 +2621,8 @@ class HybridAPIClient {
               return typeof rawLbl === 'string' && rawLbl.trim() ? rawLbl.trim().slice(0, 40) : undefined;
             })()
           : undefined,
-      meta_data: cached.meta_data || { integration: { face_terminal_yn: true } }
+      meta_data: cached.meta_data || { integration: { face_terminal_yn: true } },
+      today_self_service: cached.today_self_service ?? null,
     };
   }
 
@@ -7411,6 +7416,8 @@ export interface KioskSelfServiceEligibility {
   trigger_available_in_min?: number | null;
   allow_split: boolean;
   step_minutes: number;
+  today_window_summary?: string | null;
+  operating_schedule_summary?: string | null;
 }
 
 export interface KioskSelfServiceApplyResult {

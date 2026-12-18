@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -33,6 +33,10 @@ import {
 } from '../../stores/kioskSettings';
 import type { Bay, KioskMenuConfig } from '../../services/api';
 import { isBayTrulyAvailableForKiosk } from '../../utils/bayStatusGuard';
+import {
+  evaluateKioskSelfServiceBadgeState,
+  type KioskSelfServiceWindowMeta,
+} from '../../utils/selfServiceWindow';
 import { KioskLiveClock } from '../KioskLiveClock';
 import { resolveDispenserLocationLabel } from '../dispenser/dispenserFlowUtils';
 
@@ -178,6 +182,8 @@ interface KioskMainDashboardProps {
   faceSelfEnrollPlacement?: KioskFaceSelfEnrollPlacement;
   onOpenFaceSelfEnroll?: () => void;
   selfServiceExtendEnabled?: boolean;
+  selfServiceWindowMeta?: KioskSelfServiceWindowMeta | null;
+  isStoreClosed?: boolean;
   onSelfServiceExtend?: () => void;
   onMenuClick?: (menuId: string, zoneIds: (string | number)[]) => void;
   /** true: 상단 타석 현황판이 비표시(HIDDEN)되어 전체 가용 높이(~1,816px)를 여유 중앙 배치로 활용할 수 있는 상태 */
@@ -864,6 +870,8 @@ export default function KioskMainDashboard({
   faceSelfEnrollPlacement,
   onOpenFaceSelfEnroll,
   selfServiceExtendEnabled = false,
+  selfServiceWindowMeta = null,
+  isStoreClosed = false,
   onSelfServiceExtend,
   onMenuClick,
   topDashboardHidden = false,
@@ -878,6 +886,24 @@ export default function KioskMainDashboard({
       ? { ...(baseOverrides ?? {}), MOVE_BAY: false, CHANGE_BAY: false, PAR3: false, CHECKIN: false, SELF_SERVICE_EXTEND: false }
       : baseOverrides;
   const lastCardTapAtRef = useRef<number>(0);
+  const [selfServiceClockTick, setSelfServiceClockTick] = useState<number>(0);
+
+  useEffect(() => {
+    if (!selfServiceExtendEnabled) return;
+    const timer = window.setInterval(() => {
+      setSelfServiceClockTick((prev) => prev + 1);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [selfServiceExtendEnabled]);
+
+  const selfServiceBadge = useMemo(
+    () =>
+      evaluateKioskSelfServiceBadgeState(selfServiceWindowMeta, {
+        isStoreClosed,
+        lang,
+      }),
+    [selfServiceWindowMeta, isStoreClosed, lang, selfServiceClockTick]
+  );
 
   const cleanStoreLabel = (storeName || '')
     .replace(/^골포스\s*/, '')
@@ -1035,17 +1061,37 @@ export default function KioskMainDashboard({
           actionLabel: lang === 'KO' ? '안면 등록하기' : 'Register Face',
         };
       case 'SELF_SERVICE_EXTEND':
+        if (selfServiceBadge.isMutedGray) {
+          return {
+            iconBg: 'linear-gradient(145deg, #f1f5f9 0%, #e2e8f0 100%)',
+            iconColor: '#64748b',
+            border: '1px solid #cbd5e1',
+            wideBg: 'linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%)',
+            wideBorder: '1.5px solid #cbd5e1',
+            BadgeIcon: Clock,
+            badgeText: selfServiceBadge.statusPillText,
+            badgeColor: '#475569',
+            badgeBg: '#e2e8f0',
+            badgeBorder: '1px solid #cbd5e1',
+            ctaBg: 'linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%)',
+            ctaBorder: '1.5px solid #cbd5e1',
+            ctaColor: '#475569',
+            ctaShadow:
+              'inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -2px 0 rgba(100, 116, 139, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05)',
+            actionLabel: lang === 'KO' ? '운영시간 확인' : 'Check Hours',
+          };
+        }
         return {
           iconBg: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
           iconColor: '#e11d48',
           border: '1px solid rgba(225, 29, 72, 0.28)',
           wideBg: 'radial-gradient(circle at 92% 24%, rgba(244, 63, 94, 0.1) 0%, rgba(244, 63, 94, 0.02) 45%, transparent 70%), #ffffff',
           wideBorder: '1.5px solid #fecdd3',
-          BadgeIcon: Gift,
-          badgeText: lang === 'KO' ? '무료 혜택' : 'FREE BONUS',
-          badgeColor: '#be123c',
-          badgeBg: '#fff1f2',
-          badgeBorder: '1px solid #fecdd3',
+          BadgeIcon: selfServiceBadge.status === 'UNKNOWN' ? Gift : Clock,
+          badgeText: selfServiceBadge.statusPillText,
+          badgeColor: '#9f1239',
+          badgeBg: '#ffe4e6',
+          badgeBorder: '1px solid #fda4af',
           ctaBg: 'linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)',
           ctaBorder: '1.5px solid #fda4af',
           ctaColor: '#9f1239',
@@ -1643,6 +1689,7 @@ export default function KioskMainDashboard({
               const BadgeIcon = theme.BadgeIcon;
               const isPar3 = canonicalizeKioskMenuId(menu.menu_id) === 'PAR3';
               const isFaceSelfEnrollCard = canonicalizeKioskMenuId(menu.menu_id) === 'FACE_SELF_ENROLL';
+              const isSelfServiceCard = canonicalizeKioskMenuId(menu.menu_id) === 'SELF_SERVICE_EXTEND';
               const isWideCard =
                 gridSubMenus.length === 1 || (gridSubMenus.length % 2 === 1 && index === 0);
 
@@ -1650,7 +1697,13 @@ export default function KioskMainDashboard({
                 return (
                   <div
                     key={menu.menu_id || index}
-                    data-testid={isFaceSelfEnrollCard ? 'kiosk-face-self-enroll-btn' : undefined}
+                    data-testid={
+                      isFaceSelfEnrollCard
+                        ? 'kiosk-face-self-enroll-btn'
+                        : isSelfServiceCard
+                          ? 'kiosk-self-service-extend-card'
+                          : undefined
+                    }
                     onClick={() => handleCardClick(menu.menu_id, menu.zone_ids || [])}
                     style={{
                       gridColumn: '1 / -1',
@@ -1752,20 +1805,54 @@ export default function KioskMainDashboard({
                             </span>
                           )}
                         </div>
-                        <p
-                          style={{
-                            fontSize: isUltraDenseLayout ? '16px' : '19.5px',
-                            color: isPar3 ? '#d1fae5' : '#475569',
-                            fontWeight: 600,
-                            lineHeight: isUltraDenseLayout ? 1.35 : 1.45,
-                            margin: 0,
-                            letterSpacing: '-0.3px',
-                            wordBreak: 'keep-all',
-                            ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
-                          }}
-                        >
-                          {menu.description}
-                        </p>
+                        {isSelfServiceCard ? (
+                          <div
+                            data-testid="kiosk-self-service-window-badge"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '7px',
+                              alignSelf: 'flex-start',
+                              maxWidth: '100%',
+                              padding: isUltraDenseLayout ? '2px 10px' : '4px 12px',
+                              borderRadius: '10px',
+                              background: selfServiceBadge.isMutedGray ? '#e2e8f0' : '#fff1f2',
+                              border: selfServiceBadge.isMutedGray ? '1px solid #cbd5e1' : '1px solid #fda4af',
+                              color: selfServiceBadge.isMutedGray ? '#475569' : '#9f1239',
+                              fontSize: isUltraDenseLayout ? '15px' : '18.5px',
+                              fontWeight: 800,
+                              lineHeight: isUltraDenseLayout ? 1.3 : 1.35,
+                              letterSpacing: '-0.3px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <Clock
+                              size={isUltraDenseLayout ? 14 : 17}
+                              strokeWidth={2.6}
+                              style={{ flexShrink: 0 }}
+                              aria-hidden="true"
+                            />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {selfServiceBadge.windowLineText}
+                            </span>
+                          </div>
+                        ) : (
+                          <p
+                            style={{
+                              fontSize: isUltraDenseLayout ? '16px' : '19.5px',
+                              color: isPar3 ? '#d1fae5' : '#475569',
+                              fontWeight: 600,
+                              lineHeight: isUltraDenseLayout ? 1.35 : 1.45,
+                              margin: 0,
+                              letterSpacing: '-0.3px',
+                              wordBreak: 'keep-all',
+                              ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
+                            }}
+                          >
+                            {menu.description}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -1795,7 +1882,13 @@ export default function KioskMainDashboard({
               return (
                 <div
                   key={menu.menu_id || index}
-                  data-testid={isFaceSelfEnrollCard ? 'kiosk-face-self-enroll-btn' : undefined}
+                  data-testid={
+                    isFaceSelfEnrollCard
+                      ? 'kiosk-face-self-enroll-btn'
+                      : isSelfServiceCard
+                        ? 'kiosk-self-service-extend-card'
+                        : undefined
+                  }
                   onClick={() => handleCardClick(menu.menu_id, menu.zone_ids || [])}
                   style={{
                     minWidth: 0,
@@ -1808,13 +1901,19 @@ export default function KioskMainDashboard({
                       ? 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)'
                       : isFaceSelfEnrollCard
                         ? 'radial-gradient(circle at 92% 18%, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0.015) 48%, transparent 72%), #ffffff'
-                        : '#ffffff',
+                        : isSelfServiceCard && selfServiceBadge.isMutedGray
+                          ? 'linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%)'
+                          : '#ffffff',
                     borderRadius: '28px',
                     border: isPar3
                       ? '1.5px solid rgba(52, 211, 153, 0.45)'
                       : isFaceSelfEnrollCard
                         ? '1.5px solid #a7f3d0'
-                        : '1.5px solid #e2e8f0',
+                        : isSelfServiceCard
+                          ? selfServiceBadge.isMutedGray
+                            ? '1.5px solid #cbd5e1'
+                            : '1.5px solid #fecdd3'
+                          : '1.5px solid #e2e8f0',
                     boxShadow: isPar3
                       ? '0 14px 32px rgba(6, 78, 59, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.3)'
                       : isFaceSelfEnrollCard
@@ -1898,20 +1997,55 @@ export default function KioskMainDashboard({
                         </span>
                       )}
                     </h3>
-                    <p
-                      style={{
-                        fontSize: isUltraDenseLayout ? '15.5px' : isDenseSubGrid ? '17.5px' : '19px',
-                        color: isPar3 ? '#d1fae5' : '#475569',
-                        fontWeight: 600,
-                        lineHeight: isUltraDenseLayout ? 1.35 : 1.45,
-                        margin: isUltraDenseLayout ? '0 0 8px 0' : isDenseSubGrid ? '0 0 14px 0' : '0 0 20px 0',
-                        letterSpacing: '-0.3px',
-                        wordBreak: 'keep-all',
-                        ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
-                      }}
-                    >
-                      {menu.description}
-                    </p>
+                    {isSelfServiceCard ? (
+                      <div
+                        data-testid="kiosk-self-service-window-badge"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          alignSelf: 'flex-start',
+                          maxWidth: '100%',
+                          padding: isUltraDenseLayout ? '0px 8px' : isDenseSubGrid ? '3px 10px' : '5px 12px',
+                          borderRadius: '10px',
+                          background: selfServiceBadge.isMutedGray ? '#e2e8f0' : '#fff1f2',
+                          border: selfServiceBadge.isMutedGray ? '1px solid #cbd5e1' : '1px solid #fda4af',
+                          color: selfServiceBadge.isMutedGray ? '#475569' : '#9f1239',
+                          fontSize: isUltraDenseLayout ? '14.5px' : isDenseSubGrid ? '16.5px' : '18px',
+                          fontWeight: 800,
+                          lineHeight: isUltraDenseLayout ? 1.18 : 1.35,
+                          margin: isUltraDenseLayout ? '0 0 8px 0' : isDenseSubGrid ? '0 0 14px 0' : '0 0 20px 0',
+                          letterSpacing: '-0.3px',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <Clock
+                          size={isUltraDenseLayout ? 13 : isDenseSubGrid ? 15 : 16}
+                          strokeWidth={2.6}
+                          style={{ flexShrink: 0 }}
+                          aria-hidden="true"
+                        />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {selfServiceBadge.windowLineText}
+                        </span>
+                      </div>
+                    ) : (
+                      <p
+                        style={{
+                          fontSize: isUltraDenseLayout ? '15.5px' : isDenseSubGrid ? '17.5px' : '19px',
+                          color: isPar3 ? '#d1fae5' : '#475569',
+                          fontWeight: 600,
+                          lineHeight: isUltraDenseLayout ? 1.35 : 1.45,
+                          margin: isUltraDenseLayout ? '0 0 8px 0' : isDenseSubGrid ? '0 0 14px 0' : '0 0 20px 0',
+                          letterSpacing: '-0.3px',
+                          wordBreak: 'keep-all',
+                          ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
+                        }}
+                      >
+                        {menu.description}
+                      </p>
+                    )}
 
                     {/* 시맨틱 경량 3D 택타일 액션 버튼 (메뉴별 고유 컬러 립 + ArrowRight 넛지) */}
                     <div

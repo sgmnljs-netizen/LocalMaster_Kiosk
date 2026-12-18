@@ -354,6 +354,51 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 {eligibility.remaining_minutes}분)
               </div>
             )}
+            {eligibility &&
+              eligibility.reason_code !== 'DISABLED' &&
+              eligibility.reason_code !== 'CHANNEL_DISABLED' &&
+              (eligibility.today_window_summary || eligibility.operating_schedule_summary) && (
+                <div
+                  data-testid="self-service-operating-schedule-box"
+                  style={{
+                    marginTop: 20,
+                    padding: '16px 20px',
+                    borderRadius: 16,
+                    background: '#f8fafc',
+                    border: '1.5px solid #cbd5e1',
+                    color: '#334155',
+                    textAlign: 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 16,
+                      fontWeight: 800,
+                      color: '#0f172a',
+                    }}
+                  >
+                    <Clock size={18} strokeWidth={2.5} aria-hidden="true" />
+                    <span>{lang === 'KO' ? '매장 셀프 서비스 운영시간 안내' : 'Self-Service Operating Hours'}</span>
+                  </div>
+                  {eligibility.today_window_summary && (
+                    <div style={{ fontSize: 17, fontWeight: 800, color: '#0f172a' }}>
+                      {eligibility.today_window_summary}
+                    </div>
+                  )}
+                  {eligibility.operating_schedule_summary && (
+                    <div style={{ fontSize: 16, fontWeight: 600, color: '#475569' }}>
+                      {lang === 'KO' ? '전체 운영: ' : 'Schedule: '}
+                      {eligibility.operating_schedule_summary}
+                    </div>
+                  )}
+                </div>
+              )}
             <button
               type="button"
               onClick={onDone}
