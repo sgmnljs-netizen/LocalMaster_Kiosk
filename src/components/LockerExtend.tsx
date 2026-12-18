@@ -4,6 +4,7 @@ import { api, Locker, Member, Product } from '../services/api';
 import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
 import {
+  evaluateKioskTargetGroupEligibility,
   evaluateLockerRenewalWindow,
   formatKioskTargetGroupBadge,
   isKioskLockerExtensionProduct,
@@ -126,6 +127,47 @@ export const computeProjectedLockerEndYmd = (
   };
 };
 
+export function filterVisibleKioskLockerProducts(
+  products: Product[],
+  selectedLocker: Locker | undefined,
+  member: Member | null | undefined,
+  memberNo?: string
+): Product[] {
+  const isAuthenticated = Boolean(member?.member_no || memberNo);
+  const memberGroupId = member?.group_id ?? null;
+  return products.filter((prod) => {
+    const rulesObj = parseProductJsonSafe(prod.access_rules);
+    const allowedZones = rulesObj.allowed_zones;
+    if (Array.isArray(allowedZones) && allowedZones.length > 0 && selectedLocker?.group_id) {
+      const normalizedAllowed = allowedZones.map((z) => String(z).trim().toUpperCase());
+      const lockerGroup = String(selectedLocker.group_id).trim().toUpperCase();
+      if (!normalizedAllowed.includes(lockerGroup)) {
+        return false;
+      }
+    }
+    const memberGender = normalizeGenderCode(member?.gender);
+    const prodGender = normalizeGenderCode(rulesObj.restricted_gender || prod.target_gender);
+    if (memberGender && prodGender && memberGender !== prodGender) {
+      return false;
+    }
+    const groupCheck = evaluateKioskTargetGroupEligibility(prod, {
+      isAuthenticated,
+      memberGroupId,
+    });
+    if (!groupCheck.allowed) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function resolveLockerDisabledBadgeLabel(isGraceExceeded: boolean, isEn: boolean): string {
+  if (isGraceExceeded) {
+    return isEn ? 'Front Desk Only' : '카운터 문의';
+  }
+  return isEn ? 'Not Open Yet' : '연장 대기';
+}
+
 const getLockerKey = (locker: Locker): string => {
   const idPart = locker.locker_id;
   const noPart = locker.display_no || locker.locker_no;
@@ -231,24 +273,13 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
   const selectedLockerObj: Locker | undefined =
     myLockers.find(l => getLockerKey(l) === selectedLockerKey) || myLockers[0];
 
-  // 🛡️ [BUG-L04 FIX] 선택된 라카의 구역(group_id) 및 회원의 성별(gender)에 맞지 않는 상품은 사전 필터링하여 결제 후 망취소 방지
-  const visibleLockerProducts = lockerProducts.filter(prod => {
-    const rulesObj = parseProductJsonSafe(prod.access_rules);
-    const allowedZones = rulesObj.allowed_zones;
-    if (Array.isArray(allowedZones) && allowedZones.length > 0 && selectedLockerObj?.group_id) {
-      const normalizedAllowed = allowedZones.map(z => String(z).trim().toUpperCase());
-      const lockerGroup = String(selectedLockerObj.group_id).trim().toUpperCase();
-      if (!normalizedAllowed.includes(lockerGroup)) {
-        return false;
-      }
-    }
-    const memberGender = normalizeGenderCode(member?.gender);
-    const prodGender = normalizeGenderCode(rulesObj.restricted_gender || prod.target_gender);
-    if (memberGender && prodGender && memberGender !== prodGender) {
-      return false;
-    }
-    return true;
-  });
+  // 🛡️ [BUG-L04 + W2 FIX] 선택된 라카의 구역(group_id)·회원 성별·대상단체/삭제단체 잠금에 맞지 않는 상품은 사전 필터링해 결제 후 망취소 방지
+  const visibleLockerProducts = filterVisibleKioskLockerProducts(
+    lockerProducts,
+    selectedLockerObj,
+    member,
+    memberNo
+  );
 
   const todayKstYmd = TimeMaster.getKstYmd(new Date());
   const todayDate = parseLocalYmd(todayKstYmd) || new Date();
@@ -291,6 +322,21 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
         isEn
           ? 'This overdue locker has exceeded the self-renewal grace period. Please contact the front desk for settlement or extension.'
           : '유예기간이 경과한 미수(연체) 라카입니다. 안내 데스크(카운터)에서 연장 또는 반납 정산을 진행해 주세요.'
+      );
+      return;
+    }
+
+    // 🛡️ [W2] 대상단체 전용 · 삭제된 대상단체 잠금 Pre-VAN 선차단 가드
+    const groupEligibility = evaluateKioskTargetGroupEligibility(prod, {
+      isAuthenticated: Boolean(member?.member_no || memberNo),
+      memberGroupId: member?.group_id ?? null,
+    });
+    if (!groupEligibility.allowed) {
+      setErrorMsg(
+        groupEligibility.message ||
+          (isEn
+            ? 'This locker extension plan is restricted to an eligible member group.'
+            : '해당 라카 연장 상품은 지정 단체 전용 상품으로 결제할 수 없습니다.')
       );
       return;
     }
@@ -854,7 +900,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             justifyContent: 'center',
                           }}
                         >
-                          {isEn ? 'Not Open Yet' : '연장 대기'}
+                          {resolveLockerDisabledBadgeLabel(Boolean(selectedLockerObj?.is_grace_exceeded), isEn)}
                         </span>
                       )}
                     </div>
