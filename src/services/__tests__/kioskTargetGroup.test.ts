@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Product } from '../api';
 import { filterDailyDispenserProducts } from '../../components/dispenser/dispenserFlowUtils';
+import { filterCompanionDefaultDailyProducts } from '../../components/CompanionSetupModal';
 import {
   evaluateKioskTargetGroupEligibility,
   formatKioskTargetGroupBadge,
@@ -292,5 +293,40 @@ describe('[TargetGroup] Kiosk 단체 전용 상품 캐시 격리·노출·등급
         { id: 'LEADER', is_member: false, member_no: undefined },
       ])
     ).toBeUndefined();
+  });
+
+  it('[B-02] filterCompanionDefaultDailyProducts는 동반자 기본 일일권 후보에서 대상단체 전용·숏게임 단독 일일권을 제외한다', () => {
+    const pubDaily: Product = {
+      prod_cd: 'BAY-D60',
+      prod_nm: '일반 60분 일일권',
+      standard_price: 15000,
+      sale_price: 15000,
+      logic_type: 'DAILY',
+      duration_min: 60,
+      meta_data: { sales_channels: ['POS', 'KIOSK'] },
+    };
+    const seniorDaily: Product = {
+      prod_cd: 'BAY-SEN60',
+      prod_nm: '시니어 전용 60분 일일권',
+      standard_price: 10000,
+      sale_price: 10000,
+      logic_type: 'DAILY',
+      duration_min: 60,
+      is_target_group_exclusive: true,
+      target_group_ids: [10],
+      target_group_names: ['시니어'],
+      meta_data: { sales_channels: ['POS', 'KIOSK'], target_group_uids: ['uid-10'] },
+    };
+    const sgDaily: Product = {
+      prod_cd: 'SG-9H',
+      prod_nm: '숏게임 9홀',
+      standard_price: 13000,
+      sale_price: 13000,
+      logic_type: 'DAILY',
+      access_rules: { allowed_scheduler_categories: ['PAR3'] },
+      meta_data: { sales_channels: ['POS', 'KIOSK'], shortgame_label: '9홀' },
+    };
+    const filtered = filterCompanionDefaultDailyProducts([pubDaily, seniorDaily, sgDaily]);
+    expect(filtered.map((p) => p.prod_cd)).toEqual(['BAY-D60']);
   });
 });

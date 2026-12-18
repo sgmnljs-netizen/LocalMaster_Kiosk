@@ -12,6 +12,23 @@ import {
   normalizeYmdDigits,
 } from '../utils/kioskPurchaseEligibility';
 import { checkIfKioskDailyProduct, evaluateDailyPassEligibility } from '../utils/kioskProductSpecSummary';
+import { isKioskShortgameDailyOnlyProduct } from '../utils/kioskShortgameUtils';
+import type { Product } from '../services/api';
+
+/**
+ * [B-02] 동반자 타석 기본 일일권 후보 필터:
+ * 비회원·일반회원 동반자 슬롯에 대상 단체 전용 상품이나 숏게임 단독 일일권이 배정되어
+ * VAN 결제 후 403 거절되는 사고를 차단하기 위해 공용 타석 일일권만 선별한다.
+ */
+export function filterCompanionDefaultDailyProducts(prods: Product[]): Product[] {
+  return prods.filter(
+    (p) =>
+      isKioskChannelProduct(p) &&
+      checkIfKioskDailyProduct(p) &&
+      !isKioskTargetGroupExclusiveProduct(p) &&
+      !isKioskShortgameDailyOnlyProduct(p)
+  );
+}
 
 export interface CompanionTargetItem {
   bayNo: number;
@@ -339,7 +356,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
     let mounted = true;
     api.getProducts().then((prods) => {
       if (!mounted || !Array.isArray(prods)) return;
-      const dailyProds = prods.filter((p) => isKioskChannelProduct(p) && checkIfKioskDailyProduct(p));
+      const dailyProds = filterCompanionDefaultDailyProducts(prods);
       const refBay =
         bays.find((b) => b.bay_no === selectedBayNos[1]) ||
         bays.find((b) => b.bay_no === selectedBayNos[0]) ||
