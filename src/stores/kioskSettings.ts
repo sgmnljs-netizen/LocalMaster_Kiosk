@@ -812,6 +812,28 @@ export function saveKioskSettings(
     settings.storeCode !== undefined
       ? String(settings.storeCode).trim()
       : String(current.storeCode || '').trim();
+  const safeIncomingMenuOverrides =
+    settings.menuOverrides &&
+    typeof settings.menuOverrides === 'object' &&
+    !Array.isArray(settings.menuOverrides)
+      ? settings.menuOverrides
+      : current.menuOverrides &&
+          typeof current.menuOverrides === 'object' &&
+          !Array.isArray(current.menuOverrides)
+        ? current.menuOverrides
+        : {};
+  const safeIncomingAuthMethods =
+    settings.authMethods &&
+    typeof settings.authMethods === 'object' &&
+    !Array.isArray(settings.authMethods)
+      ? settings.authMethods
+      : undefined;
+  const safeCurrentAuthMethods =
+    current.authMethods &&
+    typeof current.authMethods === 'object' &&
+    !Array.isArray(current.authMethods)
+      ? current.authMethods
+      : {};
   const next: KioskSettings = {
     ...current,
     ...settings,
@@ -824,6 +846,16 @@ export function saveKioskSettings(
         ? computeOwnerPinDigest(incomingPlainPin) !== OFFLINE_INITIAL_DEFAULT_PIN_DIGEST
         : (settings.hasCustomAdminPin ?? current.hasCustomAdminPin),
     apiUrl: (settings.apiUrl ?? current.apiUrl ?? DEFAULT_KIOSK_SETTINGS.apiUrl).trim().replace(/\/+$/, ''),
+    menuOverrides: safeIncomingMenuOverrides,
+    authMethods: {
+      ...DEFAULT_AUTH_METHODS,
+      ...safeCurrentAuthMethods,
+      ...(safeIncomingAuthMethods || {}),
+    },
+    parkingConfig: sanitizeKioskParkingConfig(
+      settings.parkingConfig ?? current.parkingConfig,
+      current.parkingConfig ?? DEFAULT_PARKING_CONFIG
+    ),
     defaultAuthMode: normalizeDefaultAuthMode(
       settings.defaultAuthMode ?? current.defaultAuthMode,
       current.defaultAuthMode ?? DEFAULT_KIOSK_SETTINGS.defaultAuthMode
@@ -1343,7 +1375,13 @@ export function runStoreSwitchBootstrapAndPush(params: {
   const capturedOfflinePin = pendingOfflineVerifiedPin;
   activeDeviceSettingsPushCount += 1;
   deviceSettingsPushEpoch += 1;
-  params.applyLocalSettings();
+  try {
+    params.applyLocalSettings();
+  } catch (applyErr) {
+    activeDeviceSettingsPushCount = Math.max(0, activeDeviceSettingsPushCount - 1);
+    console.warn('[kioskSettings] applyLocalSettings threw during store switch:', applyErr);
+    return Promise.resolve(false);
+  }
 
   return (async () => {
     try {

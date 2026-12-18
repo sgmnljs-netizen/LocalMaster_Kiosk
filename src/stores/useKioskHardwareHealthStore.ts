@@ -52,6 +52,23 @@ export function normalizeDeviceHealthStatus(
   return fallback;
 }
 
+export function normalizeKioskPrinterCode(
+  raw: unknown,
+  fallback: KioskPrinterCode = 'ONLINE'
+): KioskPrinterCode {
+  const token = String(raw ?? '').trim().toUpperCase();
+  if (
+    token === 'ONLINE' ||
+    token === 'PAPER_NEAR_END' ||
+    token === 'PAPER_OUT' ||
+    token === 'COVER_OPEN' ||
+    token === 'OFFLINE'
+  ) {
+    return token;
+  }
+  return fallback;
+}
+
 export function setKioskHardwareHealth(partial: Partial<KioskHardwareHealthState>) {
   const sanitized: Partial<KioskHardwareHealthState> = { ...partial };
   if (sanitized.vcatStatus !== undefined) {
@@ -59,6 +76,9 @@ export function setKioskHardwareHealth(partial: Partial<KioskHardwareHealthState
   }
   if (sanitized.printerStatus !== undefined) {
     sanitized.printerStatus = normalizeDeviceHealthStatus(sanitized.printerStatus, healthState.printerStatus);
+  }
+  if (sanitized.printerCode !== undefined) {
+    sanitized.printerCode = normalizeKioskPrinterCode(sanitized.printerCode, healthState.printerCode);
   }
   if (sanitized.lastCheckedAt !== undefined && sanitized.lastCheckedAt !== null) {
     sanitized.lastCheckedAt =
@@ -100,10 +120,12 @@ export function setKioskHealthStatus(
   vcatError: string | null = null,
   printerError: string | null = null
 ) {
-  const nextPrinterCode: KioskPrinterCode = printerStatus === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
+  const normVcat = normalizeDeviceHealthStatus(vcatStatus, healthState.vcatStatus);
+  const normPrinter = normalizeDeviceHealthStatus(printerStatus, healthState.printerStatus);
+  const nextPrinterCode: KioskPrinterCode = normPrinter === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
   setKioskHardwareHealth({
-    vcatStatus,
-    printerStatus,
+    vcatStatus: normVcat,
+    printerStatus: normPrinter,
     printerCode: nextPrinterCode,
     paperNearEnd: false,
     vcatErrorMessage: vcatError,
@@ -121,10 +143,12 @@ export const setPrinterStatus = (
   error: string | null = null,
   meta?: { code?: KioskPrinterCode; statusHex?: string | null; paperNearEnd?: boolean }
 ) => {
+  const normStatus = normalizeDeviceHealthStatus(status, healthState.printerStatus);
+  const defaultCode: KioskPrinterCode = normStatus === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
   const nextCode: KioskPrinterCode =
-    meta?.code ?? (status === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
+    meta?.code !== undefined ? normalizeKioskPrinterCode(meta.code, defaultCode) : defaultCode;
   setKioskHardwareHealth({
-    printerStatus: status,
+    printerStatus: normStatus,
     printerErrorMessage: error,
     printerCode: nextCode,
     printerStatusHex: meta?.statusHex !== undefined ? meta.statusHex : healthState.printerStatusHex,
