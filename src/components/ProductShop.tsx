@@ -246,7 +246,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     const effectiveNow = nowOverride ?? TimeMaster.getSyncedDate();
     if (!evaluateKioskProductSaleWindow(p, effectiveNow).sellable) return false;
     const lt = (p.logic_type || '').toUpperCase();
-    return lt !== 'DAILY' && lt !== 'PAR3' && lt !== 'RENTAL' && !checkIfDaily(p);
+    return lt !== 'DAILY' && lt !== 'RENTAL' && !checkIfDaily(p);
   };
 
   useEffect(() => {

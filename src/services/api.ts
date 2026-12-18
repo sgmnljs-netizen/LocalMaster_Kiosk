@@ -3843,6 +3843,7 @@ class HybridAPIClient {
       paymentMethod?: 'TICKET' | 'CARD';
       amount?: number;
       prodCd?: string;
+      isTargetGroupExclusive?: boolean;
     }>,
     paymentApproval?: Partial<CardApprovalResult>,
     options?: {
@@ -3852,6 +3853,7 @@ class HybridAPIClient {
       usedPoints?: number;
       gradeDiscountAmount?: number;
       authChannel?: string | null;
+      leaderMemberNo?: string | null;
     }
   ): Promise<{
     success: boolean;
@@ -3878,6 +3880,33 @@ class HybridAPIClient {
       let remGradeDisc = options?.gradeDiscountAmount ?? 0;
       let remUsedPoints = options?.usedPoints ?? 0;
 
+      // Why(W3-A03): 단체 전용 상품 슬롯에 회원 등급 할인(grade_discount_amount > 0)이 탐욕 배분되면
+      // 백엔드 allocate-group-bays가 HTTP 400으로 거절해 VAN 실과금 후 망취소가 발생하므로,
+      // 비전용 유료 슬롯(대표자 본인 우선 → 기타 비전용)에만 등급 할인을 선배분한다.
+      const slotGradeDiscs = targets.map(() => 0);
+      const leaderNo = String(options?.leaderMemberNo || '').trim();
+      const gradeEligibleIndices: number[] = [];
+      targets.forEach((t, idx) => {
+        const origAmt = t.amount ?? 0;
+        const pMethod = t.paymentMethod || (origAmt > 0 ? 'CARD' : 'TICKET');
+        if (pMethod !== 'TICKET' && origAmt > 0 && !t.isTargetGroupExclusive) {
+          gradeEligibleIndices.push(idx);
+        }
+      });
+      const prioritizedGradeIndices = leaderNo
+        ? [
+            ...gradeEligibleIndices.filter((i) => String(targets[i].memberNo || '').trim() === leaderNo),
+            ...gradeEligibleIndices.filter((i) => String(targets[i].memberNo || '').trim() !== leaderNo),
+          ]
+        : gradeEligibleIndices;
+      for (const idx of prioritizedGradeIndices) {
+        if (remGradeDisc <= 0) break;
+        const cap = Math.max(0, targets[idx].amount ?? 0);
+        const take = Math.min(cap, remGradeDisc);
+        slotGradeDiscs[idx] = take;
+        remGradeDisc -= take;
+      }
+
       const items = targets.map((t, idx) => {
         const origSlotAmt = t.amount ?? 0;
         const pMethod = t.paymentMethod || (origSlotAmt > 0 ? 'CARD' : 'TICKET');
@@ -3887,16 +3916,12 @@ class HybridAPIClient {
           firstPaidItemAssigned = true;
         }
 
-        let slotGradeDisc = 0;
+        const slotGradeDisc = isPaidSlot ? slotGradeDiscs[idx] : 0;
         let slotCouponDisc = 0;
         let slotUsedPts = 0;
-        let netSlotCardAmt = origSlotAmt;
+        let netSlotCardAmt = origSlotAmt - slotGradeDisc;
 
         if (isPaidSlot) {
-          slotGradeDisc = Math.min(netSlotCardAmt, remGradeDisc);
-          remGradeDisc -= slotGradeDisc;
-          netSlotCardAmt -= slotGradeDisc;
-
           slotCouponDisc = Math.min(netSlotCardAmt, remCouponDisc);
           remCouponDisc -= slotCouponDisc;
           netSlotCardAmt -= slotCouponDisc;
@@ -7285,7 +7310,11 @@ export interface KioskShortgameCatalogProduct {
   merchant_id: string;
   allow_guest_package_walkin: boolean;
   is_target_group_exclusive?: boolean;
+  has_deleted_target_group?: boolean;
+  target_group_ids?: number[];
   target_group_names?: string[];
+  target_gender?: string | null;
+  access_rules?: Record<string, unknown> | null;
 }
 
 export interface KioskShortgameMemberPass {

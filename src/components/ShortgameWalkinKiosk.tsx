@@ -35,7 +35,11 @@ import { normalizeVanProvider } from '../services/van/van_types';
 import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
 import { printKioskShortgameTicketSlip, formatKioskHhMm } from '../utils/kioskSlipPrinter';
 import { computeKioskShortgamePricing } from '../utils/kioskShortgameUtils';
-import { formatKioskTargetGroupBadge } from '../utils/kioskPurchaseEligibility';
+import {
+  evaluateKioskGenderEligibility,
+  evaluateKioskTargetGroupEligibility,
+  formatKioskTargetGroupBadge,
+} from '../utils/kioskPurchaseEligibility';
 import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
 import { maskDisplayName } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
@@ -263,7 +267,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
       }
       setIssuedTickets(res.tickets);
       void printAllTickets(res.tickets);
-    } catch {
+    } catch (err) {
+      console.error('[ShortgameWalkinKiosk] 이용권 발권 처리 오류:', err);
       if (isMountedRef.current) setErrorMsg('이용권 발권 처리 중 오류가 발생했습니다.');
     } finally {
       isSubmittingRef.current = false;
@@ -281,6 +286,24 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     );
     if (!saleWin.sellable) {
       setErrorMsg(saleWin.reason || '현재 판매 기간이 종료되었거나 이용할 수 없는 숏게임 상품입니다.');
+      return;
+    }
+    // Why(W3-A01): 성별 전용 숏게임 상품의 물리 VAN 승인 전 성별 자격을 선검증해 사후 400 유령결제를 차단한다.
+    const genderCheck = evaluateKioskGenderEligibility(selectedProduct, {
+      isAuthenticated: Boolean(member),
+      memberGender: member?.gender,
+    });
+    if (!genderCheck.allowed) {
+      setErrorMsg(genderCheck.message || '선택하신 상품은 성별 제한 상품입니다. 다른 상품을 선택해 주세요.');
+      return;
+    }
+    // Why(NP-09): 숏게임 유료 결제 전 대상 단체 자격·삭제단체 잠금 상품도 VAN 승인 전에 선차단한다.
+    const tgCheck = evaluateKioskTargetGroupEligibility(selectedProduct, {
+      isAuthenticated: Boolean(member),
+      memberGroupId: member?.group_id,
+    });
+    if (!tgCheck.allowed) {
+      setErrorMsg(tgCheck.message || '선택하신 상품은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.');
       return;
     }
     isSubmittingRef.current = true;

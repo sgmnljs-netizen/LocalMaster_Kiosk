@@ -553,6 +553,7 @@ export function isKioskRetailStoreProduct(
 
 export interface KioskTargetGroupProductLike {
   is_target_group_exclusive?: boolean | null;
+  has_deleted_target_group?: boolean | null;
   target_group_ids?: readonly number[] | null;
   target_group_names?: readonly string[] | null;
   meta_data?: Record<string, unknown> | string | null;
@@ -563,6 +564,7 @@ export function isKioskTargetGroupExclusiveProduct(
 ): boolean {
   if (!prod) return false;
   if (prod.is_target_group_exclusive === true) return true;
+  if (prod.has_deleted_target_group === true) return true;
   if (Array.isArray(prod.target_group_ids) && prod.target_group_ids.length > 0) return true;
   if (Array.isArray(prod.target_group_names) && prod.target_group_names.length > 0) return true;
   let metaObj: Record<string, unknown> | null = null;
@@ -585,6 +587,68 @@ export function isKioskTargetGroupExclusiveProduct(
     }
   }
   return false;
+}
+
+/**
+ * [W3-A02] 키오스크 회원 변경·신규가입·이전단계 복귀 시 선택된 대상 단체 전용 상품의 구매 자격을 Fail-Closed 선검증한다.
+ */
+export function evaluateKioskTargetGroupEligibility(
+  prod: KioskTargetGroupProductLike | null | undefined,
+  opts: {
+    isAuthenticated: boolean;
+    memberGroupId?: number | string | null;
+  }
+): { allowed: boolean; message?: string } {
+  if (!prod || !isKioskTargetGroupExclusiveProduct(prod)) {
+    return { allowed: true };
+  }
+  if (!opts.isAuthenticated) {
+    return {
+      allowed: false,
+      message: '선택하신 상품은 지정 단체 전용 상품입니다. 해당 단체 소속 회원 인증 후 이용해 주세요.',
+    };
+  }
+  const allowedIds = Array.isArray(prod.target_group_ids)
+    ? prod.target_group_ids
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0)
+    : [];
+  if (allowedIds.length === 0) {
+    return {
+      allowed: false,
+      message: '소속 단체 자격이 확인되지 않아 해당 단체 전용 상품을 이용할 수 없습니다. 다른 상품을 선택해 주세요.',
+    };
+  }
+  const memberGid = Number(opts.memberGroupId);
+  if (!Number.isInteger(memberGid) || memberGid <= 0 || !allowedIds.includes(memberGid)) {
+    const groupLabel =
+      Array.isArray(prod.target_group_names) && prod.target_group_names.length > 0
+        ? `[${prod.target_group_names.join(', ')}] `
+        : '';
+    return {
+      allowed: false,
+      message: `선택하신 상품은 ${groupLabel}단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.`,
+    };
+  }
+  return { allowed: true };
+}
+
+/**
+ * [W3-A04] Par3 화면 내 대표자 인증 완료 시에도 최신 대표자 member_no를 추출해 단체 전용 상품 재조회를 트리거한다.
+ */
+export function resolveEffectivePar3LeaderMemberNo(
+  propMemberNo: string | null | undefined,
+  players: ReadonlyArray<{ id: string; is_member?: boolean; member_no?: string | null }>
+): string | undefined {
+  // Why(NP-09): 화면 내에서 초기 대표자(propMemberNo)를 삭제하고 타 회원으로 교체한 경우에도
+  // players 목록이 존재하면 현재 LEADER 슬롯 기준으로 상품 카탈로그를 재조회한다.
+  if (players.length > 0) {
+    const leader = players.find((p) => p.id === 'LEADER' && p.is_member);
+    const fromPlayer = String(leader?.member_no || '').trim();
+    return fromPlayer || undefined;
+  }
+  const fromProp = String(propMemberNo || '').trim();
+  return fromProp || undefined;
 }
 
 export function formatKioskTargetGroupBadge(

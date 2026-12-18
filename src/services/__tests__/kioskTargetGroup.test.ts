@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Product } from '../api';
 import { filterDailyDispenserProducts } from '../../components/dispenser/dispenserFlowUtils';
 import {
+  evaluateKioskTargetGroupEligibility,
   formatKioskTargetGroupBadge,
   isKioskGuestPurchasableProduct,
   isKioskTargetGroupExclusiveProduct,
   requiresMemberAuthForKioskProduct,
+  resolveEffectivePar3LeaderMemberNo,
   summarizeKioskCart,
 } from '../../utils/kioskPurchaseEligibility';
 
@@ -189,5 +191,106 @@ describe('[TargetGroup] Kiosk 단체 전용 상품 캐시 격리·노출·등급
     };
     const filtered = filterDailyDispenserProducts([pubDaily, seniorDaily]);
     expect(filtered.map((p) => p.prod_cd)).toEqual(['BD-PUB']);
+  });
+
+  it('[W3-A02] evaluateKioskTargetGroupEligibility는 비회원·타단체·삭제단체 잠금 상품 복귀를 Fail-Closed 차단한다', () => {
+    const groupDaily: Product = {
+      prod_cd: 'DLY-ET',
+      prod_nm: '에너테크 일일권',
+      standard_price: 20000,
+      sale_price: 15000,
+      logic_type: 'DAILY',
+      is_target_group_exclusive: true,
+      target_group_ids: [10],
+      target_group_names: ['에너테크'],
+    };
+    const deletedOnlyDaily: Product = {
+      prod_cd: 'DLY-DEL',
+      prod_nm: '삭제단체 일일권',
+      standard_price: 20000,
+      sale_price: 15000,
+      logic_type: 'DAILY',
+      is_target_group_exclusive: true,
+      has_deleted_target_group: true,
+      target_group_ids: [],
+    };
+    expect(evaluateKioskTargetGroupEligibility(groupDaily, { isAuthenticated: false }).allowed).toBe(false);
+    expect(evaluateKioskTargetGroupEligibility(groupDaily, { isAuthenticated: true, memberGroupId: 99 }).allowed).toBe(false);
+    expect(evaluateKioskTargetGroupEligibility(groupDaily, { isAuthenticated: true, memberGroupId: null }).allowed).toBe(false);
+    expect(evaluateKioskTargetGroupEligibility(groupDaily, { isAuthenticated: true, memberGroupId: 10 }).allowed).toBe(true);
+    expect(evaluateKioskTargetGroupEligibility(deletedOnlyDaily, { isAuthenticated: true, memberGroupId: 10 }).allowed).toBe(false);
+  });
+
+  it('[W3-A03] api.allocateGroupBays는 단체 전용 슬롯에 grade_discount_amount를 0원으로 고정하고 대표자 비전용 슬롯에 우선 배분한다', async () => {
+    let sentBody: { items?: Array<{ bay_no: number; grade_discount_amount: number; amount: number }> } = {};
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sentBody = JSON.parse(String(init?.body || '{}'));
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          results: [
+            { success: true, bay_no: 1, duration_min: 60 },
+            { success: true, bay_no: 2, duration_min: 60 },
+          ],
+        }),
+      } as Response;
+    }) as unknown as typeof fetch;
+
+    const res = await api.allocateGroupBays(
+      [
+        {
+          bayNo: 1,
+          durationMin: 60,
+          memberNo: 'M_COMP',
+          memberName: '단체동반자',
+          paymentMethod: 'CARD',
+          amount: 20000,
+          prodCd: 'DLY-ET',
+          isTargetGroupExclusive: true,
+        },
+        {
+          bayNo: 2,
+          durationMin: 60,
+          memberNo: 'M_LEADER',
+          memberName: 'VIP대표자',
+          paymentMethod: 'CARD',
+          amount: 20000,
+          prodCd: 'DLY-PUB',
+          isTargetGroupExclusive: false,
+        },
+      ],
+      { auth_code: 'APPR99' },
+      { gradeDiscountAmount: 2000, leaderMemberNo: 'M_LEADER' }
+    );
+    expect(res.success).toBe(true);
+    expect(sentBody.items?.[0].bay_no).toBe(1);
+    expect(sentBody.items?.[0].grade_discount_amount).toBe(0);
+    expect(sentBody.items?.[0].amount).toBe(20000);
+    expect(sentBody.items?.[1].bay_no).toBe(2);
+    expect(sentBody.items?.[1].grade_discount_amount).toBe(2000);
+    expect(sentBody.items?.[1].amount).toBe(18000);
+  });
+
+  it('[W3-A04 / NP-09] resolveEffectivePar3LeaderMemberNo는 화면 내 대표자 인증·교체 시 최신 LEADER의 member_no를 우선 추출한다', () => {
+    expect(resolveEffectivePar3LeaderMemberNo(undefined, [])).toBeUndefined();
+    expect(resolveEffectivePar3LeaderMemberNo('M_PROP_1', [])).toBe('M_PROP_1');
+    expect(
+      resolveEffectivePar3LeaderMemberNo(undefined, [
+        { id: 'LEADER', is_member: true, member_no: 'M_INNER_1' },
+      ])
+    ).toBe('M_INNER_1');
+    // 초기 로그인 대표자(M_PROP_1)를 삭제 후 M_INNER_2로 교체하면 players 기준 M_INNER_2 반환
+    expect(
+      resolveEffectivePar3LeaderMemberNo('M_PROP_1', [
+        { id: 'LEADER', is_member: true, member_no: 'M_INNER_2' },
+      ])
+    ).toBe('M_INNER_2');
+    // 대표자를 비회원 게스트로 교체한 경우 M_PROP_1 잔상 대신 undefined 반환
+    expect(
+      resolveEffectivePar3LeaderMemberNo('M_PROP_1', [
+        { id: 'LEADER', is_member: false, member_no: undefined },
+      ])
+    ).toBeUndefined();
   });
 });
