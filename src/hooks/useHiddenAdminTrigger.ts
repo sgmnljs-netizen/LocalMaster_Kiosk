@@ -22,6 +22,7 @@ export function useHiddenAdminTrigger(requiredTaps: number = 5, timeoutMs: numbe
 
   useEffect(() => {
     return () => {
+      tapCountRef.current = 0;
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;

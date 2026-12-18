@@ -89,6 +89,7 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
   const [result, setResult] = useState<CardApprovalResult | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const remainingSecondsRef = useRef<number>(KIOSK_VAN_APPROVAL_TIMEOUT_SEC);
   const isTimeoutRef = useRef<boolean>(false);
   const stateRef = useRef<VanPaymentState>('IDLE');
   const inFlightRef = useRef<boolean>(false);
@@ -128,6 +129,7 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
       inFlightRef.current = false;
     }
     updateVanState('IDLE');
+    remainingSecondsRef.current = KIOSK_VAN_APPROVAL_TIMEOUT_SEC;
     if (isMountedRef.current) {
       setRemainingSeconds(KIOSK_VAN_APPROVAL_TIMEOUT_SEC);
       setError(null);
@@ -192,28 +194,34 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
         params.timeoutSeconds,
         KIOSK_VAN_APPROVAL_TIMEOUT_SEC
       );
-      setRemainingSeconds(totalTimeout);
+      remainingSecondsRef.current = totalTimeout;
+      if (isMountedRef.current) {
+        setRemainingSeconds(totalTimeout);
+      }
 
       // 1초 단위 타이머 시작 (이미 VAN사 승인 통신 중['REQUESTING']일 때는 소켓 절단 금지 — 어댑터 원장 복구 보장)
+      // Why(W3-KSK-hooks): React StrictMode 업데이터 중복 호출 시 부수효과(cancelCurrentRequest/setError)가
+      // 오염되지 않도록 남은 초를 ref에서 먼저 감소시킨 뒤 순수 값으로 setRemainingSeconds를 갱신한다.
       timerRef.current = setInterval(() => {
-        setRemainingSeconds((prev) => {
-          if (prev <= 1) {
-            clearTimer();
-            if (stateRef.current === 'REQUESTING') {
-              return 0;
-            }
-            if (!isTimeoutRef.current) {
-              isTimeoutRef.current = true;
-              kioskVanClient.cancelCurrentRequest();
-              updateVanState('TIMEOUT');
-              if (isMountedRef.current) {
-                setError('결제 시간이 초과되어 취소되었습니다.');
-              }
-            }
-            return 0;
+        const nextSec = Math.max(0, remainingSecondsRef.current - 1);
+        remainingSecondsRef.current = nextSec;
+        if (isMountedRef.current) {
+          setRemainingSeconds(nextSec);
+        }
+        if (nextSec <= 0) {
+          clearTimer();
+          if (stateRef.current === 'REQUESTING') {
+            return;
           }
-          return prev - 1;
-        });
+          if (!isTimeoutRef.current) {
+            isTimeoutRef.current = true;
+            kioskVanClient.cancelCurrentRequest();
+            updateVanState('TIMEOUT');
+            if (isMountedRef.current) {
+              setError('결제 시간이 초과되어 취소되었습니다.');
+            }
+          }
+        }
       }, 1000);
 
       try {
@@ -318,7 +326,12 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
       isMountedRef.current = false;
       inFlightRef.current = false;
       const current = stateRef.current;
-      if (current === 'READY' || current === 'WAITING_CARD' || current === 'REQUESTING') {
+      if (
+        activeRequestCountRef.current > 0 ||
+        current === 'READY' ||
+        current === 'WAITING_CARD' ||
+        current === 'REQUESTING'
+      ) {
         kioskVanClient.cancelCurrentRequest();
       }
       clearTimer();

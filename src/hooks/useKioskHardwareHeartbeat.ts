@@ -1,5 +1,11 @@
 import { useEffect, useRef, useCallback } from 'react';
-import { useKioskHardwareHealthStore, type KioskPrinterCode } from '../stores/useKioskHardwareHealthStore';
+import {
+    getKioskHardwareHealth,
+    setLastCheckedAt,
+    setPrinterStatus,
+    setVcatStatus,
+    type KioskPrinterCode,
+} from '../stores/useKioskHardwareHealthStore';
 import {
     getKioskSettings,
     resolveDefaultVanPort,
@@ -278,19 +284,15 @@ export async function probeKioskPrinterDiagnosticsOnce(signal?: AbortSignal): Pr
 }
 
 export function useKioskHardwareHeartbeat() {
-    const { 
-        vcatStatus, 
-        printerStatus, 
-        setVcatStatus, 
-        setPrinterStatus, 
-        setLastCheckedAt 
-    } = useKioskHardwareHealthStore();
+    // Why(W3-KSK-hooks): useKioskHardwareHealthStore() 구독은 30초마다 setLastCheckedAt 갱신으로
+    // KioskApp 루트 전체 리렌더를 유발하므로, 초기 스냅샷만 1회 읽고 모듈 단위 setter를 직접 호출한다.
+    const initialHealth = getKioskHardwareHealth();
 
-    const lastVcatRef = useRef(vcatStatus);
-    const lastPrinterRef = useRef(printerStatus);
-    const lastPrinterCodeRef = useRef<KioskPrinterCode>(printerStatus === 'OFFLINE' ? 'OFFLINE' : 'ONLINE');
-    const lastPrinterReasonRef = useRef<string | null>(null);
-    const lastPrinterStatusHexRef = useRef<string | null>(null);
+    const lastVcatRef = useRef(initialHealth.vcatStatus);
+    const lastPrinterRef = useRef(initialHealth.printerStatus);
+    const lastPrinterCodeRef = useRef<KioskPrinterCode>(initialHealth.printerCode);
+    const lastPrinterReasonRef = useRef<string | null>(initialHealth.printerErrorMessage);
+    const lastPrinterStatusHexRef = useRef<string | null>(initialHealth.printerStatusHex);
     const vcatTransientFailCountRef = useRef(0);
     const printerTransientFailCountRef = useRef(0);
     const inFlightPromiseRef = useRef<Promise<void> | null>(null);
@@ -327,7 +329,11 @@ export function useKioskHardwareHeartbeat() {
                     if (activeAbortControllerRef.current === probeController) {
                         activeAbortControllerRef.current = null;
                     }
-                    if (!isMountedRef.current || probeController.signal.aborted) break;
+                    if (!isMountedRef.current) break;
+                    if (probeController.signal.aborted) {
+                        if (pendingRecheckRef.current) continue;
+                        break;
+                    }
 
                     let effectiveVcat: 'ONLINE' | 'OFFLINE' = nextVcat;
                     let effectiveVcatReason: string | null = nextVcatReason;
@@ -350,7 +356,9 @@ export function useKioskHardwareHeartbeat() {
                         api.writeKioskLog(
                             'HW_HEARTBEAT_VCAT',
                             `VCAT 단말기 상태 전환: ${lastVcatRef.current} -> ${effectiveVcat}${effectiveVcatReason ? ` (${effectiveVcatReason})` : ''}`
-                        ).catch(() => {});
+                        ).catch((logErr) => {
+                            console.warn('[KioskHeartbeat] vcat transition log failed:', logErr);
+                        });
                         lastVcatRef.current = effectiveVcat;
                     }
                     setVcatStatus(effectiveVcat, effectiveVcatReason);
@@ -460,7 +468,7 @@ export function useKioskHardwareHeartbeat() {
 
         inFlightPromiseRef.current = runProbeLoop();
         return inFlightPromiseRef.current;
-    }, [setVcatStatus, setPrinterStatus, setLastCheckedAt]);
+    }, []);
 
     useEffect(() => {
         isMountedRef.current = true;
