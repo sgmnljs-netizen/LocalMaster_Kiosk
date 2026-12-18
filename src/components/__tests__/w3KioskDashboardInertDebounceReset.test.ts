@@ -51,7 +51,17 @@ describe('W3-1: KioskMainDashboard 배경 비활성(isBackdropInert) 복귀 시 
     expect(acquireCalls.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('4) KioskApp은 KioskMainDashboard에 isBackdropInert={isMainBackdropInert || isParkingPopupOpen}을 전달한다', () => {
-    expect(kioskAppSrc).toContain('isBackdropInert={isMainBackdropInert || isParkingPopupOpen}');
+  it('4) KioskApp은 KioskMainDashboard에 모든 메인 상단 오버레이(모달·주차·설정·PIN·배급기·오류·무조작)를 포함한 isBackdropInert를 전달한다', () => {
+    const propIdx = kioskAppSrc.indexOf('isBackdropInert={');
+    expect(propIdx).toBeGreaterThan(-1);
+    const propSlice = kioskAppSrc.slice(propIdx, propIdx + 360);
+    expect(propSlice).toContain('isMainBackdropInert');
+    expect(propSlice).toContain('isParkingPopupOpen');
+    expect(propSlice).toContain('isSettingsOpen');
+    expect(propSlice).toContain('isAdminPinOpen');
+    expect(propSlice).toContain('showDispenserFlow');
+    expect(propSlice).toContain('errorModal.isVisible');
+    expect(propSlice).toContain('Boolean(errorMasterCard)');
+    expect(propSlice).toContain('inactivityCountdown !== null');
   });
 });

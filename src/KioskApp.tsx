@@ -4500,7 +4500,16 @@ export default function KioskApp() {
                 }
                 topDashboardHidden={settings.topDashboardMode === 'HIDDEN'}
                 topNoticeDockedInShell={showDockedFaceTopBanner}
-                isBackdropInert={isMainBackdropInert || isParkingPopupOpen}
+                isBackdropInert={
+                  isMainBackdropInert ||
+                  isParkingPopupOpen ||
+                  isSettingsOpen ||
+                  isAdminPinOpen ||
+                  showDispenserFlow ||
+                  errorModal.isVisible ||
+                  Boolean(errorMasterCard) ||
+                  inactivityCountdown !== null
+                }
                 onReturnToIntro={
                   !showDockedFaceTopBanner &&
                   (storeOperationMode === 'BALL_DISPENSER' || settings.topDashboardMode !== 'HIDDEN') &&
