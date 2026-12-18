@@ -188,6 +188,7 @@ Object.defineProperty(globalThis, 'window', {
 import { useKioskVanPayment } from '../useKioskVanPayment';
 import { useKioskHardwareHeartbeat } from '../useKioskHardwareHeartbeat';
 import { getKioskHardwareHealth, setKioskHardwareHealth } from '../../stores/useKioskHardwareHealthStore';
+import { saveKioskSettings } from '../../stores/kioskSettings';
 import { api } from '../../services/api';
 
 describe('[W3-KSK-hooks] useKioskVanPayment 언마운트·타이머 순수성 및 useKioskHardwareHeartbeat StrictMode/리렌더 방어', () => {
@@ -331,6 +332,134 @@ describe('[W3-KSK-hooks] useKioskVanPayment 언마운트·타이머 순수성 �
     // 호스트 컴포넌트는 헬스 스토어 lastCheckedAt/상태 변경으로 인해 추가 리렌더되지 않아야 함
     expect(mounted.renderCount).toBe(1);
 
+    mounted.unmount();
+  });
+
+  it('useKioskVanPayment는 결제 진행 중 설정 변경(kiosk-settings-changed)이 발생해도 활성 서브VAN 구성을 덮어쓰지 않고 결제 종료 직후 지연 동기화한다', async () => {
+    saveKioskSettings({ providerType: 'KCP_VAN', terminalId: 'MAIN-TID-1', vcatPort: '9099' });
+    const setConfigSpy = vi.spyOn(kioskVanClient, 'setConfig');
+
+    let resolveVan!: (res: CardApprovalResult) => void;
+    vi.spyOn(kioskVanClient, 'requestCardPayment').mockImplementation(
+      (_params, onStateChange?: (st: VanPaymentState) => void) => {
+        onStateChange?.('WAITING_CARD');
+        return new Promise<CardApprovalResult>((resolve) => {
+          resolveVan = resolve;
+        });
+      }
+    );
+
+    const mounted = mountHook(() => useKioskVanPayment());
+    setConfigSpy.mockClear();
+
+    // 서브가맹점 결제 시작
+    const p = mounted.current.startPayment({ amount: 25000, installmentMonths: 0 });
+    expect(setConfigSpy).not.toHaveBeenCalled();
+
+    // 결제 진행 중 백그라운드 설정 하이드레이션으로 terminalId/vcatPort 변경 발생
+    saveKioskSettings({ providerType: 'SMARTRO_VAN', terminalId: 'NEW-BG-TID', vcatPort: '8089' });
+    // kioskVanClient 자체의 window 리스너 외에 useKioskVanPayment 훅 effect가 중복 덮어쓰지 않아야 함
+    const hookSetConfigCallsDuringPayment = setConfigSpy.mock.calls.filter(
+      (call) => call[0]?.terminalId === 'NEW-BG-TID'
+    );
+    // kioskVanClient 내장 window 리스너 1회 외에 훅 effect에서 추가 setConfig 호출이 없어야 함 (<= 1)
+    expect(hookSetConfigCallsDuringPayment.length).toBeLessThanOrEqual(1);
+
+    setConfigSpy.mockClear();
+    resolveVan({
+      success: true,
+      auth_code: '99887766',
+      approved_at: '2026-12-18T12:00:00+09:00',
+      card_no_masked: '1234-****-****-5678',
+      issuer_name: '신한카드',
+      acquirer_name: '신한카드',
+      terminal_id: 'SUB-TID',
+      amount: 25000,
+      installment_months: 0,
+    });
+    await p;
+
+    // 결제 종료 직후 보류되었던 최신 설정이 안전하게 동기화되어야 함
+    expect(setConfigSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'SMARTRO',
+        terminalId: 'NEW-BG-TID',
+        vcatPort: 8089,
+      })
+    );
+    mounted.unmount();
+  });
+
+  it('useKioskVanPayment는 StrictMode cleanup→remount 중 미종료 VAN 요청이 남아 있으면 inFlightRef를 성급히 해제하지 않고 E_BUSY를 유지한다', async () => {
+    let resolveVan!: (res: CardApprovalResult) => void;
+    vi.spyOn(kioskVanClient, 'requestCardPayment').mockImplementation(
+      () =>
+        new Promise<CardApprovalResult>((resolve) => {
+          resolveVan = resolve;
+        })
+    );
+    vi.spyOn(kioskVanClient, 'cancelCurrentRequest').mockImplementation(() => {});
+
+    const mounted = mountHook(() => useKioskVanPayment());
+    const p1 = mounted.current.startPayment({ amount: 15000, installmentMonths: 0 });
+
+    // StrictMode cleanup → remount 발생 (이전 requestCardPayment 프로미스는 아직 미종료)
+    mounted.simulateStrictRemountEffects();
+
+    // 미종료 요청이 남아 있는 동안 재진입 시 E_BUSY로 차단되어야 함
+    const p2 = await mounted.current.startPayment({ amount: 15000, installmentMonths: 0 });
+    expect(p2.success).toBe(false);
+    expect(p2.error_code).toBe('E_BUSY');
+
+    resolveVan({
+      success: false,
+      auth_code: '',
+      approved_at: '',
+      card_no_masked: '',
+      issuer_name: '',
+      acquirer_name: '',
+      terminal_id: '88010003',
+      amount: 15000,
+      installment_months: 0,
+      error_code: 'E_USER_CANCEL',
+      error_message: '취소',
+    });
+    await p1;
+    mounted.unmount();
+  });
+
+  it('useKioskHardwareHeartbeat는 1차 프로브 진행 중 kiosk-settings-changed 3회 연속 발화 시 단일 재조회로 코얼레싱한다', async () => {
+    let vcatFetchCount = 0;
+    let releaseFirstFetch!: () => void;
+    const firstFetchGate = new Promise<void>((resolve) => {
+      releaseFirstFetch = resolve;
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/vcat/status')) {
+        vcatFetchCount += 1;
+        if (vcatFetchCount === 1) {
+          await firstFetchGate;
+        }
+        return new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ONLINE', printer_status: 'ONLINE' }), { status: 200 });
+    });
+
+    const mounted = mountHook(() => useKioskHardwareHeartbeat());
+    expect(vcatFetchCount).toBe(1);
+
+    // 1차 프로브 진행 도중 설정 변경 3회 연속 발화
+    window.dispatchEvent(new Event('kiosk-settings-changed'));
+    window.dispatchEvent(new Event('kiosk-settings-changed'));
+    window.dispatchEvent(new Event('kiosk-settings-changed'));
+
+    releaseFirstFetch();
+    await new Promise((r) => setTimeout(r, 25));
+
+    // 1차 + 코얼레싱된 재조회 1회 = 정확히 2회만 수행되어야 함
+    expect(vcatFetchCount).toBe(2);
     mounted.unmount();
   });
 });

@@ -96,6 +96,11 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
   const activeRequestCountRef = useRef<number>(0);
   const attemptSeqRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
+  const pendingConfigSyncRef = useRef<{
+    provider: ReturnType<typeof normalizeVanProvider>;
+    terminalId: string;
+    vcatPort: number;
+  } | null>(null);
 
   const updateVanState = useCallback((next: VanPaymentState) => {
     stateRef.current = next;
@@ -105,13 +110,21 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
   }, []);
 
   // 키오스크 로컬 설정이 변경되면 vanClient 설정도 동기화
+  // Why(W3-KSK-hooks): 결제 진행 중(inFlightRef/activeRequestCountRef > 0)에는 활성 서브가맹점 VAN 구성을
+  // 덮어쓰지 않고 pendingConfigSyncRef에 보류한 뒤 결제 종료(finally) 시점에 안전하게 반영한다.
   useEffect(() => {
     const providerDefaultPort = sanitizeVanPort(resolveDefaultVanPort(settings.providerType), 9099);
-    kioskVanClient.setConfig({
+    const nextConfig = {
       provider: normalizeVanProvider(settings.providerType),
       terminalId: settings.terminalId || '88010003',
       vcatPort: sanitizeVanPort(settings.vcatPort, providerDefaultPort),
-    });
+    };
+    if (inFlightRef.current || activeRequestCountRef.current > 0) {
+      pendingConfigSyncRef.current = nextConfig;
+      return;
+    }
+    pendingConfigSyncRef.current = null;
+    kioskVanClient.setConfig(nextConfig);
   }, [settings.terminalId, settings.vcatPort, settings.providerType]);
 
   const clearTimer = useCallback(() => {
@@ -313,6 +326,11 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
         if (activeRequestCountRef.current === 0 || attemptSeqRef.current === attemptId) {
           inFlightRef.current = false;
         }
+        if (activeRequestCountRef.current === 0 && pendingConfigSyncRef.current) {
+          const deferredConfig = pendingConfigSyncRef.current;
+          pendingConfigSyncRef.current = null;
+          kioskVanClient.setConfig(deferredConfig);
+        }
       }
     },
     [reset, clearTimer, updateVanState]
@@ -324,7 +342,9 @@ export function useKioskVanPayment(): UseKioskVanPaymentReturn {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      inFlightRef.current = false;
+      if (activeRequestCountRef.current <= 0) {
+        inFlightRef.current = false;
+      }
       const current = stateRef.current;
       if (
         activeRequestCountRef.current > 0 ||
