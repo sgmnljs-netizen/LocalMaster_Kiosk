@@ -104,6 +104,8 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+const activeMounts: Array<{ unmount: () => void }> = [];
+
 function mountHook<T>(render: () => T) {
   hookRuntime.stateSlots = [];
   hookRuntime.refSlots = [];
@@ -135,7 +137,7 @@ function mountHook<T>(render: () => T) {
   hookRuntime.rerenderFn = executeRender;
   executeRender();
 
-  return {
+  const handle = {
     get current() {
       return latest;
     },
@@ -158,6 +160,8 @@ function mountHook<T>(render: () => T) {
       }
     },
   };
+  activeMounts.push(handle);
+  return handle;
 }
 
 const storageMap = new Map<string, string>();
@@ -195,6 +199,17 @@ describe('[W3-KSK-hooks] useKioskVanPayment 언마운트·타이머 순수성 �
   beforeEach(() => {
     vi.clearAllMocks();
     storageMap.clear();
+    // Why(W3-Review-R2): 로컬 백엔드(:8000)가 기동 중인 주간 개발/E2E 환경에서도
+    // useKioskSettings -> bootstrapLocalKioskSettings가 실네트워크 fetch를 날려 테스트 간
+    // kiosk-settings-changed 오염을 유발하지 않도록 hermetic 기본 설정·fetch 스텁을 보장한다.
+    saveKioskSettings({
+      storeCode: 'S001',
+      deviceKey: 'hermetic-test-device-key',
+      providerType: 'KCP_VAN',
+      terminalId: '88010003',
+      vcatPort: '9099',
+    });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unmocked fetch in unit test'));
     hookRuntime.strictDoubleInvokeUpdater = false;
     setKioskHardwareHealth({
       vcatStatus: 'ONLINE',
@@ -210,6 +225,9 @@ describe('[W3-KSK-hooks] useKioskVanPayment 언마운트·타이머 순수성 �
   });
 
   afterEach(() => {
+    while (activeMounts.length > 0) {
+      activeMounts.pop()?.unmount();
+    }
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
