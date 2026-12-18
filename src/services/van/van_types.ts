@@ -131,6 +131,7 @@ export interface CashReceiptCancelParams {
   orgAuthCode: string;
   orgApprovedDate: string;
   amount: number;
+  receiptType?: CashReceiptType;
   terminalId?: string;
   vanTrNo?: string;
   reason?: string;

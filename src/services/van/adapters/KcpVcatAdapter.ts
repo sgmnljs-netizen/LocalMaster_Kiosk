@@ -430,9 +430,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
       const payload = {
         cmd: 'CASH_APPROVE',
         tran_type: params.receiptType === 'PERSONAL' ? 'D3' : params.receiptType === 'BUSINESS' ? 'D4' : 'D3',
+        receipt_type: params.receiptType,
         amount: params.amount,
         vat: params.vatAmount ?? Math.round(params.amount / 11),
-        identity_no: params.identityNo,
+        identity_no: params.identityNo ? params.identityNo.replace(/[^0-9]/g, '') : '',
         terminal_id: effectiveTerminalId,
       };
 
@@ -455,7 +456,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
           approved_at: data.auth_date || data.AUTH_DATE || formatKstIsoTimestamp(),
           receipt_type: params.receiptType,
-          identity_no_masked: data.identity_no_masked || '010-****-****',
+          identity_no_masked: data.identity_no_masked || data.card_no || data.CARD_BIN || '010-****-****',
           amount: params.amount,
           terminal_id: data.terminal_id || effectiveTerminalId,
           van_tr_no: data.van_tr_no || data.tr_no || data.TR_NO,
@@ -503,12 +504,16 @@ export class KcpVcatAdapter extends BaseVanAdapter {
     const reqPort = this.config.vcatPort;
     const effectiveTerminalId = params.terminalId || this.config.terminalId;
     try {
+      const resolvedReceiptType = params.receiptType || 'PERSONAL';
       const payload = {
         cmd: 'CASH_CANCEL',
-        tran_type: 'D5',
+        tran_type: resolvedReceiptType === 'BUSINESS' ? 'D6' : 'D5',
+        receipt_type: resolvedReceiptType,
+        cancel_cd: '1',
         amount: params.amount,
         org_auth_no: params.orgAuthCode,
         org_auth_date: params.orgApprovedDate,
+        ...(params.vanTrNo ? { van_tr_no: params.vanTrNo } : {}),
         terminal_id: effectiveTerminalId,
       };
 
