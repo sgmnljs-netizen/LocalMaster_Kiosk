@@ -456,9 +456,9 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
           approved_at: data.auth_date || data.AUTH_DATE || formatKstIsoTimestamp(),
           receipt_type: params.receiptType,
-          identity_no_masked: data.identity_no_masked || data.card_no || data.CARD_BIN || '010-****-****',
+          identity_no_masked: data.identity_no_masked || data.IDENTITY_NO_MASKED || data.card_no || data.CARD_NO || data.CARD_BIN || '010-****-****',
           amount: params.amount,
-          terminal_id: data.terminal_id || effectiveTerminalId,
+          terminal_id: data.terminal_id || data.TERMINAL_ID || effectiveTerminalId,
           van_tr_no: data.van_tr_no || data.tr_no || data.TR_NO,
           raw_response: data,
         };
@@ -492,6 +492,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 발행이 취소되었습니다.' : (err instanceof Error ? err.message : '단말기 통신 오류'),
       };
+    } finally {
+      if (this.abortController?.signal === signal) {
+        this.abortController = null;
+      }
     }
   }
 
@@ -503,8 +507,8 @@ export class KcpVcatAdapter extends BaseVanAdapter {
     const reqHost = this.config.vcatHost;
     const reqPort = this.config.vcatPort;
     const effectiveTerminalId = params.terminalId || this.config.terminalId;
+    const resolvedReceiptType = params.receiptType || 'PERSONAL';
     try {
-      const resolvedReceiptType = params.receiptType || 'PERSONAL';
       const payload = {
         cmd: 'CASH_CANCEL',
         tran_type: resolvedReceiptType === 'BUSINESS' ? 'D6' : 'D5',
@@ -534,10 +538,11 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           success: true,
           auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
           approved_at: data.auth_date || data.AUTH_DATE || formatKstIsoTimestamp(),
-          receipt_type: 'PERSONAL',
-          identity_no_masked: '010-****-****',
+          receipt_type: resolvedReceiptType,
+          identity_no_masked: data.identity_no_masked || data.IDENTITY_NO_MASKED || data.card_no || data.CARD_NO || data.CARD_BIN || '010-****-****',
           amount: params.amount,
-          terminal_id: data.terminal_id || effectiveTerminalId,
+          terminal_id: data.terminal_id || data.TERMINAL_ID || effectiveTerminalId,
+          van_tr_no: data.van_tr_no || data.tr_no || data.TR_NO,
           raw_response: data,
         };
       }
@@ -545,7 +550,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         success: false,
         auth_code: '',
         approved_at: formatKstIsoTimestamp(),
-        receipt_type: 'PERSONAL',
+        receipt_type: resolvedReceiptType,
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: effectiveTerminalId,
@@ -557,13 +562,17 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         success: false,
         auth_code: '',
         approved_at: formatKstIsoTimestamp(),
-        receipt_type: 'PERSONAL',
+        receipt_type: resolvedReceiptType,
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: effectiveTerminalId,
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 취소가 중단되었습니다.' : (err instanceof Error ? err.message : '단말기 통신 오류'),
       };
+    } finally {
+      if (this.abortController?.signal === signal) {
+        this.abortController = null;
+      }
     }
   }
 }
