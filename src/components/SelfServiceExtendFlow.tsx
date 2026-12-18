@@ -46,30 +46,46 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
 
   const submittingRef = useRef(false);
   const mountedRef = useRef(true);
+  const eligibilityReqSeqRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      eligibilityReqSeqRef.current += 1;
       onSubmittingChange?.(false);
     };
   }, [onSubmittingChange]);
 
   const fetchEligibility = useCallback(
     async (preserveError = false) => {
+      // Why(W1-07): 빠른 새로고침 연타 또는 다른 회원 변경(onReauthenticate) 중 지연 도착한
+      // 이전 자격 조회 응답이 최신 회원 상태를 역전 덮어쓰지 않도록 시퀀스 토큰으로 격리한다.
+      const reqSeq = ++eligibilityReqSeqRef.current;
       setLoading(true);
       if (!preserveError) {
         setSubmitError(null);
       }
-      const data = await api.getSelfServiceEligibility(memberNo);
-      if (!mountedRef.current) return;
-      setEligibility(data);
-      if (data.eligible && data.selectable_minutes.length > 0) {
-        setSelectedMin(data.selectable_minutes[data.selectable_minutes.length - 1]);
-      } else {
+      try {
+        const data = await api.getSelfServiceEligibility(memberNo);
+        if (!mountedRef.current || eligibilityReqSeqRef.current !== reqSeq) return;
+        setEligibility(data);
+        if (data.eligible && data.selectable_minutes.length > 0) {
+          setSelectedMin(data.selectable_minutes[data.selectable_minutes.length - 1]);
+        } else {
+          setSelectedMin(null);
+        }
+      } catch (err) {
+        console.warn('[SelfServiceExtendFlow] getSelfServiceEligibility failed:', err);
+        if (!mountedRef.current || eligibilityReqSeqRef.current !== reqSeq) return;
+        setEligibility(null);
         setSelectedMin(null);
+        setSubmitError('서비스 시간 연장 자격을 확인하는 중 오류가 발생했습니다. 다시 시도해 주세요.');
+      } finally {
+        if (mountedRef.current && eligibilityReqSeqRef.current === reqSeq) {
+          setLoading(false);
+        }
       }
-      setLoading(false);
     },
     [memberNo]
   );
@@ -119,6 +135,11 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
       } else {
         setSubmitError(res.message || '서비스 시간 연장에 실패했습니다.');
         void fetchEligibility(true);
+      }
+    } catch (err) {
+      console.warn('[SelfServiceExtendFlow] applySelfServiceExtension failed:', err);
+      if (mountedRef.current) {
+        setSubmitError('네트워크 오류로 서비스 시간 연장에 실패했습니다. 다시 시도해 주세요.');
       }
     } finally {
       submittingRef.current = false;
