@@ -36,6 +36,7 @@ import {
   DEFAULT_PARKING_CONFIG,
   clearKioskAdminSession,
   hydrateKioskDeviceSettingsFromServer,
+  pushKioskDeviceSettingsToServer,
   runStoreSwitchBootstrapAndPush,
   saveKioskSettings,
   setKioskAdminSessionToken,
@@ -148,5 +149,68 @@ describe('[W3-KSK-stores] 설정 저장 위생·매장전환 Push 카운터 복�
 
     setKioskHardwareHealth({ printerCode: 'UNKNOWN_GARBAGE' as KioskPrinterCode });
     expect(getKioskHardwareHealth().printerCode).toBe('PAPER_OUT');
+  });
+
+  it('hydrateKioskDeviceSettingsFromServer는 조회 비행 중 deviceId가 전환된 경우 구 기기 응답을 폐기하고, saveKioskSettings는 빈 apiUrl을 덮어쓰지 않는다', async () => {
+    saveKioskSettings({ storeCode: 'S001', deviceId: 'dev-3', deviceName: '1호기', apiUrl: 'http://192.168.0.50:8000' });
+
+    // 빈 apiUrl 또는 비문자열 apiUrl 전달 시 기존 유효 URL 보존
+    const kept = saveKioskSettings({ apiUrl: '   ' });
+    expect(kept.apiUrl).toBe('http://192.168.0.50:8000');
+
+    let resolveHydrate!: (res: Response) => void;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveHydrate = resolve;
+        })
+    );
+
+    const hydratePromise = hydrateKioskDeviceSettingsFromServer();
+    // 비행 중 로컬에서 dev-4로 전환 (syncRemote=false)
+    saveKioskSettings({ deviceId: 'dev-4', deviceName: '2호기-신규' }, { syncRemote: false });
+
+    resolveHydrate(
+      new Response(
+        JSON.stringify({
+          has_saved_settings: true,
+          settings: { deviceId: 'dev-3', deviceName: '1호기-구응답' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const res = await hydratePromise;
+    expect(res).toBeNull();
+    expect(JSON.parse(storageMap.get('lm-kiosk-settings') || '{}').deviceId).toBe('dev-4');
+    expect(JSON.parse(storageMap.get('lm-kiosk-settings') || '{}').deviceName).toBe('2호기-신규');
+  });
+
+  it('pushKioskDeviceSettingsToServer는 비정상 배열 menuOverrides/authMethods를 위생 정규화하고 PUT 요청에 타임아웃 signal을 부착한다', async () => {
+    setKioskAdminSessionToken('tok-put-1');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200 })
+    );
+
+    const saved = saveKioskSettings({ storeCode: 'S001', apiUrl: 'http://127.0.0.1:8000' });
+    const ok = await pushKioskDeviceSettingsToServer({
+      ...saved,
+      menuOverrides: ['bad-array'] as unknown as Record<string, boolean>,
+      authMethods: ['bad-array'] as unknown as {
+        SMART_TAG: boolean;
+        PHONE_KEYPAD: boolean;
+        QR_SCAN: boolean;
+        FACE: boolean;
+      },
+    });
+    expect(ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const [, init] = fetchSpy.mock.calls[0];
+    expect(init?.signal).toBeDefined();
+    const sentBody = JSON.parse(String(init?.body || '{}'));
+    expect(Array.isArray(sentBody.menu_overrides)).toBe(false);
+    expect(Array.isArray(sentBody.auth_methods)).toBe(false);
+    expect(sentBody.auth_methods.PHONE_KEYPAD).toBe(true);
   });
 });

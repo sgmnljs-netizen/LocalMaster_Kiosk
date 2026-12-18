@@ -791,6 +791,12 @@ export interface SaveKioskSettingsOptions {
   newAdminPin?: string;
 }
 
+function createSettingsFetchTimeoutSignal(ms = 8000): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(ms)
+    : undefined;
+}
+
 export function saveKioskSettings(
   settings: Partial<KioskSettings>,
   options?: SaveKioskSettingsOptions
@@ -834,6 +840,14 @@ export function saveKioskSettings(
     !Array.isArray(current.authMethods)
       ? current.authMethods
       : {};
+  const safeCurrentApiUrl =
+    typeof current.apiUrl === 'string' && current.apiUrl.trim()
+      ? current.apiUrl.trim().replace(/\/+$/, '')
+      : DEFAULT_KIOSK_SETTINGS.apiUrl;
+  const safeIncomingApiUrl =
+    typeof settings.apiUrl === 'string' && settings.apiUrl.trim()
+      ? settings.apiUrl.trim().replace(/\/+$/, '')
+      : safeCurrentApiUrl;
   const next: KioskSettings = {
     ...current,
     ...settings,
@@ -845,7 +859,7 @@ export function saveKioskSettings(
       incomingPlainPin !== undefined
         ? computeOwnerPinDigest(incomingPlainPin) !== OFFLINE_INITIAL_DEFAULT_PIN_DIGEST
         : (settings.hasCustomAdminPin ?? current.hasCustomAdminPin),
-    apiUrl: (settings.apiUrl ?? current.apiUrl ?? DEFAULT_KIOSK_SETTINGS.apiUrl).trim().replace(/\/+$/, ''),
+    apiUrl: safeIncomingApiUrl,
     menuOverrides: safeIncomingMenuOverrides,
     authMethods: {
       ...DEFAULT_AUTH_METHODS,
@@ -1008,6 +1022,18 @@ export async function pushKioskDeviceSettingsToServer(
       headers['X-Device-Key'] = settings.deviceKey;
     }
 
+    const safeMenuOverrides =
+      settings.menuOverrides &&
+      typeof settings.menuOverrides === 'object' &&
+      !Array.isArray(settings.menuOverrides)
+        ? settings.menuOverrides
+        : {};
+    const safeAuthMethods =
+      settings.authMethods &&
+      typeof settings.authMethods === 'object' &&
+      !Array.isArray(settings.authMethods)
+        ? { ...DEFAULT_AUTH_METHODS, ...settings.authMethods }
+        : { ...DEFAULT_AUTH_METHODS };
     const payloadBody: Record<string, unknown> = {
       store_cd: storeCd,
       device_id: settings.deviceId,
@@ -1016,8 +1042,8 @@ export async function pushKioskDeviceSettingsToServer(
       vcat_port: settings.vcatPort,
       provider_type: normalizeVanProviderType(settings.providerType),
       is_maintenance_mode: settings.isMaintenanceMode,
-      menu_overrides: settings.menuOverrides || {},
-      auth_methods: settings.authMethods || DEFAULT_AUTH_METHODS,
+      menu_overrides: safeMenuOverrides,
+      auth_methods: safeAuthMethods,
       default_auth_mode: settings.defaultAuthMode || 'SMART_TAG',
       min_gap_minutes: settings.minGapMinutes ?? 60,
       top_dashboard_mode: settings.topDashboardMode || 'AUTO',
@@ -1038,10 +1064,12 @@ export async function pushKioskDeviceSettingsToServer(
       payloadBody.admin_pin = newAdminPin;
     }
 
+    const putSignal = createSettingsFetchTimeoutSignal(8000);
     const res = await fetch(`${baseUrl}/api/v1/kiosk/device-settings`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(payloadBody),
+      ...(putSignal ? { signal: putSignal } : {}),
     });
     return res.ok;
   } catch (err) {
@@ -1071,9 +1099,10 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     if (cleanDevKey) {
       reqHeaders['X-Device-Key'] = cleanDevKey;
     }
+    const getSignal = createSettingsFetchTimeoutSignal(8000);
     const res = await fetch(
       `${baseUrl}/api/v1/kiosk/device-settings?store_cd=${encodeURIComponent(storeCd)}&device_id=${encodeURIComponent(current.deviceId || '')}`,
-      { headers: reqHeaders }
+      { headers: reqHeaders, ...(getSignal ? { signal: getSignal } : {}) }
     );
     if (!res.ok) return null;
     const data = await res.json();
@@ -1093,7 +1122,11 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
         ? window.location.origin
         : latestSettings.apiUrl || getDefaultApiUrl()
     );
-    if ((latestStoreCd && latestStoreCd !== storeCd) || latestBaseUrl !== baseUrl) {
+    if (
+      (latestStoreCd && latestStoreCd !== storeCd) ||
+      latestBaseUrl !== baseUrl ||
+      (latestSettings.deviceId || '') !== (current.deviceId || '')
+    ) {
       return null;
     }
     if (!data?.has_saved_settings || !data?.settings || typeof data.settings !== 'object') {
@@ -1190,12 +1223,12 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     // 실제 변경된 필드가 없을 때는 saveKioskSettings(및 kiosk-settings-changed 이벤트) 발화를 생략해 10초 폴링 리렌더 폭주 방지
     const hasMeaningfulDiff = (Object.keys(patch) as Array<keyof KioskSettings>).some((key) => {
       if (key === 'adminPin') {
-        return Boolean(patch.adminPin) && computeOwnerPinDigest(String(patch.adminPin)) !== current.adminPinDigest;
+        return Boolean(patch.adminPin) && computeOwnerPinDigest(String(patch.adminPin)) !== latestSettings.adminPinDigest;
       }
-      return JSON.stringify(patch[key]) !== JSON.stringify(current[key]);
+      return JSON.stringify(patch[key]) !== JSON.stringify(latestSettings[key]);
     });
     if (!hasMeaningfulDiff) {
-      return current;
+      return latestSettings;
     }
 
     return saveKioskSettings(patch, { syncRemote: false });
@@ -1316,7 +1349,11 @@ export async function bootstrapLocalKioskSettings(
         headers['X-Kiosk-Admin-Token'] = sessionToken;
       }
 
-      const res = await fetch(`${baseUrl}/api/v1/kiosk/local-bootstrap${query}`, { headers });
+      const bootstrapSignal = createSettingsFetchTimeoutSignal(8000);
+      const res = await fetch(`${baseUrl}/api/v1/kiosk/local-bootstrap${query}`, {
+        headers,
+        ...(bootstrapSignal ? { signal: bootstrapSignal } : {}),
+      });
       if (!res.ok) return null;
 
       const data = await res.json();
