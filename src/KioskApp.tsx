@@ -2879,10 +2879,22 @@ export default function KioskApp() {
           ) {
             const limitMin = bObj.max_assignable_min;
             const nextStartStr = bObj.next_limit_res_start_time || '예정';
+            // Why(W1-04): 선점 락 유령 점유 방지 — 이용시간 초과로 동반자 결제 진입이 거절되면 선점된 전 타석 락을 즉시 해제하고 타석 선택으로 복귀한다.
+            const baysToRelease = targets.map(item => item.bayNo);
+            if (baysToRelease.length > 0) {
+              api.releaseBays(baysToRelease).catch(console.error);
+            }
+            setSelectedBayNo(null);
+            selectedBayNoRef.current = null;
+            setSelectedBayNos([]);
+            selectedBayNosRef.current = [];
+            setCompanionTargets([]);
+            setPreservedAuthSession(true);
             showErrorModal(
               `선택하신 ${t.bayNo}번 타석은 다음 예약(${nextStartStr})으로 인해 최대 [${limitMin}분]까지만 이용 가능합니다.\n\n동반자 일일권 초과 결제를 방지하기 위해 다른 타석을 선택해 주세요.`,
               '이용 가능 시간 초과 안내'
             );
+            setStep('PRACTICE_SELECT');
             return;
           }
         }
@@ -2918,7 +2930,19 @@ export default function KioskApp() {
 
         if (diffMin < reqDuration + maxWaitOffsetMin + prepareMin) {
           if (maxUserMin < 10) {
+            // Why(W1-04): 마감 임박(10분 미만)으로 동반자 일일권 결제가 거절될 때도 선점된 다중 타석 락을 즉시 해제해 유령 잠금을 차단한다.
+            const baysToRelease = targets.map(item => item.bayNo);
+            if (baysToRelease.length > 0) {
+              api.releaseBays(baysToRelease).catch(console.error);
+            }
+            setSelectedBayNo(null);
+            selectedBayNoRef.current = null;
+            setSelectedBayNos([]);
+            selectedBayNosRef.current = [];
+            setCompanionTargets([]);
+            setPreservedAuthSession(true);
             showErrorModal(`영업 마감시간(${storeCloseTime}) 임박(최소 이용시간 10분 미만)으로 동반자 일일권 결제를 진행할 수 없습니다.`);
+            setStep('PRACTICE_SELECT');
             return;
           }
           const promptAuthGen = authSessionGenRef.current;

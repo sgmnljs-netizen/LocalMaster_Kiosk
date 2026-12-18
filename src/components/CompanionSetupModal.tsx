@@ -30,6 +30,24 @@ export function filterCompanionDefaultDailyProducts(prods: Product[]): Product[]
   );
 }
 
+/**
+ * Why(W1-04): 대상 단체 전용·숏게임 단독 상품을 제외한 공용 타석 일일권이 매장에 0건일 때
+ * 하드코딩 기본가(15,000원)·미지정 prodCd(undefined)로 실물 VAN 결제에 진입하는 사고를 Fail-Closed 차단한다.
+ */
+export function validateCompanionDailyProductAvailability(
+  targets: ReadonlyArray<CompanionTargetItem>,
+  hasPublicDailyProduct: boolean,
+  lang: 'KO' | 'EN' = 'KO'
+): string | null {
+  const hasMissingDailyProd = targets.some((t) => t.ticketType === 'DAILY' && !t.prodCd);
+  if (!hasPublicDailyProduct && hasMissingDailyProd) {
+    return lang === 'KO'
+      ? '키오스크에서 결제 가능한 공용 일일 타석권 상품이 없어 동반자 일일권 결제를 진행할 수 없습니다. 회원권을 선택하거나 카운터에 문의해 주세요.'
+      : 'No public daily pass is available for companion checkout. Please use a membership or contact the front desk.';
+  }
+  return null;
+}
+
 export interface CompanionTargetItem {
   bayNo: number;
   isLeader: boolean;
@@ -274,6 +292,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
     proId: undefined,
   });
   const [productsLoaded, setProductsLoaded] = useState<boolean>(false);
+  const [hasPublicDailyProduct, setHasPublicDailyProduct] = useState<boolean>(false);
   const [companionMembers, setCompanionMembers] = useState<Record<number, Member>>({});
   const isSubmittingRef = React.useRef<boolean>(false);
   const searchSeqRef = React.useRef<number>(0);
@@ -378,6 +397,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
       const resolvedIsTargetGroupExclusive = isKioskTargetGroupExclusiveProduct(matched);
       if (resolvedProdCd) {
         setDailyProdCd(resolvedProdCd);
+        setHasPublicDailyProduct(true);
+      } else {
+        setHasPublicDailyProduct(false);
       }
       setDailyVatYn(resolvedVatYn);
       setDailyDurationMin(matchedDur);
@@ -631,6 +653,16 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
     const hasDailyTarget = targets.some((t) => t.ticketType === 'DAILY');
     if (hasDailyTarget && !productsLoaded) {
       setSearchError(lang === 'KO' ? '매장 일일권 상품 정보를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.' : 'Loading daily pass pricing. Please wait.');
+      return;
+    }
+
+    const dailyAvailError = validateCompanionDailyProductAvailability(
+      targets,
+      hasPublicDailyProduct,
+      lang
+    );
+    if (dailyAvailError) {
+      setSearchError(dailyAvailError);
       return;
     }
 
