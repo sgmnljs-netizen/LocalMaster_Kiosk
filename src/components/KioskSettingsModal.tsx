@@ -173,13 +173,24 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const openSessionIdRef = useRef<number>(0);
   const printerActionInFlightRef = useRef<boolean>(false);
   const printerAbortControllerRef = useRef<AbortController | null>(null);
+  const pingInFlightRef = useRef<boolean>(false);
+  const pingAbortControllerRef = useRef<AbortController | null>(null);
+  const bootstrapInFlightRef = useRef<boolean>(false);
+  const appControlInFlightRef = useRef<boolean>(false);
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      cancelTestVoiceRef.current?.();
+      cancelTestVoiceRef.current = null;
       printerAbortControllerRef.current?.abort();
       printerAbortControllerRef.current = null;
       printerActionInFlightRef.current = false;
+      pingAbortControllerRef.current?.abort();
+      pingAbortControllerRef.current = null;
+      pingInFlightRef.current = false;
+      bootstrapInFlightRef.current = false;
+      appControlInFlightRef.current = false;
     };
   }, []);
   const [activeKeyboardField, setActiveKeyboardField] = useState<
@@ -194,14 +205,24 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const saveCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    // [M-4] 모달 닫기·재오픈 시 이전 세션의 비동기 프린터 진단/테스트 인쇄 응답이
-    // 새 세션 UI 상태를 오염시키지 않도록 세션 세대 증가 + 인플라이트 요청 취소 + 락 초기화
+    // [M-4 + W2] 모달 닫기·재오픈 시 이전 세션의 비동기 프린터/VCAT/부트스트랩/음성테스트 응답이
+    // 새 세션 UI 상태를 오염시키지 않도록 세션 세대 증가 + 인플라이트 요청·음성 취소 + 락 초기화
     openSessionIdRef.current += 1;
+    cancelTestVoiceRef.current?.();
+    cancelTestVoiceRef.current = null;
     printerAbortControllerRef.current?.abort();
     printerAbortControllerRef.current = null;
     printerActionInFlightRef.current = false;
+    pingAbortControllerRef.current?.abort();
+    pingAbortControllerRef.current = null;
+    pingInFlightRef.current = false;
+    bootstrapInFlightRef.current = false;
+    appControlInFlightRef.current = false;
     setIsCheckingPrinter(false);
     setIsTestingPrint(false);
+    setIsPinging(false);
+    setIsBootstrapping(false);
+    setIsControllingApp(false);
 
     if (saveCloseTimerRef.current) {
       clearTimeout(saveCloseTimerRef.current);
@@ -292,6 +313,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setAppControlStatus(null);
 
       // 백엔드 실시간 단말기 마스터 조회
+      const terminalSessionId = openSessionIdRef.current;
       const fetchTerminals = async () => {
         try {
           const terminalClient: {
@@ -303,6 +325,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
             : typeof terminalClient.get === 'function'
               ? await terminalClient.get<TerminalDeviceItem[]>('/v1/terminals').catch(() => null)
               : null;
+          if (!isMountedRef.current || openSessionIdRef.current !== terminalSessionId) return;
           const list = Array.isArray(res) ? res : (res?.data && Array.isArray(res.data) ? res.data : null);
           if (list && list.length > 0) {
             const customOpt: TerminalDeviceItem = {
@@ -316,6 +339,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
             setTerminalList([...list, customOpt]);
           }
         } catch {
+          if (!isMountedRef.current || openSessionIdRef.current !== terminalSessionId) return;
           setTerminalList(FALLBACK_KIOSK_OPTIONS);
         }
       };
@@ -428,21 +452,46 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   };
 
   const handlePingVcat = async () => {
+    if (pingInFlightRef.current || isPinging) return;
+    pingInFlightRef.current = true;
+    const sessionId = openSessionIdRef.current;
+    const controller = new AbortController();
+    pingAbortControllerRef.current = controller;
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 3000);
     setIsPinging(true);
     setPingStatus(null);
     const statusPath = resolveVanStatusEndpointPath(formProviderType);
     try {
       const res = await fetch(`http://127.0.0.1:${formVcatPort}${statusPath}`, {
-        signal: AbortSignal.timeout(3000),
+        signal: controller.signal,
       });
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId || (controller.signal.aborted && !timedOut)) {
+        return;
+      }
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
       setPingStatus(`[${formDeviceName}] VAN 데몬(${formVcatPort}${statusPath}) 통신 정상 확인!`);
     } catch {
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId || (controller.signal.aborted && !timedOut)) {
+        return;
+      }
       setPingStatus(`VAN 데몬(${formVcatPort}${statusPath}) 응답 없음. 포트와 프로그램을 확인해주세요.`);
     } finally {
-      setIsPinging(false);
+      clearTimeout(timeoutId);
+      if (pingAbortControllerRef.current === controller) {
+        pingAbortControllerRef.current = null;
+      }
+      if (openSessionIdRef.current === sessionId) {
+        pingInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsPinging(false);
+        }
+      }
     }
   };
 
@@ -651,9 +700,11 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
     }, 600);
   };
 
-  // Why(A2-M05): 4개 재실행/종료 버튼을 try/catch/finally 단일 핸들러로 통합해 예외 시 버튼 영구 잠금 차단
+  // Why(A2-M05 + W2): 4개 재실행/종료 버튼을 동기 ref 뮤텍스·세션 가드 포함 단일 핸들러로 통합해 연타 중복 제어·언마운트 오염 차단
   const handleControlKioskApp = async (action: 'RESTART' | 'EXIT') => {
-    if (isControllingApp) return;
+    if (appControlInFlightRef.current || isControllingApp) return;
+    appControlInFlightRef.current = true;
+    const sessionId = openSessionIdRef.current;
     setIsControllingApp(true);
     if (action === 'RESTART') {
       setConfirmExitKiosk(false);
@@ -665,6 +716,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
     );
     try {
       const res = await api.controlKioskApp(action);
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId) return;
       if (res.success) {
         clearKioskAdminSession();
       } else if (action === 'EXIT') {
@@ -672,6 +724,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       }
       setAppControlStatus(res.message);
     } catch (err) {
+      if (!isMountedRef.current || openSessionIdRef.current !== sessionId) return;
       if (action === 'EXIT') {
         setConfirmExitKiosk(false);
       }
@@ -681,7 +734,12 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
           : '키오스크 프로그램 제어 중 오류가 발생했습니다.'
       );
     } finally {
-      setIsControllingApp(false);
+      if (openSessionIdRef.current === sessionId) {
+        appControlInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsControllingApp(false);
+        }
+      }
     }
   };
 
@@ -2414,6 +2472,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   data-testid="settings-auto-bootstrap-btn"
                   disabled={isBootstrapping}
                   onClick={async () => {
+                    if (bootstrapInFlightRef.current || isBootstrapping) return;
+                    bootstrapInFlightRef.current = true;
+                    const sessionId = openSessionIdRef.current;
                     setIsBootstrapping(true);
                     setBootstrapMsg(null);
                     try {
@@ -2422,6 +2483,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         allowAuthenticatedLan: true,
                         apiUrlOverride: formApiUrl.trim() || undefined,
                       });
+                      if (!isMountedRef.current || openSessionIdRef.current !== sessionId) return;
                       if (res && res.storeCode) {
                         setFormApiUrl(res.apiUrl);
                         setFormStoreCode(res.storeCode);
@@ -2435,8 +2497,16 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       } else {
                         setBootstrapMsg('⚠️ 서버에서 기기 프로비저닝 정보를 불러오지 못했습니다. API 주소 및 서버 연결을 확인하세요.');
                       }
+                    } catch {
+                      if (!isMountedRef.current || openSessionIdRef.current !== sessionId) return;
+                      setBootstrapMsg('⚠️ 서버에서 기기 프로비저닝 정보를 불러오는 중 오류가 발생했습니다.');
                     } finally {
-                      setIsBootstrapping(false);
+                      if (openSessionIdRef.current === sessionId) {
+                        bootstrapInFlightRef.current = false;
+                        if (isMountedRef.current) {
+                          setIsBootstrapping(false);
+                        }
+                      }
                     }
                   }}
                   style={{
