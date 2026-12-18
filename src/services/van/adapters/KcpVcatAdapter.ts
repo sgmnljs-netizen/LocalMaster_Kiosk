@@ -8,6 +8,8 @@ import {
   KIOSK_VAN_CANCEL_TIMEOUT_MS,
   KIOSK_VAN_RECOVERY_TIMEOUT_MS,
   formatKstIsoTimestamp,
+  isPlaceholderTerminalId,
+  maskCashReceiptIdentityFallback,
 } from './BaseVanAdapter';
 import type {
   VanPaymentState,
@@ -82,9 +84,10 @@ function isMatchingRecoveredCancel(
   }
 
   const recAmtRaw = recData.amount ?? recData.AMOUNT ?? recData.total_amount ?? recData.TOTAL_AMOUNT;
-  const hasRecAmt = recAmtRaw !== undefined && recAmtRaw !== null && String(recAmtRaw).trim() !== '';
-  if (hasRecAmt && expected.amount > 0) {
-    const parsedAmt = Number(recAmtRaw);
+  const recAmtCleaned =
+    recAmtRaw !== undefined && recAmtRaw !== null ? String(recAmtRaw).replace(/,/g, '').trim() : '';
+  if (recAmtCleaned !== '' && expected.amount > 0) {
+    const parsedAmt = Number(recAmtCleaned);
     if (!Number.isFinite(parsedAmt) || Math.round(parsedAmt) !== Math.round(expected.amount)) {
       return false;
     }
@@ -93,7 +96,13 @@ function isMatchingRecoveredCancel(
   const expectedTid = String(expected.terminalId || '').trim();
   const recTidRaw = recData.terminal_id ?? recData.TERMINAL_ID ?? recData.cat_id ?? recData.CAT_ID;
   const recTid = recTidRaw !== undefined && recTidRaw !== null ? String(recTidRaw).trim() : '';
-  if (expectedTid && recTid && recTid !== expectedTid) {
+  if (
+    expectedTid &&
+    recTid &&
+    !isPlaceholderTerminalId(expectedTid) &&
+    !isPlaceholderTerminalId(recTid) &&
+    recTid !== expectedTid
+  ) {
     return false;
   }
 
@@ -193,7 +202,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           issuer_name: data.issuer_nm || data.ISSUER_NM || '신용카드',
           acquirer_code: data.acquirer_cd || data.ACQUIRER_CD,
           acquirer_name: data.acquirer_nm || data.ACQUIRER_NM || '신용카드',
-          terminal_id: data.terminal_id || effectiveTerminalId,
+          terminal_id: data.terminal_id || data.TERMINAL_ID || effectiveTerminalId,
           merchant_no: data.merchant_no || data.MERCHANT_NO,
           amount: params.amount,
           installment_months: params.installmentMonths || 0,
@@ -249,7 +258,7 @@ export class KcpVcatAdapter extends BaseVanAdapter {
               issuer_name: recData.issuer_nm || recData.ISSUER_NM || '신용카드',
               acquirer_code: recData.acquirer_cd || recData.ACQUIRER_CD,
               acquirer_name: recData.acquirer_nm || recData.ACQUIRER_NM || '신용카드',
-              terminal_id: recData.terminal_id || effectiveTerminalId,
+              terminal_id: recData.terminal_id || recData.TERMINAL_ID || effectiveTerminalId,
               merchant_no: recData.merchant_no || recData.MERCHANT_NO,
               amount: params.amount,
               installment_months: params.installmentMonths || 0,
@@ -279,6 +288,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
         ),
         terminal_id: effectiveTerminalId,
       };
+    } finally {
+      if (this.abortController?.signal === signal) {
+        this.abortController = null;
+      }
     }
   }
 
@@ -456,7 +469,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
           approved_at: data.auth_date || data.AUTH_DATE || formatKstIsoTimestamp(),
           receipt_type: params.receiptType,
-          identity_no_masked: data.identity_no_masked || data.IDENTITY_NO_MASKED || data.card_no || data.CARD_NO || data.CARD_BIN || '010-****-****',
+          identity_no_masked: maskCashReceiptIdentityFallback(
+            data.identity_no_masked || data.IDENTITY_NO_MASKED || data.card_no || data.CARD_NO || data.CARD_BIN,
+            params.receiptType
+          ),
           amount: params.amount,
           terminal_id: data.terminal_id || data.TERMINAL_ID || effectiveTerminalId,
           van_tr_no: data.van_tr_no || data.tr_no || data.TR_NO,
@@ -539,7 +555,10 @@ export class KcpVcatAdapter extends BaseVanAdapter {
           auth_code: data.auth_no || data.auth_code || data.AUTH_NO,
           approved_at: data.auth_date || data.AUTH_DATE || formatKstIsoTimestamp(),
           receipt_type: resolvedReceiptType,
-          identity_no_masked: data.identity_no_masked || data.IDENTITY_NO_MASKED || data.card_no || data.CARD_NO || data.CARD_BIN || '010-****-****',
+          identity_no_masked: maskCashReceiptIdentityFallback(
+            data.identity_no_masked || data.IDENTITY_NO_MASKED || data.card_no || data.CARD_NO || data.CARD_BIN,
+            resolvedReceiptType
+          ),
           amount: params.amount,
           terminal_id: data.terminal_id || data.TERMINAL_ID || effectiveTerminalId,
           van_tr_no: data.van_tr_no || data.tr_no || data.TR_NO,

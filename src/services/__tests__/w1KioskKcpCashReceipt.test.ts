@@ -110,4 +110,146 @@ describe('[W1-03] Kiosk KcpVcatAdapter cash receipt cancel metadata parity and a
     });
     expect((adapter as unknown as { abortController: AbortController | null }).abortController).toBeNull();
   });
+
+  it('[W3-Review] recovers card approval & cancel when Kiosk uses placeholder TID (88010003) and bridge resolves real DEFAULT_TID, while rejecting distinct real TID mismatch', async () => {
+    const placeholderAdapter = new KcpVcatAdapter({
+      provider: 'KCP',
+      isMock: false,
+      vcatHost: 'http://127.0.0.1',
+      vcatPort: 9099,
+      terminalId: '88010003',
+    });
+
+    // 1) Card approval timeout recovery with placeholder TID 88010003 vs bridge real TID 1004001941
+    vi.spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('Socket reset'))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            RES_CD: '0000',
+            AUTH_NO: '66554433',
+            AUTH_DATE: '2026-12-18T12:00:00+09:00',
+            amount: '30,000',
+            order_no: 'ORD-KIOSK-PLACEHOLDER-1',
+            TERMINAL_ID: '1004001941',
+            CARD_NO: '9410-****-****-1111',
+          }),
+          { status: 200 }
+        )
+      );
+
+    const appr = await placeholderAdapter.requestCardPayment({
+      amount: 30000,
+      orderId: 'ORD-KIOSK-PLACEHOLDER-1',
+    });
+    expect(appr.success).toBe(true);
+    expect(appr.auth_code).toBe('66554433');
+    expect(appr.terminal_id).toBe('1004001941');
+    expect((placeholderAdapter as unknown as { abortController: AbortController | null }).abortController).toBeNull();
+
+    // 2) Card cancel timeout recovery with placeholder TID 88010003 vs bridge real TID 1004001941
+    vi.spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('Socket reset'))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            res_cd: '0000',
+            auth_no: '77665544',
+            org_auth_no: '66554433',
+            amount: '30,000',
+            cmd: 'CANCEL',
+            tran_type: 'D2',
+            terminal_id: '1004001941',
+          }),
+          { status: 200 }
+        )
+      );
+    const cnl = await placeholderAdapter.cancelCardPayment({
+      amount: 30000,
+      orgAuthCode: '66554433',
+      orgApprovedDate: '20261218',
+    });
+    expect(cnl.success).toBe(true);
+    expect(cnl.cancel_auth_code).toBe('77665544');
+
+    // 3) Distinct real TIDs (e.g. main vs sub-merchant) must still be rejected
+    const realAdapter = new KcpVcatAdapter({
+      provider: 'KCP',
+      isMock: false,
+      vcatHost: 'http://127.0.0.1',
+      vcatPort: 9099,
+      terminalId: '1004001941',
+    });
+    vi.spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('Socket reset'))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            res_cd: '0000',
+            auth_no: '77665544',
+            org_auth_no: '66554433',
+            amount: 30000,
+            cmd: 'CANCEL',
+            tran_type: 'D2',
+            terminal_id: '2009998888',
+          }),
+          { status: 200 }
+        )
+      );
+    const mismatch = await realAdapter.cancelCardPayment({
+      amount: 30000,
+      orgAuthCode: '66554433',
+      orgApprovedDate: '20261218',
+    });
+    expect(mismatch.success).toBe(false);
+  });
+
+  it('[W3-Review] masks unmasked numeric card_no fallback on cash receipt approve/cancel and clears abortController after requestCardPayment', async () => {
+    const adapter = new KcpVcatAdapter({
+      provider: 'KCP',
+      isMock: false,
+      vcatHost: 'http://127.0.0.1',
+      vcatPort: 9099,
+      terminalId: '1004001941',
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          res_cd: '0000',
+          auth_no: '12340001',
+          auth_date: '2026-12-18T12:05:00+09:00',
+          card_no: '01098765432',
+        }),
+        { status: 200 }
+      )
+    );
+    const personalRes = await adapter.requestCashReceipt({
+      amount: 12000,
+      receiptType: 'PERSONAL',
+      identityNo: '01098765432',
+    });
+    expect(personalRes.success).toBe(true);
+    expect(personalRes.identity_no_masked).toBe('010-****-5432');
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          res_cd: '0000',
+          auth_no: '12340002',
+          auth_date: '2026-12-18T12:06:00+09:00',
+          CARD_NO: '1234567890',
+        }),
+        { status: 200 }
+      )
+    );
+    const bizRes = await adapter.cancelCashReceipt({
+      amount: 12000,
+      orgAuthCode: '12340001',
+      orgApprovedDate: '20261218',
+      receiptType: 'BUSINESS',
+    });
+    expect(bizRes.success).toBe(true);
+    expect(bizRes.identity_no_masked).toBe('123-**-67890');
+  });
 });

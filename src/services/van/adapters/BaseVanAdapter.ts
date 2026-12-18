@@ -24,6 +24,56 @@ export const KIOSK_VAN_APPROVAL_TIMEOUT_SEC = 60;
 export const KIOSK_VAN_CANCEL_TIMEOUT_MS = 50000;
 export const KIOSK_VAN_RECOVERY_TIMEOUT_MS = 2500;
 
+const PLACEHOLDER_TERMINAL_IDS = new Set([
+  '88010001',
+  '88010002',
+  '88010003',
+  '88010004',
+  '88010005',
+  'TEST_TID',
+  'POS-01',
+  'KIOSK-01',
+  'DEFAULT',
+  'MAIN',
+]);
+
+/**
+ * Why(W3-Review): vcat_bridge.py(resolve_effective_vcat_tid)가 키오스크 기본 플레이스홀더 TID('88010003' 등)를
+ * 실매장 DEFAULT_TID로 치환해 원장에 기록하므로, 복구 응답 2차 대조 시 플레이스홀더 불일치로 정상 복구를 오거절하지 않도록 판별한다.
+ */
+export function isPlaceholderTerminalId(tid?: string | null): boolean {
+  const clean = String(tid || '').trim().toUpperCase();
+  return !clean || PLACEHOLDER_TERMINAL_IDS.has(clean);
+}
+
+/**
+ * Why(W3-Review): 비표준 VCAT 데몬이 현금영수증 응답 card_no/CARD_NO에 평문 휴대폰·사업자번호를
+ * 반환하더라도 원문 PII가 저장·노출되지 않도록 마스킹한다.
+ */
+export function maskCashReceiptIdentityFallback(
+  rawVal: unknown,
+  receiptType?: 'PERSONAL' | 'BUSINESS' | 'VOLUNTARY'
+): string {
+  const val = rawVal !== undefined && rawVal !== null ? String(rawVal).trim() : '';
+  if (!val) return '010-****-****';
+  if (val.includes('*')) return val;
+  const digits = val.replace(/\D/g, '');
+  if (!digits) return '010-****-****';
+  if (receiptType === 'BUSINESS' && digits.length === 10) {
+    return `${digits.slice(0, 3)}-**-${digits.slice(5)}`;
+  }
+  if (digits.length === 11) {
+    return `${digits.slice(0, 3)}-****-${digits.slice(-4)}`;
+  }
+  if (digits.length === 10) {
+    return `${digits.slice(0, 3)}-***-${digits.slice(-4)}`;
+  }
+  if (digits.length >= 8) {
+    return `${digits.slice(0, 4)}${'*'.repeat(digits.length - 8)}${digits.slice(-4)}`;
+  }
+  return '*'.repeat(digits.length);
+}
+
 export const isKioskDemoRuntime = (): boolean => {
   if (typeof window === 'undefined') return false;
   const search = window.location?.search || '';
@@ -254,9 +304,10 @@ export abstract class BaseVanAdapter implements IVanTerminalAdapter {
 
     const recAmtRaw =
       recData.amount ?? recData.AMOUNT ?? recData.total_amount ?? recData.TOTAL_AMOUNT ?? recData.pay_amt;
-    const hasRecAmt = recAmtRaw !== undefined && recAmtRaw !== null && String(recAmtRaw).trim() !== '';
-    if (hasRecAmt) {
-      const parsedAmt = Number(recAmtRaw);
+    const recAmtCleaned =
+      recAmtRaw !== undefined && recAmtRaw !== null ? String(recAmtRaw).replace(/,/g, '').trim() : '';
+    if (recAmtCleaned !== '') {
+      const parsedAmt = Number(recAmtCleaned);
       if (!Number.isFinite(parsedAmt) || Math.round(parsedAmt) !== Math.round(expected.amount)) {
         return false;
       }
@@ -267,7 +318,13 @@ export abstract class BaseVanAdapter implements IVanTerminalAdapter {
     const expectedTid = String(expected.terminalId || '').trim();
     const recTidRaw = recData.terminal_id ?? recData.TERMINAL_ID ?? recData.cat_id ?? recData.CAT_ID;
     const recTid = recTidRaw !== undefined && recTidRaw !== null ? String(recTidRaw).trim() : '';
-    if (expectedTid && recTid && recTid !== expectedTid) {
+    if (
+      expectedTid &&
+      recTid &&
+      !isPlaceholderTerminalId(expectedTid) &&
+      !isPlaceholderTerminalId(recTid) &&
+      recTid !== expectedTid
+    ) {
       return false;
     }
 
