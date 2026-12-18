@@ -190,6 +190,8 @@ interface KioskMainDashboardProps {
   topDashboardHidden?: boolean;
   /** true: KioskApp 최상단(y=0) 도킹 슬롯에 FaceSelfEnrollTopNoticeBoard가 이미 렌더링되어 내부 중복 렌더를 생략 */
   topNoticeDockedInShell?: boolean;
+  /** true: MEMBER_REGISTER/MEMBER_AUTH 등 모달 오버레이가 전면에 떠 있어 대시보드가 비활성 배경 상태 */
+  isBackdropInert?: boolean;
 }
 
 export interface FaceSelfEnrollDispenserInfo {
@@ -655,7 +657,27 @@ export function shouldAllowDashboardCardTap(
   cooldownMs: number = 350
 ): boolean {
   if (!Number.isFinite(lastTapAtMs) || lastTapAtMs <= 0) return true;
+  if (nowMs < lastTapAtMs) return true;
   return nowMs - lastTapAtMs >= cooldownMs;
+}
+
+/**
+ * 대시보드 카드 탭 디바운스 획득 헬퍼.
+ * - 배경 비활성(isBackdropInert) 상태에서는 모든 카드 탭을 차단한다.
+ * - 정상 활성 상태에서는 350ms 따닥 연타를 차단하고 허용 시 타임스탬프를 갱신한다.
+ */
+export function tryAcquireDashboardCardTap(
+  lastTapAtRef: { current: number },
+  nowMs: number = Date.now(),
+  isBackdropInert: boolean = false,
+  cooldownMs: number = 350
+): boolean {
+  if (isBackdropInert) return false;
+  if (!shouldAllowDashboardCardTap(lastTapAtRef.current, nowMs, cooldownMs)) {
+    return false;
+  }
+  lastTapAtRef.current = nowMs;
+  return true;
 }
 
 export interface KioskDashboardLayoutMetrics {
@@ -876,6 +898,7 @@ export default function KioskMainDashboard({
   onMenuClick,
   topDashboardHidden = false,
   topNoticeDockedInShell = false,
+  isBackdropInert = false,
 }: KioskMainDashboardProps) {
   const t = TRANSLATIONS[lang];
   const { settings } = useKioskSettings();
@@ -887,6 +910,13 @@ export default function KioskMainDashboard({
       : baseOverrides;
   const lastCardTapAtRef = useRef<number>(0);
   const [selfServiceClockTick, setSelfServiceClockTick] = useState<number>(0);
+
+  // Why(W3-1): KioskApp이 MEMBER_REGISTER/MEMBER_AUTH 모달 뒤에서 KioskMainDashboard를
+  // 언마운트 없이 배경(isBackdropInert=true)으로 유지하므로, 모달 진입·취소 복귀 시
+  // 이전 메뉴 탭의 350ms 따닥 디바운스 타임스탬프를 초기화해 복귀 직후 새 메뉴 탭이 씹히지 않도록 한다.
+  useEffect(() => {
+    lastCardTapAtRef.current = 0;
+  }, [isBackdropInert]);
 
   useEffect(() => {
     if (!selfServiceExtendEnabled) return;
@@ -939,11 +969,9 @@ export default function KioskMainDashboard({
 
   // 메뉴 클릭 핸들러 (350ms 따닥 디바운스 + 통합 onMenuClick/레거시 핸들러 하이브리드 지원)
   const handleCardClick = (menuId: string, zoneIds: (string | number)[] = []) => {
-    const nowMs = Date.now();
-    if (!shouldAllowDashboardCardTap(lastCardTapAtRef.current, nowMs)) {
+    if (!tryAcquireDashboardCardTap(lastCardTapAtRef, Date.now(), isBackdropInert)) {
       return;
     }
-    lastCardTapAtRef.current = nowMs;
     const canonId = canonicalizeKioskMenuId(menuId);
     if (canonId === 'FACE_SELF_ENROLL') {
       onOpenFaceSelfEnroll?.();
@@ -2079,11 +2107,9 @@ export default function KioskMainDashboard({
           const isSplitRow3 = Boolean(signupMenu && showFaceSelfEnrollInBottomRow);
           const handleFaceSelfEnrollTap = () => {
             if (!onOpenFaceSelfEnroll) return;
-            const nowMs = Date.now();
-            if (!shouldAllowDashboardCardTap(lastCardTapAtRef.current, nowMs)) {
+            if (!tryAcquireDashboardCardTap(lastCardTapAtRef, Date.now(), isBackdropInert)) {
               return;
             }
-            lastCardTapAtRef.current = nowMs;
             onOpenFaceSelfEnroll();
           };
 
@@ -2365,11 +2391,9 @@ export default function KioskMainDashboard({
             data-testid="kiosk-parking-btn"
             className="animate-fade-up apple-card-hover shop-tactile-card"
             onClick={() => {
-              const nowMs = Date.now();
-              if (!shouldAllowDashboardCardTap(lastCardTapAtRef.current, nowMs)) {
+              if (!tryAcquireDashboardCardTap(lastCardTapAtRef, Date.now(), isBackdropInert)) {
                 return;
               }
-              lastCardTapAtRef.current = nowMs;
               onOpenParking();
             }}
             style={{
