@@ -52,6 +52,9 @@ export function sanitizeVcatPort(rawPort?: string | number | null, fallbackPort:
 export class KioskVanClient implements IVanTerminalAdapter {
   private currentConfig: VanConfig;
   private settingsChangeListener: (() => void) | null = null;
+  private activeRequestCount = 0;
+  private activeRequestAdapter: IVanTerminalAdapter | null = null;
+  private pendingSettingsSync = false;
 
   constructor(customConfig?: Partial<VanConfig>) {
     const settings = getKioskSettings();
@@ -72,18 +75,48 @@ export class KioskVanClient implements IVanTerminalAdapter {
 
     if (typeof window !== 'undefined') {
       this.settingsChangeListener = () => {
-        const updated = getKioskSettings();
-        const updatedDefaultPort = sanitizeVcatPort(
-          resolveDefaultVanPort(updated.providerType),
-          DEFAULT_VAN_CONFIG.vcatPort
-        );
-        this.setConfig({
-          provider: normalizeVanProvider(updated.providerType),
-          vcatPort: sanitizeVcatPort(updated.vcatPort, updatedDefaultPort),
-          terminalId: updated.terminalId || DEFAULT_VAN_CONFIG.terminalId,
-        });
+        if (this.activeRequestCount > 0) {
+          // Why(W3-Followup): 서브가맹점 VAN 결제·현금영수증 진행 중 백그라운드 설정 변경 이벤트가
+          // 활성 어댑터 구성을 덮어써 cancelCurrentRequest가 오라우팅되지 않도록 요청 종료 직후로 지연한다.
+          this.pendingSettingsSync = true;
+          return;
+        }
+        this.syncFromKioskSettings();
       };
       window.addEventListener('kiosk-settings-changed', this.settingsChangeListener);
+    }
+  }
+
+  private syncFromKioskSettings(): void {
+    const updated = getKioskSettings();
+    const updatedDefaultPort = sanitizeVcatPort(
+      resolveDefaultVanPort(updated.providerType),
+      DEFAULT_VAN_CONFIG.vcatPort
+    );
+    this.setConfig({
+      provider: normalizeVanProvider(updated.providerType),
+      vcatPort: sanitizeVcatPort(updated.vcatPort, updatedDefaultPort),
+      terminalId: updated.terminalId || DEFAULT_VAN_CONFIG.terminalId,
+    });
+  }
+
+  private async runTrackedRequest<T>(
+    fn: (adapter: IVanTerminalAdapter) => Promise<T>
+  ): Promise<T> {
+    const adapter = this.currentAdapter;
+    this.activeRequestCount += 1;
+    this.activeRequestAdapter = adapter;
+    try {
+      return await fn(adapter);
+    } finally {
+      this.activeRequestCount = Math.max(0, this.activeRequestCount - 1);
+      if (this.activeRequestCount === 0) {
+        this.activeRequestAdapter = null;
+        if (this.pendingSettingsSync) {
+          this.pendingSettingsSync = false;
+          this.syncFromKioskSettings();
+        }
+      }
     }
   }
 
@@ -92,6 +125,7 @@ export class KioskVanClient implements IVanTerminalAdapter {
       window.removeEventListener('kiosk-settings-changed', this.settingsChangeListener);
       this.settingsChangeListener = null;
     }
+    this.pendingSettingsSync = false;
   }
 
   private get currentAdapter(): IVanTerminalAdapter {
@@ -123,6 +157,14 @@ export class KioskVanClient implements IVanTerminalAdapter {
   }
 
   public cancelCurrentRequest(): void {
+    const target = this.activeRequestAdapter;
+    if (target) {
+      target.cancelCurrentRequest();
+      if (this.currentAdapter !== target) {
+        this.currentAdapter.cancelCurrentRequest();
+      }
+      return;
+    }
     this.currentAdapter.cancelCurrentRequest();
   }
 
@@ -132,7 +174,9 @@ export class KioskVanClient implements IVanTerminalAdapter {
   ): Promise<CardApprovalResult> {
     const reqProvider = this.currentConfig.provider;
     const reqPort = this.currentConfig.vcatPort;
-    const res = await this.currentAdapter.requestCardPayment(params, onStateChange);
+    const res = await this.runTrackedRequest((adapter) =>
+      adapter.requestCardPayment(params, onStateChange)
+    );
     if (res && res.success) {
       return {
         ...res,
@@ -156,7 +200,7 @@ export class KioskVanClient implements IVanTerminalAdapter {
       (typeof params.vcatPort === 'number' && Number.isInteger(params.vcatPort) && params.vcatPort > 0)
     );
     if (!hasIsolatedRoute) {
-      return this.currentAdapter.cancelCardPayment(params);
+      return this.runTrackedRequest((adapter) => adapter.cancelCardPayment(params));
     }
     const nextProvider = params.vanProvider !== undefined
       ? normalizeVanProvider(params.vanProvider)
@@ -184,18 +228,22 @@ export class KioskVanClient implements IVanTerminalAdapter {
     params: CashReceiptRequestParams,
     onStateChange?: (state: VanPaymentState) => void
   ): Promise<CashReceiptResult> {
-    return this.currentAdapter.requestCashReceipt(params, onStateChange);
+    return this.runTrackedRequest((adapter) =>
+      adapter.requestCashReceipt(params, onStateChange)
+    );
   }
 
   public async issueCashReceiptAuto(
     amount: number,
     onStateChange?: (state: VanPaymentState) => void
   ): Promise<CashReceiptResult> {
-    return this.currentAdapter.issueCashReceiptAuto(amount, onStateChange);
+    return this.runTrackedRequest((adapter) =>
+      adapter.issueCashReceiptAuto(amount, onStateChange)
+    );
   }
 
   public async cancelCashReceipt(params: CashReceiptCancelParams): Promise<CashReceiptResult> {
-    return this.currentAdapter.cancelCashReceipt(params);
+    return this.runTrackedRequest((adapter) => adapter.cancelCashReceipt(params));
   }
 
   public async checkHealth(): Promise<boolean> {
