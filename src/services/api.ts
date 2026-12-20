@@ -3429,9 +3429,9 @@ class HybridAPIClient {
   async releaseOrphanedLocks(targetTerminalId?: string): Promise<number[]> {
     const terminalId = targetTerminalId || this.getTerminalId();
     const isConnected = await this.checkConnection();
-    const releasedNos: number[] = [];
 
     // 1. Edge DB (localStorage) 모드 검사 및 정리
+    const releasedSet = new Set<number>();
     try {
       const bays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]') as Bay[];
       bays.forEach((b) => {
@@ -3439,17 +3439,57 @@ class HybridAPIClient {
           b.status = 'AVAILABLE';
           b.lock_terminal_id = null;
           b.lock_expired_at = null;
-          releasedNos.push(b.bay_no);
+          releasedSet.add(b.bay_no);
         }
       });
-      if (releasedNos.length > 0) {
+      if (releasedSet.size > 0) {
         localStorage.setItem('LM_BAYS', JSON.stringify(bays));
       }
     } catch {
       // safe fallback
     }
 
-    // 2. 서버 연결 상태인 경우 서버 선점 해제 API 호출
+    // 2. Why(M-03): 정전·비정상 종료로 로컬 LM_BAYS가 비었거나 구버전이어도 서버가 보유한
+    //    본인 terminal_id 유령 선점 타석을 합집합 조회해 3분 TTL 고아 잠금을 즉시 회수한다.
+    if (isConnected) {
+      try {
+        const probeCtrl = new AbortController();
+        const probeTimer = setTimeout(() => probeCtrl.abort(), 3000);
+        try {
+          const baysRes = await fetch(
+            `${this.getBaseUrl()}/bays/?store_cd=${encodeURIComponent(this.getStoreCd())}`,
+            {
+              method: 'GET',
+              headers: this.getSecureHeaders(),
+              signal: probeCtrl.signal,
+            }
+          );
+          if (baysRes.ok) {
+            const serverBays = await baysRes.json().catch(() => null);
+            if (Array.isArray(serverBays)) {
+              for (const b of serverBays as Bay[]) {
+                if (
+                  b &&
+                  b.status === 'PRE_OCCUPIED' &&
+                  String(b.lock_terminal_id || '').trim() === terminalId &&
+                  typeof b.bay_no === 'number'
+                ) {
+                  releasedSet.add(b.bay_no);
+                }
+              }
+            }
+          }
+        } finally {
+          clearTimeout(probeTimer);
+        }
+      } catch {
+        // 서버 사전 조회 실패 시 로컬 수집분으로 안전 폴백
+      }
+    }
+
+    const releasedNos = Array.from(releasedSet);
+
+    // 3. 서버 연결 상태인 경우 서버 선점 해제 API 호출
     if (isConnected && releasedNos.length > 0) {
       try {
         await fetch(`${this.getBaseUrl()}/bays/release`, {
@@ -5472,10 +5512,30 @@ class HybridAPIClient {
           setLocalStorageIfChanged('face_terminal_ip', resolvedIp);
           return resolvedIp;
         }
+        // Why(M-04): 키오스크 단말이 비활성/누락일 때 카운터 POS 전용 단말로 오라우팅되는 사고 차단
+        const nonPosFallback = activeTerminals.find((t) => {
+          const role = String(t.role || t.device_type || '').toUpperCase();
+          const name = String(t.name || '').toLowerCase();
+          const id = String(t.id || '').toLowerCase();
+          const isExplicitPos =
+            role === 'POS' ||
+            role === 'COUNTER' ||
+            role === 'FRONT' ||
+            role === 'ADMIN' ||
+            name.includes('포스') ||
+            name.includes('프론트') ||
+            name.includes('카운터') ||
+            name.includes('pos') ||
+            id.includes('pos');
+          return !isExplicitPos;
+        });
+        if (nonPosFallback) {
+          const fallbackIp = String(nonPosFallback.ip).trim();
+          setLocalStorageIfChanged('face_terminal_ip', fallbackIp);
+          return fallbackIp;
+        }
         if (activeTerminals.length > 0) {
-          const firstIp = String(activeTerminals[0].ip).trim();
-          setLocalStorageIfChanged('face_terminal_ip', firstIp);
-          return firstIp;
+          return '';
         }
       }
       if (integration?.face_terminal_ip && String(integration.face_terminal_ip).trim()) {
@@ -5486,7 +5546,11 @@ class HybridAPIClient {
     } catch {
       // ignore parse errors
     }
-    return localStorage.getItem('face_terminal_ip') || '192.168.45.16';
+    try {
+      return typeof localStorage !== 'undefined' ? (localStorage.getItem('face_terminal_ip') || '').trim() : '';
+    } catch {
+      return '';
+    }
   }
 
   // 13. 안면인식 스캔 API (실시간 백엔드 단말기 API GET /v1/face-terminal/scan-identity 연동)
@@ -6362,6 +6426,7 @@ class HybridAPIClient {
     const storeCd = this.getStoreCd();
 
     if (isConnected && !trimmedResId.startsWith('R-HOLD-')) {
+      let failureMessage = '보류 예약 취소에 실패했습니다.';
       try {
         const res = await fetchWithPaymentRetry(
           `${this.getBaseUrl()}/reservations/${encodeURIComponent(trimmedResId)}/cancel`,
@@ -6381,12 +6446,23 @@ class HybridAPIClient {
           safeWriteLocalJson('LM_HOLD_RESERVATIONS', filtered);
           return { success: true, message: '보류 예약이 취소되었습니다.' };
         }
+        const errData = await res.json().catch(() => null);
+        failureMessage = extractFastApiErrorMessage(errData, `보류 예약 취소 실패 (HTTP ${res.status})`);
       } catch (err) {
         console.error('Backend cancelHoldReservation failed:', err);
+        failureMessage = err instanceof Error && err.message ? err.message : '보류 예약 취소 중 통신 오류가 발생했습니다.';
       }
+      // 로컬 보류 예약 미러는 안전 정리하되, 운영 모드 서버 실패를 success:true로 은폐하지 않는다 (Why: H-03)
+      const holds = safeReadLocalJsonArray<EdgeHoldReservation>('LM_HOLD_RESERVATIONS');
+      const filtered = holds.filter((h) => h.res_id !== trimmedResId);
+      safeWriteLocalJson('LM_HOLD_RESERVATIONS', filtered);
+      if (!isDemo) {
+        return { success: false, message: failureMessage };
+      }
+      return { success: true, message: '보류 예약 취소 완료 (Edge DB)' };
     }
 
-    // 로컬 보류 예약 미러 정리 (네트워크 순단 시에도 잔여 캐시 제거)
+    // 로컬 전용 Edge DB 보류 예약(R-HOLD-*) 또는 데모 오프라인 정리
     const holds = safeReadLocalJsonArray<EdgeHoldReservation>('LM_HOLD_RESERVATIONS');
     const filtered = holds.filter((h) => h.res_id !== trimmedResId);
     safeWriteLocalJson('LM_HOLD_RESERVATIONS', filtered);
@@ -6733,9 +6809,23 @@ class HybridAPIClient {
   private async fetchDispenserWithDeviceKeyRecovery(
     url: string,
     storeCd: string,
-    buildInit: () => RequestInit
+    buildInit: () => RequestInit,
+    timeoutMs: number = PAYMENT_RESILIENCE_CONFIG.FETCH_TIMEOUT_MS
   ): Promise<Response> {
-    const res = await fetch(url, buildInit());
+    const runAttempt = async (): Promise<Response> => {
+      const init = buildInit();
+      if (init.signal) {
+        return fetch(url, init);
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...init, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const res = await runAttempt();
     if (res.status !== 401 || typeof window === 'undefined') {
       return res;
     }
@@ -6751,7 +6841,7 @@ class HybridAPIClient {
     if (!refreshed?.deviceKey) {
       return res;
     }
-    return fetch(url, buildInit());
+    return runAttempt();
   }
 
   async getDispenserPlcStatus(): Promise<{
@@ -6826,12 +6916,17 @@ class HybridAPIClient {
 
   async issueDispenserPass(memberNo: string, itemId?: number): Promise<DispenserActionResponse> {
     const storeCd = this.getStoreCd();
+    // Why(H-04): 401 재부트스트랩 재시도·네트워크 순단 시 이중 토출/차감 차단 및 무한 대기 방어
+    const idempotencyKey = buildAttemptIdempotencyKey('dispenser_issue');
     const res = await this.fetchDispenserWithDeviceKeyRecovery(
       `${this.getBaseUrl()}/v1/dispenser/issue`,
       storeCd,
       () => ({
         method: 'POST',
-        headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+        headers: this.getSecureHeaders({
+          'Content-Type': 'application/json',
+          'X-Idempotency-Key': idempotencyKey,
+        }),
         body: JSON.stringify({
           store_cd: storeCd,
           member_no: memberNo,

@@ -4399,7 +4399,7 @@ export default function KioskApp() {
                 style={{
                   position: 'fixed',
                   inset: 0,
-                  zIndex: 9999,
+                  zIndex: 99995,
                   backgroundColor: 'rgba(15, 23, 42, 0.52)',
                   backdropFilter: 'blur(12px)',
                   WebkitBackdropFilter: 'blur(12px)',
@@ -5074,10 +5074,13 @@ export default function KioskApp() {
                         isSettingsOpen ||
                         isAdminPinOpen ||
                         errorModal.isVisible ||
+                        Boolean(errorMasterCard) ||
                         inactivityCountdown !== null ||
                         settings.isMaintenanceMode ||
                         !isKioskActive ||
                         isNetworkOffline ||
+                        paymentRetryStatus.active ||
+                        isParkingPopupOpen ||
                         (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') ||
                         Boolean(closingPromptModal?.isVisible) ||
                         Boolean(hwFailAlert)
@@ -5146,10 +5149,13 @@ export default function KioskApp() {
                     isSettingsOpen ||
                     isAdminPinOpen ||
                     errorModal.isVisible ||
+                    Boolean(errorMasterCard) ||
                     inactivityCountdown !== null ||
                     settings.isMaintenanceMode ||
                     !isKioskActive ||
                     isNetworkOffline ||
+                    paymentRetryStatus.active ||
+                    isParkingPopupOpen ||
                     (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') ||
                     Boolean(closingPromptModal?.isVisible) ||
                     Boolean(hwFailAlert)
@@ -6064,7 +6070,18 @@ export default function KioskApp() {
             storeCloseTime={storeCloseTime}
             isStore24h={isStore24h}
             isForegroundBlocked={
-              isSettingsOpen || isAdminPinOpen || errorModal.isVisible || inactivityCountdown !== null
+              isSettingsOpen ||
+              isAdminPinOpen ||
+              errorModal.isVisible ||
+              Boolean(errorMasterCard) ||
+              inactivityCountdown !== null ||
+              settings.isMaintenanceMode ||
+              !isKioskActive ||
+              isNetworkOffline ||
+              paymentRetryStatus.active ||
+              isParkingPopupOpen ||
+              Boolean(closingPromptModal?.isVisible) ||
+              Boolean(hwFailAlert)
             }
             onVanBusyChange={setVanBusyState}
             onExecuteAutoReversal={executeAutoReversal}
@@ -6087,6 +6104,8 @@ export default function KioskApp() {
           paymentRetryStatus.active ||
           Boolean(closingPromptModal?.isVisible) ||
           Boolean(hwFailAlert) ||
+          Boolean(completedAllocationInfo) ||
+          Boolean(errorMasterCard) ||
           (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER')
         }
         onGoHome={handleGoHome}

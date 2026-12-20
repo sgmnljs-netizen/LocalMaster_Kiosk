@@ -1164,7 +1164,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             position: 'fixed',
             inset: 0,
             background: 'rgba(15, 23, 42, 0.72)',
-            zIndex: 9999,
+            zIndex: 99995,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

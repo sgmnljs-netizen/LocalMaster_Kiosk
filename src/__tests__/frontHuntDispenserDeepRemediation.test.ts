@@ -609,11 +609,15 @@ describe('🎯 [프론트헌터 --mode deep] LocalMaster_Kiosk BALL_DISPENSER 28
       expect(snippet).not.toContain('preflightOutcome.route.vcat_port || settings.vcatPort');
     });
 
-    it('[M-13] ProductShop 경고 모달과 hwFailAlert가 KioskBottomBar(99990) 아래에 가려지지 않는다', () => {
+    it('[M-13] ProductShop 경고 모달과 hwFailAlert가 KioskBottomBar(99990) 아래에 가려지지 않고 상위 Fail-Safe(99997+)를 가리지 않는다', () => {
       const shopSrc = readSrc('components/ProductShop.tsx');
       const warnIdx = shopSrc.indexOf('{warningMessage && (');
-      const warnSnippet = shopSrc.slice(warnIdx, warnIdx + 1200);
-      expect(warnSnippet).toMatch(/zIndex:\s*1000\d\d/);
+      const warnSnippet = shopSrc.slice(warnIdx, warnIdx + 1400);
+      const zMatch = warnSnippet.match(/zIndex:\s*(\d+)/);
+      expect(zMatch).not.toBeNull();
+      const zVal = Number(zMatch![1]);
+      expect(zVal).toBeGreaterThan(99990);
+      expect(zVal).toBeLessThan(99997);
 
       const appSrc = readSrc('KioskApp.tsx');
       const barIdx = appSrc.indexOf('<KioskBottomBar');
@@ -639,8 +643,11 @@ describe('🎯 [프론트헌터 --mode deep] LocalMaster_Kiosk BALL_DISPENSER 28
       expect(holdRes.res_id).toBe('HOLD-999');
 
       // cancelHoldReservation / getProducts / getKioskLogs / registerFace 손상 캐시 안전 처리
+      // Why(H-03): 운영 모드에서 서버 보류 예약 취소(HOLD-999) 네트워크 실패 시 크래시 없이 { success: false } 반환,
+      //            로컬 전용 Edge ID(R-HOLD-999)만 { success: true } 로컬 정리 반환.
       globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline'));
-      await expect(api.cancelHoldReservation('HOLD-999')).resolves.toMatchObject({ success: true });
+      await expect(api.cancelHoldReservation('HOLD-999')).resolves.toMatchObject({ success: false });
+      await expect(api.cancelHoldReservation('R-HOLD-999')).resolves.toMatchObject({ success: true });
       await expect(api.getProducts()).resolves.toEqual([]);
       await expect(api.getKioskLogs()).resolves.toEqual([]);
       await expect(api.registerFace('M001', 'FACE_M001')).resolves.toMatchObject({ success: false });

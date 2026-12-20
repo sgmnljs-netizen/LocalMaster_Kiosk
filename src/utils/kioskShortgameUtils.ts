@@ -120,6 +120,12 @@ export function resolveKioskWalkinPackageBayDurationMin(
   fallbackMin: number = 60
 ): number {
   if (!prod) return fallbackMin;
+  // Why(H-01): 영업 마감 단축 승인 시 KioskApp이 최상위 prod.duration_min = maxUserMin으로 덮어쓰므로,
+  // 부모에 양수 duration_min이 명시되어 있으면 bundle_items 원래 시간보다 최우선 존중한다.
+  const direct = prod.duration_min ?? prod.durationMin ?? prod.time_min ?? 0;
+  if (Number.isFinite(Number(direct)) && Number(direct) > 0) {
+    return Math.floor(Number(direct));
+  }
   if (isKioskGuestWalkinPackage(prod) && Array.isArray(prod.bundle_items)) {
     for (const bi of prod.bundle_items) {
       const childRules = parseMetaSafe(bi.child_access_rules);
@@ -141,8 +147,7 @@ export function resolveKioskWalkinPackageBayDurationMin(
       }
     }
   }
-  const direct = prod.duration_min ?? prod.durationMin ?? prod.time_min ?? 0;
-  return Number.isFinite(Number(direct)) && Number(direct) > 0 ? Math.floor(Number(direct)) : fallbackMin;
+  return fallbackMin;
 }
 
 /**

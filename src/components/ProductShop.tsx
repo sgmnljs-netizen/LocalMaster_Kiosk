@@ -230,6 +230,18 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   );
 
   useEffect(() => {
+    if (!warningMessage || isForegroundBlocked) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setWarningMessage(null);
+        setWarningTitle(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [warningMessage, isForegroundBlocked]);
+
+  useEffect(() => {
     if (nowOverride) return;
     const timer = window.setInterval(() => {
       const nextYmd = getKstYmdHyphen(TimeMaster.getSyncedDate());
@@ -2707,7 +2719,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 100020,
+          zIndex: 99995, // KioskBottomBar(99990) 위, Maintenance/AdminPin(99997+) 아래
           padding: '24px'
         }}>
           <div style={{

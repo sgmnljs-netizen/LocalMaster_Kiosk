@@ -2493,7 +2493,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>단말기번호:</span>
-                    <strong>{settings.terminalId || api.getTerminalId()}</strong>
+                    <strong>{lastPayResultRef.current?.cardApproval?.terminal_id || activeTerminalId || settings.terminalId || api.getTerminalId()}</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>거래일시:</span>
@@ -2527,9 +2527,10 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   )}
 
                   {(() => {
+                    const receiptPaidAmt = lastPayResultRef.current?.amount ?? finalCardAmt;
                     const isTaxFree = String(vatYn || 'Y').toUpperCase() === 'N';
-                    const supplyAmount = isTaxFree ? finalCardAmt : Math.round(finalCardAmt / 1.1);
-                    const vatAmount = isTaxFree ? 0 : finalCardAmt - supplyAmount;
+                    const supplyAmount = isTaxFree ? receiptPaidAmt : Math.round(receiptPaidAmt / 1.1);
+                    const vatAmount = isTaxFree ? 0 : receiptPaidAmt - supplyAmount;
                     return (
                       <>
                         <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #000', paddingTop: '10px', marginTop: '4px' }}>
@@ -2555,15 +2556,15 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       <span>-{couponDiscountAmt.toLocaleString()} 원</span>
                     </div>
                   )}
-                  {usedPoints > 0 && (
+                  {(lastPayResultRef.current?.usedPoints ?? usedPoints) > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0284c7' }}>
                       <span>포인트사용:</span>
-                      <span>-{usedPoints.toLocaleString()} P</span>
+                      <span>-{(lastPayResultRef.current?.usedPoints ?? usedPoints).toLocaleString()} P</span>
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px', fontWeight: 800, borderTop: '1px solid #000', borderBottom: '1px solid #000', padding: '6px 0' }}>
                     <span>실결제금액:</span>
-                    <span>{finalCardAmt.toLocaleString()} 원</span>
+                    <span>{(lastPayResultRef.current?.amount ?? finalCardAmt).toLocaleString()} 원</span>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
@@ -2588,7 +2589,13 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             ) : (
               <>
                 <div style={{ textAlign: 'center', borderBottom: '2px solid #000', paddingBottom: '14px', marginBottom: '14px' }}>
-                  <h3 style={{ fontSize: '24px', fontWeight: 900, letterSpacing: '1px', color: '#111' }}>🎫 타석 배정표</h3>
+                  <h3 style={{ fontSize: '24px', fontWeight: 900, letterSpacing: '1px', color: '#111' }}>
+                    {assignedBayNo !== undefined && assignedBayNo !== null
+                      ? '🎫 타석 배정표'
+                      : assignedLockerNo !== undefined && assignedLockerNo !== null
+                        ? '🔐 라카 확인증'
+                        : '🧾 이용 완료 확인증'}
+                  </h3>
                   <p style={{ fontSize: '13px', marginTop: '4px', color: '#666' }}>
                     {settings.deviceName || 'GOLFOS'}
                   </p>
@@ -2608,13 +2615,33 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       gap: '4px'
                     }}
                   >
-                    <span style={{ fontSize: '14px', color: '#555', fontWeight: 600 }}>배정 타석</span>
-                    <strong style={{ fontSize: '32px', color: '#000', fontWeight: 900 }}>
-                      {assignedBayNo}번 타석
-                    </strong>
-                    <span style={{ fontSize: '13px', color: '#059669', fontWeight: 800, background: '#e6f4ea', padding: '2px 8px', borderRadius: '12px', alignSelf: 'center', marginTop: '4px' }}>
-                      즉시 입실 (60분 이용)
-                    </span>
+                    {assignedBayNo !== undefined && assignedBayNo !== null ? (
+                      <>
+                        <span style={{ fontSize: '14px', color: '#555', fontWeight: 600 }}>배정 타석</span>
+                        <strong style={{ fontSize: '32px', color: '#000', fontWeight: 900 }}>
+                          {assignedBayNo}번 타석
+                        </strong>
+                        <span style={{ fontSize: '13px', color: '#059669', fontWeight: 800, background: '#e6f4ea', padding: '2px 8px', borderRadius: '12px', alignSelf: 'center', marginTop: '4px' }}>
+                          {selectedDurationMin && selectedDurationMin > 0
+                            ? `즉시 입실 (${selectedDurationMin}분 이용)`
+                            : '즉시 입실'}
+                        </span>
+                      </>
+                    ) : assignedLockerNo !== undefined && assignedLockerNo !== null ? (
+                      <>
+                        <span style={{ fontSize: '14px', color: '#555', fontWeight: 600 }}>대여 라카</span>
+                        <strong style={{ fontSize: '32px', color: '#000', fontWeight: 900 }}>
+                          {assignedLockerNo}번 라카
+                        </strong>
+                      </>
+                    ) : (
+                      <>
+                        <span style={{ fontSize: '14px', color: '#555', fontWeight: 600 }}>처리 항목</span>
+                        <strong style={{ fontSize: '22px', color: '#000', fontWeight: 900 }}>
+                          {productName}
+                        </strong>
+                      </>
+                    )}
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ccc', paddingBottom: '8px', marginTop: '8px' }}>

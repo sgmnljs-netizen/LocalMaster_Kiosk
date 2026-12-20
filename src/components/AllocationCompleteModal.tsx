@@ -373,7 +373,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 9999,
+        zIndex: 99995,
         padding: '24px 24px 132px 24px'
       }}
     >
