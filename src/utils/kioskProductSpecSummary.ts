@@ -1058,11 +1058,8 @@ export function buildKioskProductSpecSummary(
     benefitTokens.push({ icon: '🔑', label: '대여기간 ', highlight: `${days > 0 ? days : 30}일` });
     benefitTokens.push({ icon: '📅', label: '기간 연장 전용' });
   } else if (resolvedLogicType === 'DAILY') {
-    benefitTokens.push({ icon: '⛳', label: '당일 1회 즉시 배정' });
+    benefitTokens.push({ icon: '⛳', label: '당일 1회 이용' });
     benefitTokens.push({ icon: '⏱️', label: '', highlight: `${durationMin}분`, suffix: ' 이용' });
-    if (!hasAnyUsageRestriction) {
-      benefitTokens.push({ icon: '⚡', label: '결제 즉시 가동' });
-    }
   } else {
     // PERIOD (정기 회원권)
     if (specHardExpiryPeriodText) {
@@ -1100,7 +1097,7 @@ export function buildKioskProductSpecSummary(
   // 3. PaymentTerminal 결제 직전 1줄 요약 문자열 (기본 스펙 + 실제 설정된 제한 항목만 유동 조합)
   const summaryParts: string[] = [];
   if (resolvedLogicType === 'DAILY') {
-    summaryParts.push('당일 1회 즉시 배정');
+    summaryParts.push('당일 1회');
     summaryParts.push(`${durationMin}분 이용`);
   } else if (resolvedLogicType === 'TIME') {
     const totalMinutes = totalCount > 0 ? totalCount : durationMin;

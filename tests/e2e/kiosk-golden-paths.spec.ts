@@ -130,7 +130,9 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
 
     // 7. 보유 이용권 선택 모달 표출 확인 (단일 유효 이용권은 자동 선선택, 다수 보유 시 첫 카드 클릭)
     await expect(page.locator('text=보유 이용권 선택')).toBeVisible({ timeout: 5000 });
-    const assignBtn = page.locator('button').filter({ hasText: /선택한 이용권으로 배정|선택 완료 — 배정하기/ }).first();
+    const assignBtn = page.locator('[data-testid="asset-confirm-cta-btn"]').or(
+      page.locator('button').filter({ hasText: /선택한 이용권으로 배정|선택 완료 — 배정하기|즉시 배정|대기 예약/ })
+    ).first();
     if (!(await assignBtn.isEnabled().catch(() => false))) {
       const firstAssetItem = page.locator('div[style*="cursor: pointer"]:has-text("유효기간")').first();
       await expect(firstAssetItem).toBeVisible({ timeout: 5000 });

@@ -4,6 +4,8 @@ import { api, Bay } from '../services/api';
 import { TopTeeboxDashboard } from './TopTeeboxDashboard';
 import { TeeboxTileCard } from './TeeboxTileCard';
 import { TimeMaster } from '../utils/timeMaster';
+import { KioskTimeDisplay } from './common/KioskTimeDisplay';
+import { KioskLiveClock } from './KioskLiveClock';
 import {
   BLOCKED_BAY_STATUSES,
   evaluateBayHardwareState,
@@ -1242,6 +1244,18 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             animation: 'overlaySmoothFadeIn 0.22s ease-out'
           }}
         >
+          <div
+            data-testid="decision-modal-live-clock"
+            style={{
+              position: 'fixed',
+              top: '22px',
+              right: '36px',
+              zIndex: 1002,
+              pointerEvents: 'none',
+            }}
+          >
+            <KioskLiveClock lang={lang} variant="dark" />
+          </div>
           <div 
             style={{
               width: '960px',
@@ -1309,24 +1323,17 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
               >
                 <span>
                   {!isOccupied
-                    ? (lang === 'KO' ? '즉시 배정 · 배정 직후 입장' : 'Instant Allocation')
+                    ? (lang === 'KO' ? '즉시 배정' : 'Instant Allocation')
                     : (lang === 'KO'
                         ? `대기 예약 · 약 ${chainedInfo?.minutesWait ?? Math.max(1, TimeMaster.getTotalWaitMinutes(selectedBay))}분 대기`
                         : 'Waitlist Booking')}
                 </span>
               </div>
-              <h3 style={{ fontSize: '44px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-1.1px', lineHeight: 1.15, margin: 0, wordBreak: 'keep-all' }}>
+              <h3 style={{ fontSize: '42px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-1.1px', lineHeight: 1.15, margin: 0, wordBreak: 'keep-all' }}>
                 {lang === 'KO'
-                  ? (!isOccupied ? '즉시 배정 방식을 선택해 주세요' : '대기 예약 방식을 선택해 주세요')
+                  ? (!isOccupied ? '배정 방식을 선택해 주세요' : '대기 예약 방식을 선택해 주세요')
                   : 'Select Allocation Type'}
               </h3>
-              <p style={{ fontSize: '21px', color: !isOccupied ? '#4b5563' : '#b45309', fontWeight: 700, margin: 0, wordBreak: 'keep-all' }}>
-                {lang === 'KO'
-                  ? (!isOccupied
-                      ? '빈 타석입니다. 배정 완료 후 바로 입장하실 수 있습니다.'
-                      : '이용 중인 타석입니다. 앞 세션 종료 후 자동 배정됩니다.')
-                  : 'Please select the allocation type for the teebox.'}
-              </p>
             </div>
 
             {/* Double Check 티켓 (2열 넉넉한 균형 구도 · 1줄 nowrap 보장으로 글씨 꺾임/밀림 0%) */}
@@ -1362,20 +1369,31 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   {/* 세로 구분선 */}
                   <div style={{ width: '1.5px', height: '64px', background: !isOccupied ? '#a7f3d0' : '#fcd34d', flexShrink: 0 }} />
 
-                  {/* 우측: 이용 시작 시각 (줄바꿈 0% 보장) */}
-                  <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', textAlign: 'right', gap: '4px', minWidth: 0 }}>
-                    <span style={{ fontSize: '18px', color: '#6e6e73', fontWeight: 700 }}>{lang === 'KO' ? '입장 안내' : 'Entry Schedule'}</span>
+                  {/* 우측: 이용 시작 시각 (줄바꿈 0% 보장 · 중복 소라벨 제거) */}
+                  <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', textAlign: 'right', gap: '5px', minWidth: 0 }}>
                     {!isOccupied ? (
                       <span style={{ fontSize: '36px', fontWeight: 900, color: '#047857', letterSpacing: '-0.8px', whiteSpace: 'nowrap', lineHeight: 1.1 }}>
-                        {lang === 'KO' ? '지금 즉시 입장' : 'Start Immediately'}
+                        {lang === 'KO' ? '지금 바로 입장' : 'Start Immediately'}
                       </span>
                     ) : (
                       <>
-                        <span style={{ fontSize: '36px', fontWeight: 950, color: '#b45309', letterSpacing: '-0.8px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', lineHeight: 1.1 }}>
-                          {chainedInfo?.startTimeStr || TimeMaster.formatNextQueueStartTime(selectedBay)} 입장 예정
-                        </span>
-                        <span style={{ fontSize: '20px', fontWeight: 800, color: '#92400e', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                          {`약 ${chainedInfo?.minutesWait ?? Math.max(1, TimeMaster.getTotalWaitMinutes(selectedBay))}분 대기 후 바로 입장`}
+                        {(() => {
+                          const rawQueueStart = chainedInfo?.startTimeStr || TimeMaster.formatNextQueueStartTime(selectedBay);
+                          return (
+                            <KioskTimeDisplay
+                              value={rawQueueStart}
+                              lang={lang}
+                              suffix={lang === 'KO' ? ' 입장 예정' : ' Entry'}
+                              digitFontSize={36}
+                              badgeFontSize={17}
+                              fontWeight={950}
+                              color="#b45309"
+                              gap={6}
+                            />
+                          );
+                        })()}
+                        <span style={{ fontSize: '18.5px', fontWeight: 800, color: '#92400e', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                          {`약 ${chainedInfo?.minutesWait ?? Math.max(1, TimeMaster.getTotalWaitMinutes(selectedBay))}분 뒤 자동 시작`}
                         </span>
                       </>
                     )}
@@ -1395,8 +1413,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     }}
                   >
                     {selectedBay.max_assignable_min > 0
-                      ? `다음 예약(${selectedBay.next_limit_res_start_time || '예정'}) 전 최대 ${selectedBay.max_assignable_min}분 이용 가능`
-                      : `다음 예약(${selectedBay.next_limit_res_start_time || '예정'}) 임박 — 즉시 이용 불가`}
+                      ? `다음 예약(${TimeMaster.formatDisplayTime(selectedBay.next_limit_res_start_time, lang, '예정')}) 전 최대 ${selectedBay.max_assignable_min}분 이용 가능`
+                      : `다음 예약(${TimeMaster.formatDisplayTime(selectedBay.next_limit_res_start_time, lang, '예정')}) 임박 — 즉시 이용 불가`}
                   </div>
                 )}
               </div>
@@ -1432,7 +1450,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       letterSpacing: '-0.2px',
                     }}
                   >
-                    {lang === 'KO' ? '기존 회원 · 간편 인증' : 'Existing Member'}
+                    {lang === 'KO' ? '회원 전용' : 'Member'}
                   </span>
                   <div
                     style={{
@@ -1470,12 +1488,10 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       ? (!isOccupied ? '보유 회원권으로 배정' : '보유 회원권 대기')
                       : 'Membership Pass'}
                   </span>
-                  <span style={{ fontSize: '19.5px', color: '#515154', fontWeight: 700, lineHeight: 1.45, whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '19px', color: '#515154', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
-                      ? (!isOccupied
-                          ? '보유 중인 기간·횟수권으로\n회원 인증 후 바로 입장'
-                          : '보유 중인 기간·횟수권으로\n회원 인증 후 대기 예약')
-                      : 'Authenticate with your active membership pass.'}
+                      ? (!isOccupied ? '기간·횟수권 회원 인증' : '회원권으로 대기 예약')
+                      : 'Authenticate with your active pass.'}
                   </span>
                 </div>
 
@@ -1485,7 +1501,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   style={{ '--decision-sheen-delay': '0s' } as React.CSSProperties}
                 >
                   <span style={{ position: 'relative', zIndex: 2 }}>
-                    {!isOccupied ? '회원 인증 즉시 배정' : '회원 인증 대기 예약'}
+                    {!isOccupied ? '회원 인증하기' : '회원 인증 대기'}
                   </span>
                   <ArrowRight
                     size={27}
@@ -1525,7 +1541,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       letterSpacing: '-0.2px',
                     }}
                   >
-                    {lang === 'KO' ? '비회원 · 카드 즉시결제' : 'Guest · Card Checkout'}
+                    {lang === 'KO' ? '비회원 · 카드결제' : 'Guest · Card'}
                   </span>
                   <div
                     style={{
@@ -1559,11 +1575,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       ? (!isOccupied ? '일일권 즉시 결제' : '일일권 대기 결제')
                       : 'Daily Pass Payment'}
                   </span>
-                  <span style={{ fontSize: '19.5px', color: '#515154', fontWeight: 700, lineHeight: 1.45, whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '19px', color: '#515154', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
-                      ? (!isOccupied
-                          ? '비회원 또는 회원 인증 없이\n일일 타석권 결제 후 입장'
-                          : '비회원 또는 회원 인증 없이\n결제 후 지정 시각 대기 입장')
+                      ? (!isOccupied ? '인증 없이 바로 카드결제' : '인증 없이 대기 카드결제')
                       : 'Purchase a daily pass directly.'}
                   </span>
                 </div>
@@ -1574,7 +1588,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   style={{ '--decision-sheen-delay': '1.1s' } as React.CSSProperties}
                 >
                   <span style={{ position: 'relative', zIndex: 2 }}>
-                    {!isOccupied ? '일일권 바로 결제' : '일일권 대기 결제'}
+                    {!isOccupied ? '일일권 결제하기' : '일일권 대기 결제'}
                   </span>
                   <ArrowRight
                     size={27}

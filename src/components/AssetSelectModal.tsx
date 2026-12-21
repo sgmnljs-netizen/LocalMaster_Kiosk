@@ -8,6 +8,7 @@ import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
 import { parseNullableFloorNumber, type BayNumberOrder } from '../utils/floorUtils';
 import { normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
 import { KioskBayDotMiniMap } from './KioskBayDotMiniMap';
+import { KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 
 const DEFAULT_SESSION_MIN = 60;
 
@@ -265,7 +266,11 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
   const currentBayObj = bays.find(b => b.bay_no === selectedBayNo);
   const rawFloor = currentBayObj?.floor_no ?? currentBayObj?.floor;
   const bayMaxMin = currentBayObj?.max_assignable_min;
-  const nextResStartStr = currentBayObj?.next_limit_res_start_time || '예정';
+  const nextResStartStr = TimeMaster.formatDisplayTime(
+    currentBayObj?.next_limit_res_start_time,
+    lang,
+    '예정'
+  );
 
   const refNow = now ?? TimeMaster.getSyncedDate();
   const todayDigits = normalizeYmdDigits(TimeMaster.getKstYmd(refNow));
@@ -537,8 +542,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               <AlertTriangle size={24} style={{ color: '#d97706', flexShrink: 0 }} />
               <span style={{ fontSize: '20px', fontWeight: 800, color: '#b45309', lineHeight: 1.35 }}>
                 {currentBayObj.max_assignable_min > 0
-                  ? `다음 예약(${currentBayObj.next_limit_res_start_time || '예정'}) 전까지 최대 [${currentBayObj.max_assignable_min}분] 이용 가능`
-                  : `다음 예약(${currentBayObj.next_limit_res_start_time || '예정'}) 임박 — 즉시 이용 불가(타석 변경 필요)`}
+                  ? `다음 예약(${TimeMaster.formatDisplayTime(currentBayObj.next_limit_res_start_time, lang, '예정')}) 전까지 최대 [${currentBayObj.max_assignable_min}분] 이용 가능`
+                  : `다음 예약(${TimeMaster.formatDisplayTime(currentBayObj.next_limit_res_start_time, lang, '예정')}) 임박 — 즉시 이용 불가(타석 변경 필요)`}
               </span>
             </div>
             <button
@@ -944,7 +949,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                       )}
                     </div>
 
-                    {/* 3단: 정형화 2열 스노우 푸터 — 좌(요일/유효기간) · 우(고정 예상시간) */}
+                    {/* 3단: 정형화 수직 2단 스노우 푸터 — 상(요일·유효기간 풀폭 무잘림) · 하(예상 이용 시간 강조) */}
                     <div
                       style={{
                         background: isAssetSelected ? '#ffffff' : '#f5f5f7',
@@ -952,17 +957,24 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                         padding: '12px 14px',
                         border: '1px solid #e5e7eb',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
+                        flexDirection: 'column',
                         gap: '10px',
                       }}
                     >
-                      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px', flex: 1 }}>
-                        <div style={{ fontSize: '15.5px', fontWeight: 700, color: '#374151', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: '#374151', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {daysLabel} · {timeLabel}
                           {typeof dailyLimit === 'number' && dailyLimit > 0 ? ` · 1일 ${dailyLimit}회` : ''}
                         </div>
-                        <div style={{ fontSize: '14.5px', fontWeight: 700, color: '#6e6e73', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div
+                          style={{
+                            fontSize: '15px',
+                            fontWeight: 800,
+                            color: '#334155',
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           유효기간 {fullValidityText}
                         </div>
                       </div>
@@ -970,27 +982,26 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                       {selectedBayNo !== null && cardPreview.endHhmm && (
                         <div
                           style={{
-                            flexShrink: 0,
-                            textAlign: 'right',
-                            paddingLeft: '12px',
-                            borderLeft: '1px solid #e5e7eb',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                            paddingTop: '10px',
+                            borderTop: '1px solid #e5e7eb',
                           }}
                         >
-                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#6e6e73', marginBottom: '2px' }}>
-                            {cardPreview.isWaitlist ? '대기 예상' : '예상 시간'}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: '20px',
-                              fontWeight: 900,
-                              color: cardPreview.isWaitlist ? '#b45309' : '#059669',
-                              fontVariantNumeric: 'tabular-nums',
-                              whiteSpace: 'nowrap',
-                              lineHeight: 1.1,
-                            }}
-                          >
-                            {cardPreview.timeRangeLabel}
-                          </div>
+                          <span style={{ fontSize: '14px', fontWeight: 800, color: '#64748b', whiteSpace: 'nowrap' }}>
+                            {cardPreview.isWaitlist ? '대기 예상 시간' : '예상 이용 시간'}
+                          </span>
+                          <KioskTimeRangeDisplay
+                            start={cardPreview.startHhmm}
+                            end={cardPreview.endHhmm}
+                            lang={lang}
+                            digitFontSize={20}
+                            crossPeriodDigitFontSize={17}
+                            badgeFontSize={12}
+                            color={cardPreview.isWaitlist ? '#b45309' : '#059669'}
+                          />
                         </div>
                       )}
                     </div>
@@ -1123,7 +1134,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
                 {finalPreview.isWaitlist && (
                   <span style={{ fontSize: '20px', fontWeight: 900, color: '#b45309' }}>
-                    대기 예약 · 약 {finalPreview.waitMinutes}분 대기 후 {finalPreview.startHhmm} 시작
+                    대기 예약 · 약 {finalPreview.waitMinutes}분 대기 후 {finalPreview.startDisplay} 시작
                   </span>
                 )}
                 {selectedAssetObj && finalPreview.isTruncated && (
@@ -1163,21 +1174,18 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                   {finalPreview.isWaitlist ? '대기 이용 시간' : '이용 시간'}
                 </span>
                 {selectedAssetObj && finalPreview.endHhmm ? (
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <span
-                      data-testid="asset-final-time-range"
-                      style={{
-                        fontSize: '44px',
-                        fontWeight: 900,
-                        color: finalPreview.isWaitlist ? '#b45309' : '#059669',
-                        letterSpacing: '-1px',
-                        fontVariantNumeric: 'tabular-nums',
-                        lineHeight: 1.05,
-                      }}
-                    >
-                      {finalPreview.startHhmm} ~ {finalPreview.endHhmm}
-                    </span>
-                    <span style={{ fontSize: '22px', fontWeight: 800, color: '#4b5563' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                    <KioskTimeRangeDisplay
+                      testId="asset-final-time-range"
+                      start={finalPreview.startHhmm}
+                      end={finalPreview.endHhmm}
+                      lang={lang}
+                      digitFontSize={36}
+                      crossPeriodDigitFontSize={28}
+                      badgeFontSize={17}
+                      color={finalPreview.isWaitlist ? '#b45309' : '#059669'}
+                    />
+                    <span style={{ fontSize: '18px', fontWeight: 800, color: '#4b5563', whiteSpace: 'nowrap' }}>
                       ({finalPreview.effectiveDurationMin}분{finalPreview.prepareMin > 0 ? ` + 준비 ${finalPreview.prepareMin}분` : ''})
                     </span>
                   </div>
@@ -1261,7 +1269,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '0 32px',
+              padding: '0 24px',
             }}
           >
             {!isConfirmDisabled && (
@@ -1284,26 +1292,23 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '3px',
                   minWidth: 0,
                   overflow: 'hidden',
                 }}
               >
-                {selectedAssetName && lang === 'KO' && (
-                  <span
-                    style={{
-                      fontSize: '15px',
-                      fontWeight: 800,
-                      opacity: 0.92,
-                      letterSpacing: '-0.2px',
-                      lineHeight: 1.15,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {finalPreview.isWaitlist ? '선택한 이용권으로 대기 예약' : '선택한 이용권으로 배정'}
-                  </span>
-                )}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.15 }}>
+                <span
+                  style={{
+                    fontSize: !selectedAssetName
+                      ? '30px'
+                      : finalPreview.timeRangeLabel.length > 14
+                        ? '28px'
+                        : '35px',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1.12,
+                  }}
+                >
                   {hasZeroAssignableDuration
                     ? (lang === 'KO' ? '이용 가능 시간 부족 (타석 변경 필요)' : 'Insufficient Time Left — Change Bay')
                     : selectedAssetName

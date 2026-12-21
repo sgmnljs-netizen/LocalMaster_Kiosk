@@ -609,8 +609,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 {t.shortgame_label}
               </div>
               <div style={{ fontSize: '18px', color: '#64748b', marginTop: '6px' }}>
-                발권 {formatKioskHhMm(t.start_dt)}
-                {t.expires_at_utc ? ` · 유효 ~${formatKioskHhMm(t.expires_at_utc)}` : ''}
+                발권 {TimeMaster.formatDisplayTime(formatKioskHhMm(t.start_dt), 'KO', formatKioskHhMm(t.start_dt))}
+                {t.expires_at_utc ? ` · 유효 ~${TimeMaster.formatDisplayTime(formatKioskHhMm(t.expires_at_utc), 'KO', formatKioskHhMm(t.expires_at_utc))}` : ''}
               </div>
             </div>
           ))}

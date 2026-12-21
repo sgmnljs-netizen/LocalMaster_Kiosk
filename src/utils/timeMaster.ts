@@ -7,6 +7,24 @@
 export const DEFAULT_BAY_PREPARE_TIME_MIN = 3;
 export const INTER_RESERVATION_GAP_MIN = 1;
 
+export interface KioskDisplayTimeParts {
+  period: string;
+  digits: string;
+  full: string;
+  hours24: string;
+  minutes: string;
+  periodTone: 'dawn' | 'am' | 'pm';
+}
+
+export interface KioskDisplayTimeRange {
+  startText: string;
+  endText: string;
+  rangeText: string;
+  startParts: KioskDisplayTimeParts | null;
+  endParts: KioskDisplayTimeParts | null;
+  samePeriod: boolean;
+}
+
 export class TimeMaster {
   private static serverOffsetMs: number = 0;
   private static readonly KST_UTC_OFFSET_MS: number = 9 * 3600 * 1000;
@@ -383,6 +401,202 @@ export class TimeMaster {
     return `${ymd} ${hours}:${minutes}:${seconds}`;
   }
 
+  /**
+   * [SSOT] 키오스크 고객 화면 전용 12시간제(오전/오후/새벽) 시각 파트 추출 (KST 고정)
+   * - Why: 시니어 회원 가독성 개선과 24시간·심야 매장의 자정 혼선('오전 12:30' vs 정오 오해) 차단을 위해
+   *   00:00~04:59는 '새벽'(00시대는 '새벽 0:mm'), 05:00~11:59는 '오전', 12:00~23:59는 '오후'로 표기한다.
+   * - 내부 계산·API 전송용 24시간제 메서드(formatEndTime/getKstHhMm 등)는 원형을 보존한다.
+   */
+  static parseDisplayTimeParts(
+    raw?: string | Date | null,
+    lang: 'KO' | 'EN' = 'KO'
+  ): KioskDisplayTimeParts | null {
+    if (raw === null || raw === undefined) return null;
+
+    let hourNum: number | null = null;
+    let minNum: number | null = null;
+
+    if (raw instanceof Date) {
+      if (Number.isNaN(raw.getTime())) return null;
+      const parts = TimeMaster.getKstParts(raw);
+      hourNum = parseInt(parts.hours, 10);
+      minNum = parseInt(parts.minutes, 10);
+    } else {
+      const trimmed = String(raw).trim();
+      if (!trimmed) return null;
+
+      // 1) ISO / 날짜 포함 문자열 (UTC Z, +09:00, Naive KST 모두 지원)
+      if (trimmed.includes('T') || trimmed.includes('-') || /^\d{4}[./]\d{2}[./]\d{2}/.test(trimmed)) {
+        const normalized = trimmed.replace(/\./g, '-').replace(/\//g, '-');
+        const parsed = TimeMaster.parseIsoAsKstDate(normalized);
+        if (!Number.isNaN(parsed.getTime())) {
+          const parts = TimeMaster.getKstParts(parsed);
+          hourNum = parseInt(parts.hours, 10);
+          minNum = parseInt(parts.minutes, 10);
+        }
+      }
+
+      // 2) HH:mm / H:mm / HH:mm:ss / HHmm
+      if (hourNum === null || minNum === null) {
+        const colonMatch = trimmed.match(/^~?(\d{1,2}):(\d{2})(?::\d{2})?$/);
+        if (colonMatch) {
+          hourNum = parseInt(colonMatch[1], 10);
+          minNum = parseInt(colonMatch[2], 10);
+        } else {
+          const compactMatch = trimmed.match(/^~?(\d{2})(\d{2})(?:\d{2})?$/);
+          if (compactMatch) {
+            hourNum = parseInt(compactMatch[1], 10);
+            minNum = parseInt(compactMatch[2], 10);
+          }
+        }
+      }
+    }
+
+    if (
+      hourNum === null ||
+      minNum === null ||
+      Number.isNaN(hourNum) ||
+      Number.isNaN(minNum) ||
+      hourNum < 0 ||
+      hourNum > 24 ||
+      minNum < 0 ||
+      minNum > 59 ||
+      (hourNum === 24 && minNum > 0)
+    ) {
+      return null;
+    }
+
+    const normalizedHour = hourNum === 24 ? 0 : hourNum;
+    const hours24 = String(normalizedHour).padStart(2, '0');
+    const minutes = String(minNum).padStart(2, '0');
+
+    if (lang === 'EN') {
+      const period = normalizedHour < 12 ? 'AM' : 'PM';
+      const hour12 = normalizedHour % 12 === 0 ? 12 : normalizedHour % 12;
+      const digits = `${hour12}:${minutes}`;
+      const periodTone: 'dawn' | 'am' | 'pm' =
+        normalizedHour < 5 ? 'dawn' : normalizedHour < 12 ? 'am' : 'pm';
+      return {
+        period,
+        digits,
+        full: `${digits} ${period}`,
+        hours24,
+        minutes,
+        periodTone,
+      };
+    }
+
+    if (normalizedHour === 0) {
+      return {
+        period: '새벽',
+        digits: `0:${minutes}`,
+        full: `새벽 0:${minutes}`,
+        hours24,
+        minutes,
+        periodTone: 'dawn',
+      };
+    }
+    if (normalizedHour <= 4) {
+      return {
+        period: '새벽',
+        digits: `${normalizedHour}:${minutes}`,
+        full: `새벽 ${normalizedHour}:${minutes}`,
+        hours24,
+        minutes,
+        periodTone: 'dawn',
+      };
+    }
+    if (normalizedHour < 12) {
+      return {
+        period: '오전',
+        digits: `${normalizedHour}:${minutes}`,
+        full: `오전 ${normalizedHour}:${minutes}`,
+        hours24,
+        minutes,
+        periodTone: 'am',
+      };
+    }
+    if (normalizedHour === 12) {
+      return {
+        period: '오후',
+        digits: `12:${minutes}`,
+        full: `오후 12:${minutes}`,
+        hours24,
+        minutes,
+        periodTone: 'pm',
+      };
+    }
+    const pmHour = normalizedHour - 12;
+    return {
+      period: '오후',
+      digits: `${pmHour}:${minutes}`,
+      full: `오후 ${pmHour}:${minutes}`,
+      hours24,
+      minutes,
+      periodTone: 'pm',
+    };
+  }
+
+  /** 키오스크 고객 화면용 단일 시각 포맷팅 (예: '16:40' -> '오후 4:40', '00:30' -> '새벽 0:30') */
+  static formatDisplayTime(
+    raw?: string | Date | null,
+    lang: 'KO' | 'EN' = 'KO',
+    fallback?: string
+  ): string {
+    const parts = TimeMaster.parseDisplayTimeParts(raw, lang);
+    if (parts) return parts.full;
+    if (fallback !== undefined) return fallback;
+    if (typeof raw === 'string') return raw.trim();
+    return '';
+  }
+
+  /**
+   * 키오스크 고객 화면용 시간대 구간 포맷팅
+   * - 동일 시간대(예: 오후 4:40 ~ 오후 5:40)는 뒤쪽 시간대를 생략해 '오후 4:40 ~ 5:40'으로 압축
+   * - 정오·자정 교차 시 양쪽 모두 표기(예: '오전 11:30 ~ 오후 12:30', '오후 11:30 ~ 새벽 0:30')
+   */
+  static formatDisplayTimeRange(
+    startRaw?: string | Date | null,
+    endRaw?: string | Date | null,
+    lang: 'KO' | 'EN' = 'KO'
+  ): KioskDisplayTimeRange {
+    const startParts = TimeMaster.parseDisplayTimeParts(startRaw, lang);
+    const endParts = TimeMaster.parseDisplayTimeParts(endRaw, lang);
+    const fallbackEnd = lang === 'KO' ? '종료시' : 'Until Exit';
+
+    const startText = startParts ? startParts.full : (typeof startRaw === 'string' ? startRaw.trim() : '');
+    const endText = endParts
+      ? endParts.full
+      : (typeof endRaw === 'string' && endRaw.trim() ? endRaw.trim() : fallbackEnd);
+
+    const samePeriod = Boolean(startParts && endParts && startParts.period === endParts.period);
+
+    let rangeText: string;
+    if (startParts && endParts) {
+      if (samePeriod) {
+        rangeText =
+          lang === 'EN'
+            ? `${startParts.digits} ~ ${endParts.digits} ${endParts.period}`
+            : `${startParts.period} ${startParts.digits} ~ ${endParts.digits}`;
+      } else {
+        rangeText = `${startParts.full} ~ ${endParts.full}`;
+      }
+    } else if (startText) {
+      rangeText = `${startText} ~ ${endText}`;
+    } else {
+      rangeText = endText;
+    }
+
+    return {
+      startText,
+      endText,
+      rangeText,
+      startParts,
+      endParts,
+      samePeriod,
+    };
+  }
+
   /** 매장 마감시각까지 남은 분(minute) 산출 (24시간 영업 무제한 보장, 심야 익일 마감 06:00~05:00 및 자정 00:00 마감 정밀 구분 — KST 고정) */
   static getMinutesUntilClose(
     storeCloseTime?: string | null,
@@ -655,6 +869,7 @@ export interface BayAllocationPreviewOptions {
   storeCloseTime?: string | null;
   storeOpenTime?: string | null;
   isStore24h?: boolean;
+  lang?: 'KO' | 'EN';
   now?: Date;
 }
 
@@ -672,6 +887,8 @@ export interface BayAllocationPreviewResult {
   bayWithFloorLabel: string;
   startHhmm: string;
   endHhmm: string | null;
+  startDisplay: string;
+  endDisplay: string | null;
   timeRangeLabel: string;
   requestedDurationMin: number | null;
   effectiveDurationMin: number | null;
@@ -868,19 +1085,21 @@ export const buildBayAllocationPreview = (
     endHhmm = `${endParts.hours}:${endParts.minutes}`;
   }
 
+  const lang = options.lang ?? 'KO';
+  const startDisplay = TimeMaster.formatDisplayTime(startHhmm, lang, startHhmm);
+  const endDisplay = endHhmm ? TimeMaster.formatDisplayTime(endHhmm, lang, endHhmm) : null;
+
   const timeRangeLabel = endHhmm
-    ? `${startHhmm} ~ ${endHhmm}`
+    ? TimeMaster.formatDisplayTimeRange(startHhmm, endHhmm, lang).rangeText
     : isWaitlist
-      ? `${startHhmm} 시작 예정`
-      : `지금 즉시 시작 (${startHhmm}~)`;
+      ? `${startDisplay} 시작 예정`
+      : `지금 즉시 시작 (${startDisplay}~)`;
 
   const modeBadgeText = isWaitlist
     ? `⏳ 대기 예약 · 약 ${waitMinutes}분 대기`
     : '⚡ 즉시 배정 · 바로 입장';
   const modeActionLabel = isWaitlist ? '대기 예약' : '즉시 배정';
-  const modeSubText = isWaitlist
-    ? `현재 이용 중인 타석입니다 · 앞 타임 종료 후 ${startHhmm} 자동 시작`
-    : '현재 비어 있는 타석입니다 · 배정 확정 즉시 바로 입장 가능';
+  const modeSubText = isWaitlist ? '앞 타임 종료 후 자동 시작' : '';
 
   return {
     hasTargetBay,
@@ -896,6 +1115,8 @@ export const buildBayAllocationPreview = (
     bayWithFloorLabel,
     startHhmm,
     endHhmm,
+    startDisplay,
+    endDisplay,
     timeRangeLabel,
     requestedDurationMin,
     effectiveDurationMin,

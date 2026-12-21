@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
 import { TimeMaster } from '../utils/timeMaster';
+import { KioskTimeDisplay } from './common/KioskTimeDisplay';
 
 const KO_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -12,8 +13,14 @@ export interface FormattedKioskClock {
   minutes: string;
 }
 
+export interface FormattedKioskDisplayClock extends FormattedKioskClock {
+  period: string;
+  digits: string;
+  displayTimeLabel: string;
+}
+
 /**
- * TimeMaster 서버 동기화 시각 기준 24시간제(HH:mm) 및 날짜/요일 포맷터
+ * TimeMaster 서버 동기화 시각 기준 24시간제(HH:mm) 및 날짜/요일 포맷터 (내부 KST 계약 보존)
  */
 export function formatKioskLiveClock(
   date: Date = TimeMaster.getSyncedDate(),
@@ -28,6 +35,26 @@ export function formatKioskLiveClock(
     timeLabel: `${hours}:${minutes}`,
     hours,
     minutes,
+  };
+}
+
+/**
+ * 키오스크 고객 화면용 오전/오후/새벽 실시간 시계 포맷터 (KST 고정)
+ */
+export function formatKioskLiveClockDisplay(
+  date: Date = TimeMaster.getSyncedDate(),
+  lang: 'KO' | 'EN' = 'KO'
+): FormattedKioskDisplayClock {
+  const base = formatKioskLiveClock(date, lang);
+  const parts = TimeMaster.parseDisplayTimeParts(date, lang);
+  const period = parts?.period ?? '';
+  const digits = parts?.digits ?? base.timeLabel;
+  const displayTimeLabel = parts?.full ?? base.timeLabel;
+  return {
+    ...base,
+    period,
+    digits,
+    displayTimeLabel,
   };
 }
 
@@ -49,7 +76,7 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
     return () => window.clearInterval(timer);
   }, []);
 
-  const { dateLabel, hours, minutes } = formatKioskLiveClock(now, lang);
+  const { dateLabel } = formatKioskLiveClockDisplay(now, lang);
 
   if (variant === 'dark') {
     return (
@@ -89,17 +116,15 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
             background: 'rgba(255, 255, 255, 0.22)',
           }}
         />
-        <span
-          style={{
-            fontSize: '24px',
-            fontWeight: 900,
-            color: '#ffffff',
-            letterSpacing: '-0.4px',
-            lineHeight: 1,
-          }}
-        >
-          {hours}:{minutes}
-        </span>
+        <KioskTimeDisplay
+          value={now}
+          lang={lang}
+          digitFontSize={24}
+          badgeFontSize={13}
+          color="#ffffff"
+          darkSurface
+          gap={6}
+        />
       </div>
     );
   }
@@ -144,17 +169,14 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
           background: '#cbd5e1',
         }}
       />
-      <span
-        style={{
-          fontSize: isCompact ? '21px' : '24px',
-          fontWeight: 900,
-          color: '#0f172a',
-          letterSpacing: '-0.5px',
-          lineHeight: 1,
-        }}
-      >
-        {hours}:{minutes}
-      </span>
+      <KioskTimeDisplay
+        value={now}
+        lang={lang}
+        digitFontSize={isCompact ? 21 : 24}
+        badgeFontSize={isCompact ? 12 : 13}
+        color="#0f172a"
+        gap={5}
+      />
     </div>
   );
 };

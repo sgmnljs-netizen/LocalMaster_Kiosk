@@ -10,6 +10,7 @@ import {
   isKioskMenuEnabled,
 } from '../stores/kioskSettings';
 import { TimeMaster } from '../utils/timeMaster';
+import { KioskTimeDisplay } from './common/KioskTimeDisplay';
 import { schedulePhone8AutoSubmit } from '../utils/kioskFlowPolicy';
 import { maskDisplayName, maskName } from '../utils/masking';
 
@@ -1115,17 +1116,18 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           }}
         >
           {/* 좌측: 즉시배정 vs 대기예약 시맨틱 캡슐 + 타석번호 대형 표기 */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flex: 1 }}>
             <span
               style={{
-                padding: '10px 22px',
+                padding: '9px 18px',
                 borderRadius: '999px',
                 background: authAllocationPreview.isWaitlist ? '#d97706' : '#059669',
                 color: '#ffffff',
-                fontSize: '22px',
+                fontSize: '20px',
                 fontWeight: 900,
                 letterSpacing: '-0.3px',
                 whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
               {authAllocationPreview.isWaitlist
@@ -1133,52 +1135,53 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 : '즉시 배정'}
             </span>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
               <span
                 style={{
-                  fontSize: '42px',
+                  fontSize: '38px',
                   fontWeight: 900,
                   color: '#1d1d1f',
                   letterSpacing: '-1px',
                   lineHeight: 1.05,
                   fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {authAllocationPreview.bayWithFloorLabel}
               </span>
-              <span
-                style={{
-                  fontSize: '18px',
-                  fontWeight: 700,
-                  color: authAllocationPreview.isWaitlist ? '#b45309' : '#6e6e73',
-                }}
-              >
-                {authAllocationPreview.modeSubText}
-              </span>
+              {authAllocationPreview.modeSubText && (
+                <span
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 700,
+                    color: authAllocationPreview.isWaitlist ? '#b45309' : '#6e6e73',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {authAllocationPreview.modeSubText}
+                </span>
+              )}
             </div>
           </div>
 
           {/* 우측: 시작 시각 & 제약 사항 */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', textAlign: 'right', gap: '4px', flexShrink: 0 }}>
-            <span
-              style={{
-                fontSize: '30px',
-                fontWeight: 900,
-                color: authAllocationPreview.isWaitlist ? '#b45309' : '#059669',
-                letterSpacing: '-0.6px',
-                fontVariantNumeric: 'tabular-nums',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {authAllocationPreview.isWaitlist
-                ? `${authAllocationPreview.startHhmm} 대기 시작`
-                : `${authAllocationPreview.startHhmm} 즉시 시작`}
-            </span>
+            <KioskTimeDisplay
+              value={authAllocationPreview.startHhmm}
+              lang="KO"
+              suffix={authAllocationPreview.isWaitlist ? ' 대기 시작' : ' 즉시 시작'}
+              digitFontSize={26}
+              badgeFontSize={14}
+              color={authAllocationPreview.isWaitlist ? '#b45309' : '#059669'}
+              gap={5}
+            />
             {resolvedTargetBay && typeof resolvedTargetBay.max_assignable_min === 'number' && Number.isFinite(resolvedTargetBay.max_assignable_min) && resolvedTargetBay.max_assignable_min >= 0 && (
               <span style={{ fontSize: '17px', fontWeight: 700, color: '#b45309', whiteSpace: 'nowrap' }}>
                 {resolvedTargetBay.max_assignable_min > 0
-                  ? `다음 예약(${resolvedTargetBay.next_limit_res_start_time || '예정'}) 전 최대 ${resolvedTargetBay.max_assignable_min}분`
-                  : `다음 예약(${resolvedTargetBay.next_limit_res_start_time || '예정'}) 임박 · 이용 불가`}
+                  ? `다음 예약(${TimeMaster.formatDisplayTime(resolvedTargetBay.next_limit_res_start_time, 'KO', '예정')}) 전 최대 ${resolvedTargetBay.max_assignable_min}분`
+                  : `다음 예약(${TimeMaster.formatDisplayTime(resolvedTargetBay.next_limit_res_start_time, 'KO', '예정')}) 임박 · 이용 불가`}
               </span>
             )}
           </div>

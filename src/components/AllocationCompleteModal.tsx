@@ -10,6 +10,7 @@ import { useKioskSettings, normalizeReceiptPrintMode } from '../stores/kioskSett
 import { TimeMaster, formatBayFloorLabel } from '../utils/timeMaster';
 import { api, type KioskStoreInfo, type KioskShortgameTicket } from '../services/api';
 import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
+import { KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 
 interface AllocationCompleteModalProps {
   bayNo: number | string;
@@ -639,7 +640,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
           </div>
 
           {/* 이용 시간 & 이용 시간대 2열 대형 카드 */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.25fr', gap: '18px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.35fr', gap: '18px' }}>
             <div style={{ background: '#ffffff', padding: '24px 20px', borderRadius: '22px', display: 'flex', flexDirection: 'column', gap: '8px', textAlign: 'center', border: '1.5px solid #e5e5ea' }}>
               <span style={{ fontSize: '20px', color: '#6e6e73', fontWeight: 700 }}>
                 {checkinMode === 'MOVE_BAY' ? (lang === 'KO' ? '보전 잔여 시간' : 'Remaining Time') : (lang === 'KO' ? '이용 시간' : 'Duration')}
@@ -649,15 +650,21 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
               </span>
             </div>
 
-            <div style={{ background: '#ffffff', padding: '24px 20px', borderRadius: '22px', display: 'flex', flexDirection: 'column', gap: '8px', textAlign: 'center', border: '1.5px solid #e5e5ea' }}>
+            <div style={{ background: '#ffffff', padding: '24px 18px', borderRadius: '22px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', textAlign: 'center', border: '1.5px solid #e5e5ea' }}>
               <span style={{ fontSize: '20px', color: '#6e6e73', fontWeight: 700 }}>
                 {isWaitlist
                   ? (lang === 'KO' ? '이용 예정 시간대' : 'Expected Time')
                   : (lang === 'KO' ? '이용 시간대' : 'Time Interval')}
               </span>
-              <span style={{ fontSize: '40px', fontWeight: 900, color: modeAccent, letterSpacing: '-1px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
-                {startDisplay} ~ {endDisplay}
-              </span>
+              <KioskTimeRangeDisplay
+                start={startDisplay}
+                end={endDisplay}
+                lang={lang}
+                digitFontSize={36}
+                crossPeriodDigitFontSize={27}
+                badgeFontSize={17}
+                color={modeAccent}
+              />
             </div>
           </div>
         </div>

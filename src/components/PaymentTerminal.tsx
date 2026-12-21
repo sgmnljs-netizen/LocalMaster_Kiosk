@@ -12,6 +12,7 @@ import { normalizeVanProvider, type CardApprovalResult } from '../services/van/v
 import { useHardwareScanner } from '../services/hardware/hooks/useHardwareScanner';
 import { VirtualKeyboard } from './VirtualKeyboard';
 import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
+import { KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 
 
 import { TimeMaster } from '../utils/timeMaster';
@@ -1186,27 +1187,36 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
                 <div style={{ width: '1.5px', height: '60px', background: '#e5e7eb', flexShrink: 0 }} />
 
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', textAlign: 'right', gap: '4px', minWidth: 0 }}>
-                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#6e6e73' }}>
-                    {paymentBayPreview.isWaitlist ? '대기 이용 예정 시간' : '이용 예정 시간'}
-                  </span>
-                  <div
-                    style={{
-                      fontSize: '33px',
-                      fontWeight: 950,
-                      color: paymentBayPreview.isWaitlist ? '#b45309' : '#059669',
-                      letterSpacing: '-1px',
-                      lineHeight: 1.05,
-                      fontVariantNumeric: 'tabular-nums',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {paymentBayPreview.endHhmm
-                      ? `이용 예정 ${paymentBayPreview.timeRangeLabel}`
-                      : paymentBayPreview.timeRangeLabel}
-                  </div>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', textAlign: 'right', gap: '6px', minWidth: 0 }}>
+                  {paymentBayPreview.endHhmm ? (
+                    <KioskTimeRangeDisplay
+                      start={paymentBayPreview.startHhmm}
+                      end={paymentBayPreview.endHhmm}
+                      lang="KO"
+                      ariaLabel={`이용 예정 ${paymentBayPreview.timeRangeLabel}`}
+                      digitFontSize={38}
+                      crossPeriodDigitFontSize={28}
+                      badgeFontSize={17}
+                      fontWeight={950}
+                      color={paymentBayPreview.isWaitlist ? '#b45309' : '#059669'}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        fontSize: '34px',
+                        fontWeight: 950,
+                        color: paymentBayPreview.isWaitlist ? '#b45309' : '#059669',
+                        letterSpacing: '-0.8px',
+                        lineHeight: 1.05,
+                        fontVariantNumeric: 'tabular-nums',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {paymentBayPreview.timeRangeLabel}
+                    </div>
+                  )}
                   {paymentBayPreview.effectiveDurationMin && (
-                    <span style={{ fontSize: '15px', fontWeight: 800, color: '#4b5563', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '16.5px', fontWeight: 800, color: '#4b5563', whiteSpace: 'nowrap' }}>
                       ({paymentBayPreview.effectiveDurationMin}분
                       {paymentBayPreview.prepareMin > 0 ? ` + 준비 ${paymentBayPreview.prepareMin}분` : ''})
                     </span>
@@ -1238,11 +1248,17 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       lineHeight: 1.35,
                     }}
                   >
-                    {(assignedBayNos && assignedBayNos.length > 0)
-                      ? `동반자 그룹 (${assignedBayNos.length}석)${productSpecSummary ? ` · ${productSpecSummary}` : ''}`
-                      : productSpecSummary
-                        ? productSpecSummary
-                        : `${paymentBayPreview.modeActionLabel} · 타석 이용권`}
+                    {(() => {
+                      const sanitizedSpec = productSpecSummary
+                        ? (paymentBayPreview.isWaitlist
+                            ? productSpecSummary.replace(/당일\s*1회\s*즉시\s*배정/g, '당일 1회 대기 예약').replace(/즉시\s*배정/g, '대기 예약')
+                            : productSpecSummary)
+                        : '';
+                      if (assignedBayNos && assignedBayNos.length > 0) {
+                        return `동반자 그룹 (${assignedBayNos.length}석)${sanitizedSpec ? ` · ${sanitizedSpec}` : ''}`;
+                      }
+                      return sanitizedSpec || `${paymentBayPreview.modeActionLabel} · 타석 이용권`;
+                    })()}
                   </div>
                 </div>
 
@@ -2250,8 +2266,18 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                           : '')}
               </div>
               {paymentBayPreview?.endHhmm && (
-                <div style={{ fontSize: '15px', fontWeight: 800, color: paymentBayPreview.isWaitlist ? '#b45309' : '#059669', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
-                  {paymentBayPreview.isWaitlist ? '대기 이용 예정' : '이용 예정'} {paymentBayPreview.timeRangeLabel}
+                <div style={{ marginTop: '6px' }}>
+                  <KioskTimeRangeDisplay
+                    start={paymentBayPreview.startHhmm}
+                    end={paymentBayPreview.endHhmm}
+                    lang="KO"
+                    prefixLabel={paymentBayPreview.isWaitlist ? '대기 이용 예정' : '이용 예정'}
+                    digitFontSize={16}
+                    crossPeriodDigitFontSize={14}
+                    badgeFontSize={11}
+                    fontWeight={800}
+                    color={paymentBayPreview.isWaitlist ? '#b45309' : '#059669'}
+                  />
                 </div>
               )}
             </div>

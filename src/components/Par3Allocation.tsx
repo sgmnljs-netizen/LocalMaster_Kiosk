@@ -6,6 +6,7 @@ import { ReceiptPrinter, ReceiptData } from './ReceiptPrinter';
 import { MemberAuth } from './MemberAuth';
 import { maskDisplayName, maskHp } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
+import { KioskTimeDisplay } from './common/KioskTimeDisplay';
 import { kioskVanClient } from '../services/van/van_client';
 import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
 import { normalizeVanProvider, type CardApprovalResult } from '../services/van/van_types';
@@ -1519,10 +1520,28 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                       boxShadow: isSelected 
                         ? '0 8px 18px rgba(0, 0, 0, 0.15)' 
                         : (isReserved ? 'none' : '0 2px 6px rgba(0,0,0,0.02)'),
-                      transform: isSelected ? 'scale(0.98)' : 'none'
+                      transform: isSelected ? 'scale(0.98)' : 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      whiteSpace: 'nowrap',
+                      padding: '0 8px',
                     }}
                   >
-                    {s.time} {isReserved && '(마감)'}
+                    <KioskTimeDisplay
+                      value={s.time}
+                      lang="KO"
+                      suffix={isReserved ? ' (마감)' : ''}
+                      digitFontSize={18}
+                      badgeFontSize={11}
+                      suffixFontSize={14}
+                      fontWeight={800}
+                      color={textCol}
+                      darkSurface={isSelected}
+                      muted={isReserved}
+                      fallback={s.time}
+                      gap={4}
+                    />
                   </button>
                 );
               });
@@ -1869,8 +1888,21 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   최종 선택 내역 ({selectedCourseName})
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '24px', fontWeight: 900, color: '#1d1d1f', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                    {selectedSlot ? `${selectedSlot.time} 티오프` : '시간대 미선택'}{' '}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '24px', fontWeight: 900, color: '#1d1d1f', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                    {selectedSlot ? (
+                      <KioskTimeDisplay
+                        value={selectedSlot.time}
+                        lang="KO"
+                        suffix=" 티오프"
+                        digitFontSize={24}
+                        badgeFontSize={13}
+                        color="#1d1d1f"
+                        fallback={selectedSlot.time}
+                        gap={5}
+                      />
+                    ) : (
+                      '시간대 미선택'
+                    )}{' '}
                     <span style={{ color: '#cbd5e1', margin: '0 6px' }}>|</span>{' '}
                     <span style={{ color: players.length > 0 ? '#0071e3' : '#64748b' }}>총 {players.length}명</span>
                   </span>

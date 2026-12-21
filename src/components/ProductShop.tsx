@@ -14,6 +14,7 @@ import {
   shouldOpenMembershipDetailModal,
 } from '../utils/kioskProductSpecSummary';
 import { MembershipDetailModal } from './MembershipDetailModal';
+import { KioskTimeDisplay, KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 import {
   isKioskGuestWalkinPackage,
   isKioskShortgameDailyOnlyProduct,
@@ -637,16 +638,14 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 </span>
                 <span><strong style={{ color: '#0f172a', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> 님 전용 구매</span>
               </p>
-            ) : (
-              <p style={{ fontSize: '18px', color: '#515154', fontWeight: 700, margin: '6px 0 0 0' }}>
-                {isDailyPurpose
-                  ? '원하시는 이용 시간을 선택하시면 바로 결제로 이어집니다.'
-                  : '상품을 자유롭게 선택하세요. 회원권·쿠폰은 결제 시 1회 회원 인증이 진행됩니다.'}
+            ) : !isDailyPurpose ? (
+              <p style={{ fontSize: '17px', color: '#515154', fontWeight: 700, margin: '6px 0 0 0' }}>
+                회원권·쿠폰은 결제 시 1회 회원 인증이 진행됩니다.
               </p>
-            )}
+            ) : null}
             {isDailyPurpose && typeof maxAssignableMin === 'number' && maxAssignableMin > 0 && (
               <p style={{ fontSize: '15px', color: '#b45309', fontWeight: 800, margin: '6px 0 0 0' }}>
-                선택하신 타석은 다음 예약({nextLimitResStartTime || '예정'}) 전까지 최대 [{maxAssignableMin}분] 이용 가능합니다.
+                다음 예약({TimeMaster.formatDisplayTime(nextLimitResStartTime, 'KO', '예정')}) 전까지 최대 [{maxAssignableMin}분] 이용 가능
               </p>
             )}
           </div>
@@ -745,76 +744,49 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             data-testid="product-shop-allocation-banner"
             style={{
               borderRadius: '24px',
-              padding: '16px 20px',
+              padding: '24px 28px',
+              minHeight: '94px',
+              boxSizing: 'border-box',
               background: shopPreview.isWaitlist ? '#fffbeb' : '#f0fdf4',
               border: shopPreview.isWaitlist ? '2px solid #f59e0b' : '2px solid #6ee7b7',
+              boxShadow: shopPreview.isWaitlist
+                ? '0 8px 20px rgba(217, 119, 6, 0.10)'
+                : '0 8px 20px rgba(5, 150, 105, 0.08)',
               display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '20px',
             }}
           >
-            <div
-              style={{
-                background: '#ffffff',
-                borderRadius: '18px',
-                padding: '16px 24px',
-                border: shopPreview.isWaitlist ? '1.5px solid #fde68a' : '1.5px solid #a7f3d0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '20px',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#6e6e73' }}>선택 타석</span>
-                  <span
-                    style={{
-                      padding: '3px 11px',
-                      borderRadius: '999px',
-                      background: shopPreview.isWaitlist ? '#d97706' : '#059669',
-                      color: '#ffffff',
-                      fontSize: '13.5px',
-                      fontWeight: 900,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {shopPreview.modeBadgeText}
-                  </span>
-                </div>
-                <span style={{ fontSize: '36px', fontWeight: 950, color: '#1d1d1f', letterSpacing: '-1px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.05, whiteSpace: 'nowrap' }}>
-                  {shopPreview.bayWithFloorLabel}
-                </span>
-              </div>
-
-              <div style={{ width: '1.5px', height: '52px', background: '#e5e7eb', flexShrink: 0 }} />
-
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', textAlign: 'right', gap: '4px', minWidth: 0 }}>
-                <span style={{ fontSize: '15px', fontWeight: 700, color: '#6e6e73' }}>
-                  {shopPreview.isWaitlist ? '대기 시작 안내' : '입장 안내'}
-                </span>
-                <span
-                  style={{
-                    fontSize: '30px',
-                    fontWeight: 950,
-                    color: shopPreview.isWaitlist ? '#b45309' : '#059669',
-                    fontVariantNumeric: 'tabular-nums',
-                    letterSpacing: '-0.6px',
-                    lineHeight: 1.05,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {shopPreview.isWaitlist
-                    ? `${shopPreview.startHhmm} 입장 예정`
-                    : `${shopPreview.startHhmm} 즉시 시작`}
-                </span>
-                <span style={{ fontSize: '14.5px', fontWeight: 700, color: shopPreview.isWaitlist ? '#92400e' : '#047857', whiteSpace: 'nowrap' }}>
-                  {shopPreview.isWaitlist
-                    ? `약 ${shopPreview.waitMinutes}분 대기 · 아래 시간 선택 시 종료 시각 확정`
-                    : '아래 상품에서 이용 시간(종료 시각)을 선택하세요'}
-                </span>
-              </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+              <span style={{ fontSize: '40px', fontWeight: 950, color: '#1d1d1f', letterSpacing: '-1.1px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.05, whiteSpace: 'nowrap' }}>
+                {shopPreview.bayWithFloorLabel}
+              </span>
+              <span
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: '999px',
+                  background: shopPreview.isWaitlist ? '#d97706' : '#059669',
+                  color: '#ffffff',
+                  fontSize: '17px',
+                  fontWeight: 900,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {shopPreview.isWaitlist ? `대기 예약 · 약 ${shopPreview.waitMinutes}분` : '즉시 배정'}
+              </span>
             </div>
+
+            <KioskTimeDisplay
+              value={shopPreview.startHhmm}
+              lang="KO"
+              suffix={shopPreview.isWaitlist ? ' 입장 예정' : ' 시작'}
+              digitFontSize={36}
+              badgeFontSize={18}
+              fontWeight={950}
+              color={shopPreview.isWaitlist ? '#b45309' : '#059669'}
+              gap={7}
+            />
           </div>
         );
       })()}
@@ -1969,123 +1941,148 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         boxSizing: 'border-box',
                       }}
                     >
-                      {/* [1단: 컬러 닷 + 한글 유형 라벨 + 영문 스펙 서브태그 & 우측 배지] */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '10px' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                          <span
-                            style={{
-                              width: '10px',
-                              height: '10px',
-                              borderRadius: '50%',
-                              background: typeMeta.dotColor,
-                              flexShrink: 0,
-                            }}
-                          />
-                          <span style={{ fontSize: '15px', fontWeight: 800, color: '#4b5563', letterSpacing: '-0.2px' }}>
-                            {typeMeta.label}
-                          </span>
-                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#94a3b8', letterSpacing: '0.8px' }}>
-                            {specSummary.headerTypeBadge}
-                          </span>
-                        </div>
+                      {/* [1단: 예외 배지 전용(일일권 모드에서는 중복 라벨/영문 생략, 일반 매대는 한글 유형 라벨만 간결 표출)] */}
+                      {(!isDailyPurpose || genderBadge || targetGroupBadge || customBadge) && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '10px' }}>
+                          {!isDailyPurpose ? (
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                              <span
+                                style={{
+                                  width: '10px',
+                                  height: '10px',
+                                  borderRadius: '50%',
+                                  background: typeMeta.dotColor,
+                                  flexShrink: 0,
+                                }}
+                              />
+                              <span style={{ fontSize: '15px', fontWeight: 800, color: '#4b5563', letterSpacing: '-0.2px' }}>
+                                {typeMeta.label}
+                              </span>
+                            </div>
+                          ) : <div />}
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          {!isDailyPurpose && !memberNo && (
-                            <span
-                              style={{
-                                fontSize: '12px',
-                                fontWeight: 800,
-                                padding: '4px 10px',
-                                borderRadius: '999px',
-                                background: isKioskGuestPurchasableProduct(prod) ? '#ecfdf5' : '#eff6ff',
-                                color: isKioskGuestPurchasableProduct(prod) ? '#047857' : '#1d4ed8',
-                                border: isKioskGuestPurchasableProduct(prod)
-                                  ? '1px solid #a7f3d0'
-                                  : '1px solid #bfdbfe',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {isKioskGuestPurchasableProduct(prod) ? '비회원 구매 가능' : '회원 인증 필요'}
-                            </span>
-                          )}
-                          {genderBadge && (
-                            <span style={{
-                              fontSize: '12.5px',
-                              fontWeight: 800,
-                              padding: '5px 12px',
-                              borderRadius: '999px',
-                              background: targetGenderNorm === 'F' ? '#fdf2f8' : '#eff6ff',
-                              color: targetGenderNorm === 'F' ? '#db2777' : '#1d4ed8',
-                              border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe'
-                            }}>
-                              {genderBadge}
-                            </span>
-                          )}
-                          {targetGroupBadge && (
-                            <span
-                              data-testid="kiosk-target-group-badge"
-                              style={{
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            {!isDailyPurpose && !memberNo && (
+                              <span
+                                style={{
+                                  fontSize: '12px',
+                                  fontWeight: 800,
+                                  padding: '4px 10px',
+                                  borderRadius: '999px',
+                                  background: isKioskGuestPurchasableProduct(prod) ? '#ecfdf5' : '#eff6ff',
+                                  color: isKioskGuestPurchasableProduct(prod) ? '#047857' : '#1d4ed8',
+                                  border: isKioskGuestPurchasableProduct(prod)
+                                    ? '1px solid #a7f3d0'
+                                    : '1px solid #bfdbfe',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {isKioskGuestPurchasableProduct(prod) ? '비회원 구매 가능' : '회원 인증 필요'}
+                              </span>
+                            )}
+                            {genderBadge && (
+                              <span style={{
                                 fontSize: '12.5px',
-                                fontWeight: 900,
+                                fontWeight: 800,
                                 padding: '5px 12px',
                                 borderRadius: '999px',
-                                background: '#eef2ff',
-                                color: '#4338ca',
-                                border: '1px solid #c7d2fe',
-                              }}
-                            >
-                              {targetGroupBadge}
-                            </span>
-                          )}
-                          {customBadge && (
-                            <span style={{
-                              fontSize: '12.5px',
-                              fontWeight: 800,
-                              padding: '5px 12px',
-                              borderRadius: '999px',
-                              background: '#ecfdf5',
-                              color: '#047857',
-                              border: '1px solid #a7f3d0'
-                            }}>
-                              {customBadge}
-                            </span>
-                          )}
+                                background: targetGenderNorm === 'F' ? '#fdf2f8' : '#eff6ff',
+                                color: targetGenderNorm === 'F' ? '#db2777' : '#1d4ed8',
+                                border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe'
+                              }}>
+                                {genderBadge}
+                              </span>
+                            )}
+                            {targetGroupBadge && (
+                              <span
+                                data-testid="kiosk-target-group-badge"
+                                style={{
+                                  fontSize: '12.5px',
+                                  fontWeight: 900,
+                                  padding: '5px 12px',
+                                  borderRadius: '999px',
+                                  background: '#eef2ff',
+                                  color: '#4338ca',
+                                  border: '1px solid #c7d2fe',
+                                }}
+                              >
+                                {targetGroupBadge}
+                              </span>
+                            )}
+                            {customBadge && (
+                              <span style={{
+                                fontSize: '12.5px',
+                                fontWeight: 800,
+                                padding: '5px 12px',
+                                borderRadius: '999px',
+                                background: '#ecfdf5',
+                                color: '#047857',
+                                border: '1px solid #a7f3d0'
+                              }}>
+                                {customBadge}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
-                      {/* [2단: 대형 상품명 + 시간·혜택 KPI + Exception-Only 제한 칩 (이모지 제거)] */}
+                      {/* [2단: 대형 상품명 + 우측 통일 시간 칩(일일권) + 일반 매대 KPI + Exception-Only 제한 칩] */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-                        <h3 style={{ fontSize: '30px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.8px', margin: 0, lineHeight: 1.2, wordBreak: 'keep-all' }}>
-                          {displayName}
-                        </h3>
-
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-                          {hasTimeBenefit && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                          <h3 style={{ fontSize: '30px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.8px', margin: 0, lineHeight: 1.2, wordBreak: 'keep-all' }}>
+                            {displayName}
+                          </h3>
+                          {isDailyPurpose && hasTimeBenefit && (
                             <span
                               style={{
-                                fontSize: '23px',
+                                flexShrink: 0,
+                                padding: '6px 14px',
+                                borderRadius: '999px',
+                                fontSize: '17px',
                                 fontWeight: 900,
-                                color: isWaitlistCard ? '#b45309' : (isDailyPurpose ? '#0071e3' : '#059669'),
                                 fontVariantNumeric: 'tabular-nums',
                                 whiteSpace: 'nowrap',
+                                background: isWaitlistCard ? '#fef3c7' : '#eff6ff',
+                                color: isWaitlistCard ? '#b45309' : '#0071e3',
+                                border: isWaitlistCard ? '1.5px solid #fcd34d' : '1.5px solid #bfdbfe',
                               }}
                             >
-                              1회 {durationMin}분
+                              {cardPreview?.isTruncated && cardPreview.effectiveDurationMin
+                                ? `최대 ${cardPreview.effectiveDurationMin}분`
+                                : `${durationMin}분`}
                             </span>
                           )}
-                          {nonTimeTokens.map((tok, tokIdx) => (
-                            <React.Fragment key={tokIdx}>
-                              {(hasTimeBenefit || tokIdx > 0) && (
-                                <span style={{ fontSize: '18px', color: '#cbd5e1', fontWeight: 700 }}>·</span>
-                              )}
-                              <span style={{ fontSize: '18px', color: '#475569', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                                {tok.label}
-                                {tok.highlight ? <strong style={{ color: '#047857' }}>{tok.highlight}</strong> : null}
-                                {tok.suffix || ''}
-                              </span>
-                            </React.Fragment>
-                          ))}
                         </div>
+
+                        {!isDailyPurpose && (
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                            {hasTimeBenefit && (
+                              <span
+                                style={{
+                                  fontSize: '23px',
+                                  fontWeight: 900,
+                                  color: isWaitlistCard ? '#b45309' : '#059669',
+                                  fontVariantNumeric: 'tabular-nums',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                1회 {durationMin}분
+                              </span>
+                            )}
+                            {nonTimeTokens.map((tok, tokIdx) => (
+                              <React.Fragment key={tokIdx}>
+                                {(hasTimeBenefit || tokIdx > 0) && (
+                                  <span style={{ fontSize: '18px', color: '#cbd5e1', fontWeight: 700 }}>·</span>
+                                )}
+                                <span style={{ fontSize: '18px', color: '#475569', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                                  {tok.label}
+                                  {tok.highlight ? <strong style={{ color: '#047857' }}>{tok.highlight}</strong> : null}
+                                  {tok.suffix || ''}
+                                </span>
+                              </React.Fragment>
+                            ))}
+                          </div>
+                        )}
 
                         {specSummary.restrictionChips.length > 0 && (
                           <div
@@ -2128,7 +2125,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         )}
                       </div>
 
-                      {/* [3단: 스노우 푸터 (AssetSelectModal 동일 골격 — 좌 요금 · 우 실시간 예상 이용시간)] */}
+                      {/* [3단: 슬림 스노우 푸터 — 좌 요금 · 우 예상 이용시간 (중복 소라벨 제거)] */}
                       <div
                         style={{
                           background: '#f5f5f7',
@@ -2141,20 +2138,17 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                           gap: '12px',
                         }}
                       >
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '13.5px', color: '#6e6e73', fontWeight: 700 }}>이용요금</span>
-                            {hasAnyDiscount && (
-                              <>
-                                <span style={{ fontSize: '13.5px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
-                                  {safeStandardPrice.toLocaleString()}원
-                                </span>
-                                <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '2px 7px', borderRadius: '6px' }}>
-                                  {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
-                                </span>
-                              </>
-                            )}
-                          </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                          {hasAnyDiscount && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: '13.5px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
+                                {safeStandardPrice.toLocaleString()}원
+                              </span>
+                              <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '2px 7px', borderRadius: '6px' }}>
+                                {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
+                              </span>
+                            </div>
+                          )}
                           <span style={{ fontSize: '31px', fontWeight: 950, color: hasAnyDiscount ? '#059669' : '#0f172a', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>
                             {priceFormatted}원
                           </span>
@@ -2164,29 +2158,27 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                           <div
                             style={{
                               flexShrink: 0,
-                              textAlign: 'right',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'flex-end',
+                              gap: '3px',
                               paddingLeft: '14px',
                               borderLeft: '1px solid #d1d5db',
                             }}
                           >
-                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#6e6e73', marginBottom: '2px' }}>
-                              {cardPreview.isWaitlist ? '대기 예상 시간' : '예상 이용 시간'}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: '23px',
-                                fontWeight: 950,
-                                color: cardPreview.isWaitlist ? '#b45309' : '#059669',
-                                fontVariantNumeric: 'tabular-nums',
-                                whiteSpace: 'nowrap',
-                                lineHeight: 1.1,
-                              }}
-                            >
-                              {cardPreview.timeRangeLabel}
-                            </div>
+                            <KioskTimeRangeDisplay
+                              start={cardPreview.startHhmm}
+                              end={cardPreview.endHhmm}
+                              lang="KO"
+                              digitFontSize={23}
+                              crossPeriodDigitFontSize={18}
+                              badgeFontSize={12.5}
+                              fontWeight={950}
+                              color={cardPreview.isWaitlist ? '#b45309' : '#059669'}
+                            />
                             {cardPreview.prepareMin > 0 && (
-                              <div style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', marginTop: '2px', whiteSpace: 'nowrap' }}>
-                                ({cardPreview.effectiveDurationMin}분 + 준비 {cardPreview.prepareMin}분)
+                              <div style={{ fontSize: '13px', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                                {cardPreview.effectiveDurationMin}분 · 준비 {cardPreview.prepareMin}분
                               </div>
                             )}
                           </div>
@@ -2644,19 +2636,16 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         <div
           style={{
             flexShrink: 0,
-            background: '#f5f5f7',
-            border: '1px solid #e5e5ea',
-            borderRadius: '20px',
-            padding: '16px 22px',
-            fontSize: '14px',
-            color: '#515154',
-            lineHeight: '1.6',
+            textAlign: 'center',
+            padding: '6px 12px 2px 12px',
+            fontSize: '13.5px',
+            fontWeight: 700,
+            color: '#86868b',
           }}
         >
-          <strong style={{ color: '#1d1d1f', display: 'block', marginBottom: '4px', fontSize: '15px', fontWeight: 800 }}>[무인 키오스크 구매 안내]</strong>
           {isDailyPurpose
-            ? '• 일일 타석권은 결제 즉시 타석 배정이 완료되며, 모든 결제는 신용카드만 가능합니다 (현금 결제/환불은 안내 데스크 문의).'
-            : '• 회원권·쿠폰을 선택하시면 이용 시간표 및 상세 옵션을 크게 확인한 후 결제하실 수 있으며, 결제 즉시 회원 계정에 자동 적립됩니다 (일반 상품은 영수증 지참 후 카운터 수령 · 신용카드 전용).'}
+            ? '카드 결제 전용 · 현금 결제 및 환불은 안내 데스크에 문의해 주세요.'
+            : '카드 결제 전용 · 일반 상품은 영수증 지참 후 카운터 수령 (현금/환불 안내 데스크 문의)'}
         </div>
       )}
 

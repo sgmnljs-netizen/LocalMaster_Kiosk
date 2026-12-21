@@ -114,8 +114,9 @@ describe('Kiosk Smart Gap Merge, 2-Line Tile Display & Truncate Guard QA', () =>
 
     expect(queuedHtml).toContain('남은 대기');
     expect(queuedHtml).toContain('100분');
-    expect(queuedHtml).toContain('종료 예정');
-    expect(queuedHtml).toContain('~14:40');
+    expect(queuedHtml).toContain('예정');
+    expect(queuedHtml).toContain('오후');
+    expect(queuedHtml).toContain('~2:40');
     expect(queuedHtml).toContain('대기 2명');
     expect(queuedHtml).not.toContain('대기예약');
 
@@ -146,9 +147,10 @@ describe('Kiosk Smart Gap Merge, 2-Line Tile Display & Truncate Guard QA', () =>
     expect(simpleHtml).toContain('사용중');
     expect(simpleHtml).toContain('남은 시간');
     expect(simpleHtml).toContain('13분');
-    expect(simpleHtml).toContain('종료 시각');
-    expect(simpleHtml).toContain('~17:31');
-    expect(simpleHtml).not.toContain('17:32');
+    expect(simpleHtml).toContain('종료');
+    expect(simpleHtml).toContain('오후');
+    expect(simpleHtml).toContain('~5:31');
+    expect(simpleHtml).not.toContain('5:32');
 
     // 3) 일시정지 & 시각 미상('종료' 폴백) 방어 가드
     const pausedBay: Bay = {
@@ -244,11 +246,12 @@ describe('Kiosk Smart Gap Merge, 2-Line Tile Display & Truncate Guard QA', () =>
       })
     );
 
-    expect(html).toContain('17:32 입장 예정');
-    expect(html).not.toContain('17:31 입장 예정');
+    expect(html).toContain('5:32 입장 예정');
+    expect(html).toContain('오후');
+    expect(html).not.toContain('5:31 입장 예정');
     expect(html).toContain('남은 시간');
-    expect(html).toContain('종료 시각');
-    expect(html).toContain('~17:31');
+    expect(html).toContain('종료');
+    expect(html).toContain('~5:31');
   });
 
   it('G04: 중간 빈타석(60분 가용)에 90분 이용권 배정 요청 시 NEXT_RESERVATION_LIMIT 단축 확인 프롬프트를 반환한다', async () => {
@@ -356,7 +359,7 @@ describe('Kiosk Smart Gap Merge, 2-Line Tile Display & Truncate Guard QA', () =>
       })
     );
 
-    expect(html).toContain('선택하신 타석은 다음 예약(15:00) 전까지 최대 [60분] 이용 가능합니다.');
+    expect(html).toContain('다음 예약(오후 3:00) 전까지 최대 [60분] 이용 가능');
     expect(html).toContain('data-testid="product-card-DAILY_60" data-duration="60" data-disabled="false"');
     expect(html).toContain('20,000원 선택 및 결제');
     expect(html).toContain('data-testid="product-card-DAILY_90" data-duration="90" data-disabled="true"');

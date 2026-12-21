@@ -206,9 +206,9 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(html).toContain('asset-cta-arrow');
     expect(html).toContain('asset-final-confirmation-dock');
     expect(html).toContain('>즉시 배정<');
-    expect(html).toContain('12:00 ~ 13:32');
+    expect(html).toContain('오후 12:00 ~ 1:32');
     expect(html).toContain('(90분 + 준비 2분)');
-    expect(html).toContain('07번 타석 · 12:00 ~ 13:32 즉시 배정');
+    expect(html).toContain('07번 타석 · 오후 12:00 ~ 1:32 즉시 배정');
   });
 
   it('AS-03: 타석 잔여 시간 제한(max_assignable_min=60)이 있을 때 안내 바 및 단축된 종료 시각(12:00 ~ 13:02)이 정확히 표시된다', () => {
@@ -230,9 +230,9 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     );
     const html = rawHtml.replace(/<!--.*?-->/g, '');
 
-    expect(html).toContain('다음 예약(15:00) 전까지 최대 [60분] 이용 가능');
+    expect(html).toContain('다음 예약(오후 3:00) 전까지 최대 [60분] 이용 가능');
     expect(html).toContain('다른 타석 선택');
-    expect(html).toContain('12:00 ~ 13:02');
+    expect(html).toContain('오후 12:00 ~ 1:02');
     expect(html).toContain('최대 60분 단축');
   });
 
@@ -256,9 +256,9 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     const html = rawHtml.replace(/<!--.*?-->/g, '');
 
     expect(html).toContain('대기 예약 · 약 25분 대기');
-    expect(html).toContain('12:26 ~ 13:58');
+    expect(html).toContain('오후 12:26 ~ 1:58');
     expect(html).toContain('asset-cta-ready-amber');
-    expect(html).toContain('07번 타석 · 12:26 ~ 13:58 대기 예약');
+    expect(html).toContain('07번 타석 · 오후 12:26 ~ 1:58 대기 예약');
   });
 
   it('AS-05: 단일 유효·비단축 이용권(1장) 보유 시 자동 선선택되어 1-Tap 확정 가능하며, 다수 보유·0분/단축 타석·비활성 옵션에서는 null을 유지한다', () => {
@@ -366,7 +366,7 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(singleSelectedHtml).toContain('선택됨');
     expect(singleSelectedHtml).toContain('asset-cta-ready');
     expect(singleSelectedHtml).toContain('asset-cta-sheen-clip');
-    expect(singleSelectedHtml).toContain('07번 타석 · 12:00 ~ 13:32 즉시 배정');
+    expect(singleSelectedHtml).toContain('07번 타석 · 오후 12:00 ~ 1:32 즉시 배정');
   });
 
   it('AS-06: MemberAuth·PaymentTerminal·AllocationCompleteModal에서도 즉시 배정 vs 대기 예약 및 타석·시간 정보가 일관되게 렌더링된다', () => {
@@ -385,7 +385,7 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(memberAuthWaitlistHtml).toContain('member-auth-allocation-banner');
     expect(memberAuthWaitlistHtml).toContain('대기 예약 · 약 25분 대기');
     expect(memberAuthWaitlistHtml).toContain('2F · 07번 타석');
-    expect(memberAuthWaitlistHtml).toContain('12:26 대기 시작');
+    expect(memberAuthWaitlistHtml).toContain('오후 12:26 대기 시작');
 
     const paymentWaitlistHtml = renderToString(
       React.createElement(PaymentTerminal, {
@@ -406,7 +406,7 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(paymentWaitlistHtml).toContain('payment-allocation-mode-badge');
     expect(paymentWaitlistHtml).toContain('⏳ 대기 예약 · 약 25분 대기');
     expect(paymentWaitlistHtml).toContain('2F · 07번 타석');
-    expect(paymentWaitlistHtml).toContain('이용 예정 12:26 ~ 13:58');
+    expect(paymentWaitlistHtml).toContain('이용 예정 오후 12:26 ~ 1:58');
     expect(paymentWaitlistHtml).not.toContain('즉시 배정 · 타석 이용권');
 
     const waitlistSlipHtml = renderToString(
@@ -591,8 +591,9 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
       })
     ).replace(/<!--.*?-->/g, '');
     expect(selectedModalHtml).toContain('보유 이용권 선택');
-    expect(selectedModalHtml).toContain('선택한 이용권으로 배정');
-    expect(selectedModalHtml).toContain('07번 타석 · 12:00 ~ 13:32 즉시 배정');
+    expect(selectedModalHtml).toContain('data-testid="asset-confirm-cta-btn"');
+    expect(selectedModalHtml).toContain('07번 타석 · 오후 12:00 ~ 1:32 즉시 배정');
+    expect(selectedModalHtml).not.toContain('선택한 이용권으로 배정');
   });
 
   it('AS-09: 보유 이용권이 1건 이상인 회원도 AssetSelectModal에서 1-Tap 일일권 전환 보조 바를 통해 회원 혜택을 유지하며 즉시/대기 결제로 전환할 수 있다', () => {

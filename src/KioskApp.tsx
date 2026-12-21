@@ -2604,7 +2604,7 @@ export default function KioskApp() {
             actionLabel: res.is_chained ? '회원권 대기 예약' : '회원권 타석 배정',
             checkinMode: res.is_chained ? 'WAITLIST_ASSIGNED' : undefined,
             noticeMessage: res.is_chained
-              ? `현재 이용 중인 타석의 [대기 예약]이 완료되었습니다. 앞 세션 종료 후 [${formattedStartStr || '예정 시각'}]부터 입장해 주세요.`
+              ? `현재 이용 중인 타석의 [대기 예약]이 완료되었습니다. 앞 세션 종료 후 [${TimeMaster.formatDisplayTime(formattedStartStr, lang, '예정 시각') || '예정 시각'}]부터 입장해 주세요.`
               : undefined,
             remainInfo: remainInfoStr || undefined,
             payAmount: 0
@@ -3171,10 +3171,10 @@ export default function KioskApp() {
 
       if (diffMin < prodDuration + waitMin + interGapMin + prepareMin) {
         if (maxUserMin < 10) {
-          showErrorModal(`영업 마감시간(${storeCloseTime}) 임박(최소 이용시간 10분 미만)으로 일일권을 구매하여 배정할 수 없습니다.`);
+          showErrorModal(`영업 마감시간(${TimeMaster.formatDisplayTime(storeCloseTime, lang, storeCloseTime)}) 임박(최소 이용시간 10분 미만)으로 일일권을 구매하여 배정할 수 없습니다.`);
           return;
         }
-        const waitNotice = currentEndTime ? ` (앞사람 종료: ${currentEndTime})` : '';
+        const waitNotice = currentEndTime ? ` (앞사람 종료: ${TimeMaster.formatDisplayTime(currentEndTime, lang, currentEndTime)})` : '';
         const promptAuthGen = authSessionGenRef.current;
         const promptBayNo = selectedBayNo;
         setClosingPromptModal({
@@ -3183,7 +3183,7 @@ export default function KioskApp() {
           closeTime: storeCloseTime,
           reason: 'STORE_CLOSING_LIMIT',
           title: '⏰ 영업 마감 이용시간 안내',
-          message: `영업 마감시각(${storeCloseTime})${waitNotice}까지 이용 가능한 시간은 [${maxUserMin}분]입니다.\n\n${maxUserMin}분으로 단축하여 결제 및 배정을 진행하시겠습니까?`,
+          message: `영업 마감시각(${TimeMaster.formatDisplayTime(storeCloseTime, lang, storeCloseTime)})${waitNotice}까지 이용 가능한 시간은 [${maxUserMin}분]입니다.\n\n${maxUserMin}분으로 단축하여 결제 및 배정을 진행하시겠습니까?`,
           noticeText: '※ 결제 금액은 정상 요금으로 결제되며, 단축된 잔여 시간에 대한 부분 환불은 불가합니다.',
           onConfirm: () => {
             setClosingPromptModal(null);
@@ -3511,7 +3511,7 @@ export default function KioskApp() {
                 actionLabel: allocResult.is_chained ? '일일권 대기 예약' : '일일권 타석 배정',
                 checkinMode: allocResult.is_chained ? 'WAITLIST_ASSIGNED' : undefined,
                 noticeMessage: allocResult.is_chained
-                  ? `현재 이용 중인 타석의 [대기 예약] 결제가 완료되었습니다. 앞 세션 종료 후 [${formattedDailyStartStr || '예정 시각'}]부터 입장해 주세요.`
+                  ? `현재 이용 중인 타석의 [대기 예약] 결제가 완료되었습니다. 앞 세션 종료 후 [${TimeMaster.formatDisplayTime(formattedDailyStartStr, lang, '예정 시각') || '예정 시각'}]부터 입장해 주세요.`
                   : undefined,
                 payAmount: actualPaidAmount,
                 originalAmount: effectiveDailyBasePrice,
@@ -4028,6 +4028,15 @@ export default function KioskApp() {
       ((step === 'MEMBER_REGISTER' || step === 'MEMBER_AUTH') &&
         purpose !== 'PURCHASE_PRODUCT'));
   const isMainBackdropInert = isMainShellBackdrop && step !== 'MAIN_DASHBOARD';
+  // Why: 타석 배정·인증·이용권·일일권·결제·완료 블러 모달이 배경 시계를 덮을 때 우측 상단 고정 다크 글래스 시계를 노출해
+  // 사용자가 예상 시작/종료 시각을 현재 시각과 즉시 대조할 수 있게 한다 (PracticeSelect 분기 모달은 자체 오버레이에서 표시해 중복 차단).
+  const showModalOverlayClock = Boolean(
+    (isPracticeBackdrop && step !== 'PRACTICE_SELECT' && feedbackCountdown === null) ||
+      completedAllocationInfo !== null ||
+      showCompanionModal ||
+      step === 'PAYMENT' ||
+      (isMainBackdropInert && (step === 'MEMBER_AUTH' || step === 'MEMBER_REGISTER'))
+  );
   const showDockedFaceTopBanner = Boolean(
     isMainShellBackdrop &&
       completedAllocationInfo === null &&
@@ -5789,6 +5798,22 @@ export default function KioskApp() {
           </div>
         </div>
       )}
+      {/* 🕒 배정·예약·결제 블러 모달 활성 시 우측 상단 현재 시각 고정 플로팅 (zIndex 10020: 완료 모달 9999 위 · 전역 알림/장애 아래) */}
+      {showModalOverlayClock && (
+        <div
+          data-testid="modal-overlay-live-clock"
+          style={{
+            position: 'fixed',
+            top: '22px',
+            right: '36px',
+            zIndex: 10020,
+            pointerEvents: 'none',
+          }}
+        >
+          <KioskLiveClock lang={lang} variant="dark" />
+        </div>
+      )}
+
       {/* 🟢 타석 배정 완료 안내 팝업 (5초 자동 카운트다운 & 닫기 ➔ 기존 타석 선택 화면 제자리에서 5초 활성화 확인) */}
       {completedAllocationInfo && (
         <AllocationCompleteModal

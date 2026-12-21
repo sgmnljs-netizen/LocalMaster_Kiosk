@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { QrCode, CheckCircle2, AlertCircle, Calendar, Clock, ArrowRight, RefreshCw, Printer } from 'lucide-react';
 import { api } from '../services/api';
 import { TimeMaster } from '../utils/timeMaster';
+import { KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 import { recordKioskBlackBox } from '../utils/kioskBlackBox';
 import { maskDisplayName } from '../utils/masking';
 
@@ -480,19 +481,16 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                             {res.res_date}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                          <strong
-                            style={{
-                              fontSize: '28px',
-                              fontWeight: 900,
-                              color: isReadyToEnter ? '#0071e3' : isTicketPrintState ? '#047857' : '#1d1d1f',
-                              letterSpacing: '-0.8px',
-                              lineHeight: 1.1,
-                              fontVariantNumeric: 'tabular-nums',
-                            }}
-                          >
-                            {startFormatted} ~ {endFormatted}
-                          </strong>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'nowrap' }}>
+                          <KioskTimeRangeDisplay
+                            start={startFormatted}
+                            end={endFormatted}
+                            lang={lang}
+                            digitFontSize={24}
+                            crossPeriodDigitFontSize={19}
+                            badgeFontSize={12.5}
+                            color={isReadyToEnter ? '#0071e3' : isTicketPrintState ? '#047857' : '#1d1d1f'}
+                          />
                           <span
                             style={{
                               fontSize: '14px',
@@ -502,6 +500,8 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                               padding: '4px 11px',
                               borderRadius: '999px',
                               fontVariantNumeric: 'tabular-nums',
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
                             }}
                           >
                             {res.duration_min}분

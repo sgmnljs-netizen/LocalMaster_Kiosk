@@ -41,13 +41,13 @@ interface TeeboxMapProps {
   selectedZoneIds?: (string | number)[];
 }
 
-// 🛡️ 시각 표시 KST 친절 정규화 헬퍼 (ISO UTC 원시 문자열 및 비-KST 호스트 타임존 오차 방어)
+// 🛡️ 시각 표시 KST 오전/오후/새벽 친절 정규화 헬퍼 (ISO UTC 원시 문자열 및 비-KST 호스트 타임존 오차 방어)
 const formatEndTime = (timeStr?: string | null): string => {
   if (!timeStr || !String(timeStr).trim()) return '';
-  if (/^\d{2}:\d{2}:\d{2}$/.test(timeStr)) {
-    return timeStr.slice(0, 5);
-  }
-  return TimeMaster.formatEndTime(timeStr);
+  const hhmm = /^\d{2}:\d{2}:\d{2}$/.test(timeStr)
+    ? timeStr.slice(0, 5)
+    : TimeMaster.formatEndTime(timeStr);
+  return TimeMaster.formatDisplayTime(hhmm, 'KO', hhmm);
 };
 
 // 🛡️ [W3P2] 선점 타석 해제 네트워크/만료 에러 시에도 로컬 선택 상태를 반드시 정화하는 안전 래퍼

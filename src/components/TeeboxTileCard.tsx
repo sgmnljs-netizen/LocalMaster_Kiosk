@@ -2,6 +2,7 @@ import React from 'react';
 import { api, Bay } from '../services/api';
 import { Lock, Wrench, Clock } from 'lucide-react';
 import { TimeMaster } from '../utils/timeMaster';
+import { KioskTimeDisplay } from './common/KioskTimeDisplay';
 import {
   evaluateBayHardwareState,
   isBayTrulyAvailableForKiosk,
@@ -44,9 +45,8 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
   const hasWaitlist = Boolean(bay.waiting_res_count && bay.waiting_res_count > 0);
   const totalRemainingMin = TimeMaster.getTotalWaitMinutes(bay);
   const rawAvailableEndTimeStr = TimeMaster.formatAvailableFromTime(bay);
-  const finalEndTimeStr = /^\d{2}:\d{2}$/.test(rawAvailableEndTimeStr)
-    ? `~${rawAvailableEndTimeStr}`
-    : rawAvailableEndTimeStr;
+  const endTimeParts = TimeMaster.parseDisplayTimeParts(rawAvailableEndTimeStr, lang);
+  const finalEndTimeStr = endTimeParts ? `~${endTimeParts.digits}` : rawAvailableEndTimeStr;
 
   const progressPercent = totalRemainingMin >= 60
     ? 100
@@ -555,20 +555,21 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
               }}
             />
 
-            {/* 2단(하단 풀폭): 앞사람 종료 시각(~HH:mm) / 일시정지 상태 고대비 표출 (좌우 정렬 · 14px 라벨 + 23px 볼드 시각) */}
+            {/* 2단(하단 풀폭): 앞사람 종료 시각(오전/오후/새벽 컴팩트 배지형) / 일시정지 상태 고대비 표출 (5열 194px 폭 무결성 보장) */}
             <div
               style={{
                 display: 'flex',
-                alignItems: 'baseline',
+                alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '4px',
-                padding: '6px 11px',
+                padding: '6px 10px',
+                minHeight: '36px',
                 backgroundColor: isSelected ? 'transparent' : '#ffffff',
               }}
             >
               <span
                 style={{
-                  fontSize: '14px',
+                  fontSize: '13px',
                   fontWeight: 800,
                   color: isSelected ? 'rgba(255,255,255,0.9)' : '#64748b',
                   letterSpacing: '-0.4px',
@@ -579,22 +580,48 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 {bay.is_paused
                   ? (lang === 'KO' ? '현재 상태' : 'Status')
                   : hasWaitlist
-                  ? (lang === 'KO' ? '종료 예정' : 'Est. End')
-                  : (lang === 'KO' ? '종료 시각' : 'Ends At')}
+                  ? (lang === 'KO' ? '예정' : 'Est.')
+                  : (lang === 'KO' ? '종료' : 'Ends')}
               </span>
-              <span
-                style={{
-                  fontSize: bay.is_paused ? '16px' : '23px',
-                  fontWeight: 900,
-                  color: isSelected ? '#ffffff' : (bay.is_paused ? '#ea580c' : '#0f172a'),
-                  letterSpacing: '-0.6px',
-                  lineHeight: 1,
-                  fontVariantNumeric: 'tabular-nums',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {bay.is_paused ? (lang === 'KO' ? '정지중' : 'Paused') : finalEndTimeStr}
-              </span>
+              {bay.is_paused ? (
+                <span
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 900,
+                    color: isSelected ? '#ffffff' : '#ea580c',
+                    letterSpacing: '-0.6px',
+                    lineHeight: 1,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {lang === 'KO' ? '정지중' : 'Paused'}
+                </span>
+              ) : endTimeParts ? (
+                <KioskTimeDisplay
+                  value={rawAvailableEndTimeStr}
+                  lang={lang}
+                  prefix="~"
+                  digitFontSize={21}
+                  badgeFontSize={11}
+                  color={isSelected ? '#ffffff' : '#0f172a'}
+                  darkSurface={isSelected}
+                  gap={4}
+                />
+              ) : (
+                <span
+                  style={{
+                    fontSize: '18px',
+                    fontWeight: 900,
+                    color: isSelected ? '#ffffff' : '#0f172a',
+                    letterSpacing: '-0.5px',
+                    lineHeight: 1,
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {finalEndTimeStr}
+                </span>
+              )}
             </div>
 
             {/* 하단 7px 일체형 매립 프로그레스 바 (Graph Bar) */}

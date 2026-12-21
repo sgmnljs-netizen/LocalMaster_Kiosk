@@ -1,6 +1,8 @@
 import React from 'react';
 import { Clock, AlertTriangle, CheckCircle, X } from 'lucide-react';
 import { Bay } from '../services/api';
+import { TimeMaster } from '../utils/timeMaster';
+import { KioskTimeDisplay, KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 
 interface ChainedBookingModalProps {
   isOpen: boolean;
@@ -26,6 +28,8 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
   lang = 'KO',
 }) => {
   if (!isOpen || !bay) return null;
+
+  const displayStart = TimeMaster.formatDisplayTime(startTimeStr, lang, startTimeStr);
 
   return (
     <div
@@ -119,8 +123,18 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
           <div style={{ fontSize: '15px', fontWeight: 700, color: '#15803d', marginBottom: '6px' }}>
             입장 예정 시각 (앞 세션 종료 1분 후)
           </div>
-          <div style={{ fontSize: '42px', fontWeight: 900, color: '#15803d', letterSpacing: '-1px', lineHeight: 1.1 }}>
-            ⏰ {startTimeStr} 시작
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '34px', lineHeight: 1 }}>⏰</span>
+            <KioskTimeDisplay
+              value={startTimeStr}
+              lang={lang}
+              suffix=" 시작"
+              digitFontSize={38}
+              badgeFontSize={18}
+              color="#15803d"
+              fallback={startTimeStr}
+              gap={7}
+            />
           </div>
           <div style={{ fontSize: '15px', fontWeight: 800, color: '#16a34a', marginTop: '8px' }}>
             ({minutesWait > 0 ? `${minutesWait}분 뒤 입장` : '즉시 입장 가능'})
@@ -143,8 +157,18 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontWeight: 600, color: '#64748b' }}>이용 구간</span>
-            <span style={{ fontWeight: 800, color: '#0f172a' }}>
-              {startTimeStr} ~ {endTimeStr} ({durationMin}분)
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 800, color: '#0f172a' }}>
+              <KioskTimeRangeDisplay
+                start={startTimeStr}
+                end={endTimeStr}
+                lang={lang}
+                digitFontSize={16}
+                crossPeriodDigitFontSize={15}
+                badgeFontSize={11}
+                fontWeight={800}
+                color="#0f172a"
+              />
+              <span>({durationMin}분)</span>
             </span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -192,7 +216,7 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
               boxShadow: '0 10px 20px -5px rgba(5, 150, 105, 0.4)',
             }}
           >
-            {startTimeStr} 배정 결제하기
+            {displayStart} 배정 결제하기
           </button>
         </div>
       </div>
