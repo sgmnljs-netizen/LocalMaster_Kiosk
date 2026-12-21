@@ -1001,7 +1001,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         justifyContent: isSubModal ? 'flex-start' : 'flex-start',
         paddingTop: isSubModal
           ? '20px'
-          : (authAllocationPreview.hasTargetBay ? (onSwitchToDaily ? '64px' : '96px') : '160px'),
+          : (authAllocationPreview.hasTargetBay ? (onSwitchToDaily ? '84px' : '96px') : '160px'),
         paddingBottom: 0,
         boxSizing: 'border-box',
       }}

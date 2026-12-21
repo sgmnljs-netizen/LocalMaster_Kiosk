@@ -58,6 +58,32 @@ export function formatKioskLiveClockDisplay(
   };
 }
 
+export interface KioskModalOverlayClockState {
+  step: string;
+  isPracticeBackdrop: boolean;
+  isMainBackdropInert: boolean;
+  feedbackCountdown: number | null;
+  showCompanionModal: boolean;
+  hasCompletedAllocation?: boolean;
+}
+
+/**
+ * 전역 블러 모달 우상단 플로팅 시계(zIndex 10020) 노출 여부 판정 SSOT
+ * - PAYMENT는 자체 우상단 헤더 compact 시계가 렌더링되므로 중복 마운트·타이머 이중 실행 차단
+ * - AllocationCompleteModal(zIndex 99995)은 자체 백드롭 내부에서 시계를 직접 렌더링하므로 전역 시계 제외
+ * - PracticeSelect 분기 모달은 decision-modal-live-clock을 자체 렌더링하므로 제외
+ */
+export function shouldShowKioskModalOverlayClock(state: KioskModalOverlayClockState): boolean {
+  if (state.hasCompletedAllocation || state.step === 'PAYMENT') {
+    return false;
+  }
+  return Boolean(
+    (state.isPracticeBackdrop && state.step !== 'PRACTICE_SELECT' && state.feedbackCountdown === null) ||
+      state.showCompanionModal ||
+      (state.isMainBackdropInert && (state.step === 'MEMBER_AUTH' || state.step === 'MEMBER_REGISTER'))
+  );
+}
+
 interface KioskLiveClockProps {
   lang?: 'KO' | 'EN';
   variant?: 'header' | 'dark' | 'compact';

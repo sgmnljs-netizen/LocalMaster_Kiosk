@@ -14,7 +14,7 @@ import { PaymentTerminal } from './components/PaymentTerminal';
 import { Par3Allocation } from './components/Par3Allocation';
 import { TopTeeboxDashboard } from './components/TopTeeboxDashboard';
 import { KioskBayDotMiniMap } from './components/KioskBayDotMiniMap';
-import { KioskLiveClock } from './components/KioskLiveClock';
+import { KioskLiveClock, shouldShowKioskModalOverlayClock } from './components/KioskLiveClock';
 import { PracticeSelect } from './components/PracticeSelect';
 import { INTER_RESERVATION_GAP_MIN, TimeMaster } from './utils/timeMaster';
 import { CompanionSetupModal, CompanionTargetItem } from './components/CompanionSetupModal';
@@ -4028,15 +4028,16 @@ export default function KioskApp() {
       ((step === 'MEMBER_REGISTER' || step === 'MEMBER_AUTH') &&
         purpose !== 'PURCHASE_PRODUCT'));
   const isMainBackdropInert = isMainShellBackdrop && step !== 'MAIN_DASHBOARD';
-  // Why: 타석 배정·인증·이용권·일일권·결제·완료 블러 모달이 배경 시계를 덮을 때 우측 상단 고정 다크 글래스 시계를 노출해
-  // 사용자가 예상 시작/종료 시각을 현재 시각과 즉시 대조할 수 있게 한다 (PracticeSelect 분기 모달은 자체 오버레이에서 표시해 중복 차단).
-  const showModalOverlayClock = Boolean(
-    (isPracticeBackdrop && step !== 'PRACTICE_SELECT' && feedbackCountdown === null) ||
-      completedAllocationInfo !== null ||
-      showCompanionModal ||
-      step === 'PAYMENT' ||
-      (isMainBackdropInert && (step === 'MEMBER_AUTH' || step === 'MEMBER_REGISTER'))
-  );
+  // Why: 타석 배정·인증·이용권·일일권 블러 모달이 배경 시계를 덮을 때만 우측 상단 고정 다크 글래스 시계를 노출한다.
+  // PAYMENT는 자체 상단 compact 시계로 단일 표시하고, AllocationCompleteModal(zIndex 99995)·PracticeSelect는 자체 백드롭 내부에서 표시해 중복·매몰을 차단한다.
+  const showModalOverlayClock = shouldShowKioskModalOverlayClock({
+    step,
+    isPracticeBackdrop,
+    isMainBackdropInert,
+    feedbackCountdown,
+    showCompanionModal,
+    hasCompletedAllocation: completedAllocationInfo !== null,
+  });
   const showDockedFaceTopBanner = Boolean(
     isMainShellBackdrop &&
       completedAllocationInfo === null &&
@@ -5037,7 +5038,7 @@ export default function KioskApp() {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: showDailyDotMiniMap ? '24px 24px 124px 24px' : '24px',
+                  padding: showDailyDotMiniMap ? '84px 24px 124px 24px' : '84px 24px 24px 24px',
                   boxSizing: 'border-box',
                 }}>
                   <div style={{
@@ -5798,7 +5799,7 @@ export default function KioskApp() {
           </div>
         </div>
       )}
-      {/* 🕒 배정·예약·결제 블러 모달 활성 시 우측 상단 현재 시각 고정 플로팅 (zIndex 10020: 완료 모달 9999 위 · 전역 알림/장애 아래) */}
+      {/* 🕒 배정·예약 블러 모달 활성 시 우측 상단 현재 시각 고정 플로팅 (zIndex 10020: 전역 알림/장애 아래) */}
       {showModalOverlayClock && (
         <div
           data-testid="modal-overlay-live-clock"

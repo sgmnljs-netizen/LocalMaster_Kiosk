@@ -374,7 +374,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
         alignItems: 'center',
         justifyContent: 'center',
         gap: '16px',
-        padding: '24px 24px 124px 24px',
+        padding: '84px 24px 124px 24px',
         boxSizing: 'border-box'
       }}
     >

@@ -11,6 +11,7 @@ import { TimeMaster, formatBayFloorLabel } from '../utils/timeMaster';
 import { api, type KioskStoreInfo, type KioskShortgameTicket } from '../services/api';
 import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
 import { KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
+import { KioskLiveClock } from './KioskLiveClock';
 
 interface AllocationCompleteModalProps {
   bayNo: number | string;
@@ -375,16 +376,28 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 99995,
-        padding: '24px 24px 132px 24px'
+        padding: '84px 24px 132px 24px'
       }}
     >
+      <div
+        data-testid="allocation-complete-live-clock"
+        style={{
+          position: 'fixed',
+          top: '22px',
+          right: '36px',
+          zIndex: 1,
+          pointerEvents: 'none',
+        }}
+      >
+        <KioskLiveClock lang={lang} variant="dark" />
+      </div>
       {/* Apple HIG 920px 초대형 디지털 배정표 시트 */}
       <div 
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
           maxWidth: '920px',
-          maxHeight: 'calc(100vh - 156px)',
+          maxHeight: 'calc(100vh - 216px)',
           overflowY: 'auto',
           background: '#ffffff',
           borderRadius: '38px',
