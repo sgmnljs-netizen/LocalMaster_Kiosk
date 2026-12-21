@@ -417,8 +417,10 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
   });
 
   test('Pass 7: 모바일 사전 예약 타석 무인 체크인 전체 라이프사이클 (Check-in Golden Path)', async ({ page }) => {
-    // 0. 당일 예약 레코드 DB 세팅 및 이전 테스트 영향 완전 격리 (당일 언제든 얼리 체크인 가능 검증: 2300 ~ 2350)
-    //    매장 체크인 정책(checkin_policy)은 테스트 동안만 CHECKIN_REQUIRED로 설정 후 finally에서 원복
+    // 0. 당일 예약 레코드 DB 세팅 및 이전 테스트 영향 완전 격리
+    //    Why: 23:00~23:59 심야 실행 시 target_item_id=NULL + payment_status='PAID' 예약은 CheckinTasks가
+    //    비-기간권 유료 예약으로 간주해 즉시 자동 기동(USE)시켜 버리므로, CHECKIN_REQUIRED + PERIOD 계약에 맞춰
+    //    테스트 전용 PERIOD 이용권(item_id=990701)을 target_item_id로 연결해 24시간 결정론적 체크인 대기를 보장한다.
     const todayKst = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
       .format(new Date()).replace(/[^0-9]/g, '');
     const origCheckinPolicy = execSync(
@@ -429,9 +431,11 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
       UPDATE store_info SET checkin_policy = 'CHECKIN_REQUIRED' WHERE store_cd = 'H01-SE-001';
       DELETE FROM reservation_master WHERE res_id LIKE 'KSK_%' OR (resource_type = 'BAY' AND resource_no IN ('11', '14', '15', '18'));
       DELETE FROM checkin_master WHERE res_id LIKE 'KSK_%' OR resource_no IN ('11', '14', '15', '18');
+      DELETE FROM member_items WHERE item_id = 990701;
+      INSERT INTO member_items (item_id, member_id, store_cd, product_id, product_nm, sub_type, start_dt, end_dt, total_count, rem_count, purchase_dt, status, created_at, updated_at, version_clock, deleted_at) VALUES (990701, COALESCE((SELECT id FROM members WHERE member_no = 'M260501' LIMIT 1), 'MEM-M260501'), 'H01-SE-001', 'P_TEST_PERIOD', 'E2E 체크인 테스트 기간권', 'PERIOD', '2026-01-01', '2099-12-31', 0, 0, '${todayKst}', 'ACTIVE', datetime('now'), datetime('now'), datetime('now'), 0);
       UPDATE usage_master SET status_cd = 'FINISHED' WHERE facility_type = 'BAY' AND facility_no IN (11, 14, 15, 18) AND status_cd IN ('RUN', 'ACTIVE', 'IN_USE');
       UPDATE bays SET status = 'AVAILABLE', current_member_no = NULL, lock_terminal_id = NULL, lock_expired_at = NULL, prepare_started_at = NULL, prepare_expired_at = NULL, start_time = NULL, end_time = NULL WHERE bay_no IN (11, 14, 15, 18);
-      INSERT INTO reservation_master (res_id, store_cd, resource_type, resource_no, member_no, guest_nm, hp_no, res_date, start_time, end_time, duration_min, prepare_min, lesson_type, max_capacity, res_type, status_cd, payment_status, payment_mode, companion_count, transfer_cnt, created_at, updated_at) VALUES ('KSK_CHK_001', 'H01-SE-001', 'BAY', '11', 'M260501', '김골프', '010-1234-5678', '${todayKst}', '2300', '2359', 50, 0, 'PRIVATE', 1, 'SLOT', 'RSV', 'PAID', 'OFFLINE', 0, 0, datetime('now'), datetime('now'));
+      INSERT INTO reservation_master (res_id, store_cd, resource_type, resource_no, member_no, target_item_id, guest_nm, hp_no, res_date, start_time, end_time, duration_min, prepare_min, lesson_type, max_capacity, res_type, status_cd, payment_status, payment_mode, companion_count, transfer_cnt, created_at, updated_at) VALUES ('KSK_CHK_001', 'H01-SE-001', 'BAY', '11', 'M260501', 990701, '김골프', '010-1234-5678', '${todayKst}', '2300', '2359', 50, 0, 'PRIVATE', 1, 'SLOT', 'RSV', 'PAID', 'OFFLINE', 0, 0, datetime('now'), datetime('now'));
     "`);
 
     try {
@@ -480,7 +484,10 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
       expect(checkinStatus).toBe('COMPLETED');
     } finally {
       const safePolicy = origCheckinPolicy.replace(/[^A-Z0-9_]/gi, '') || 'IMMEDIATE_AUTO_START';
-      execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "UPDATE store_info SET checkin_policy = '${safePolicy}' WHERE store_cd = 'H01-SE-001';"`);
+      execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "
+        UPDATE store_info SET checkin_policy = '${safePolicy}' WHERE store_cd = 'H01-SE-001';
+        DELETE FROM member_items WHERE item_id = 990701;
+      "`);
     }
   });
 
