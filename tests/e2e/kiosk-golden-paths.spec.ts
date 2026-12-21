@@ -486,6 +486,10 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
       const safePolicy = origCheckinPolicy.replace(/[^A-Z0-9_]/gi, '') || 'IMMEDIATE_AUTO_START';
       execSync(`sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "
         UPDATE store_info SET checkin_policy = '${safePolicy}' WHERE store_cd = 'H01-SE-001';
+        DELETE FROM checkin_master WHERE res_id = 'KSK_CHK_001';
+        DELETE FROM reservation_master WHERE res_id = 'KSK_CHK_001';
+        UPDATE usage_master SET status_cd = 'FINISHED' WHERE facility_type = 'BAY' AND facility_no = 11 AND status_cd IN ('RUN', 'ACTIVE', 'IN_USE');
+        UPDATE bays SET status = 'AVAILABLE', current_member_no = NULL, lock_terminal_id = NULL, lock_expired_at = NULL, prepare_started_at = NULL, prepare_expired_at = NULL, start_time = NULL, end_time = NULL WHERE bay_no = 11;
         DELETE FROM member_items WHERE item_id = 990701;
       "`);
     }
