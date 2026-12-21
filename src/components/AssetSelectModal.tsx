@@ -339,6 +339,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
     storeOpenTime,
     isStore24h,
     now: refNow,
+    lang,
   });
 
   const bayShortLabel = selectedBayNo !== null ? `${String(selectedBayNo).padStart(2, '0')}번 타석` : '선택 타석';
@@ -747,6 +748,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                   storeOpenTime,
                   isStore24h,
                   now: refNow,
+                  lang,
                 });
 
                 const shouldPulseHint = validAssets.length > 0 && selectedAssetId === null;
@@ -1300,9 +1302,11 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                   style={{
                     fontSize: !selectedAssetName
                       ? '30px'
-                      : finalPreview.timeRangeLabel.length > 14
-                        ? '28px'
-                        : '35px',
+                      : lang === 'EN'
+                        ? (finalPreview.timeRangeLabel.length > 16 ? '22px' : '25px')
+                        : finalPreview.timeRangeLabel.length > 14
+                          ? '28px'
+                          : '35px',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
@@ -1316,7 +1320,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                           ? (selectedBayNo !== null && finalPreview.endHhmm
                               ? `${bayShortLabel} · ${finalPreview.timeRangeLabel} ${finalPreview.modeActionLabel}`
                               : `${selectedAssetName} (${selectedAssetMin}분) ${finalPreview.modeActionLabel}`)
-                          : `Confirm ${finalPreview.modeCode} [${bayShortLabel} · ${finalPreview.timeRangeLabel}]`)
+                          : `${finalPreview.modeCode} · ${bayShortLabel} · ${finalPreview.timeRangeLabel}`)
                       : (lang === 'KO' ? '위 보유 이용권을 눌러주세요' : 'Please tap a pass card above first')}
                 </span>
               </span>

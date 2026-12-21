@@ -528,7 +528,7 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     expect(instantSlipWithStrFloor).not.toContain('영수증 재출력');
   });
 
-  it('AS-08: 옴니채널·골든패스 E2E 핵심 라벨 계약(보유 회원권으로 배정 / 보유 이용권 선택 / 선택한 이용권으로 배정 / 골프 타석 배정표)을 100% 보존한다', () => {
+  it('AS-08: 옴니채널·골든패스 E2E 핵심 라벨 계약(보유 회원권으로 배정 / 보유 이용권 선택 / asset-confirm-cta-btn / 골프 타석 배정표)을 100% 보존한다', () => {
     const decisionHtml = renderToString(
       React.createElement(PracticeSelect, {
         bays: [

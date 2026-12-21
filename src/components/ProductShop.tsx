@@ -76,6 +76,116 @@ const resolveProductTypeMeta = (
   return { label: '정기 회원권', dotColor: '#059669' };
 };
 
+export interface DailyPassCardFooterProps {
+  priceFormatted: string;
+  hasAnyDiscount: boolean;
+  hasGradeDiscount: boolean;
+  safeStandardPrice: number;
+  safeDiscountRate: number;
+  gradeName?: string;
+  startHhmm?: string | null;
+  endHhmm?: string | null;
+  isWaitlist?: boolean;
+  effectiveDurationMin?: number | null;
+  prepareMin?: number;
+}
+
+/**
+ * 일일권 상품 카드 2단 수직 스노우 푸터
+ * - Why: 1080×1920 2열 그리드(카드 내부 ~344px)에서 100,000원 요금과 교차/2자리 시간대(오전 11:30 ~ 오후 12:30)를
+ *   가로 병렬 배치하면 요금이 "15,000\n원"으로 2줄 줄바꿈되는 레이아웃 파손이 발생하므로 2단 수직으로 분리한다.
+ */
+export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
+  priceFormatted,
+  hasAnyDiscount,
+  hasGradeDiscount,
+  safeStandardPrice,
+  safeDiscountRate,
+  gradeName,
+  startHhmm,
+  endHhmm,
+  isWaitlist = false,
+  effectiveDurationMin,
+  prepareMin = 0,
+}) => (
+  <div
+    data-testid="daily-pass-card-footer"
+    style={{
+      background: '#f5f5f7',
+      borderRadius: '18px',
+      padding: '13px 16px',
+      border: '1px solid #e5e7eb',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '9px',
+    }}
+  >
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        gap: '8px',
+        minWidth: 0,
+      }}
+    >
+      <span
+        style={{
+          fontSize: '31px',
+          fontWeight: 950,
+          color: hasAnyDiscount ? '#059669' : '#0f172a',
+          letterSpacing: '-0.8px',
+          lineHeight: 1.05,
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+          flexShrink: 0,
+        }}
+      >
+        {priceFormatted}원
+      </span>
+      {hasAnyDiscount && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <span style={{ fontSize: '13.5px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600, whiteSpace: 'nowrap' }}>
+            {safeStandardPrice.toLocaleString()}원
+          </span>
+          <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '2px 7px', borderRadius: '6px', whiteSpace: 'nowrap' }}>
+            {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
+          </span>
+        </div>
+      )}
+    </div>
+
+    {startHhmm && endHhmm && (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          paddingTop: '9px',
+          borderTop: '1px solid #e2e8f0',
+        }}
+      >
+        <KioskTimeRangeDisplay
+          start={startHhmm}
+          end={endHhmm}
+          lang="KO"
+          digitFontSize={21}
+          crossPeriodDigitFontSize={17.5}
+          badgeFontSize={12}
+          fontWeight={950}
+          color={isWaitlist ? '#b45309' : '#059669'}
+        />
+        {prepareMin > 0 && effectiveDurationMin != null && (
+          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+            {effectiveDurationMin}분 · 준비 {prepareMin}분
+          </span>
+        )}
+      </div>
+    )}
+  </div>
+);
+
 interface ProductShopProps {
   memberNo?: string;
   memberName?: string;
@@ -2125,65 +2235,20 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         )}
                       </div>
 
-                      {/* [3단: 슬림 스노우 푸터 — 좌 요금 · 우 예상 이용시간 (중복 소라벨 제거)] */}
-                      <div
-                        style={{
-                          background: '#f5f5f7',
-                          borderRadius: '18px',
-                          padding: '14px 18px',
-                          border: '1px solid #e5e7eb',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '12px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                          {hasAnyDiscount && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                              <span style={{ fontSize: '13.5px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
-                                {safeStandardPrice.toLocaleString()}원
-                              </span>
-                              <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '2px 7px', borderRadius: '6px' }}>
-                                {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
-                              </span>
-                            </div>
-                          )}
-                          <span style={{ fontSize: '31px', fontWeight: 950, color: hasAnyDiscount ? '#059669' : '#0f172a', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>
-                            {priceFormatted}원
-                          </span>
-                        </div>
-
-                        {cardPreview && cardPreview.endHhmm && (
-                          <div
-                            style={{
-                              flexShrink: 0,
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'flex-end',
-                              gap: '3px',
-                              paddingLeft: '14px',
-                              borderLeft: '1px solid #d1d5db',
-                            }}
-                          >
-                            <KioskTimeRangeDisplay
-                              start={cardPreview.startHhmm}
-                              end={cardPreview.endHhmm}
-                              lang="KO"
-                              digitFontSize={23}
-                              crossPeriodDigitFontSize={18}
-                              badgeFontSize={12.5}
-                              fontWeight={950}
-                              color={cardPreview.isWaitlist ? '#b45309' : '#059669'}
-                            />
-                            {cardPreview.prepareMin > 0 && (
-                              <div style={{ fontSize: '13px', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                                {cardPreview.effectiveDurationMin}분 · 준비 {cardPreview.prepareMin}분
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                      {/* [3단: 2단 수직 스노우 푸터 — 상 요금 · 하 예상 이용시간 (2줄 깨짐 원천 차단)] */}
+                      <DailyPassCardFooter
+                        priceFormatted={priceFormatted}
+                        hasAnyDiscount={hasAnyDiscount}
+                        hasGradeDiscount={hasGradeDiscount}
+                        safeStandardPrice={safeStandardPrice}
+                        safeDiscountRate={safeDiscountRate}
+                        gradeName={gradeName}
+                        startHhmm={cardPreview?.startHhmm}
+                        endHhmm={cardPreview?.endHhmm}
+                        isWaitlist={Boolean(cardPreview?.isWaitlist)}
+                        effectiveDurationMin={cardPreview?.effectiveDurationMin}
+                        prepareMin={cardPreview?.prepareMin ?? 0}
+                      />
 
                       {/* [4단: 3D 입체 택타일 결제 버튼 (교차 유리 광택 스윕 + 화살표 넛지)] */}
                       <button

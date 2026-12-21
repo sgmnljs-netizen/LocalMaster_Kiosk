@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AllocationCompleteModal } from '../AllocationCompleteModal';
+import { AssetSelectModal } from '../AssetSelectModal';
+import { DailyPassCardFooter } from '../ProductShop';
 import { shouldShowKioskModalOverlayClock } from '../KioskLiveClock';
 
 describe('Wave 1: 키오스크 플로팅 모달 현재 시각 계층·중복·충돌 방어', () => {
@@ -88,5 +90,76 @@ describe('Wave 1: 키오스크 플로팅 모달 현재 시각 계층·중복·�
     expect(html).toContain('data-testid="allocation-complete-live-clock"');
     expect(html).toContain('data-testid="kiosk-live-clock-dark"');
     expect(html).toContain('padding:84px 24px 132px 24px');
+  });
+
+  it('ProductShop 일일권 카드 푸터는 고액 요금(100,000원)·교차 시간대에서도 2단 수직 레이아웃과 whiteSpace nowrap을 유지한다', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(DailyPassCardFooter, {
+        priceFormatted: '100,000',
+        hasAnyDiscount: true,
+        hasGradeDiscount: true,
+        safeStandardPrice: 120000,
+        safeDiscountRate: 17,
+        gradeName: 'VIP',
+        startHhmm: '11:30',
+        endHhmm: '12:30',
+        isWaitlist: false,
+        effectiveDurationMin: 60,
+        prepareMin: 3,
+      })
+    );
+    expect(html).toContain('flex-direction:column');
+    expect(html).toContain('white-space:nowrap');
+    expect(html).toContain('100,000원');
+    expect(html).toContain('오전 11:30 ~ 오후 12:30');
+    expect(html).toContain('60분 · 준비 3분');
+  });
+
+  it('AssetSelectModal 영문(EN) 교차 시간대 확인 CTA는 1008px 시트 폭 내 무잘림 축약 라벨과 축소 폰트를 사용한다', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssetSelectModal, {
+        authMember: {
+          member_no: 'M001',
+          member_name: 'Kim Golf',
+          hp: '010-1234-5678',
+          assets: [
+            {
+              member_item_id: '101',
+              item_name: 'Morning Pass',
+              logic_type: 'PERIOD',
+              duration_min: 60,
+              start_date: '2026-12-01',
+              expiry_date: '2026-12-31',
+              remain_days: 10,
+              is_assignable: true,
+              allowed_categories: ['BAY'],
+            },
+          ],
+        },
+        selectedBayNo: 108,
+        bays: [
+          {
+            bay_no: 108,
+            bay_name: '108번 타석',
+            store_cd: 'H01-SE-001',
+            floor: '2F',
+            zone_code: 'BAY',
+            status: 'OCCUPIED',
+            minutes_left: 10,
+            next_queue_start_epoch_ms: new Date('2026-12-21T11:30:00+09:00').getTime(),
+          },
+        ],
+        lang: 'EN',
+        selectedAssetId: 101,
+        prepareMin: 0,
+        now: new Date('2026-12-21T11:20:00+09:00'),
+        onSelectAsset: () => {},
+        onConfirm: () => {},
+        onCancel: () => {},
+      })
+    ).replace(/<!--.*?-->/g, '');
+    expect(html).toContain('WAITLIST · 108번 타석 · 11:30 AM ~ 12:30 PM');
+    expect(html).not.toContain('Confirm WAITLIST [');
+    expect(html).toContain('font-size:22px');
   });
 });
