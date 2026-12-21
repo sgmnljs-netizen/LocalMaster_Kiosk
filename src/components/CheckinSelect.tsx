@@ -569,7 +569,9 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                       </button>
                       {isPreCheckedInWait && (
                         <span style={{ fontSize: '13px', color: '#047857', fontWeight: 700, textAlign: 'center' }}>
-                          * {lang === 'KO' ? `예약시간(${startFormatted}) 정각에 타석이 자동 가동됩니다.` : `Bay starts automatically at ${startFormatted}.`}
+                          * {lang === 'KO'
+                            ? `예약시간(${TimeMaster.formatDisplayTime(startFormatted, 'KO', startFormatted)}) 정각에 타석이 자동 가동됩니다.`
+                            : `Bay starts automatically at ${TimeMaster.formatDisplayTime(startFormatted, 'EN', startFormatted)}.`}
                         </span>
                       )}
                       {isActiveSession && (

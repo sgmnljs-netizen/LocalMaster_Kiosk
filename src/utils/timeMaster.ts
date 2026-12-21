@@ -425,8 +425,8 @@ export class TimeMaster {
       const trimmed = String(raw).trim();
       if (!trimmed) return null;
 
-      // 1) ISO / 날짜 포함 문자열 (UTC Z, +09:00, Naive KST 모두 지원)
-      if (trimmed.includes('T') || trimmed.includes('-') || /^\d{4}[./]\d{2}[./]\d{2}/.test(trimmed)) {
+      // 1) ISO / 날짜+시각 포함 문자열만 날짜 파싱 (시간 없는 '2026-12-21'·'12-30'·'a-1' 오파싱 차단)
+      if (/^\d{4}[-./]\d{2}[-./]\d{2}[T\s]+\d{1,2}:\d{2}/.test(trimmed)) {
         const normalized = trimmed.replace(/\./g, '-').replace(/\//g, '-');
         const parsed = TimeMaster.parseIsoAsKstDate(normalized);
         if (!Number.isNaN(parsed.getTime())) {
@@ -1092,8 +1092,8 @@ export const buildBayAllocationPreview = (
   const timeRangeLabel = endHhmm
     ? TimeMaster.formatDisplayTimeRange(startHhmm, endHhmm, lang).rangeText
     : isWaitlist
-      ? `${startDisplay} 시작 예정`
-      : `지금 즉시 시작 (${startDisplay}~)`;
+      ? (lang === 'EN' ? `Starts at ${startDisplay}` : `${startDisplay} 시작 예정`)
+      : (lang === 'EN' ? `Starts immediately (${startDisplay}~)` : `지금 즉시 시작 (${startDisplay}~)`);
 
   const modeBadgeText = isWaitlist
     ? `⏳ 대기 예약 · 약 ${waitMinutes}분 대기`
