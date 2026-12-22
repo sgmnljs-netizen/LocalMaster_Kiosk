@@ -1248,13 +1248,13 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             data-testid="decision-modal-live-clock"
             style={{
               position: 'fixed',
-              top: '22px',
+              top: '18px',
               right: '36px',
               zIndex: 1002,
               pointerEvents: 'none',
             }}
           >
-            <KioskLiveClock lang={lang} variant="dark" />
+            <KioskLiveClock lang={lang} variant="dark" size="lg" />
           </div>
           <div 
             style={{

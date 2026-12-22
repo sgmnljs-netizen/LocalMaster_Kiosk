@@ -161,5 +161,72 @@ describe('Wave 1: 키오스크 플로팅 모달 현재 시각 계층·중복·�
     expect(html).toContain('WAITLIST · 108번 타석 · 11:30 AM ~ 12:30 PM');
     expect(html).not.toContain('Confirm WAITLIST [');
     expect(html).toContain('font-size:22px');
+    // 상단 미니 도트 현황판 제거 후 단일 모달 정중앙 골든존 배치 확인
+    expect(html).not.toContain('data-testid="kiosk-bay-dot-minimap"');
+  });
+
+  it('AssetSelectModal 국문(KO) 일반 시간대(15자) 확정 CTA는 38px 초대형으로 유지되고 교차 시간대(18자+)만 32px로 축소된다', () => {
+    const baseMember = {
+      member_no: 'M001',
+      member_name: '이준섭',
+      hp: '010-1234-5678',
+      assets: [
+        {
+          member_item_id: '101',
+          item_name: '프리미엄 6개월',
+          logic_type: 'PERIOD',
+          duration_min: 60,
+          start_date: '2026-10-19',
+          expiry_date: '2027-04-22',
+          remain_days: 122,
+          is_assignable: true,
+          allowed_categories: ['BAY'],
+        },
+      ],
+    };
+    const baseBay = [
+      {
+        bay_no: 3,
+        bay_name: '3번 타석',
+        store_cd: 'H01-SE-001',
+        floor: '1F',
+        zone_code: 'BAY',
+        status: 'AVAILABLE',
+      },
+    ];
+    const samePeriodHtml = renderToStaticMarkup(
+      React.createElement(AssetSelectModal, {
+        authMember: baseMember,
+        selectedBayNo: 3,
+        bays: baseBay,
+        lang: 'KO',
+        selectedAssetId: 101,
+        prepareMin: 2,
+        now: new Date('2026-12-22T09:58:00+09:00'),
+        onSelectAsset: () => {},
+        onConfirm: () => {},
+        onCancel: () => {},
+      })
+    ).replace(/<!--.*?-->/g, '');
+    expect(samePeriodHtml).toContain('03번 타석 · 오전 9:58 ~ 11:00 즉시 배정');
+    expect(samePeriodHtml).toContain('font-size:38px');
+    expect(samePeriodHtml).toContain('font-size:42px');
+
+    const crossPeriodHtml = renderToStaticMarkup(
+      React.createElement(AssetSelectModal, {
+        authMember: baseMember,
+        selectedBayNo: 3,
+        bays: baseBay,
+        lang: 'KO',
+        selectedAssetId: 101,
+        prepareMin: 2,
+        now: new Date('2026-12-22T11:30:00+09:00'),
+        onSelectAsset: () => {},
+        onConfirm: () => {},
+        onCancel: () => {},
+      })
+    ).replace(/<!--.*?-->/g, '');
+    expect(crossPeriodHtml).toContain('03번 타석 · 오전 11:30 ~ 오후 12:32 즉시 배정');
+    expect(crossPeriodHtml).toContain('font-size:32px');
   });
 });

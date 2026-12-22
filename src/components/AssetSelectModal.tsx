@@ -7,7 +7,6 @@ import { maskDisplayName } from '../utils/masking';
 import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
 import { parseNullableFloorNumber, type BayNumberOrder } from '../utils/floorUtils';
 import { normalizeYmdDigits } from '../utils/kioskPurchaseEligibility';
-import { KioskBayDotMiniMap } from './KioskBayDotMiniMap';
 import { KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 
 const DEFAULT_SESSION_MIN = 60;
@@ -357,8 +356,6 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
     !isBayZeroAssignable &&
     !hasZeroAssignableDuration;
 
-  const showTopDotMiniMap = selectedBayNo !== null && bays.length > 0;
-
   return (
     <div
       style={{
@@ -374,26 +371,11 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: '16px',
         padding: '84px 24px 124px 24px',
         boxSizing: 'border-box'
       }}
     >
-      {/* 상단 모바일앱형 실시간 타석 위치 도트 현황판 (Read-Only · 선택 타석 대형 핀) */}
-      {showTopDotMiniMap && (
-        <div style={{ width: '1008px', maxWidth: '96%', flexShrink: 0 }}>
-          <KioskBayDotMiniMap
-            bays={bays}
-            selectedBayNo={selectedBayNo}
-            lang={lang}
-            bayNumberOrder={bayNumberOrder}
-            selectedZoneIds={selectedZoneIds}
-            maxWidth="100%"
-          />
-        </div>
-      )}
-
-      {/* 애플 미니멀 화이트 시트 (1008px 초대형 고시인성) */}
+      {/* 애플 미니멀 화이트 시트 (1008px 초대형 고시인성 · 화면 정중앙 골든존 단일 집중) */}
       <div 
         style={{
           width: '1008px',
@@ -1182,12 +1164,12 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                       start={finalPreview.startHhmm}
                       end={finalPreview.endHhmm}
                       lang={lang}
-                      digitFontSize={36}
-                      crossPeriodDigitFontSize={28}
-                      badgeFontSize={17}
+                      digitFontSize={42}
+                      crossPeriodDigitFontSize={33}
+                      badgeFontSize={19}
                       color={finalPreview.isWaitlist ? '#b45309' : '#059669'}
                     />
-                    <span style={{ fontSize: '18px', fontWeight: 800, color: '#4b5563', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '20px', fontWeight: 800, color: '#4b5563', whiteSpace: 'nowrap' }}>
                       ({finalPreview.effectiveDurationMin}분{finalPreview.prepareMin > 0 ? ` + 준비 ${finalPreview.prepareMin}분` : ''})
                     </span>
                   </div>
@@ -1218,7 +1200,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
             type="button"
             onClick={onCancel}
             style={{
-              flex: 0.7,
+              flex: 0.58,
               height: '108px',
               borderRadius: '999px',
               background: '#f5f5f7',
@@ -1251,7 +1233,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 : 'asset-cta-btn'
             }
             style={{
-              flex: 2.5,
+              flex: 2.65,
               height: '108px',
               borderRadius: '999px',
               ...(isConfirmDisabled
@@ -1304,9 +1286,10 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                       ? '30px'
                       : lang === 'EN'
                         ? (finalPreview.timeRangeLabel.length > 16 ? '22px' : '25px')
-                        : finalPreview.timeRangeLabel.length > 14
-                          ? '28px'
-                          : '35px',
+                        : finalPreview.timeRangeLabel.length > 17
+                          ? '32px'
+                          : '38px',
+                    letterSpacing: '-1px',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
@@ -1326,7 +1309,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               </span>
               {!isConfirmDisabled && (
                 <ArrowRight
-                  size={32}
+                  size={36}
                   strokeWidth={3}
                   className="asset-cta-arrow"
                   aria-hidden="true"

@@ -13,7 +13,6 @@ import { LockerExtend } from './components/LockerExtend';
 import { PaymentTerminal } from './components/PaymentTerminal';
 import { Par3Allocation } from './components/Par3Allocation';
 import { TopTeeboxDashboard } from './components/TopTeeboxDashboard';
-import { KioskBayDotMiniMap } from './components/KioskBayDotMiniMap';
 import { KioskLiveClock, shouldShowKioskModalOverlayClock } from './components/KioskLiveClock';
 import { PracticeSelect } from './components/PracticeSelect';
 import { INTER_RESERVATION_GAP_MIN, TimeMaster } from './utils/timeMaster';
@@ -5024,9 +5023,7 @@ export default function KioskApp() {
                 📥 STEP 4: 회원권 / 일일권 상품 매대 (일일권 배정 시 모달 오버레이로 렌더링)
                 ---------------------------------------------------------------- */}
             {step === 'PRODUCT_SHOP' && (
-              purpose === 'ALLOCATE_DAILY' ? (() => {
-                const showDailyDotMiniMap = selectedBayNo !== null && bays.length > 0;
-                return (
+              purpose === 'ALLOCATE_DAILY' ? (
                 <div style={{
                   position: 'fixed',
                   top: 0, left: 0, right: 0, bottom: 0,
@@ -5038,7 +5035,7 @@ export default function KioskApp() {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: showDailyDotMiniMap ? '84px 24px 124px 24px' : '84px 24px 24px 24px',
+                  padding: '84px 24px 124px 24px',
                   boxSizing: 'border-box',
                 }}>
                   <div style={{
@@ -5047,18 +5044,7 @@ export default function KioskApp() {
                     maxHeight: '100%',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '16px',
                   }}>
-                    {showDailyDotMiniMap && (
-                      <KioskBayDotMiniMap
-                        bays={bays}
-                        selectedBayNo={selectedBayNo}
-                        lang={lang}
-                        bayNumberOrder={bayNumberOrder}
-                        selectedZoneIds={selectedZoneIds}
-                        maxWidth="100%"
-                      />
-                    )}
                     <ProductShop
                       memberNo={authMember?.member_no}
                       memberName={authMember?.member_name}
@@ -5070,7 +5056,6 @@ export default function KioskApp() {
                       }
                       gradeName={authMember?.member_grade || authMember?.grade_cd}
                       purposeType={purpose as 'ALLOCATE_DAILY' | 'PURCHASE_PRODUCT'}
-                      hasTopDotMap={showDailyDotMiniMap}
                       maxAssignableMin={bays.find(b => b.bay_no === selectedBayNo)?.max_assignable_min}
                       nextLimitResStartTime={bays.find(b => b.bay_no === selectedBayNo)?.next_limit_res_start_time}
                       selectedBay={bays.find(b => b.bay_no === selectedBayNo) || null}
@@ -5134,8 +5119,7 @@ export default function KioskApp() {
                     />
                   </div>
                 </div>
-                );
-              })() : (
+              ) : (
                 <ProductShop
                   memberNo={authMember?.member_no}
                   memberName={authMember?.member_name}
@@ -5805,13 +5789,13 @@ export default function KioskApp() {
           data-testid="modal-overlay-live-clock"
           style={{
             position: 'fixed',
-            top: '22px',
+            top: '18px',
             right: '36px',
             zIndex: 10020,
             pointerEvents: 'none',
           }}
         >
-          <KioskLiveClock lang={lang} variant="dark" />
+          <KioskLiveClock lang={lang} variant="dark" size="lg" />
         </div>
       )}
 

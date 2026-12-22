@@ -87,11 +87,13 @@ export function shouldShowKioskModalOverlayClock(state: KioskModalOverlayClockSt
 interface KioskLiveClockProps {
   lang?: 'KO' | 'EN';
   variant?: 'header' | 'dark' | 'compact';
+  size?: 'md' | 'lg';
 }
 
 export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
   lang = 'KO',
   variant = 'header',
+  size = 'md',
 }) => {
   const [now, setNow] = useState<Date>(() => TimeMaster.getSyncedDate());
 
@@ -105,31 +107,35 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
   const { dateLabel } = formatKioskLiveClockDisplay(now, lang);
 
   if (variant === 'dark') {
+    const isLarge = size === 'lg';
     return (
       <div
         data-testid="kiosk-live-clock-dark"
+        data-clock-size={size}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '10px',
-          padding: '10px 22px',
+          gap: isLarge ? '13px' : '10px',
+          height: isLarge ? '64px' : undefined,
+          padding: isLarge ? '0 28px' : '10px 22px',
           borderRadius: '999px',
-          background: 'rgba(10, 12, 16, 0.68)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255, 255, 255, 0.16)',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+          background: isLarge ? 'rgba(15, 23, 42, 0.88)' : 'rgba(10, 12, 16, 0.68)',
+          backdropFilter: isLarge ? 'blur(18px)' : 'blur(16px)',
+          WebkitBackdropFilter: isLarge ? 'blur(18px)' : 'blur(16px)',
+          border: isLarge ? '1.5px solid rgba(255, 255, 255, 0.22)' : '1px solid rgba(255, 255, 255, 0.16)',
+          boxShadow: isLarge ? '0 12px 30px rgba(0, 0, 0, 0.36)' : '0 8px 24px rgba(0, 0, 0, 0.35)',
           fontVariantNumeric: 'tabular-nums',
           whiteSpace: 'nowrap',
           userSelect: 'none',
+          boxSizing: 'border-box',
         }}
       >
-        <Clock size={19} color="#10b981" strokeWidth={2.4} />
+        <Clock size={isLarge ? 23 : 19} color={isLarge ? '#34d399' : '#10b981'} strokeWidth={isLarge ? 2.5 : 2.4} />
         <span
           style={{
-            fontSize: '16px',
+            fontSize: isLarge ? '20px' : '16px',
             fontWeight: 700,
-            color: 'rgba(255, 255, 255, 0.78)',
+            color: isLarge ? 'rgba(255, 255, 255, 0.84)' : 'rgba(255, 255, 255, 0.78)',
             letterSpacing: '-0.2px',
           }}
         >
@@ -137,19 +143,19 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
         </span>
         <span
           style={{
-            width: '1px',
-            height: '15px',
-            background: 'rgba(255, 255, 255, 0.22)',
+            width: isLarge ? '1.5px' : '1px',
+            height: isLarge ? '20px' : '15px',
+            background: 'rgba(255, 255, 255, 0.24)',
           }}
         />
         <KioskTimeDisplay
           value={now}
           lang={lang}
-          digitFontSize={24}
-          badgeFontSize={13}
+          digitFontSize={isLarge ? 35 : 24}
+          badgeFontSize={isLarge ? 17 : 13}
           color="#ffffff"
           darkSurface
-          gap={6}
+          gap={isLarge ? 8 : 6}
         />
       </div>
     );

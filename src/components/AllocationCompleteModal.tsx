@@ -383,13 +383,13 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         data-testid="allocation-complete-live-clock"
         style={{
           position: 'fixed',
-          top: '22px',
+          top: '18px',
           right: '36px',
           zIndex: 1,
           pointerEvents: 'none',
         }}
       >
-        <KioskLiveClock lang={lang} variant="dark" />
+        <KioskLiveClock lang={lang} variant="dark" size="lg" />
       </div>
       {/* Apple HIG 920px 초대형 디지털 배정표 시트 */}
       <div 
