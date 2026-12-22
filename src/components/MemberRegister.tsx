@@ -3,6 +3,15 @@ import { createPortal } from 'react-dom';
 import { Check, Delete, ShieldAlert, Sparkles, UserPlus, X, Camera, Zap } from 'lucide-react';
 import { api, Member } from '../services/api';
 import { VirtualKeyboard } from './VirtualKeyboard';
+import {
+  KIOSK_WEBCAM_AUTO_CAPTURE_SEC,
+  captureWebcamFrameJpegBase64,
+  isKioskWebcamBrowserSupported,
+  isKioskWebcamPolicy,
+  openKioskWebcamStream,
+  shouldUseKioskWebcam,
+  stopKioskMediaStream,
+} from '../utils/kioskWebcamCapture';
 
 interface MemberRegisterProps {
   onRegisterSuccess: (member: Member) => void;
@@ -300,9 +309,14 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   const [faceCaptured, setFaceCaptured] = useState(false);
   const [faceCountdown, setFaceCountdown] = useState(25);
   const [faceImageBase64, setFaceImageBase64] = useState('');
+  const [kioskWebcamActive, setKioskWebcamActive] = useState(false);
 
   // 🛡️ 비동기 타이머 & 폴링 해제를 위한 Refs
   const captureCountdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const webcamSnapFnRef = useRef<(() => void) | null>(null);
+  const abortActiveCaptureRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef<boolean>(true);
   const [captureAttemptKey, setCaptureAttemptKey] = useState(0);
 
@@ -348,11 +362,49 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
     setCaptureAttemptKey((prev) => prev + 1);
   }, [faceCaptured]);
 
+  // Why([H-07]): 3초 자동 촬영 후 흔들림·측면 촬영 시 1단계로 되돌아가지 않고 즉시 재촬영할 수 있도록 허용한다.
+  const handleRetakeFaceCapture = useCallback(() => {
+    if (loading || isFetchingRef.current) return;
+    setFaceCaptured(false);
+    setFaceImageBase64('');
+    setErrorMsg('');
+    setCaptureAttemptKey((prev) => prev + 1);
+  }, [loading]);
+
+  // Why([H-01]): setTimeout(0) 대신 DOM 커밋 이후 useEffect에서 결정론적으로 <video>.srcObject와 play()를 바인딩한다.
+  useEffect(() => {
+    if (!kioskWebcamActive) return;
+    const video = webcamVideoRef.current;
+    const stream = webcamStreamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch((playErr) => {
+      console.warn('[MemberRegister] webcam video.play failed:', playErr);
+    });
+  }, [kioskWebcamActive]);
+
   // 🛡️ 2단계 진입 시 수동 클릭 없이 자동 스캔 진입 & 모달/단계 이탈 시 AbortController 중단 + 단말기 모드 안전 원복
   // Why([H-07]): AbortSignal 전달 및 captureAttemptKey 기반 분기로 faceCaptured 변경 시 중복 cancelFaceCaptureMode 및 좀비 롱폴링을 원천 차단한다.
   useEffect(() => {
     if (!isFaceEnrollStep) {
-      if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+      if (captureCountdownRef.current) {
+        clearInterval(captureCountdownRef.current);
+        captureCountdownRef.current = null;
+      }
+      abortActiveCaptureRef.current = null;
+      stopKioskMediaStream(webcamStreamRef.current);
+      webcamStreamRef.current = null;
+      webcamSnapFnRef.current = null;
+      if (webcamVideoRef.current) {
+        try {
+          webcamVideoRef.current.srcObject = null;
+        } catch {
+          // ignore
+        }
+      }
+      setKioskWebcamActive(false);
       setFaceCapturing(false);
       setFaceCaptured(false);
       setFaceImageBase64('');
@@ -363,22 +415,166 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
     let cancelled = false;
     let captureStarted = false;
     let captureFinished = false;
+    let retrySnapTimer: number | null = null;
     const captureAbortCtrl = new AbortController();
+
+    const stopWebcamLocal = () => {
+      webcamSnapFnRef.current = null;
+      if (retrySnapTimer !== null) {
+        window.clearTimeout(retrySnapTimer);
+        retrySnapTimer = null;
+      }
+      stopKioskMediaStream(webcamStreamRef.current);
+      webcamStreamRef.current = null;
+      if (webcamVideoRef.current) {
+        try {
+          webcamVideoRef.current.srcObject = null;
+        } catch {
+          // ignore
+        }
+      }
+      setKioskWebcamActive(false);
+    };
 
     const runCapture = async () => {
       if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current) return;
       isFetchingRef.current = true;
-      captureStarted = true;
       setFaceCapturing(true);
       setFaceCaptured(false);
-      setFaceCountdown(25);
       setErrorMsg('');
+
+      // 0) 매장 키오스크 안면 수단(하이크비전 TERMINAL vs USB 웹캠 WEBCAM) 분기
+      // Why([H-07]): capabilities 조회 예외 시 isFetchingRef/faceCapturing 영구 고착을 차단한다.
+      let faceCap;
+      try {
+        faceCap = await api.getKioskFaceCapabilities();
+      } catch (capErr) {
+        if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current) {
+          isFetchingRef.current = false;
+          return;
+        }
+        console.warn('[MemberRegister] getKioskFaceCapabilities failed:', capErr);
+        isFetchingRef.current = false;
+        setFaceCapturing(false);
+        setErrorMsg(
+          lang === 'EN'
+            ? 'Unable to load face camera settings. Please try again or skip Face ID.'
+            : '안면 카메라 설정을 불러오지 못했습니다. 다시 시도하거나 [등록 건너뛰기]를 이용해 주세요.'
+        );
+        return;
+      }
+      if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current) {
+        isFetchingRef.current = false;
+        return;
+      }
+
+      // Why([H-02]): 순수 웹캠 정책(isKioskWebcamPolicy) 매장에서 getUserMedia 미지원 시 하이크비전으로 폴스루하지 않고 즉시 안내한다.
+      if (isKioskWebcamPolicy(faceCap)) {
+        if (!shouldUseKioskWebcam(faceCap) || !isKioskWebcamBrowserSupported()) {
+          isFetchingRef.current = false;
+          setFaceCapturing(false);
+          setErrorMsg(
+            lang === 'EN'
+              ? 'USB webcam is not available in this browser context. Please use localhost/HTTPS or skip Face ID.'
+              : '현재 브라우저 환경에서는 USB 웹캠을 사용할 수 없습니다. 보안 연결(localhost/HTTPS) 또는 키오스크 앱에서 이용해 주세요.'
+          );
+          return;
+        }
+
+        let stream: MediaStream;
+        try {
+          stream = await openKioskWebcamStream();
+        } catch {
+          if (cancelled || !mountedRef.current) return;
+          isFetchingRef.current = false;
+          setFaceCapturing(false);
+          setErrorMsg(
+            lang === 'EN'
+              ? 'Unable to access USB webcam. Please try again or skip Face ID.'
+              : 'USB 웹캠 카메라에 연결할 수 없습니다. 다시 시도하거나 [등록 건너뛰기]를 이용해 주세요.'
+          );
+          return;
+        }
+        if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current) {
+          stopKioskMediaStream(stream);
+          isFetchingRef.current = false;
+          return;
+        }
+
+        webcamStreamRef.current = stream;
+        setKioskWebcamActive(true);
+        setFaceCountdown(KIOSK_WEBCAM_AUTO_CAPTURE_SEC);
+
+        let snapped = false;
+        const snapNow = () => {
+          if (snapped || cancelled || isSubmittingRef.current || !mountedRef.current || !isFaceEnrollStepRef.current) {
+            return;
+          }
+          const b64 = captureWebcamFrameJpegBase64(webcamVideoRef.current);
+          if (!b64) return;
+          snapped = true;
+          if (captureCountdownRef.current) {
+            clearInterval(captureCountdownRef.current);
+            captureCountdownRef.current = null;
+          }
+          stopWebcamLocal();
+          isFetchingRef.current = false;
+          setFaceCapturing(false);
+          setFaceCaptured(true);
+          setFaceImageBase64(b64);
+          setErrorMsg('');
+        };
+        webcamSnapFnRef.current = snapNow;
+
+        let secLeft = KIOSK_WEBCAM_AUTO_CAPTURE_SEC;
+        if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+        captureCountdownRef.current = setInterval(() => {
+          if (cancelled || snapped) return;
+          secLeft -= 1;
+          if (secLeft <= 0) {
+            setFaceCountdown(0);
+            snapNow();
+            if (!snapped) {
+              // 비디오 프레임 준비 지연 시 0.5초 후 1회 재시도, 그래도 실패 시 안내
+              retrySnapTimer = window.setTimeout(() => {
+                retrySnapTimer = null;
+                if (cancelled || snapped || isSubmittingRef.current) return;
+                snapNow();
+                if (!snapped) {
+                  stopWebcamLocal();
+                  isFetchingRef.current = false;
+                  setFaceCapturing(false);
+                  setErrorMsg(
+                    lang === 'EN'
+                      ? 'Camera frame was not ready. Please retry.'
+                      : '웹캠 영상이 준비되지 않았습니다. [다시 안면 촬영 시도]를 눌러 주세요.'
+                  );
+                }
+              }, 500);
+            }
+            if (captureCountdownRef.current) {
+              clearInterval(captureCountdownRef.current);
+              captureCountdownRef.current = null;
+            }
+            return;
+          }
+          setFaceCountdown(secLeft);
+        }, 1000);
+        return;
+      }
+
+      // 1) 기존 하이크비전 키오스크 단말기 단일 세션 캡처 경로 (100% 보존)
+      captureStarted = true;
+      setFaceCountdown(25);
 
       if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
       captureCountdownRef.current = setInterval(() => {
         setFaceCountdown(prev => {
           if (prev <= 1) {
-            if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+            if (captureCountdownRef.current) {
+              clearInterval(captureCountdownRef.current);
+              captureCountdownRef.current = null;
+            }
             return 0;
           }
           return prev - 1;
@@ -388,7 +584,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
       try {
         const result = await api.detectFaceCamera(undefined, captureAbortCtrl.signal, 27000);
         captureFinished = true;
-        if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+        if (captureCountdownRef.current) {
+          clearInterval(captureCountdownRef.current);
+          captureCountdownRef.current = null;
+        }
         if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current || result.aborted) return;
 
         if (result.detected) {
@@ -412,7 +611,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
         }
       } catch (err: unknown) {
         captureFinished = true;
-        if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+        if (captureCountdownRef.current) {
+          clearInterval(captureCountdownRef.current);
+          captureCountdownRef.current = null;
+        }
         if (cancelled || !mountedRef.current || !isFaceEnrollStepRef.current) return;
         console.warn('Face capture exception:', err);
         setFaceCapturing(false);
@@ -434,15 +636,30 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
       void runCapture();
     }, 40);
 
-    return () => {
+    const abortCurrentSession = () => {
+      if (cancelled) return;
       cancelled = true;
       window.clearTimeout(startTimer);
       captureAbortCtrl.abort();
       isFetchingRef.current = false;
-      if (captureCountdownRef.current) clearInterval(captureCountdownRef.current);
+      if (captureCountdownRef.current) {
+        clearInterval(captureCountdownRef.current);
+        captureCountdownRef.current = null;
+      }
+      stopWebcamLocal();
+      setFaceCapturing(false);
       if (captureStarted && !captureFinished) {
+        captureFinished = true;
         api.cancelFaceCaptureMode().catch(console.warn);
       }
+    };
+    abortActiveCaptureRef.current = abortCurrentSession;
+
+    return () => {
+      if (abortActiveCaptureRef.current === abortCurrentSession) {
+        abortActiveCaptureRef.current = null;
+      }
+      abortCurrentSession();
     };
   }, [isFaceEnrollStep, captureAttemptKey, lang]);
 
@@ -525,6 +742,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
   const handleFinalRegister = useCallback(async (faceReg: boolean) => {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
+    // Why([H-07]): 웹캠/단말기 스캔 중 [등록 건너뛰기] 선택 시 활성 스트림·카운트다운을 즉시 종료한다.
+    abortActiveCaptureRef.current?.();
     setLoading(true);
     setErrorMsg('');
     try {
@@ -1096,6 +1315,42 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   transition: 'all 0.3s ease',
                 }}
               >
+                {/* USB 웹캠 실시간 프리뷰 레이어 (키오스크 WEBCAM 모드 전용) */}
+                {kioskWebcamActive && !faceCaptured && (
+                  <video
+                    ref={webcamVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    data-testid="member-register-webcam-video"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      transform: 'scaleX(-1)',
+                      opacity: 0.92,
+                      zIndex: 1,
+                    }}
+                  />
+                )}
+                {faceCaptured && faceImageBase64 && (
+                  <img
+                    src={faceImageBase64.startsWith('data:') ? faceImageBase64 : `data:image/jpeg;base64,${faceImageBase64}`}
+                    alt="촬영된 안면"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      opacity: 0.45,
+                      zIndex: 1,
+                    }}
+                  />
+                )}
+
                 {/* 코너 가이드 브래킷 4곳 */}
                 {[
                   { top: '20px', left: '20px', borderTop: '3.5px solid #34d399', borderLeft: '3.5px solid #34d399', borderTopLeftRadius: '12px' },
@@ -1130,13 +1385,16 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     boxShadow: faceCaptured
                       ? '0 0 28px rgba(16, 185, 129, 0.45)'
                       : 'inset 0 0 24px rgba(16, 185, 129, 0.10)',
-                    background: 'rgba(15, 23, 42, 0.55)',
+                    background: kioskWebcamActive ? 'rgba(15, 23, 42, 0.14)' : 'rgba(15, 23, 42, 0.55)',
                     transition: 'all 0.3s ease',
+                    zIndex: 2,
                   }}
                 >
                   {faceCapturing ? (
-                    <div style={{ fontSize: '18px', color: '#6ee7b7', fontWeight: 800, letterSpacing: '-0.3px' }}>
-                      {lang === 'EN' ? 'Scanning...' : '인식 중...'}
+                    <div style={{ fontSize: '18px', color: '#6ee7b7', fontWeight: 800, letterSpacing: '-0.3px', textShadow: '0 2px 8px rgba(0,0,0,0.65)' }}>
+                      {kioskWebcamActive
+                        ? (lang === 'EN' ? `Capturing in ${faceCountdown}s...` : `${faceCountdown}초 후 촬영...`)
+                        : (lang === 'EN' ? 'Scanning...' : '인식 중...')}
                     </div>
                   ) : (
                     <Camera size={50} style={{ color: faceCaptured ? '#34d399' : '#94a3b8' }} />
@@ -1166,20 +1424,27 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     color: faceCaptured ? '#6ee7b7' : '#e2e8f0',
                     fontWeight: 800,
                     letterSpacing: '-0.2px',
+                    position: 'relative',
+                    zIndex: 2,
+                    textShadow: kioskWebcamActive ? '0 2px 10px rgba(0,0,0,0.8)' : 'none',
                   }}
                 >
                   {faceCaptured
                     ? (lang === 'EN' ? 'Face capture successful! Complete your signup.' : '안면 촬영 완료! 아래 버튼을 눌러 가입을 마쳐 주세요.')
                     : (faceCapturing
-                        ? (lang === 'EN' ? `Scanning face... Please hold still (${faceCountdown}s)` : `단말기 정면을 응시해 주세요 (${faceCountdown}초)`)
-                        : (lang === 'EN' ? 'Please face the terminal camera' : '단말기 카메라 정면을 응시해 주세요'))}
+                        ? (kioskWebcamActive
+                            ? (lang === 'EN' ? `Look at the camera (${faceCountdown}s)` : `카메라 정면을 바라봐 주세요 (${faceCountdown}초 후 자동 촬영)`)
+                            : (lang === 'EN' ? `Scanning face... Please hold still (${faceCountdown}s)` : `단말기 정면을 응시해 주세요 (${faceCountdown}초)`))
+                        : (lang === 'EN' ? 'Please face the camera' : '카메라 정면을 응시해 주세요'))}
                 </p>
 
                 {faceCaptured && (
                   <div
+                    data-testid="member-register-face-captured-overlay"
                     style={{
                       position: 'absolute',
                       inset: 0,
+                      zIndex: 10,
                       background: 'rgba(6, 78, 59, 0.90)',
                       backdropFilter: 'blur(6px)',
                       display: 'flex',
@@ -1208,28 +1473,57 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '640px' }}>
-                {!faceCaptured && (
+                {!faceCaptured ? (
                   <button
                     type="button"
-                    onClick={triggerFaceCapture}
-                    disabled={faceCapturing}
+                    onClick={() => {
+                      if (kioskWebcamActive && faceCapturing && webcamSnapFnRef.current) {
+                        webcamSnapFnRef.current();
+                      } else {
+                        triggerFaceCapture();
+                      }
+                    }}
+                    disabled={faceCapturing && !kioskWebcamActive}
                     className="kiosk-signup-tactile"
                     style={{
                       height: '68px',
                       fontSize: '19.5px',
                       fontWeight: 900,
                       borderRadius: '20px',
-                      background: '#0f172a',
+                      background: kioskWebcamActive && faceCapturing ? '#059669' : '#0f172a',
                       color: '#ffffff',
                       border: 'none',
-                      cursor: faceCapturing ? 'not-allowed' : 'pointer',
-                      opacity: faceCapturing ? 0.72 : 1,
+                      cursor: faceCapturing && !kioskWebcamActive ? 'not-allowed' : 'pointer',
+                      opacity: faceCapturing && !kioskWebcamActive ? 0.72 : 1,
                       boxShadow: '0 8px 22px rgba(15, 23, 42, 0.22)',
                     }}
                   >
                     {faceCapturing
-                      ? (lang === 'EN' ? `Scanning Face (${faceCountdown}s)...` : `안면 자동 스캔 중 (${faceCountdown}초)...`)
+                      ? (kioskWebcamActive
+                          ? (lang === 'EN' ? `Capture Now (${faceCountdown}s)` : `지금 바로 촬영 (${faceCountdown}초 후 자동)`)
+                          : (lang === 'EN' ? `Scanning Face (${faceCountdown}s)...` : `안면 자동 스캔 중 (${faceCountdown}초)...`))
                       : (lang === 'EN' ? 'Retry Face Scan' : '다시 안면 촬영 시도')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="member-register-retake-face-btn"
+                    onClick={handleRetakeFaceCapture}
+                    disabled={loading}
+                    className="kiosk-signup-tactile"
+                    style={{
+                      height: '58px',
+                      fontSize: '17.5px',
+                      fontWeight: 800,
+                      borderRadius: '18px',
+                      background: '#ffffff',
+                      color: '#0f172a',
+                      border: '1.5px solid #cbd5e1',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      opacity: loading ? 0.6 : 1,
+                    }}
+                  >
+                    {lang === 'EN' ? 'Retake Face Photo' : '다시 촬영하기'}
                   </button>
                 )}
 

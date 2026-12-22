@@ -18,6 +18,15 @@ import {
 import { api, isDemoEnvironment, type Member } from '../services/api';
 import { PHONE_AUTO_SUBMIT_DELAY_MS } from '../utils/kioskFlowPolicy';
 import { maskDisplayName, maskHp } from '../utils/masking';
+import {
+  KIOSK_WEBCAM_AUTO_CAPTURE_SEC,
+  captureWebcamFrameJpegBase64,
+  isKioskWebcamBrowserSupported,
+  isKioskWebcamPolicy,
+  openKioskWebcamStream,
+  shouldUseKioskWebcam,
+  stopKioskMediaStream,
+} from '../utils/kioskWebcamCapture';
 
 export type FaceSelfEnrollEligibility =
   | 'ELIGIBLE'
@@ -202,6 +211,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
   const [previewSrc, setPreviewSrc] = useState<string>('');
   const [captureAttemptKey, setCaptureAttemptKey] = useState<number>(0);
   const [captureError, setCaptureError] = useState<string>('');
+  const [kioskWebcamActive, setKioskWebcamActive] = useState<boolean>(false);
 
   const [resultInfo, setResultInfo] = useState<{
     queued: boolean;
@@ -214,7 +224,9 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
   const lastAutoSubmittedRef = useRef<string | null>(null);
   const lookupSeqRef = useRef<number>(0);
   const isSubmittingRef = useRef<boolean>(false);
-  const captureCancelledRef = useRef<boolean>(false);
+  const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const webcamSnapFnRef = useRef<(() => void) | null>(null);
   const hasClosedRef = useRef<boolean>(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -449,11 +461,26 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
     setStage('PHONE_INPUT');
   };
 
+  // Why([H-01]): setTimeout(0) 대신 DOM 커밋 이후 useEffect에서 결정론적으로 <video>.srcObject와 play()를 바인딩한다.
+  useEffect(() => {
+    if (!kioskWebcamActive) return;
+    const video = webcamVideoRef.current;
+    const stream = webcamStreamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch((playErr) => {
+      console.warn('[FaceSelfEnrollModal] webcam video.play failed:', playErr);
+    });
+  }, [kioskWebcamActive]);
+
   // CAPTURING 단계: 단말기 단일 세션 캡처 (Trap 7 준수: start-capture 생략, detect-face 25s 단독 롱폴링)
   useEffect(() => {
     if (stage !== 'CAPTURING' || !targetMember) return;
 
-    captureCancelledRef.current = false;
+    // Why([H-01]): 공유 ref 대신 effect-local boolean으로 격리하여 재시도 시 이전 getUserMedia/타이머가 새 스트림을 덮어쓰는 릭을 차단한다.
+    let effectCancelled = false;
     isSubmittingRef.current = false;
     setCapturePhase('PREPARING');
     setRemainingSec(MAX_CAPTURE_WAIT_SEC);
@@ -462,13 +489,32 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
 
     let startTimer: number | null = null;
     let countdownTimer: number | null = null;
+    let retrySnapTimer: number | null = null;
     let demoTimer: number | null = null;
     let captureStarted = false;
     let captureFinished = false;
     const captureAbortCtrl = new AbortController();
 
+    const stopWebcamLocal = () => {
+      webcamSnapFnRef.current = null;
+      if (retrySnapTimer !== null) {
+        window.clearTimeout(retrySnapTimer);
+        retrySnapTimer = null;
+      }
+      stopKioskMediaStream(webcamStreamRef.current);
+      webcamStreamRef.current = null;
+      if (webcamVideoRef.current) {
+        try {
+          webcamVideoRef.current.srcObject = null;
+        } catch {
+          // ignore
+        }
+      }
+      setKioskWebcamActive(false);
+    };
+
     const submitFaceImage = async (cleanB64: string) => {
-      if (captureCancelledRef.current || isSubmittingRef.current) return;
+      if (effectCancelled || isSubmittingRef.current) return;
       isSubmittingRef.current = true;
       setCapturePhase('ENROLLING');
       try {
@@ -478,7 +524,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           biometricConsentAgreed: true,
           signal: captureAbortCtrl.signal,
         });
-        if (captureCancelledRef.current) return;
+        if (effectCancelled) return;
 
         if (res.success) {
           // Why([M-02]): 등록 성공 직후 생체 Base64 미리보기 버퍼 즉시 파기
@@ -515,7 +561,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
         setCapturePhase('FAILED');
       } catch (submitErr: unknown) {
         // Why(SF-M08/[M-02]): selfEnrollMemberFace 예기치 못한 예외가 runCapture 카메라 catch로 전파되거나 ENROLLING 상태에 영구 고착되지 않도록 격리하며 생체 미리보기도 즉시 파기한다.
-        if (!captureCancelledRef.current) {
+        if (!effectCancelled) {
           setPreviewSrc('');
           setCaptureError(
             submitErr instanceof Error && submitErr.message
@@ -530,15 +576,102 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
     };
 
     const runCapture = async () => {
-      if (captureCancelledRef.current) return;
+      if (effectCancelled) return;
 
       if (isDemoEnvironment()) {
         setCapturePhase('SCANNING');
         demoTimer = window.setTimeout(() => {
-          if (captureCancelledRef.current) return;
+          if (effectCancelled) return;
           setPreviewSrc(`data:image/png;base64,${DEMO_PLACEHOLDER_FACE_B64}`);
           void submitFaceImage(DEMO_PLACEHOLDER_FACE_B64);
         }, 900);
+        return;
+      }
+
+      // 0) 키오스크 안면 수단(하이크비전 TERMINAL vs USB 웹캠 WEBCAM) 분기
+      // Why([H-07]): capabilities 조회 예외 시 PREPARING 상태 영구 고착을 차단한다.
+      let faceCap;
+      try {
+        faceCap = await api.getKioskFaceCapabilities();
+      } catch (capErr) {
+        if (effectCancelled) return;
+        console.warn('[FaceSelfEnrollModal] getKioskFaceCapabilities failed:', capErr);
+        setCaptureError('안면 카메라 설정을 확인하지 못했습니다. 다시 시도하거나 프런트 데스크에 문의해 주세요.');
+        setCapturePhase('FAILED');
+        return;
+      }
+      if (effectCancelled) return;
+
+      // Why([H-02]): 순수 웹캠 정책 매장에서 getUserMedia 미지원 시 하이크비전으로 폴스루하지 않는다.
+      if (isKioskWebcamPolicy(faceCap)) {
+        if (!shouldUseKioskWebcam(faceCap) || !isKioskWebcamBrowserSupported()) {
+          setCaptureError('현재 브라우저 환경에서는 USB 웹캠 카메라를 사용할 수 없습니다. 키오스크 전용 앱 또는 프런트 데스크를 이용해 주세요.');
+          setCapturePhase('FAILED');
+          return;
+        }
+
+        let stream: MediaStream;
+        try {
+          stream = await openKioskWebcamStream();
+        } catch {
+          if (effectCancelled) return;
+          setCaptureError('USB 웹캠 카메라에 연결할 수 없습니다. 다시 시도하거나 프런트 데스크에 문의해 주세요.');
+          setCapturePhase('FAILED');
+          return;
+        }
+        if (effectCancelled) {
+          stopKioskMediaStream(stream);
+          return;
+        }
+
+        webcamStreamRef.current = stream;
+        setKioskWebcamActive(true);
+        setCapturePhase('SCANNING');
+        setRemainingSec(KIOSK_WEBCAM_AUTO_CAPTURE_SEC);
+
+        let snapped = false;
+        const snapNow = () => {
+          if (snapped || effectCancelled) return;
+          const cleanB64 = captureWebcamFrameJpegBase64(webcamVideoRef.current);
+          if (!cleanB64) return;
+          snapped = true;
+          if (countdownTimer) {
+            window.clearInterval(countdownTimer);
+            countdownTimer = null;
+          }
+          stopWebcamLocal();
+          setPreviewSrc(`data:image/jpeg;base64,${cleanB64}`);
+          void submitFaceImage(cleanB64);
+        };
+        webcamSnapFnRef.current = snapNow;
+
+        let secLeft = KIOSK_WEBCAM_AUTO_CAPTURE_SEC;
+        countdownTimer = window.setInterval(() => {
+          if (effectCancelled || snapped) return;
+          secLeft -= 1;
+          if (secLeft <= 0) {
+            setRemainingSec(0);
+            snapNow();
+            if (!snapped) {
+              retrySnapTimer = window.setTimeout(() => {
+                retrySnapTimer = null;
+                if (effectCancelled || snapped) return;
+                snapNow();
+                if (!snapped) {
+                  stopWebcamLocal();
+                  setCaptureError('웹캠 영상이 준비되지 않았습니다. 다시 촬영해 주세요.');
+                  setCapturePhase('FAILED');
+                }
+              }, 500);
+            }
+            if (countdownTimer) {
+              window.clearInterval(countdownTimer);
+              countdownTimer = null;
+            }
+            return;
+          }
+          setRemainingSec(secLeft);
+        }, 1000);
         return;
       }
 
@@ -560,7 +693,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
         const detectRes = await api.detectFaceCamera(undefined, captureAbortCtrl.signal, (MAX_CAPTURE_WAIT_SEC + 2) * 1000);
         captureFinished = true;
         if (countdownTimer) window.clearInterval(countdownTimer);
-        if (captureCancelledRef.current || detectRes.aborted) return;
+        if (effectCancelled || detectRes.aborted) return;
 
         if (detectRes.detected && detectRes.imageBase64) {
           const cleanB64 = detectRes.imageBase64.includes(',')
@@ -584,7 +717,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
       } catch {
         captureFinished = true;
         if (countdownTimer) window.clearInterval(countdownTimer);
-        if (captureCancelledRef.current) return;
+        if (effectCancelled) return;
         setCaptureError('안면인식 단말기 통신 오류가 발생했습니다. 다시 시도하거나 프런트 데스크에 문의해 주세요.');
         setCapturePhase('FAILED');
         api.cancelFaceCaptureMode().catch((err) => {
@@ -599,11 +732,13 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
     }, 40);
 
     return () => {
-      captureCancelledRef.current = true;
+      effectCancelled = true;
       captureAbortCtrl.abort();
       if (startTimer) window.clearTimeout(startTimer);
       if (countdownTimer) window.clearInterval(countdownTimer);
+      if (retrySnapTimer !== null) window.clearTimeout(retrySnapTimer);
       if (demoTimer) window.clearTimeout(demoTimer);
+      stopWebcamLocal();
       if (captureStarted && !captureFinished && !isDemoEnvironment()) {
         api.cancelFaceCaptureMode().catch((err) => {
           console.warn('[FaceSelfEnrollModal] cancelFaceCaptureMode failed on cleanup:', err);
@@ -1715,6 +1850,25 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               />
             ) : (
               <>
+                {kioskWebcamActive && (
+                  <video
+                    ref={webcamVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    data-testid="face-self-enroll-webcam-video"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      transform: 'scaleX(-1)',
+                      opacity: 0.92,
+                      zIndex: 1,
+                    }}
+                  />
+                )}
                 <div
                   style={{
                     width: '210px',
@@ -1727,13 +1881,17 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    position: 'relative',
+                    zIndex: 2,
                   }}
                 >
-                  <ScanFace
-                    size={88}
-                    strokeWidth={1.8}
-                    style={{ color: capturePhase === 'FAILED' ? '#fb7185' : '#38bdf8' }}
-                  />
+                  {!kioskWebcamActive && (
+                    <ScanFace
+                      size={88}
+                      strokeWidth={1.8}
+                      style={{ color: capturePhase === 'FAILED' ? '#fb7185' : '#38bdf8' }}
+                    />
+                  )}
                 </div>
                 {capturePhase === 'SCANNING' && (
                   <div
@@ -1741,6 +1899,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                       position: 'absolute',
                       top: '20px',
                       right: '24px',
+                      zIndex: 3,
                       background: 'rgba(15, 23, 42, 0.8)',
                       color: '#38bdf8',
                       border: '1px solid rgba(56, 189, 248, 0.45)',
@@ -1751,7 +1910,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {remainingSec}초
+                    {kioskWebcamActive ? `${remainingSec}초 후 자동 촬영` : `${remainingSec}초`}
                   </div>
                 )}
               </>
@@ -1761,7 +1920,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           <div style={{ textAlign: 'center' }}>
             <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0f172a', margin: '0 0 8px 0' }}>
               {capturePhase === 'PREPARING' && '안면 카메라를 준비하고 있습니다...'}
-              {capturePhase === 'SCANNING' && '안면인식 단말기 카메라 정면을 바라봐 주세요'}
+              {capturePhase === 'SCANNING' && (kioskWebcamActive ? '카메라 정면을 바라봐 주세요' : '안면인식 단말기 카메라 정면을 바라봐 주세요')}
               {capturePhase === 'ENROLLING' && '안면 정보를 안전하게 등록하고 있습니다...'}
               {capturePhase === 'FAILED' && '안면 촬영·등록에 실패했습니다'}
             </h3>
@@ -1773,6 +1932,31 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: '16px', width: '100%' }}>
+            {capturePhase === 'SCANNING' && kioskWebcamActive && (
+              <button
+                type="button"
+                data-testid="face-self-enroll-snap-now-btn"
+                onClick={() => webcamSnapFnRef.current?.()}
+                style={{
+                  flex: 1.4,
+                  height: '82px',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                  color: '#ffffff',
+                  fontSize: '23px',
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                }}
+              >
+                <Camera size={24} />
+                <span>지금 바로 촬영</span>
+              </button>
+            )}
             {capturePhase === 'FAILED' && (
               <button
                 type="button"

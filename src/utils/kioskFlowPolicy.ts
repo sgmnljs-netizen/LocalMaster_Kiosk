@@ -100,12 +100,15 @@ export function resolveKioskFaceSelfEnrollAvailable(params: {
   faceSelfEnrollEnabled?: boolean;
   effectiveFaceTerminalEnabled?: boolean;
   hasKioskFaceTerminal?: boolean;
+  hasKioskWebcamAi?: boolean;
   isDemoRuntime?: boolean;
 }): boolean {
   return (
     params.faceSelfEnrollEnabled === true &&
     params.effectiveFaceTerminalEnabled === true &&
-    (Boolean(params.isDemoRuntime) || params.hasKioskFaceTerminal === true)
+    (Boolean(params.isDemoRuntime) ||
+      params.hasKioskFaceTerminal === true ||
+      params.hasKioskWebcamAi === true)
   );
 }
 

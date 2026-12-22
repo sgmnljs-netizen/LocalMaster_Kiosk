@@ -65,6 +65,7 @@ import {
   shouldTriggerKioskApproachWake,
   type KioskApproachWakeGateState,
 } from './utils/kioskFlowPolicy';
+import { hasKioskWebcamCapabilityFromMeta } from './utils/kioskWebcamCapture';
 import {
   extractBayNumberOrderFromMeta,
   normalizeBayNumberOrder,
@@ -223,11 +224,15 @@ export default function KioskApp() {
   const [hasKioskFaceTerminal, setHasKioskFaceTerminal] = useState<boolean>(() =>
     isDemoRuntime ? true : api.hasDedicatedKioskFaceTerminal()
   );
+  const [hasKioskWebcamAi, setHasKioskWebcamAi] = useState<boolean>(() =>
+    isDemoRuntime ? false : hasKioskWebcamCapabilityFromMeta()
+  );
   const effectiveFaceTerminalEnabled = faceTerminalEnabled && settings.authMethods?.FACE !== false;
   const isFaceSelfEnrollAvailable = resolveKioskFaceSelfEnrollAvailable({
     faceSelfEnrollEnabled: settings.faceSelfEnrollEnabled,
     effectiveFaceTerminalEnabled,
     hasKioskFaceTerminal,
+    hasKioskWebcamAi,
     isDemoRuntime,
   });
 
@@ -930,6 +935,7 @@ export default function KioskApp() {
             const faceYn = meta?.integration?.face_terminal_yn ?? true;
             setFaceTerminalEnabled(faceYn);
             setHasKioskFaceTerminal(isDemoRuntime ? true : api.hasDedicatedKioskFaceTerminal(parsedMetaObj));
+            setHasKioskWebcamAi(isDemoRuntime ? false : hasKioskWebcamCapabilityFromMeta(parsedMetaObj));
             if (parsedMetaObj) {
               api.resolveKioskFaceTerminalIp(parsedMetaObj);
             }
@@ -4264,6 +4270,7 @@ export default function KioskApp() {
         checkinPolicy={checkinPolicy}
         faceTerminalEnabled={faceTerminalEnabled}
         hasKioskFaceTerminal={hasKioskFaceTerminal}
+        hasKioskWebcamAi={hasKioskWebcamAi}
         operationMode={storeOperationMode}
         dispenserLocationLabel={storeDispenserLocationLabel}
       />

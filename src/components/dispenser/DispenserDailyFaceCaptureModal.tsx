@@ -1,7 +1,54 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, RefreshCw, ShieldAlert, X } from 'lucide-react';
-import { api, isDemoEnvironment } from '../../services/api';
+import { api, isDemoEnvironment, type KioskWebcamIdentifyResponse } from '../../services/api';
 import { resolveDispenserLocationLabel } from './dispenserFlowUtils';
+import {
+  KIOSK_WEBCAM_AUTO_CAPTURE_SEC,
+  captureWebcamFrameJpegBase64,
+  isKioskWebcamBrowserSupported,
+  isKioskWebcamPolicy,
+  openKioskWebcamStream,
+  shouldUseKioskWebcam,
+  stopKioskMediaStream,
+} from '../../utils/kioskWebcamCapture';
+
+/**
+ * Why([H-02]): 볼배급기 일일권(비회원) 웹캠 촬영 시 카드 결제 진입 전
+ * 실제 얼굴 검출·품질·위변조 게이트를 통과했는지 순수 판정한다.
+ * (미등록 게스트이므로 matched=false는 정상이며, detected && !quality_rejected && !liveness_rejected만 요구한다.)
+ */
+export function evaluateDispenserWebcamFaceCheck(
+  res: Pick<
+    KioskWebcamIdentifyResponse,
+    'detected' | 'quality_rejected' | 'liveness_rejected' | 'busy' | 'message'
+  >
+): { ok: boolean; reason?: string } {
+  if (res.busy) {
+    return {
+      ok: false,
+      reason: res.message || '안면 인식 엔진이 잠시 혼잡합니다. [다시 촬영]을 눌러 주세요.',
+    };
+  }
+  if (res.liveness_rejected) {
+    return {
+      ok: false,
+      reason: res.message || '사진·화면 촬영으로 의심되어 거부되었습니다. 카메라 정면에서 직접 촬영해 주세요.',
+    };
+  }
+  if (res.quality_rejected) {
+    return {
+      ok: false,
+      reason: res.message || '얼굴이 흐리거나 너무 멀리 있습니다. 카메라 정면 가까이서 다시 촬영해 주세요.',
+    };
+  }
+  if (!res.detected) {
+    return {
+      ok: false,
+      reason: res.message || '얼굴이 인식되지 않았습니다. 카메라 정면을 바라보고 다시 촬영해 주세요.',
+    };
+  }
+  return { ok: true };
+}
 
 interface DispenserDailyFaceCaptureModalProps {
   productName: string;
@@ -28,24 +75,41 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
   onCancel,
 }) => {
   const locationPhrase = resolveDispenserLocationLabel(dispenserLocationLabel);
-  const [status, setStatus] = useState<'PREPARING' | 'SCANNING' | 'CAPTURED' | 'TIMEOUT'>('PREPARING');
+  const [status, setStatus] = useState<'PREPARING' | 'SCANNING' | 'VALIDATING' | 'CAPTURED' | 'TIMEOUT'>('PREPARING');
   const [remainingSec, setRemainingSec] = useState<number>(MAX_CAPTURE_WAIT_SEC);
   const [previewSrc, setPreviewSrc] = useState<string>('');
   const [attemptKey, setAttemptKey] = useState<number>(0);
   const [errorDetail, setErrorDetail] = useState<string>('');
+  const [kioskWebcamActive, setKioskWebcamActive] = useState<boolean>(false);
 
-  const cancelledRef = useRef<boolean>(false);
   const onCapturedRef = useRef(onCaptured);
-  const captureAbortCtrlRef = useRef<AbortController | null>(null);
+  const skipCancelFnRef = useRef<(() => void) | null>(null);
   const skipProceedTimerRef = useRef<number | null>(null);
+  const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const webcamSnapFnRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onCapturedRef.current = onCaptured;
   }, [onCaptured]);
 
-  // 캡처 대기(25초) 중 키오스크 전역 비활동 초기화 타이머 방지 (MemberRegister 표준)
+  // Why([H-01]): setTimeout(0) 대신 DOM 커밋 이후 useEffect에서 결정론적으로 <video>.srcObject와 play()를 바인딩한다.
   useEffect(() => {
-    if (status !== 'PREPARING' && status !== 'SCANNING') return;
+    if (!kioskWebcamActive) return;
+    const video = webcamVideoRef.current;
+    const stream = webcamStreamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch((playErr) => {
+      console.warn('[DispenserDailyFaceCaptureModal] webcam video.play failed:', playErr);
+    });
+  }, [kioskWebcamActive]);
+
+  // 캡처 대기(25초)·품질 검증 중 키오스크 전역 비활동 초기화 타이머 방지 (MemberRegister 표준)
+  useEffect(() => {
+    if (status !== 'PREPARING' && status !== 'SCANNING' && status !== 'VALIDATING') return;
     // Why([M-10]): 진입 즉시 1회 선행 발송으로 유휴 경계 조기 종료 방지
     window.dispatchEvent(new Event('keydown'));
     const keepAlive = window.setInterval(() => {
@@ -55,7 +119,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
   }, [status]);
 
   useEffect(() => {
-    cancelledRef.current = false;
+    // Why([H-01]): 공유 cancelledRef 대신 effect-local boolean으로 격리하여 재시도 시 이전 스트림/타이머 교차 오염을 차단한다.
+    let effectCancelled = false;
     setStatus('PREPARING');
     setRemainingSec(MAX_CAPTURE_WAIT_SEC);
     setPreviewSrc('');
@@ -63,28 +128,213 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
 
     let startTimer: number | null = null;
     let countdownTimer: number | null = null;
+    let retrySnapTimer: number | null = null;
     let proceedTimer: number | null = null;
     let captureStarted = false;
     let captureFinished = false;
     // Why(SF-M06): 모달 닫기/재시도 시 진행 중인 Long-polling HTTP 요청을 즉시 중단(Abort)해 좀비 연결 고갈을 차단한다.
     const captureAbortCtrl = new AbortController();
-    captureAbortCtrlRef.current = captureAbortCtrl;
+
+    const stopWebcamLocal = () => {
+      webcamSnapFnRef.current = null;
+      if (retrySnapTimer !== null) {
+        window.clearTimeout(retrySnapTimer);
+        retrySnapTimer = null;
+      }
+      stopKioskMediaStream(webcamStreamRef.current);
+      webcamStreamRef.current = null;
+      if (webcamVideoRef.current) {
+        try {
+          webcamVideoRef.current.srcObject = null;
+        } catch {
+          // ignore
+        }
+      }
+      setKioskWebcamActive(false);
+    };
+
+    const cancelCurrentSession = () => {
+      if (effectCancelled) return;
+      effectCancelled = true;
+      captureAbortCtrl.abort();
+      if (startTimer !== null) {
+        window.clearTimeout(startTimer);
+        startTimer = null;
+      }
+      if (countdownTimer !== null) {
+        window.clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      if (retrySnapTimer !== null) {
+        window.clearTimeout(retrySnapTimer);
+        retrySnapTimer = null;
+      }
+      if (proceedTimer !== null) {
+        window.clearTimeout(proceedTimer);
+        proceedTimer = null;
+      }
+      stopWebcamLocal();
+      // Why([H-02]): 하이크비전 단말기 캡처가 실제로 시작된 경우에만 cancelFaceCaptureMode를 호출한다.
+      if (captureStarted && !captureFinished && !isDemoEnvironment()) {
+        captureFinished = true;
+        api.cancelFaceCaptureMode().catch((cancelErr) => {
+          console.warn('[DispenserFaceCapture] Cleanup cancelFaceCaptureMode failed:', cancelErr);
+        });
+      }
+    };
+    skipCancelFnRef.current = cancelCurrentSession;
 
     const runCapture = async () => {
-      if (cancelledRef.current) return;
+      if (effectCancelled) return;
 
       if (isDemoEnvironment()) {
         setStatus('SCANNING');
         proceedTimer = window.setTimeout(() => {
-          if (cancelledRef.current) return;
+          if (effectCancelled) return;
           setStatus('CAPTURED');
           setPreviewSrc(`data:image/png;base64,${DEMO_PLACEHOLDER_FACE_B64}`);
           proceedTimer = window.setTimeout(() => {
-            if (!cancelledRef.current) {
+            if (!effectCancelled) {
               onCapturedRef.current(DEMO_PLACEHOLDER_FACE_B64);
             }
           }, 700);
         }, 900);
+        return;
+      }
+
+      // 0) 키오스크 안면 수단(하이크비전 TERMINAL vs USB 웹캠 WEBCAM) 분기
+      // Why([H-07]): capabilities 조회 예외 시 PREPARING 영구 고착을 차단한다.
+      let faceCap;
+      try {
+        faceCap = await api.getKioskFaceCapabilities();
+      } catch (capErr) {
+        if (effectCancelled) return;
+        console.warn('[DispenserFaceCapture] getKioskFaceCapabilities failed:', capErr);
+        setErrorDetail('안면 카메라 설정을 불러오지 못했습니다. 다시 시도하거나 카운터에 문의해 주세요.');
+        setStatus('TIMEOUT');
+        return;
+      }
+      if (effectCancelled) return;
+
+      // Why([H-02]): 순수 웹캠 정책 매장에서 getUserMedia 미지원 시 하이크비전으로 폴스루하지 않는다.
+      if (isKioskWebcamPolicy(faceCap)) {
+        if (!shouldUseKioskWebcam(faceCap) || !isKioskWebcamBrowserSupported()) {
+          setErrorDetail('현재 브라우저 환경에서는 USB 웹캠을 사용할 수 없습니다. 키오스크 전용 앱 또는 카운터에 문의해 주세요.');
+          setStatus('TIMEOUT');
+          return;
+        }
+
+        let stream: MediaStream;
+        try {
+          stream = await openKioskWebcamStream();
+        } catch {
+          if (effectCancelled) return;
+          setErrorDetail('USB 웹캠 카메라에 연결할 수 없습니다. 다시 시도하거나 카운터에 문의해 주세요.');
+          setStatus('TIMEOUT');
+          return;
+        }
+        if (effectCancelled) {
+          stopKioskMediaStream(stream);
+          return;
+        }
+
+        webcamStreamRef.current = stream;
+        setKioskWebcamActive(true);
+        setStatus('SCANNING');
+        setRemainingSec(KIOSK_WEBCAM_AUTO_CAPTURE_SEC);
+
+        let snapped = false;
+        const snapNow = () => {
+          if (snapped || effectCancelled) return;
+          const cleanB64 = captureWebcamFrameJpegBase64(webcamVideoRef.current);
+          if (!cleanB64) return;
+          snapped = true;
+          if (countdownTimer !== null) {
+            window.clearInterval(countdownTimer);
+            countdownTimer = null;
+          }
+          stopWebcamLocal();
+          setPreviewSrc(`data:image/jpeg;base64,${cleanB64}`);
+          setStatus('VALIDATING');
+
+          // Why([H-02]): 무검증 프레임을 그대로 결제 단계로 넘기면 카드 승인 후 단말기/엔진 등록 실패로
+          // VAN 망취소(유령 결제)가 유발되므로, 결제 진입 전 AI 엔진으로 얼굴 검출·품질·위변조를 사전 검증한다.
+          const sessionId =
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : `kiosk-daily-${Date.now()}`;
+          void api
+            .identifyWebcamFrame({
+              imageBase64: cleanB64,
+              clientSessionId: sessionId,
+              signal: captureAbortCtrl.signal,
+            })
+            .then((checkRes) => {
+              if (effectCancelled) return;
+              const verdict = evaluateDispenserWebcamFaceCheck(checkRes);
+              if (!verdict.ok) {
+                void api.writeKioskLog(
+                  'DISPENSER_FACE_CAPTURE_FAIL',
+                  `일일권 웹캠 사전검증 실패 (prod=${productName}, attempt=${attemptKey + 1}): ${verdict.reason}`,
+                  'DAILY_GUEST'
+                );
+                setPreviewSrc('');
+                setErrorDetail(verdict.reason || '얼굴이 선명하게 인식되지 않았습니다. 정면을 바라보고 다시 촬영해 주세요.');
+                setStatus('TIMEOUT');
+                return;
+              }
+              setStatus('CAPTURED');
+              proceedTimer = window.setTimeout(() => {
+                if (!effectCancelled) {
+                  onCapturedRef.current(cleanB64);
+                }
+              }, 300);
+            })
+            .catch((err: unknown) => {
+              if (effectCancelled) return;
+              const errMsg =
+                err instanceof Error && err.message
+                  ? err.message
+                  : '안면 인식 서버 확인 중 오류가 발생했습니다. 다시 시도하거나 카운터에 문의해 주세요.';
+              void api.writeKioskLog(
+                'DISPENSER_FACE_CAPTURE_FAIL',
+                `일일권 웹캠 사전검증 통신 오류 (prod=${productName}, attempt=${attemptKey + 1}): ${errMsg}`,
+                'DAILY_GUEST'
+              );
+              setPreviewSrc('');
+              setErrorDetail(errMsg);
+              setStatus('TIMEOUT');
+            });
+        };
+        webcamSnapFnRef.current = snapNow;
+
+        let secLeft = KIOSK_WEBCAM_AUTO_CAPTURE_SEC;
+        countdownTimer = window.setInterval(() => {
+          if (effectCancelled || snapped) return;
+          secLeft -= 1;
+          if (secLeft <= 0) {
+            setRemainingSec(0);
+            snapNow();
+            if (!snapped) {
+              retrySnapTimer = window.setTimeout(() => {
+                retrySnapTimer = null;
+                if (effectCancelled || snapped) return;
+                snapNow();
+                if (!snapped) {
+                  stopWebcamLocal();
+                  setErrorDetail('웹캠 영상이 준비되지 않았습니다. 아래 [다시 촬영] 버튼을 눌러 주세요.');
+                  setStatus('TIMEOUT');
+                }
+              }, 500);
+            }
+            if (countdownTimer !== null) {
+              window.clearInterval(countdownTimer);
+              countdownTimer = null;
+            }
+            return;
+          }
+          setRemainingSec(secLeft);
+        }, 1000);
         return;
       }
 
@@ -96,7 +346,10 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
       countdownTimer = window.setInterval(() => {
         setRemainingSec((prev) => {
           if (prev <= 1) {
-            if (countdownTimer) window.clearInterval(countdownTimer);
+            if (countdownTimer !== null) {
+              window.clearInterval(countdownTimer);
+              countdownTimer = null;
+            }
             return 0;
           }
           return prev - 1;
@@ -110,8 +363,11 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
           (MAX_CAPTURE_WAIT_SEC + 2) * 1000
         );
         captureFinished = true;
-        if (countdownTimer) window.clearInterval(countdownTimer);
-        if (cancelledRef.current || res.aborted) return;
+        if (countdownTimer !== null) {
+          window.clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+        if (effectCancelled || res.aborted) return;
 
         if (res.detected && res.imageBase64) {
           const cleanB64 = res.imageBase64.includes(',')
@@ -121,7 +377,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
           setStatus('CAPTURED');
           // CaptureFaceData가 JPEG을 반환한 시점에 단말기는 이미 일반 모드로 복귀했으므로 중복 cancel-capture 생략
           proceedTimer = window.setTimeout(() => {
-            if (!cancelledRef.current) {
+            if (!effectCancelled) {
               onCapturedRef.current(cleanB64);
             }
           }, 300);
@@ -146,8 +402,11 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
         });
       } catch (err) {
         captureFinished = true;
-        if (countdownTimer) window.clearInterval(countdownTimer);
-        if (cancelledRef.current) return;
+        if (countdownTimer !== null) {
+          window.clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+        if (effectCancelled) return;
         const msg =
           err instanceof Error
             ? `단말기 안면 촬영 통신 오류: ${err.message}`
@@ -171,21 +430,14 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
     }, 40);
 
     return () => {
-      cancelledRef.current = true;
-      captureAbortCtrl.abort();
-      captureAbortCtrlRef.current = null;
-      if (startTimer) window.clearTimeout(startTimer);
-      if (countdownTimer) window.clearInterval(countdownTimer);
-      if (proceedTimer) window.clearTimeout(proceedTimer);
+      if (skipCancelFnRef.current === cancelCurrentSession) {
+        skipCancelFnRef.current = null;
+      }
       if (skipProceedTimerRef.current) {
         window.clearTimeout(skipProceedTimerRef.current);
         skipProceedTimerRef.current = null;
       }
-      if (captureStarted && !captureFinished && !isDemoEnvironment()) {
-        api.cancelFaceCaptureMode().catch((cancelErr) => {
-          console.warn('[DispenserFaceCapture] Cleanup cancelFaceCaptureMode failed:', cancelErr);
-        });
-      }
+      cancelCurrentSession();
     };
   }, [attemptKey]);
 
@@ -314,6 +566,40 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 alt="촬영된 안면"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
+            ) : kioskWebcamActive ? (
+              <>
+                <video
+                  ref={webcamVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  data-testid="dispenser-daily-webcam-video"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    transform: 'scaleX(-1)',
+                  }}
+                />
+                {status === 'SCANNING' && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      bottom: '16px',
+                      display: 'inline-block',
+                      padding: '6px 18px',
+                      borderRadius: '999px',
+                      background: 'rgba(5, 150, 105, 0.92)',
+                      color: '#ffffff',
+                      fontSize: '22px',
+                      fontWeight: 950,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {remainingSec}초
+                  </span>
+                )}
+              </>
             ) : (
               <div
                 style={{
@@ -379,11 +665,15 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
             >
               {status === 'PREPARING'
                 ? '카메라를 준비하고 있습니다...'
-                : status === 'CAPTURED'
-                  ? '촬영 완료! 결제 화면으로 이동합니다'
-                  : status === 'TIMEOUT'
-                    ? '얼굴이 인식되지 않았습니다'
-                    : '단말기 카메라 정면을 바라봐 주세요'}
+                : status === 'VALIDATING'
+                  ? '촬영된 얼굴을 확인하고 있습니다...'
+                  : status === 'CAPTURED'
+                    ? '촬영 완료! 결제 화면으로 이동합니다'
+                    : status === 'TIMEOUT'
+                      ? '얼굴이 인식되지 않았습니다'
+                      : kioskWebcamActive
+                        ? '카메라 정면을 바라봐 주세요'
+                        : '단말기 카메라 정면을 바라봐 주세요'}
             </h3>
             <p
               style={{
@@ -397,10 +687,37 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
             >
               {status === 'TIMEOUT'
                 ? '아래 [다시 촬영] 버튼을 눌러 정면에서 다시 찍어 주세요.'
-                : status === 'CAPTURED'
+                : status === 'VALIDATING' || status === 'CAPTURED'
                   ? '잠시만 기다려 주세요.'
-                  : '얼굴이 인식되면 1초 만에 자동 촬영됩니다.'}
+                  : kioskWebcamActive
+                    ? `${remainingSec}초 후 자동 촬영됩니다.`
+                    : '얼굴이 인식되면 1초 만에 자동 촬영됩니다.'}
             </p>
+            {status === 'SCANNING' && kioskWebcamActive && (
+              <button
+                type="button"
+                data-testid="dispenser-daily-snap-now-btn"
+                onClick={() => webcamSnapFnRef.current?.()}
+                style={{
+                  marginTop: '8px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: '#059669',
+                  color: '#ffffff',
+                  padding: '14px 32px',
+                  fontSize: '22px',
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  boxShadow: '0 8px 20px rgba(5, 150, 105, 0.3)',
+                }}
+              >
+                <Camera size={22} />
+                지금 바로 촬영
+              </button>
+            )}
           </div>
 
           <div
@@ -510,9 +827,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 data-testid="dispenser-test-skip-face-btn"
                 onClick={() => {
                   if (!isTestStoreMode) return;
-                  cancelledRef.current = true;
-                  captureAbortCtrlRef.current?.abort();
-                  api.cancelFaceCaptureMode().catch(() => {});
+                  // Why([H-02]): 현재 활성 캡처 세션(웹캠 스트림 정지 + 하이크비전 활성 시에만 cancel)을 안전 종료한다.
+                  skipCancelFnRef.current?.();
                   setPreviewSrc(`data:image/png;base64,${DEMO_PLACEHOLDER_FACE_B64}`);
                   setStatus('CAPTURED');
                   skipProceedTimerRef.current = window.setTimeout(() => {

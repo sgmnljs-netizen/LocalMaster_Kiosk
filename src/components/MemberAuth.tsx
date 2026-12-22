@@ -13,6 +13,7 @@ import { TimeMaster } from '../utils/timeMaster';
 import { KioskTimeDisplay } from './common/KioskTimeDisplay';
 import { schedulePhone8AutoSubmit } from '../utils/kioskFlowPolicy';
 import { maskDisplayName, maskName } from '../utils/masking';
+import { isKioskWebcamBrowserSupported, isKioskWebcamPolicy } from '../utils/kioskWebcamCapture';
 
 export type AuthMode = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE';
 
@@ -910,13 +911,18 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         return;
       }
 
-      const useWebcamAi =
-        faceCap.face_engine_enabled === true &&
-        faceCap.resolved_kiosk_face_source === 'WEBCAM' &&
-        typeof navigator !== 'undefined' &&
-        Boolean(navigator.mediaDevices?.getUserMedia);
-
-      if (useWebcamAi) {
+      // Why([H-02]): 순수 웹캠 정책 매장에서 getUserMedia 미지원 시 하이크비전 단말기로 폴스루하지 않는다.
+      if (isKioskWebcamPolicy(faceCap)) {
+        if (!isKioskWebcamBrowserSupported()) {
+          if (faceTimerRef.current) {
+            clearInterval(faceTimerRef.current);
+            faceTimerRef.current = null;
+          }
+          setFaceScanning(false);
+          setLivenessFallbackSuggested(true);
+          setErrorMsg('현재 브라우저 환경에서는 USB 웹캠 카메라를 사용할 수 없습니다. 휴대폰 번호 또는 스마트 체크인으로 인증해 주세요.');
+          return;
+        }
         const sessionId =
           typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
             ? crypto.randomUUID()

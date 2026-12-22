@@ -50,6 +50,7 @@ interface KioskSettingsModalProps {
   checkinPolicy?: string;
   faceTerminalEnabled?: boolean;
   hasKioskFaceTerminal?: boolean;
+  hasKioskWebcamAi?: boolean;
   operationMode?: 'STANDARD' | 'BALL_DISPENSER';
   dispenserLocationLabel?: string | null;
 }
@@ -93,6 +94,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   checkinPolicy = 'CHECKIN_REQUIRED',
   faceTerminalEnabled = true,
   hasKioskFaceTerminal = false,
+  hasKioskWebcamAi = false,
   operationMode = 'STANDARD',
   dispenserLocationLabel = null,
 }) => {
@@ -1530,7 +1532,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
-                    opacity: !faceTerminalEnabled || !hasKioskFaceTerminal || formAuthMethods.FACE === false ? 0.72 : 1,
+                    opacity: !faceTerminalEnabled || (!hasKioskFaceTerminal && !hasKioskWebcamAi) || formAuthMethods.FACE === false ? 0.72 : 1,
                   }}
                 >
                   <div
@@ -1560,8 +1562,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       <p style={{ fontSize: '11px', color: '#475569', margin: '3px 0 0 0', fontWeight: 500, lineHeight: 1.4 }}>
                         {formAuthMethods.FACE === false
                           ? '상단 [AI 안면 인식 (카메라)] 수단이 OFF 상태이므로 메인 화면에 버튼이 노출되지 않습니다.'
-                          : !faceTerminalEnabled || !hasKioskFaceTerminal
-                            ? '매장에 키오스크 전용 활성 안면 단말기(role=KIOSK)가 연동되어 있어야 메인 화면에 버튼이 노출됩니다.'
+                          : !faceTerminalEnabled || (!hasKioskFaceTerminal && !hasKioskWebcamAi)
+                            ? '매장에 키오스크 전용 활성 안면 단말기(role=KIOSK) 또는 로컬 AI 웹캠이 연동되어 있어야 메인 화면에 버튼이 노출됩니다.'
                             : formFaceSelfEnrollEnabled
                               ? '메인 화면에 [안면 등록] 버튼을 표시합니다. 미등록 회원은 휴대폰 번호 조회 후 최초 1회만 등록 가능하며, 기등록 회원 변경은 서버에서 원천 차단됩니다.'
                               : '기본값 OFF입니다. ON으로 전환하면 안면 미등록 기존 회원이 데스크 방문 없이 키오스크에서 최초 1회 셀프 등록할 수 있습니다.'}
