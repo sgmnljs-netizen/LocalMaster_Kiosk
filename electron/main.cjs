@@ -613,7 +613,44 @@ if (!gotTheLock) {
   });
 }
 
-// 5. 무인 키오스크 하드웨어 권한(카메라 안면인식/QR, WebSerial 영수증 프린터/스캐너, USB, HID) 자동 승인
+// 5. 무인 키오스크 하드웨어 권한(카메라 안면인식/QR, WebSerial 영수증 프린터/스캐너, USB, HID) 보안 격리 승인
+function isPrivateOrCgnatIpv4(host) {
+  const parts = String(host || '').split('.');
+  if (parts.length !== 4) return false;
+  const nums = [];
+  for (const p of parts) {
+    if (!/^(0|[1-9][0-9]{0,2})$/.test(p)) return false;
+    const n = Number(p);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return false;
+    nums.push(n);
+  }
+  const [a, b] = nums;
+  if (a === 10) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+function isTrustedKioskPermissionOrigin(rawUrl) {
+  // Why(Fail-Closed): 빈 URL/미전달 오리진은 절대 자동 승인하지 않는다.
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'file:' || parsed.protocol === 'app:') return true;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = (parsed.hostname || '').toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') return true;
+    if (host.endsWith('.segnet.co.kr') || host === 'segnet.co.kr' || host.endsWith('.golfos.co.kr') || host === 'golfos.co.kr') {
+      return true;
+    }
+    // RFC 1918 사설 LAN 및 Tailscale(100.64.0.0/10) — 엄격 4옥텟 IPv4만 허용 (192.168.evil.com 등 호스트명 위장 차단)
+    return isPrivateOrCgnatIpv4(host);
+  } catch {
+    return false;
+  }
+}
+
 function configureKioskHardwarePermissions() {
   if (!session || !session.defaultSession) return;
 
@@ -628,12 +665,34 @@ function configureKioskHardwarePermissions() {
     'pointerLock',
   ]);
 
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(ALLOWED_PERMISSIONS.has(permission));
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (!ALLOWED_PERMISSIONS.has(permission)) {
+      callback(false);
+      return;
+    }
+    const reqUrl = (details && details.requestingUrl) || (webContents && webContents.getURL ? webContents.getURL() : '');
+    if (!isTrustedKioskPermissionOrigin(reqUrl)) {
+      callback(false);
+      return;
+    }
+    if (permission === 'media') {
+      // Why(Security): 키오스크 웹캠 내장 마이크(audio) 접근을 원천 거부하고 video 단독 요청만 허용한다.
+      const mediaTypes = Array.isArray(details && details.mediaTypes) ? details.mediaTypes : [];
+      const isVideoOnly = mediaTypes.length > 0 && mediaTypes.every((t) => t === 'video');
+      callback(isVideoOnly);
+      return;
+    }
+    callback(true);
   });
 
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-    return ALLOWED_PERMISSIONS.has(permission);
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    if (!ALLOWED_PERMISSIONS.has(permission)) return false;
+    const reqUrl = requestingOrigin || (webContents && webContents.getURL ? webContents.getURL() : '');
+    if (!isTrustedKioskPermissionOrigin(reqUrl)) return false;
+    if (permission === 'media') {
+      return Boolean(details && details.mediaType === 'video');
+    }
+    return true;
   });
 
   session.defaultSession.setDevicePermissionHandler((details) => {

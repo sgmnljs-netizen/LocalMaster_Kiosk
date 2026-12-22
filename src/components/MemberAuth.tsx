@@ -239,6 +239,34 @@ interface MemberAuthProps {
   onAuthError?: (code: string, detail: string) => void;
 }
 
+export const KIOSK_WEBCAM_LIVENESS_MAX_STRIKES = 3;
+
+export interface KioskWebcamLivenessFallbackResult {
+  shouldFallback: boolean;
+  message: string;
+}
+
+/**
+ * [SSOT] 키오스크 일반 웹캠 패시브 위변조 차단(MiniFASNet) 연속 실패 폴백 판정 (순수 함수).
+ * - 3회 연속 차단 시 실제 회원 역광/안경 오거절로 인한 매장 마비를 막기 위해
+ *   ERR_HARDWARE_TIMEOUT 대신 휴대폰 번호/스마트체크인 폴백 안내를 표출한다.
+ */
+export function resolveKioskWebcamLivenessFallback(
+  spoofStreak: number
+): KioskWebcamLivenessFallbackResult {
+  if (spoofStreak >= KIOSK_WEBCAM_LIVENESS_MAX_STRIKES) {
+    return {
+      shouldFallback: true,
+      message:
+        '사진·화면 위변조가 감지되었거나 조명이 어둡습니다. 휴대폰 번호 또는 스마트 체크인으로 인증해 주세요.',
+    };
+  }
+  return {
+    shouldFallback: false,
+    message: `사진·화면이 아닌 실제 얼굴을 정면으로 비춰 주세요 (${spoofStreak}/${KIOSK_WEBCAM_LIVENESS_MAX_STRIKES})`,
+  };
+}
+
 export const MemberAuth: React.FC<MemberAuthProps> = ({ 
   initialAuthMode = 'SMART_TAG', 
   forceInitialAuthMode = false,
@@ -311,10 +339,43 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   const [faceScanning, setFaceScanning] = useState(false);
   const [faceMatchResult, setFaceMatchResult] = useState<Member | null>(null);
   const [faceCountdown, setFaceCountdown] = useState<number>(15);
+  const [kioskWebcamActive, setKioskWebcamActive] = useState<boolean>(false);
+  const [webcamHintMsg, setWebcamHintMsg] = useState<string>('');
+  const [livenessFallbackSuggested, setLivenessFallbackSuggested] = useState<boolean>(false);
 
   // 🛡️ 비동기 타이머 및 네트워크 중단 제어용 refs
   const faceScanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const faceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const webcamPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const livenessStrikeRef = useRef<number>(0);
+
+  const stopWebcamStream = useCallback(() => {
+    if (webcamPollTimerRef.current) {
+      clearInterval(webcamPollTimerRef.current);
+      webcamPollTimerRef.current = null;
+    }
+    const stream = webcamStreamRef.current;
+    if (stream) {
+      stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // ignore stop error
+        }
+      });
+      webcamStreamRef.current = null;
+    }
+    if (webcamVideoRef.current) {
+      try {
+        webcamVideoRef.current.srcObject = null;
+      } catch {
+        // ignore detach error
+      }
+    }
+    setKioskWebcamActive(false);
+  }, []);
   const authTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -372,6 +433,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           faceAbortControllerRef.current.abort();
           faceAbortControllerRef.current = null;
         }
+        stopWebcamStream();
         const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
         if (clearOpts) {
           api.clearLocalBleCache(clearOpts);
@@ -467,6 +529,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       clearInterval(faceTimerRef.current);
       faceTimerRef.current = null;
     }
+    stopWebcamStream();
     setFaceScanning(false);
 
     isSearchingRef.current = true;
@@ -813,9 +876,13 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     setFaceMatchResult(null);
     setErrorMsg('');
     setFaceCountdown(15);
+    setWebcamHintMsg('');
+    setLivenessFallbackSuggested(false);
+    livenessStrikeRef.current = 0;
 
     if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
     if (faceTimerRef.current) clearInterval(faceTimerRef.current);
+    stopWebcamStream();
     if (faceAbortControllerRef.current) {
       faceAbortControllerRef.current.abort();
     }
@@ -837,6 +904,180 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     }, 1000);
 
     try {
+      // 0) 매장 키오스크 안면 수단 실시간 확인 (30초 TTL 캐시, KioskApp 무수정 호환)
+      const faceCap = await api.getKioskFaceCapabilities();
+      if (newController.signal.aborted || !isMountedRef.current) {
+        return;
+      }
+
+      const useWebcamAi =
+        faceCap.face_engine_enabled === true &&
+        faceCap.resolved_kiosk_face_source === 'WEBCAM' &&
+        typeof navigator !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia);
+
+      if (useWebcamAi) {
+        const sessionId =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `kiosk-wc-${Date.now()}`;
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { width: { ideal: 640 }, height: { ideal: 480 } },
+          });
+        } catch {
+          if (faceTimerRef.current) {
+            clearInterval(faceTimerRef.current);
+            faceTimerRef.current = null;
+          }
+          setFaceScanning(false);
+          setLivenessFallbackSuggested(true);
+          setErrorMsg('웹캠 카메라에 연결할 수 없습니다. 휴대폰 번호 또는 스마트 체크인으로 인증해 주세요.');
+          return;
+        }
+
+        if (newController.signal.aborted || !isMountedRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        webcamStreamRef.current = stream;
+        setKioskWebcamActive(true);
+        // video 엘리먼트가 마운트된 뒤 스트림 바인딩
+        setTimeout(() => {
+          if (webcamVideoRef.current && webcamStreamRef.current === stream) {
+            webcamVideoRef.current.srcObject = stream;
+            void webcamVideoRef.current.play().catch((playErr) => {
+              console.warn('[Kiosk MemberAuth] webcam video.play aborted/failed:', playErr);
+            });
+          }
+        }, 0);
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        let frameInFlight = false;
+
+        // 15초 하드 타임아웃
+        faceScanTimeoutRef.current = setTimeout(() => {
+          if (newController.signal.aborted || !isMountedRef.current) return;
+          stopWebcamStream();
+          setFaceScanning(false);
+          setErrorMsg('시간 내에 안면을 인식하지 못했습니다. 다시 시도하거나 휴대폰 번호로 인증해 주세요.');
+        }, 15000);
+
+        webcamPollTimerRef.current = setInterval(async () => {
+          if (frameInFlight || newController.signal.aborted || !isMountedRef.current) return;
+          const vid = webcamVideoRef.current;
+          if (!vid || !vid.videoWidth || !vid.videoHeight || !ctx) return;
+          frameInFlight = true;
+          let lookupAfterConfirm = false;
+          try {
+            canvas.width = Math.min(640, vid.videoWidth);
+            canvas.height = Math.round((vid.videoHeight / vid.videoWidth) * canvas.width);
+            ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+            const b64 = canvas.toDataURL('image/jpeg', 0.82).split(',')[1] || '';
+            if (!b64) return;
+
+            const res = await api.identifyWebcamFrame({
+              imageBase64: b64,
+              clientSessionId: sessionId,
+              signal: newController.signal,
+            });
+            if (newController.signal.aborted || !isMountedRef.current) return;
+
+            if (res.liveness_rejected) {
+              livenessStrikeRef.current += 1;
+              const fb = resolveKioskWebcamLivenessFallback(livenessStrikeRef.current);
+              setWebcamHintMsg(fb.message);
+              if (fb.shouldFallback) {
+                if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
+                if (faceTimerRef.current) {
+                  clearInterval(faceTimerRef.current);
+                  faceTimerRef.current = null;
+                }
+                stopWebcamStream();
+                setFaceScanning(false);
+                setLivenessFallbackSuggested(true);
+                setErrorMsg(fb.message);
+              }
+              return;
+            }
+
+            if (res.vote_confirmed && res.member_no) {
+              if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
+              if (faceTimerRef.current) {
+                clearInterval(faceTimerRef.current);
+                faceTimerRef.current = null;
+              }
+              stopWebcamStream();
+              lookupAfterConfirm = true;
+              const member = await api.getMember(res.member_no);
+              const canApply = shouldAcceptFaceScanResolution({
+                aborted: newController.signal.aborted,
+                isCurrentController: faceAbortControllerRef.current === newController,
+                isMounted: isMountedRef.current,
+                hasDetectedMember: detectedMemberRef.current !== null,
+                hasDuplicateCandidates: duplicateCandidatesCountRef.current > 0,
+                isAuthConfirmed: authConfirmedRef.current,
+              });
+              if (!canApply) return;
+              if (member) {
+                setFaceMatchResult(null);
+                setFaceScanning(false);
+                completeAuth(member, 'FACE');
+              } else {
+                setFaceScanning(false);
+                setErrorMsg('등록된 회원 정보를 찾을 수 없습니다. 휴대폰 번호로 인증해 주세요.');
+              }
+            } else if (res.matched) {
+              livenessStrikeRef.current = 0;
+              setWebcamHintMsg('얼굴 확인 중입니다. 잠시만 정면을 유지해 주세요...');
+            } else if (res.detected) {
+              livenessStrikeRef.current = 0;
+              setWebcamHintMsg(res.message || '정면을 바라봐 주세요.');
+            }
+          } catch (wcErr: unknown) {
+            if (newController.signal.aborted || !isMountedRef.current) return;
+            const errStatus = (wcErr as { status?: number })?.status;
+            if (errStatus === 403 || errStatus === 409) {
+              if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
+              if (faceTimerRef.current) {
+                clearInterval(faceTimerRef.current);
+                faceTimerRef.current = null;
+              }
+              stopWebcamStream();
+              setFaceScanning(false);
+              const action = resolveFaceScanErrorAction(wcErr);
+              if (action.duplicateCandidates && action.duplicateCandidates.length > 0) {
+                setDuplicateCandidates(action.duplicateCandidates);
+              }
+              setErrorMsg(action.errorMsg);
+            } else if (errStatus === 400 || (typeof errStatus === 'number' && errStatus >= 500) || lookupAfterConfirm) {
+              if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
+              if (faceTimerRef.current) {
+                clearInterval(faceTimerRef.current);
+                faceTimerRef.current = null;
+              }
+              stopWebcamStream();
+              setFaceScanning(false);
+              setLivenessFallbackSuggested(true);
+              const detail = (wcErr as { detail?: string; message?: string })?.detail || (wcErr as { message?: string })?.message;
+              setErrorMsg(
+                detail ||
+                  (lookupAfterConfirm
+                    ? '회원 정보 조회 중 통신 오류가 발생했습니다. 휴대폰 번호로 인증해 주세요.'
+                    : '로컬 AI 안면인식 서버와 통신할 수 없습니다. 휴대폰 번호로 인증해 주세요.')
+              );
+            }
+          } finally {
+            frameInFlight = false;
+          }
+        }, 320);
+        return;
+      }
+
       const member = await api.scanFace(undefined, newController.signal);
 
       const canApply = shouldAcceptFaceScanResolution({
@@ -912,12 +1153,14 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         faceAbortControllerRef.current.abort();
         faceAbortControllerRef.current = null;
       }
+      stopWebcamStream();
       setFaceScanning(false);
       setFaceMatchResult(null);
     }
 
     return () => {
       if (faceScanTimeoutRef.current) clearTimeout(faceScanTimeoutRef.current);
+      stopWebcamStream();
       if (faceTimerRef.current) clearInterval(faceTimerRef.current);
       if (authTimeoutRef.current) clearTimeout(authTimeoutRef.current);
       if (keyFlashTimerRef.current) {
@@ -977,6 +1220,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
       faceAbortControllerRef.current.abort();
       faceAbortControllerRef.current = null;
     }
+    stopWebcamStream();
     const clearOpts = resolveBleClearOptionsForDismiss(lastDetectedBleTokenRef, 10);
     if (clearOpts) {
       api.clearLocalBleCache(clearOpts);
@@ -1447,6 +1691,26 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               transition: 'all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)'
             }}
           >
+            {/* USB 웹캠 AI 실시간 프리뷰 레이어 (키오스크 WEBCAM 모드 전용) */}
+            {kioskWebcamActive && (
+              <video
+                ref={webcamVideoRef}
+                autoPlay
+                playsInline
+                muted
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  transform: 'scaleX(-1)',
+                  opacity: 0.9,
+                  zIndex: 1,
+                }}
+              />
+            )}
+
             {/* 상단 우측 실시간 스캔 상태 & 카운트다운 칩 */}
             <div
               style={{
@@ -1545,8 +1809,34 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               zIndex: 2,
               margin: '26px 0 0 0'
             }}>
-              {faceScanning && !faceMatchResult ? `단말기 정면을 응시해 주세요 (${faceCountdown}초)` : '정면을 응시해 주세요'}
+              {faceScanning && !faceMatchResult
+                ? (webcamHintMsg || `${kioskWebcamActive ? '카메라' : '단말기'} 정면을 응시해 주세요 (${faceCountdown}초)`)
+                : '정면을 응시해 주세요'}
             </p>
+            {livenessFallbackSuggested && !faceScanning && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLivenessFallbackSuggested(false);
+                  setErrorMsg('');
+                  setAuthMode('PHONE_KEYPAD');
+                }}
+                style={{
+                  marginTop: '18px',
+                  padding: '14px 26px',
+                  borderRadius: '14px',
+                  background: '#10b981',
+                  color: '#ffffff',
+                  fontSize: '20px',
+                  fontWeight: 800,
+                  border: 'none',
+                  cursor: 'pointer',
+                  zIndex: 5,
+                }}
+              >
+                휴대폰 번호로 인증하기
+              </button>
+            )}
 
             {/* 매칭 결과 축하 레이어 (방어적 분기 · 0ms BUG-M06 즉시 완료 원칙 불변) */}
             {faceMatchResult && (

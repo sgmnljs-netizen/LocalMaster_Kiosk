@@ -497,6 +497,9 @@ export interface Product {
 export interface KioskStoreMetaData {
   integration?: {
     face_terminal_yn?: boolean;
+    face_engine_enabled?: boolean;
+    kiosk_face_source?: 'AUTO' | 'TERMINAL' | 'WEBCAM';
+    face_liveness_level?: 'OFF' | 'NORMAL' | 'STRICT';
     face_terminals?: Array<{
       id?: string;
       name?: string;
@@ -510,6 +513,32 @@ export interface KioskStoreMetaData {
     [key: string]: unknown;
   };
   [key: string]: unknown;
+}
+
+export interface KioskFaceCapabilities {
+  enabled: boolean;
+  has_kiosk_terminal: boolean;
+  face_engine_enabled: boolean;
+  face_engine_online: boolean;
+  kiosk_face_source: 'AUTO' | 'TERMINAL' | 'WEBCAM';
+  resolved_kiosk_face_source: 'TERMINAL' | 'WEBCAM';
+  face_liveness_level: 'OFF' | 'NORMAL' | 'STRICT';
+}
+
+export interface KioskWebcamIdentifyResponse {
+  detected: boolean;
+  matched: boolean;
+  vote_confirmed: boolean;
+  liveness_rejected: boolean;
+  quality_rejected: boolean;
+  busy?: boolean;
+  member_no?: string | null;
+  member_name?: string | null;
+  similarity: number;
+  margin: number;
+  vote_streak: number;
+  required_votes: number;
+  message: string;
 }
 
 export interface KioskMenuConfig {
@@ -5555,6 +5584,143 @@ class HybridAPIClient {
 
   // 13. 안면인식 스캔 API (실시간 백엔드 단말기 API GET /v1/face-terminal/scan-identity 연동)
   private activeFaceScanController: AbortController | null = null;
+  private faceCapCache: { storeCd: string; fetchedAt: number; data: KioskFaceCapabilities } | null = null;
+
+  /**
+   * 키오스크 안면인식 수단(하이크비전 TERMINAL vs 로컬 AI WEBCAM) 및 Liveness 민감도를
+   * GET /v1/face-terminal/enabled에서 30초 TTL 캐시로 실시간 조회한다 (KioskApp 재부팅 불필요).
+   */
+  async getKioskFaceCapabilities(forceRefresh = false): Promise<KioskFaceCapabilities> {
+    const storeCd = this.getStoreCd();
+    const fallbackFromCache = (): KioskFaceCapabilities => {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('LM_STORE_INFO') : null;
+        if (raw) {
+          const parsed = JSON.parse(raw) as { meta_data?: KioskStoreMetaData | string };
+          const meta: KioskStoreMetaData =
+            typeof parsed.meta_data === 'string' ? JSON.parse(parsed.meta_data) : (parsed.meta_data || {});
+          const integ = meta.integration || {};
+          const hasKiosk = this.hasDedicatedKioskFaceTerminal(meta);
+          const aiEnabled = integ.face_engine_enabled === true;
+          const src = (integ.kiosk_face_source || 'AUTO') as 'AUTO' | 'TERMINAL' | 'WEBCAM';
+          const resolved: 'TERMINAL' | 'WEBCAM' =
+            src === 'WEBCAM'
+              ? (aiEnabled ? 'WEBCAM' : 'TERMINAL')
+              : src === 'TERMINAL'
+                ? 'TERMINAL'
+                : (hasKiosk ? 'TERMINAL' : (aiEnabled ? 'WEBCAM' : 'TERMINAL'));
+          return {
+            enabled: Boolean(integ.face_terminal_yn && (hasKiosk || aiEnabled)),
+            has_kiosk_terminal: hasKiosk,
+            face_engine_enabled: aiEnabled,
+            face_engine_online: aiEnabled,
+            kiosk_face_source: src,
+            resolved_kiosk_face_source: resolved,
+            face_liveness_level: (integ.face_liveness_level || 'NORMAL') as 'OFF' | 'NORMAL' | 'STRICT',
+          };
+        }
+      } catch {
+        // ignore parse fallback errors
+      }
+      return {
+        enabled: true,
+        has_kiosk_terminal: true,
+        face_engine_enabled: false,
+        face_engine_online: false,
+        kiosk_face_source: 'AUTO',
+        resolved_kiosk_face_source: 'TERMINAL',
+        face_liveness_level: 'NORMAL',
+      };
+    };
+
+    if (isDemoEnvironment() || !storeCd) {
+      return fallbackFromCache();
+    }
+
+    const now = Date.now();
+    if (!forceRefresh && this.faceCapCache && this.faceCapCache.storeCd === storeCd && now - this.faceCapCache.fetchedAt < 30_000) {
+      return this.faceCapCache.data;
+    }
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch(`${this.getBaseUrl()}/v1/face-terminal/enabled?store_cd=${encodeURIComponent(storeCd)}`, {
+        method: 'GET',
+        headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const d = await res.json();
+        const cap: KioskFaceCapabilities = {
+          enabled: Boolean(d.enabled),
+          has_kiosk_terminal: Boolean(d.has_kiosk_terminal),
+          face_engine_enabled: Boolean(d.face_engine_enabled),
+          face_engine_online: Boolean(d.face_engine_online),
+          kiosk_face_source: (d.kiosk_face_source || 'AUTO') as 'AUTO' | 'TERMINAL' | 'WEBCAM',
+          resolved_kiosk_face_source: (d.resolved_kiosk_face_source || 'TERMINAL') as 'TERMINAL' | 'WEBCAM',
+          face_liveness_level: (d.face_liveness_level || 'NORMAL') as 'OFF' | 'NORMAL' | 'STRICT',
+        };
+        this.faceCapCache = { storeCd, fetchedAt: now, data: cap };
+        return cap;
+      }
+    } catch {
+      // 오프라인/타임아웃 시 캐시 폴백
+    }
+    return fallbackFromCache();
+  }
+
+  /**
+   * 키오스크 USB 웹캠 프레임 1장을 로컬 AI 엔진(/v1/face-terminal/identify-webcam)으로 전송한다.
+   */
+  async identifyWebcamFrame(params: {
+    imageBase64: string;
+    clientSessionId: string;
+    signal?: AbortSignal;
+  }): Promise<KioskWebcamIdentifyResponse> {
+    const storeCd = this.getStoreCd();
+    let deviceId = 'kiosk-webcam';
+    try {
+      if (typeof localStorage !== 'undefined') {
+        deviceId =
+          localStorage.getItem('kiosk_device_id') ||
+          localStorage.getItem('device_id') ||
+          'kiosk-webcam';
+      }
+    } catch {
+      deviceId = 'kiosk-webcam';
+    }
+    const res = await fetch(`${this.getBaseUrl()}/v1/face-terminal/identify-webcam`, {
+      method: 'POST',
+      headers: this.getSecureHeaders({
+        'Content-Type': 'application/json',
+        'X-Store-CD': storeCd,
+      }),
+      body: JSON.stringify({
+        store_cd: storeCd,
+        image_base64: params.imageBase64,
+        device_id: deviceId,
+        client_session_id: params.clientSessionId,
+        channel: 'KIOSK',
+        min_face_size_px: 75,
+        required_votes: 2,
+      }),
+      signal: params.signal,
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      const msg = extractFastApiErrorMessage(errData, '안면 식별 중 오류가 발생했습니다.');
+      throw Object.assign(new Error(msg), {
+        status: res.status,
+        detail: msg,
+        message: msg,
+        inactive: res.status === 403,
+        networkError: res.status >= 500,
+      });
+    }
+    return (await res.json()) as KioskWebcamIdentifyResponse;
+  }
 
   async scanFace(deviceIp?: string, externalSignal?: AbortSignal): Promise<Member | null> {
     if (externalSignal?.aborted) {
