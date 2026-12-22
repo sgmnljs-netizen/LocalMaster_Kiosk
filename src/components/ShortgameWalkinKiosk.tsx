@@ -35,7 +35,11 @@ import { normalizeVanProvider, type CardApprovalResult } from '../services/van/v
 import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
 import { PaymentOutboxManager } from '../services/paymentResilience';
 import { printKioskShortgameTicketSlip, formatKioskHhMm } from '../utils/kioskSlipPrinter';
-import { computeKioskShortgamePricing } from '../utils/kioskShortgameUtils';
+import {
+  computeKioskShortgamePricing,
+  evaluateKioskShortgameOperatingHours,
+  resolveFreshKioskShortgameConfig,
+} from '../utils/kioskShortgameUtils';
 import {
   evaluateKioskGenderEligibility,
   evaluateKioskTargetGroupEligibility,
@@ -248,10 +252,29 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
   const handleIssueWithPass = async (memberItemId: number) => {
     if (!member || isSubmittingRef.current) return;
+    const initialSgOpen = evaluateKioskShortgameOperatingHours(activeConfig, TimeMaster.getSyncedDate());
+    if (!initialSgOpen.open) {
+      setErrorMsg(initialSgOpen.message || `현재 ${categoryName} 운영시간이 아닙니다.`);
+      return;
+    }
     isSubmittingRef.current = true;
     setIsIssuing(true);
     setErrorMsg(null);
     try {
+      // Why: 화면 체류 중 관리자가 휴장(is_active=false)으로 전환한 직후 0원 발권 시도도 최신 설정 재조회로 선차단한다.
+      const { config: latestSgCfg, refreshed: sgCfgRefreshed } = await resolveFreshKioskShortgameConfig(
+        () => api.getShortgameConfig(),
+        activeConfig
+      );
+      if (!isMountedRef.current) return;
+      if (sgCfgRefreshed && latestSgCfg) {
+        setCatalog((prev) => (prev ? { ...prev, config: latestSgCfg } : prev));
+      }
+      const freshSgOpen = evaluateKioskShortgameOperatingHours(latestSgCfg, TimeMaster.getSyncedDate());
+      if (!freshSgOpen.open) {
+        setErrorMsg(freshSgOpen.message || `현재 ${categoryName} 운영시간이 아닙니다.`);
+        return;
+      }
       const idemKey = `KIOSK-SG-PASS-${Date.now()}-${memberItemId}`;
       const res = await api.issueShortgameTicket(
         {
@@ -279,6 +302,12 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
   const handlePaidCheckout = async () => {
     if (!selectedProduct || !pricing || isSubmittingRef.current) return;
+    // Why(HIGH-03): 숏게임 구역 운영시간 외(예: 05:30~21:00 외) 또는 비활성 구역은 물리 VAN 결제 진입 전에 선차단한다.
+    const sgOpenCheck = evaluateKioskShortgameOperatingHours(activeConfig, TimeMaster.getSyncedDate());
+    if (!sgOpenCheck.open) {
+      setErrorMsg(sgOpenCheck.message || `현재 ${categoryName} 운영시간이 아닙니다.`);
+      return;
+    }
     // Why(P1-4 / NEW-R2-5): 유휴 키오스크 자정 경과 상태에서 물리 VAN 승인 전 판매기간·시즌 만료를 선검증해
     // 실카드 과금 후 백엔드 400 거절·망취소를 원천 차단한다.
     const saleWin = evaluateKioskProductSaleWindow(
@@ -328,6 +357,24 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     let walAuthCode = '';
     const activeStoreCd = api.getStoreCd() || settings.storeCode;
     try {
+      // Why(HIGH-03 / Stale Config Guard): 화면 체류 중 우천/적설 휴장(is_active=false) 전환 시
+      // 물리 VAN 승인 전에 최신 getShortgameConfig()를 재조회해 실카드 과금·사후 400 망취소를 원천 차단한다.
+      const { config: latestSgCfg, refreshed: sgCfgRefreshed } = await resolveFreshKioskShortgameConfig(
+        () => api.getShortgameConfig(),
+        activeConfig
+      );
+      if (!isMountedRef.current) return;
+      if (sgCfgRefreshed && latestSgCfg) {
+        setCatalog((prev) => (prev ? { ...prev, config: latestSgCfg } : prev));
+      }
+      const freshSgOpenCheck = evaluateKioskShortgameOperatingHours(
+        latestSgCfg,
+        TimeMaster.getSyncedDate()
+      );
+      if (!freshSgOpenCheck.open) {
+        setErrorMsg(freshSgOpenCheck.message || `현재 ${categoryName} 운영시간이 아닙니다.`);
+        return;
+      }
       if (payAmt > 0) {
         // [H-1 Layer 0 Pre-Flight Gate] VAN 리더기 활성화 전 백엔드 온라인 가용성 검증
         if (typeof api.verifyBackendReadyForPayment === 'function') {
@@ -663,6 +710,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   }
 
   const isBusy = isIssuing || vanPayment.isProcessing;
+  const activeOpenStatus = evaluateKioskShortgameOperatingHours(activeConfig, TimeMaster.getSyncedDate());
+  const isClosedZone = !activeOpenStatus.open;
 
   return (
     <div
@@ -855,6 +904,23 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           {member ? '비회원 전환' : '회원 인증하기'}
         </button>
       </div>
+
+      {isClosedZone && (
+        <div
+          data-testid="kiosk-shortgame-closed-banner"
+          style={{
+            borderRadius: '18px',
+            padding: '16px 20px',
+            background: '#fff1f2',
+            border: '2px solid #fda4af',
+            color: '#9f1239',
+            fontSize: '18px',
+            fontWeight: 800,
+          }}
+        >
+          {activeOpenStatus.message || `현재 ${categoryName} 구역은 운영이 중지되었거나 운영시간 외입니다.`}
+        </div>
+      )}
 
       {errorMsg && (
         <div

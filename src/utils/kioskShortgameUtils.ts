@@ -238,3 +238,113 @@ export function computeKioskShortgamePricing(
     finalPayAmount: Math.max(0, grossAmount - memberBenefitDiscount),
   };
 }
+
+export interface KioskShortgameOperatingHoursConfig {
+  category_name?: string | null;
+  is_active?: boolean;
+  start_time?: string | null;
+  end_time?: string | null;
+}
+
+export interface KioskShortgameOperatingHoursResult {
+  open: boolean;
+  message?: string;
+}
+
+const KST_OFFSET_MS = 9 * 3600 * 1000;
+
+function normalizeHhMm(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const colonMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(trimmed);
+  let hh: number;
+  let mm: number;
+  if (colonMatch) {
+    hh = Number(colonMatch[1]);
+    mm = Number(colonMatch[2]);
+  } else {
+    const compactMatch = /^(\d{2})(\d{2})$/.exec(trimmed);
+    if (!compactMatch) return null;
+    hh = Number(compactMatch[1]);
+    mm = Number(compactMatch[2]);
+  }
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || mm < 0 || mm > 59 || hh < 0 || hh > 24) {
+    return null;
+  }
+  if (hh === 24 && mm > 0) return null;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+/**
+ * [HIGH-03] 숏게임(미니파3) 운영시간 Pre-VAN 선검증 (KST 기준).
+ * - 백엔드 ShortgameService.assert_shortgame_open_now와 동일 규칙(start_time <= now < end_time)을 적용하여
+ *   마감 이후(예: 21:00~) 또는 개장 전(예: ~05:29) 물리 VAN 카드 승인 후 400 거절·망취소 사고를 차단한다.
+ */
+export function evaluateKioskShortgameOperatingHours(
+  config?: KioskShortgameOperatingHoursConfig | null,
+  now: Date = new Date()
+): KioskShortgameOperatingHoursResult {
+  if (!config) return { open: true };
+  const catName = String(config.category_name || '숏게임').trim() || '숏게임';
+  if (config.is_active === false) {
+    return {
+      open: false,
+      message: `현재 ${catName} 구역은 운영이 중지된 상태입니다. 카운터에 문의해 주세요.`,
+    };
+  }
+  const startStr = String(config.start_time || '').trim();
+  const endStr = String(config.end_time || '').trim();
+  const startNorm = normalizeHhMm(startStr);
+  const rawEndNorm = normalizeHhMm(endStr);
+  if (!startNorm || !rawEndNorm) {
+    return { open: true };
+  }
+  const endNorm = rawEndNorm === '00:00' ? '24:00' : rawEndNorm;
+  if ((startNorm === '00:00' && (endNorm === '23:59' || endNorm === '24:00')) || startNorm === endNorm) {
+    return { open: true };
+  }
+  // KST(UTC+9) 기준 시·분 산출
+  const kstDate = new Date(now.getTime() + KST_OFFSET_MS);
+  const curHhMm = `${String(kstDate.getUTCHours()).padStart(2, '0')}:${String(kstDate.getUTCMinutes()).padStart(2, '0')}`;
+
+  const isOvernight = endNorm < startNorm;
+  const isOpen = isOvernight
+    ? curHhMm >= startNorm || curHhMm < endNorm
+    : curHhMm >= startNorm && curHhMm < endNorm;
+
+  if (!isOpen) {
+    return {
+      open: false,
+      message: `현재 시각(${curHhMm})은 ${catName} 운영시간(${startStr}~${endStr}) 외입니다.`,
+    };
+  }
+  return { open: true };
+}
+
+/**
+ * Way A 패키지 결제 진입 시 기존 non-null 캐시(is_active=true)에 의존해 관리자 휴장 전환을 놓치는
+ * 최대 5분 stale 창을 해소하기 위해 항상 최신 getShortgameConfig()를 조회하고,
+ * 통신 장애·null 응답 시에만 기존 cachedConfig로 안전 폴백한다.
+ */
+export async function resolveFreshKioskShortgameConfig<
+  T extends KioskShortgameOperatingHoursConfig,
+>(
+  fetchConfig: () => Promise<T | null | undefined>,
+  cachedConfig: T | null
+): Promise<{ config: T | null; refreshed: boolean }> {
+  try {
+    const fresh = await fetchConfig();
+    if (fresh && typeof fresh === 'object') {
+      const fallbackName = String(cachedConfig?.category_name || '').trim();
+      const freshName = String(fresh.category_name || '').trim();
+      const normalized =
+        fresh.is_active === false && fallbackName && (!freshName || freshName === '파3')
+          ? ({ ...fresh, category_name: fallbackName } as T)
+          : fresh;
+      return { config: normalized, refreshed: true };
+    }
+  } catch {
+    // 네트워크 순단·오프라인 시 기존 캐시 폴백
+  }
+  return { config: cachedConfig ?? null, refreshed: false };
+}

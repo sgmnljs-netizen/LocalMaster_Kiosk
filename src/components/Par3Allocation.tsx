@@ -191,7 +191,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           api.getShortgameConfig().catch(() => null),
         ]);
         if (cancelled) return;
-        if (sgConfig?.is_walk_in_mode) {
+        if (sgConfig?.is_walk_in_mode || (sgConfig?.is_active === false && sgConfig?.booking_mode === 'WALK_IN_TICKET')) {
           setWalkInConfig(sgConfig);
           return;
         }
@@ -1325,8 +1325,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     onCancel();
   };
 
-  // [Shortgame WALK_IN_TICKET] 줄서기 입장권 발권 모드일 때 전용 키오스크 발권 화면 렌더
-  if (walkInConfig?.is_walk_in_mode) {
+  // [Shortgame WALK_IN_TICKET] 줄서기 입장권 발권 모드일 때(휴장 안내 포함) 전용 키오스크 발권 화면 렌더
+  if (walkInConfig?.is_walk_in_mode || (walkInConfig?.is_active === false && walkInConfig?.booking_mode === 'WALK_IN_TICKET')) {
     return (
       <ShortgameWalkinKiosk
         initialConfig={walkInConfig}

@@ -174,6 +174,7 @@ interface KioskMainDashboardProps {
   onSignUp: () => void;
   kioskMenuConfigs?: KioskMenuConfig[];
   menuOverrides?: KioskMenuVisibilityMap;
+  shortgameWalkInCategoryName?: string | null;
   operationMode?: 'STANDARD' | 'BALL_DISPENSER';
   dispenserLocationLabel?: string | null;
   parkingConfig?: KioskParkingConfig | null;
@@ -884,6 +885,7 @@ export default function KioskMainDashboard({
   onSignUp,
   kioskMenuConfigs,
   menuOverrides,
+  shortgameWalkInCategoryName = null,
   operationMode = 'STANDARD',
   dispenserLocationLabel = null,
   parkingConfig,
@@ -946,10 +948,18 @@ export default function KioskMainDashboard({
   });
   const liveAvailableCount = practiceBays.filter(isBayTrulyAvailableForKiosk).length;
 
-  // 기본 6대 표준 메뉴 폴백 리스트
+  // 기본 6대 표준 메뉴 폴백 리스트 (WALK_IN_TICKET 매장명 우선 반영)
+  const par3FallbackName =
+    shortgameWalkInCategoryName && lang === 'KO'
+      ? `${shortgameWalkInCategoryName} 발권`
+      : t.par3Course;
+  const par3FallbackDesc =
+    shortgameWalkInCategoryName && lang === 'KO'
+      ? `${shortgameWalkInCategoryName} 현장 줄서기 입장권을 간편하게 발권합니다.`
+      : t.par3CourseSub;
   const defaultMenus = [
     { menu_id: 'ALLOCATE_DAILY', menu_name: t.practiceTeebox, description: t.practiceTeeboxSub, zone_ids: [], is_active: true, sort_order: 1, icon_type: 'TARGET' },
-    { menu_id: 'PAR3', menu_name: t.par3Course, description: t.par3CourseSub, zone_ids: [], is_active: true, sort_order: 2, icon_type: 'PAR3' },
+    { menu_id: 'PAR3', menu_name: par3FallbackName, description: par3FallbackDesc, zone_ids: [], is_active: true, sort_order: 2, icon_type: 'PAR3' },
     { menu_id: 'PURCHASE_PRODUCT', menu_name: t.purchaseMembership, description: t.purchaseMembershipSub, zone_ids: [], is_active: true, sort_order: 3, icon_type: 'SHOP' },
     { menu_id: 'LOCKER', menu_name: t.lockerExtend, description: t.lockerExtendSub, zone_ids: [], is_active: true, sort_order: 4, icon_type: 'LOCKER' },
     { menu_id: 'MOVE_BAY', menu_name: t.moveBay, description: t.moveBaySub, zone_ids: [], is_active: true, sort_order: 5, icon_type: 'REPEAT' },

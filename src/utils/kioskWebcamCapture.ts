@@ -31,6 +31,47 @@ export function shouldUseKioskWebcam(faceCap: KioskFaceCapabilities | null | und
 }
 
 /**
+ * [HIGH-04] 매장 meta_data에서 안면인식 기능 활성화 여부(face_terminal_yn)를 백엔드 SSOT와 동일하게 Fail-Closed 판정한다.
+ * - Why: 백엔드(face_terminal_service.py)는 integration.face_terminal_yn 미설정 시 False로 취급한다.
+ *   비-데모 실매장(예: 안면인식 OFF 신규 매장)에서 undefined ?? true로 오활성화되면 인증 탭 오노출 및 15초 폴링 타임아웃을 유발한다.
+ * - 데모 런타임에서는 기존 체험 호환을 위해 미설정 시 true 기본값을 유지한다.
+ */
+export function resolveKioskFaceTerminalEnabledFromMeta(
+  metaObj?: KioskStoreMetaData | { integration?: { face_terminal_yn?: boolean } } | null,
+  isDemoRuntime = false,
+  expectedStoreCd?: string | null
+): boolean {
+  let meta: KioskStoreMetaData | { integration?: { face_terminal_yn?: boolean } } | null | undefined = metaObj;
+  if (meta === undefined && typeof localStorage !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('LM_STORE_INFO');
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          store_cd?: string;
+          meta_data?: KioskStoreMetaData | string;
+        };
+        const cleanExpected = String(expectedStoreCd || '').trim();
+        const cachedStoreCd = String(parsed.store_cd || '').trim();
+        // Why(Cross-Store Fail-Closed): 매장 전환 직후 타 매장 LM_STORE_INFO의 face_terminal_yn=true가
+        // 안면인식 OFF 신규 매장으로 누수되지 않도록 store_cd 일치 시에만 캐시를 신뢰한다.
+        if (cleanExpected && (!cachedStoreCd || cachedStoreCd !== cleanExpected)) {
+          return Boolean(isDemoRuntime);
+        }
+        meta =
+          typeof parsed.meta_data === 'string'
+            ? (JSON.parse(parsed.meta_data) as KioskStoreMetaData)
+            : parsed.meta_data;
+      }
+    } catch {
+      return Boolean(isDemoRuntime);
+    }
+  }
+  const rawYn = meta?.integration?.face_terminal_yn;
+  if (typeof rawYn === 'boolean') return rawYn;
+  return Boolean(isDemoRuntime);
+}
+
+/**
  * 매장 meta_data에서 키오스크 USB 웹캠 AI 활성화 여부를 동기 판정한다.
  * (api.hasDedicatedKioskFaceTerminal의 FSE-02 계약을 변경하지 않고 셀프 안면등록 노출 판정에만 병렬 결합한다.)
  */

@@ -23,7 +23,12 @@ import { AllocationCompleteModal } from './components/AllocationCompleteModal';
 import { AssetSelectModal, isNonAssignableKioskAssetStatus, resolveDefaultSelectedAssetId } from './components/AssetSelectModal';
 import { PurchaseCompleteModal, CompletedPurchaseInfo } from './components/PurchaseCompleteModal';
 import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode, type KioskShortgameConfig, type KioskShortgameTicket } from './services/api';
-import { resolveKioskWalkinPackageBayDurationMin } from './utils/kioskShortgameUtils';
+import {
+  evaluateKioskShortgameOperatingHours,
+  isKioskGuestWalkinPackage,
+  resolveFreshKioskShortgameConfig,
+  resolveKioskWalkinPackageBayDurationMin,
+} from './utils/kioskShortgameUtils';
 const DispenserFlowModal = React.lazy(() => import('./components/dispenser/DispenserFlowModal'));
 const DispenserTopBanner = React.lazy(() => import('./components/dispenser/DispenserTopBanner'));
 import {
@@ -65,7 +70,10 @@ import {
   shouldTriggerKioskApproachWake,
   type KioskApproachWakeGateState,
 } from './utils/kioskFlowPolicy';
-import { hasKioskWebcamCapabilityFromMeta } from './utils/kioskWebcamCapture';
+import {
+  hasKioskWebcamCapabilityFromMeta,
+  resolveKioskFaceTerminalEnabledFromMeta,
+} from './utils/kioskWebcamCapture';
 import {
   extractBayNumberOrderFromMeta,
   normalizeBayNumberOrder,
@@ -220,7 +228,9 @@ export default function KioskApp() {
   const lang: 'KO' | 'EN' = 'KO';
   const [initialAuthMode, setInitialAuthMode] = useState<'SMART_TAG' | 'FACE' | 'PHONE_KEYPAD'>('SMART_TAG');
   const [forceInitialAuthMode, setForceInitialAuthMode] = useState<boolean>(false);
-  const [faceTerminalEnabled, setFaceTerminalEnabled] = useState<boolean>(true);
+  const [faceTerminalEnabled, setFaceTerminalEnabled] = useState<boolean>(() =>
+    resolveKioskFaceTerminalEnabledFromMeta(undefined, isDemoRuntime, settings.storeCode)
+  );
   const [hasKioskFaceTerminal, setHasKioskFaceTerminal] = useState<boolean>(() =>
     isDemoRuntime ? true : api.hasDedicatedKioskFaceTerminal()
   );
@@ -253,6 +263,7 @@ export default function KioskApp() {
   const miniBayLockingRef = useRef(false);
   const isCancellingPaymentRef = useRef(false);
   const authSessionGenRef = useRef(0);
+  const productSelectSeqRef = useRef(0);
 
   // 🛡️ [Layer 2 & 4] 결제 승인 후 백엔드 전송 재시도 대기 상태 및 미전송 Outbox 자동 동기화
   const [paymentRetryStatus, setPaymentRetryStatus] = useState<PaymentRetryStatus>({
@@ -549,21 +560,6 @@ export default function KioskApp() {
   const [shortgameConfig, setShortgameConfig] = useState<KioskShortgameConfig | null>(null);
   const [customMenuNotice, setCustomMenuNotice] = useState<{ title: string; desc: string } | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    // Why(Zero-Regression L-3): 매장 코드 전환 시 이전 매장의 shortgameConfig 상태가 잔류하지 않도록 즉시 초기화한다.
-    setShortgameConfig(null);
-    api.getShortgameConfig().then((cfg) => {
-      if (active) setShortgameConfig(cfg ?? null);
-    }).catch((err) => {
-      console.warn('[KioskApp] getShortgameConfig failed:', err);
-      if (active) setShortgameConfig(null);
-    });
-    return () => {
-      active = false;
-    };
-  }, [settings.storeCode]);
-
   const effectiveKioskMenuConfigs = React.useMemo(() => {
     if (!shortgameConfig?.is_walk_in_mode || !shortgameConfig.category_name) {
       return kioskMenuConfigs;
@@ -844,12 +840,16 @@ export default function KioskApp() {
   useEffect(() => {
     storeInfoSyncedRef.current = false;
     syncedStorePolicyRef.current = null;
-    // Why([H-06]): 매장 전환 직후 getStoreInfo() 지연/실패 시 구 매장의 TEST·BALL_DISPENSER 상태가
-    // 실운영 LIVE 매장으로 누수되지 않도록 Fail-Closed 기본값으로 선제 리셋한다.
+    // Why([H-06] / Zero-Regression L-3): 매장 전환 직후 getStoreInfo()/getShortgameConfig() 지연·실패 시
+    // 구 매장의 TEST·BALL_DISPENSER·faceTerminalEnabled·shortgameConfig 상태가 누수되지 않도록 선제 리셋한다.
     setStoreMonitoringMode('LIVE');
     setStoreDispenserLocationLabel(null);
     setSelfServiceExtendEnabled(false);
     setSelfServiceWindowMeta(null);
+    setShortgameConfig(null);
+    setFaceTerminalEnabled(
+      resolveKioskFaceTerminalEnabledFromMeta(undefined, isDemoRuntime, settings.storeCode)
+    );
     lastSelfServiceRefreshAttemptAtRef.current = 0;
     setShowDispenserFlow(false);
     setAuthCenterHud(null);
@@ -858,11 +858,15 @@ export default function KioskApp() {
       const seq = ++syncMasterSeqRef.current;
       try {
         const isOnlineNow = await api.checkConnection();
-        const [masterData, info] = await Promise.all([
+        const [masterData, info, sgCfg] = await Promise.all([
           api.getKioskMasterData(),
           api.getStoreInfo(),
+          isOnlineNow ? api.getShortgameConfig().catch(() => null) : Promise.resolve(null),
         ]);
         if (seq !== syncMasterSeqRef.current) return;
+        if (sgCfg !== null) {
+          setShortgameConfig(sgCfg);
+        }
         if (Array.isArray(masterData?.zones) && masterData.zones.length > 0) {
           const nextZoneMap: Record<string, string> = {};
           for (const z of masterData.zones) {
@@ -932,7 +936,7 @@ export default function KioskApp() {
               integration?: { face_terminal_yn?: boolean };
               operation?: { self_service_extension?: { enabled?: boolean; allow_kiosk?: boolean } };
             } | null;
-            const faceYn = meta?.integration?.face_terminal_yn ?? true;
+            const faceYn = resolveKioskFaceTerminalEnabledFromMeta(parsedMetaObj, isDemoRuntime);
             setFaceTerminalEnabled(faceYn);
             setHasKioskFaceTerminal(isDemoRuntime ? true : api.hasDedicatedKioskFaceTerminal(parsedMetaObj));
             setHasKioskWebcamAi(isDemoRuntime ? false : hasKioskWebcamCapabilityFromMeta(parsedMetaObj));
@@ -961,7 +965,7 @@ export default function KioskApp() {
               saveKioskSettings({ bayNumberOrder: resolvedBayOrder }, { syncRemote: false });
             }
           } catch {
-            setFaceTerminalEnabled(true);
+            setFaceTerminalEnabled(isDemoRuntime);
             setHasKioskFaceTerminal(isDemoRuntime);
             setSelfServiceExtendEnabled(false);
             setSelfServiceWindowMeta(null);
@@ -970,6 +974,7 @@ export default function KioskApp() {
             }
           }
         } else {
+          setFaceTerminalEnabled(isDemoRuntime);
           setHasKioskFaceTerminal(isDemoRuntime);
           setSelfServiceExtendEnabled(false);
           setSelfServiceWindowMeta(null);
@@ -1230,6 +1235,7 @@ export default function KioskApp() {
   // 회원 로그아웃 및 세션 원자적 초기화 (INTRO 또는 MAIN_DASHBOARD 복귀 시 100% 대칭 클린업 보장)
   const resetKioskSessionState = (targetStep: 'INTRO' | 'MAIN_DASHBOARD') => {
     authSessionGenRef.current += 1;
+    productSelectSeqRef.current += 1;
     api.clearLocalBleCache();
     api.clearLocalMemberPiiCache();
     if (authMember) {
@@ -3009,6 +3015,7 @@ export default function KioskApp() {
 
   // 3. 상품 매대에서 구매 상품 선택 완료
   const handleProductSelected = async (prod: Product, requestedQty: number = 1) => {
+    const selectSeq = ++productSelectSeqRef.current;
     const isRetailSingleItem = purpose === 'PURCHASE_PRODUCT' && isKioskRetailStoreProduct(prod);
     const resolvedQty = isRetailSingleItem
       ? clampKioskProductOrderQty(prod, requestedQty)
@@ -3150,6 +3157,38 @@ export default function KioskApp() {
         return;
       }
 
+      // 1-2b) [HIGH-03] Way A(타석+파3 워크인 패키지)는 숏게임 운영시간·활성 여부도 VAN 결제 진입 전 선검증
+      // Why: 기존 캐시(is_active=true)가 non-null일 때도 우천/적설 휴장 전환을 즉시 반영하기 위해 항상 최신 설정을 재조회하고,
+      //      비동기 응답 대기 중 타 상품 선택·타석 변경·세션 전환 시 늦게 도착한 응답이 현재 화면을 오염시키지 않도록 시퀀스·타석 가드를 적용한다.
+      let latestWayASgCfg: KioskShortgameConfig | null = shortgameConfig;
+      if (isKioskGuestWalkinPackage(prod)) {
+        const sgAuthGen = authSessionGenRef.current;
+        const initialBayNo = selectedBayNo;
+        const { config: freshSgCfg, refreshed } = await resolveFreshKioskShortgameConfig(
+          () => api.getShortgameConfig(),
+          shortgameConfig
+        );
+        if (
+          productSelectSeqRef.current !== selectSeq ||
+          authSessionGenRef.current !== sgAuthGen ||
+          selectedBayNoRef.current !== initialBayNo
+        ) {
+          return;
+        }
+        latestWayASgCfg = freshSgCfg;
+        if (refreshed && freshSgCfg) {
+          setShortgameConfig(freshSgCfg);
+        }
+        const sgOpen = evaluateKioskShortgameOperatingHours(freshSgCfg, TimeMaster.getSyncedDate());
+        if (!sgOpen.open) {
+          showErrorModal(
+            sgOpen.message || '현재 숏게임 운영시간 외로 패키지 상품을 결제할 수 없습니다.',
+            '숏게임 운영시간 외 안내'
+          );
+          return;
+        }
+      }
+
       let waitMin = 0;
       let currentEndTime = '';
       if (selectedBay && (selectedBay.status === 'OCCUPIED' || selectedBay.status === 'PREPARE')) {
@@ -3198,6 +3237,19 @@ export default function KioskApp() {
             ) {
               return;
             }
+            if (isKioskGuestWalkinPackage(prod)) {
+              const postPromptSgOpen = evaluateKioskShortgameOperatingHours(
+                latestWayASgCfg,
+                TimeMaster.getSyncedDate()
+              );
+              if (!postPromptSgOpen.open) {
+                showErrorModal(
+                  postPromptSgOpen.message || '현재 숏게임 운영시간 외로 패키지 상품을 결제할 수 없습니다.',
+                  '숏게임 운영시간 외 안내'
+                );
+                return;
+              }
+            }
             setSelectedProduct({
               ...prod,
               duration_min: maxUserMin
@@ -3208,6 +3260,27 @@ export default function KioskApp() {
             setClosingPromptModal(null);
           }
         });
+        return;
+      }
+    } else if (isKioskGuestWalkinPackage(prod)) {
+      // Why: ALLOCATE_DAILY 외 경로에서 Way A 패키지가 선택돼도 항상 최신 숏게임 활성/운영시간을 Pre-VAN 선검증한다.
+      const sgAuthGen = authSessionGenRef.current;
+      const { config: freshSgCfg, refreshed } = await resolveFreshKioskShortgameConfig(
+        () => api.getShortgameConfig(),
+        shortgameConfig
+      );
+      if (productSelectSeqRef.current !== selectSeq || authSessionGenRef.current !== sgAuthGen) {
+        return;
+      }
+      if (refreshed && freshSgCfg) {
+        setShortgameConfig(freshSgCfg);
+      }
+      const sgOpen = evaluateKioskShortgameOperatingHours(freshSgCfg, TimeMaster.getSyncedDate());
+      if (!sgOpen.open) {
+        showErrorModal(
+          sgOpen.message || '현재 숏게임 운영시간 외로 패키지 상품을 결제할 수 없습니다.',
+          '숏게임 운영시간 외 안내'
+        );
         return;
       }
     }
@@ -4576,6 +4649,9 @@ export default function KioskApp() {
                   }
                 }}
                 menuOverrides={effectiveMenuOverrides}
+                shortgameWalkInCategoryName={
+                  shortgameConfig?.is_walk_in_mode ? shortgameConfig.category_name : null
+                }
                 onPracticeTeebox={handlePracticeTeeboxAction}
                 onPar3Allocation={() => {
                   if (!guardStoreOperatingHours('파3 배정')) {
@@ -4959,7 +5035,7 @@ export default function KioskApp() {
                 bays={bays}
                 leaderMember={authMember}
                 lang={lang}
-                selectedDurationMin={selectedProduct?.duration_min || (selectedProduct ? (Number(selectedProduct.access_rules?.duration_min || selectedProduct.rules_detail?.duration_min) || 0) : 0) || DEFAULT_SESSION_MIN}
+                selectedDurationMin={resolveKioskWalkinPackageBayDurationMin(selectedProduct, DEFAULT_SESSION_MIN)}
                 onConfirm={handleCompanionConfirm}
                 onCancel={() => {
                   authSessionGenRef.current += 1;
