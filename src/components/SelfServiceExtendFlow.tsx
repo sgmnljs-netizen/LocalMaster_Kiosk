@@ -168,10 +168,14 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
         width: '100%',
         maxWidth: 940,
         margin: '0 auto',
-        padding: '32px 24px 120px',
+        flex: 1,
+        minHeight: 0,
+        padding: '24px 24px 40px',
         display: 'flex',
         flexDirection: 'column',
+        justifyContent: 'center',
         gap: 24,
+        boxSizing: 'border-box',
       }}
     >
       <div
@@ -345,7 +349,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 height: 76,
                 borderRadius: 999,
                 border: 'none',
-                background: '#0F241D',
+                background: 'linear-gradient(135deg, #1B4B3B 0%, #143B2E 100%)',
                 color: '#ffffff',
                 fontSize: 24,
                 fontWeight: 800,
@@ -378,8 +382,8 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 width: 80,
                 height: 80,
                 borderRadius: 999,
-                background: '#fff1f2',
-                color: '#e11d48',
+                background: '#FEF2F2',
+                color: '#B91C1C',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -397,7 +401,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 marginTop: 14,
                 fontSize: 21,
                 fontWeight: 700,
-                color: '#be123c',
+                color: '#991B1B',
                 lineHeight: 1.5,
               }}
             >
@@ -463,7 +467,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 height: 74,
                 borderRadius: 999,
                 border: 'none',
-                background: '#1e293b',
+                background: 'linear-gradient(135deg, #1B4B3B 0%, #143B2E 100%)',
                 color: '#ffffff',
                 fontSize: 23,
                 fontWeight: 800,
@@ -619,12 +623,12 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 height: 82,
                 borderRadius: 999,
                 border: 'none',
-                background: submitting || !selectedMin ? '#94a3b8' : 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
+                background: submitting || !selectedMin ? '#94a3b8' : 'linear-gradient(135deg, #1B4B3B 0%, #143B2E 100%)',
                 color: '#ffffff',
                 fontSize: 26,
                 fontWeight: 900,
                 cursor: submitting || !selectedMin ? 'not-allowed' : 'pointer',
-                boxShadow: '0 12px 28px rgba(225, 29, 72, 0.28)',
+                boxShadow: '0 12px 28px rgba(20, 59, 46, 0.28)',
               }}
             >
               {submitting

@@ -7419,6 +7419,55 @@ class HybridAPIClient {
     bayNo?: number
   ): Promise<KioskSelfServiceEligibility> {
     if (isJungwonDemoPreset()) {
+      const pad2 = (n: number) => String(n).padStart(2, '0');
+      const bays = safeParseStorageArray<Bay>('LM_BAYS');
+      const activeBay =
+        (typeof bayNo === 'number' && bayNo > 0
+          ? bays.find((b) => Number(b.bay_no) === bayNo && ['OCCUPIED', 'USE', 'PREPARE'].includes(String(b.status).toUpperCase()))
+          : undefined) ||
+        bays.find(
+          (b) =>
+            ['OCCUPIED', 'USE', 'PREPARE'].includes(String(b.status).toUpperCase()) &&
+            (String(b.member_no || '') === String(memberNo) || String(b.current_member_no || '') === String(memberNo))
+        );
+
+      if (activeBay) {
+        const endEpochMs =
+          typeof activeBay.end_epoch_ms === 'number' && Number.isFinite(activeBay.end_epoch_ms)
+            ? activeBay.end_epoch_ms
+            : Date.now() + Math.max(10, Number(activeBay.minutes_left || 30)) * 60000;
+        const endDt = new Date(endEpochMs);
+        const endHhmm = activeBay.end_time && /^\d{2}:\d{2}$/.test(activeBay.end_time)
+          ? activeBay.end_time
+          : `${pad2(endDt.getHours())}:${pad2(endDt.getMinutes())}`;
+        const remainMin = Math.max(1, Math.round((endEpochMs - Date.now()) / 60000));
+        return {
+          enabled: true,
+          channel_allowed: true,
+          eligible: true,
+          bay_no: activeBay.bay_no,
+          zone_code: activeBay.zone_code || 'bay',
+          zone_name: `${activeBay.floor_no || 1}F 연습타석`,
+          member_no: memberNo,
+          bay_status: activeBay.status,
+          current_end_hhmm: endHhmm,
+          current_end_epoch_ms: endEpochMs,
+          remaining_minutes: remainMin,
+          slot_max_minutes: 30,
+          daily_limit_min: 30,
+          daily_used_min: 0,
+          daily_remaining_min: 30,
+          session_used_min: 0,
+          max_extendable_min: 30,
+          selectable_minutes: [10, 20, 30],
+          trigger_mode: 'BEFORE_END',
+          trigger_minutes: 20,
+          allow_split: true,
+          step_minutes: 10,
+          today_window_summary: '오늘 운영 05:30 ~ 21:00',
+        };
+      }
+
       return {
         enabled: true,
         channel_allowed: true,
@@ -7437,6 +7486,7 @@ class HybridAPIClient {
         trigger_minutes: 20,
         allow_split: true,
         step_minutes: 10,
+        today_window_summary: '오늘 운영 05:30 ~ 21:00',
       };
     }
     const storeCd = this.getStoreCd();
@@ -7516,6 +7566,46 @@ class HybridAPIClient {
     bayNo: number;
     extendMin: number;
   }): Promise<KioskSelfServiceApplyResult> {
+    if (isJungwonDemoPreset()) {
+      const pad2 = (n: number) => String(n).padStart(2, '0');
+      const bays = safeParseStorageArray<Bay>('LM_BAYS');
+      const target = bays.find((b) => Number(b.bay_no) === Number(params.bayNo));
+      const baseEpochMs =
+        target && typeof target.end_epoch_ms === 'number' && Number.isFinite(target.end_epoch_ms)
+          ? target.end_epoch_ms
+          : Date.now() + 30 * 60000;
+      const prevDt = new Date(baseEpochMs);
+      const prevHhmm = `${pad2(prevDt.getHours())}:${pad2(prevDt.getMinutes())}`;
+      const newEpochMs = baseEpochMs + params.extendMin * 60000;
+      const newDt = new Date(newEpochMs);
+      const newHhmm = `${pad2(newDt.getHours())}:${pad2(newDt.getMinutes())}`;
+      if (target) {
+        const updatedBays = bays.map((b) =>
+          Number(b.bay_no) === Number(params.bayNo)
+            ? {
+                ...b,
+                end_epoch_ms: newEpochMs,
+                end_time: newHhmm,
+                minutes_left: Math.max(1, Math.round((newEpochMs - Date.now()) / 60000)),
+              }
+            : b
+        );
+        setBaysStorageIfChanged(updatedBays);
+      }
+      return {
+        success: true,
+        message: `${params.bayNo}번 타석 +${params.extendMin}분 연장 완료`,
+        bay_no: params.bayNo,
+        extended_minutes: params.extendMin,
+        previous_end_hhmm: prevHhmm,
+        new_end_hhmm: newHhmm,
+        new_end_epoch_ms: newEpochMs,
+        total_self_service_minutes: params.extendMin,
+        daily_used_min: params.extendMin,
+        daily_limit_min: 30,
+        hardware_success: true,
+      };
+    }
     const storeCd = this.getStoreCd();
     try {
       const res = await fetchWithPaymentRetry(
