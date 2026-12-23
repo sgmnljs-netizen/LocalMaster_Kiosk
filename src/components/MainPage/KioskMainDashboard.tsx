@@ -750,18 +750,47 @@ export function resolveKioskDashboardLayoutMetrics(params: {
 
   if (topDashboardHidden) {
     if (hasTopNoticeBanner) {
-      const isCompactNoticeStack = hasParkingBanner || subMenuCount >= 5;
+      if (subMenuCount >= 5 && hasParkingBanner) {
+        return {
+          isDenseSubGrid: true,
+          isUltraDenseLayout: true,
+          isSpaciousCentered: false,
+          outerGapPx: 10,
+          bentoGapPx: 10,
+          subGridGapPx: 10,
+          heroMinHeightPx: 204,
+          wideCardMinHeightPx: 118,
+          subCardMinHeightPx: 152,
+          signupMinHeightPx: 90,
+          parkingMinHeightPx: 84,
+        };
+      }
+      if (subMenuCount >= 5 || (subMenuCount >= 4 && hasParkingBanner)) {
+        return {
+          isDenseSubGrid: true,
+          isUltraDenseLayout: false,
+          isSpaciousCentered: false,
+          outerGapPx: 14,
+          bentoGapPx: 12,
+          subGridGapPx: 12,
+          heroMinHeightPx: 232,
+          wideCardMinHeightPx: 146,
+          subCardMinHeightPx: 178,
+          signupMinHeightPx: 96,
+          parkingMinHeightPx: 88,
+        };
+      }
       return {
         isDenseSubGrid: false,
         isUltraDenseLayout: false,
         isSpaciousCentered: true,
-        outerGapPx: isCompactNoticeStack ? 16 : 22,
-        bentoGapPx: isCompactNoticeStack ? 14 : 18,
-        subGridGapPx: isCompactNoticeStack ? 14 : 20,
-        heroMinHeightPx: isCompactNoticeStack ? 256 : 282,
-        wideCardMinHeightPx: isCompactNoticeStack ? 170 : 186,
-        subCardMinHeightPx: isCompactNoticeStack ? 204 : 228,
-        signupMinHeightPx: isCompactNoticeStack ? 102 : 112,
+        outerGapPx: 22,
+        bentoGapPx: 18,
+        subGridGapPx: 20,
+        heroMinHeightPx: 282,
+        wideCardMinHeightPx: 186,
+        subCardMinHeightPx: 228,
+        signupMinHeightPx: 112,
         parkingMinHeightPx: 94,
       };
     }
@@ -1824,9 +1853,9 @@ export default function KioskMainDashboard({
                               maxWidth: '100%',
                               padding: isUltraDenseLayout ? '2px 10px' : '4px 12px',
                               borderRadius: '10px',
-                              background: selfServiceBadge.isMutedGray ? '#e2e8f0' : '#fff1f2',
-                              border: selfServiceBadge.isMutedGray ? '1px solid #cbd5e1' : '1px solid #fda4af',
-                              color: selfServiceBadge.isMutedGray ? '#475569' : '#9f1239',
+                              background: selfServiceBadge.isMutedGray ? '#E7E3D9' : '#F5EEE1',
+                              border: selfServiceBadge.isMutedGray ? '1px solid #CCC6B6' : '1px solid rgba(179, 142, 82, 0.45)',
+                              color: selfServiceBadge.isMutedGray ? '#525E59' : '#7D5D2B',
                               fontSize: isUltraDenseLayout ? '15px' : '18.5px',
                               fontWeight: 800,
                               lineHeight: isUltraDenseLayout ? 1.3 : 1.35,
@@ -2028,9 +2057,9 @@ export default function KioskMainDashboard({
                           maxWidth: '100%',
                           padding: isUltraDenseLayout ? '0px 8px' : isDenseSubGrid ? '3px 10px' : '5px 12px',
                           borderRadius: '10px',
-                          background: selfServiceBadge.isMutedGray ? '#e2e8f0' : '#fff1f2',
-                          border: selfServiceBadge.isMutedGray ? '1px solid #cbd5e1' : '1px solid #fda4af',
-                          color: selfServiceBadge.isMutedGray ? '#475569' : '#9f1239',
+                          background: selfServiceBadge.isMutedGray ? '#E7E3D9' : '#F5EEE1',
+                          border: selfServiceBadge.isMutedGray ? '1px solid #CCC6B6' : '1px solid rgba(179, 142, 82, 0.45)',
+                          color: selfServiceBadge.isMutedGray ? '#525E59' : '#7D5D2B',
                           fontSize: isUltraDenseLayout ? '14.5px' : isDenseSubGrid ? '16.5px' : '18px',
                           fontWeight: 800,
                           lineHeight: isUltraDenseLayout ? 1.18 : 1.35,

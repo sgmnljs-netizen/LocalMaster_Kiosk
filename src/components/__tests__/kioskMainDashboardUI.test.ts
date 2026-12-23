@@ -621,4 +621,32 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     );
     expect(htmlDispenserDashboardDocked).not.toContain('kiosk-face-self-enroll-btn');
   });
+
+  it('MD-12: TOP_BANNER + 5서브 + 주차배너 최악 스택에서도 초고밀도 압축(isUltraDenseLayout=true)으로 1920px 무클리핑을 보장한다', () => {
+    const mWorst = resolveKioskDashboardLayoutMetrics({
+      subMenuCount: 5,
+      hasParkingBanner: true,
+      isDispenserMode: false,
+      topDashboardHidden: true,
+      hasTopNoticeBanner: true,
+    });
+    expect(mWorst.isUltraDenseLayout).toBe(true);
+    expect(mWorst.isDenseSubGrid).toBe(true);
+    expect(mWorst.isSpaciousCentered).toBe(false);
+
+    const dockedNoticeBoardMaxPx = 485;
+    const shellPaddingAndTitleMaxPx = 40 + 42 + 92;
+    const stackedTotalPx =
+      dockedNoticeBoardMaxPx +
+      shellPaddingAndTitleMaxPx +
+      mWorst.outerGapPx +
+      mWorst.heroMinHeightPx +
+      mWorst.bentoGapPx +
+      (mWorst.wideCardMinHeightPx + 2 * mWorst.subCardMinHeightPx + 2 * mWorst.subGridGapPx) +
+      mWorst.bentoGapPx +
+      mWorst.signupMinHeightPx +
+      mWorst.bentoGapPx +
+      mWorst.parkingMinHeightPx;
+    expect(stackedTotalPx).toBeLessThanOrEqual(1920);
+  });
 });

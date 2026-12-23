@@ -257,6 +257,12 @@ export default function KioskApp() {
 
   const isDemoRuntime = checkIsDemoEnvironment();
   const isJungwonDemo = isJungwonDemoPreset();
+  const isJungwonDemoParkingForced =
+    isJungwonDemo &&
+    typeof window !== 'undefined' &&
+    ['1', 'true'].includes(
+      (new URLSearchParams(window.location.search).get('parking') || '').trim().toLowerCase()
+    );
   const jungwonDemoParkingConfig = {
     enabled: true,
     url: 'https://golfos.co.kr',
@@ -4484,8 +4490,11 @@ export default function KioskApp() {
     }).length;
   }, [step, purpose, authMember, selectedBayForProductShop, settings.qrCouponOnlyMode]);
 
+  const effectiveJungwonDemoParking = isJungwonDemoParkingForced
+    ? jungwonDemoParkingConfig
+    : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
   const effectiveParkingForTopBanner = isDemoRuntime
-    ? (isJungwonDemo ? jungwonDemoParkingConfig : DEFAULT_PARKING_CONFIG)
+    ? (isJungwonDemo ? effectiveJungwonDemoParking : DEFAULT_PARKING_CONFIG)
     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
   // Why: 타석 배정 퍼널(연습타석배정/일일권/회원권) 또는 배정 완료/카운트다운 모달 진행 중에는
   // PracticeSelect가 배경을 소유하므로 !isPracticeBackdrop을 최외곽 조건으로 강제해
@@ -4748,7 +4757,7 @@ export default function KioskApp() {
       {/* 🚗 공식 외부 주차할인 웹 팝업 모달 (설정 ON 시 메인 버튼으로 호출) */}
       <ParkingPopupModal
         isOpen={isParkingPopupOpen}
-        config={isJungwonDemo ? jungwonDemoParkingConfig : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig)}
+        config={isJungwonDemo ? effectiveJungwonDemoParking : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig)}
         onClose={() => setIsParkingPopupOpen(false)}
       />
 
@@ -4783,7 +4792,10 @@ export default function KioskApp() {
                   docked={true}
                   storeLabel={storeName}
                   onReturnToIntro={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
-                  compact={Boolean(effectiveParkingForTopBanner?.enabled && effectiveParkingForTopBanner?.url)}
+                  compact={Boolean(
+                    (effectiveParkingForTopBanner?.enabled && effectiveParkingForTopBanner?.url) ||
+                      selfServiceExtendEnabled
+                  )}
                   dispenserInfo={
                     storeOperationMode === 'BALL_DISPENSER'
                       ? {
@@ -5013,7 +5025,7 @@ export default function KioskApp() {
                 dispenserLocationLabel={storeDispenserLocationLabel}
                 parkingConfig={
                   isDemoRuntime
-                    ? (isJungwonDemo ? jungwonDemoParkingConfig : DEFAULT_PARKING_CONFIG)
+                    ? (isJungwonDemo ? effectiveJungwonDemoParking : DEFAULT_PARKING_CONFIG)
                     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig)
                 }
                 onOpenParking={() => setIsParkingPopupOpen(true)}

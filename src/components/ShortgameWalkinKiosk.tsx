@@ -863,6 +863,19 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
   return (
     <div
+      style={{
+        flex: 1,
+        minHeight: 0,
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: '16px 0 32px',
+        boxSizing: 'border-box',
+      }}
+    >
+    <div
       data-testid="shortgame-walkin-kiosk"
       style={{
         width: '100%',
@@ -1353,7 +1366,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     style={{
                       marginTop: '8px',
                       borderRadius: '24px',
-                      background: '#0F241D',
+                      background: 'linear-gradient(155deg, #1B4B3B 0%, #102F25 100%)',
+                      border: '1px solid rgba(223, 192, 134, 0.35)',
                       color: '#ffffff',
                       padding: '22px 28px',
                       display: 'flex',
@@ -1364,9 +1378,9 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <Users size={24} color="#34d399" />
+                      <Users size={24} color="#DFC086" />
                       <span style={{ fontSize: '19px', fontWeight: 800 }}>발권 인원</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#1e293b', borderRadius: '14px', padding: '6px 10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(255, 255, 255, 0.10)', borderRadius: '14px', padding: '6px 10px' }}>
                         <button
                           type="button"
                           onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -1376,7 +1390,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                             height: '40px',
                             borderRadius: '10px',
                             border: 'none',
-                            background: '#2E3A35',
+                            background: 'rgba(255, 255, 255, 0.16)',
                             color: '#ffffff',
                             display: 'flex',
                             alignItems: 'center',
@@ -1398,7 +1412,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                             height: '40px',
                             borderRadius: '10px',
                             border: 'none',
-                            background: '#2E3A35',
+                            background: 'rgba(255, 255, 255, 0.16)',
                             color: '#ffffff',
                             display: 'flex',
                             alignItems: 'center',
@@ -1413,7 +1427,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
                     <div style={{ textAlign: 'right', flex: 1, minWidth: '220px' }}>
                       {pricing.memberBenefitDiscount > 0 && (
-                        <div style={{ fontSize: '14px', color: '#34d399', fontWeight: 700 }}>
+                        <div style={{ fontSize: '14px', color: '#DFC086', fontWeight: 700 }}>
                           회원 우대 {pricing.benefitAppliedQty}매 (-{pricing.memberBenefitDiscount.toLocaleString()}원)
                           {pricing.regularQty > 0 ? ` + 동반 일반 ${pricing.regularQty}매` : ''}
                         </div>
@@ -1430,16 +1444,19 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                       style={{
                         height: '66px',
                         padding: '0 32px',
-                        borderRadius: '18px',
-                        border: 'none',
-                        background: '#10b981',
-                        color: '#ffffff',
+                        borderRadius: '999px',
+                        border: '1.5px solid rgba(223, 192, 134, 0.65)',
+                        background:
+                          isIssuing || vanPayment.isProcessing
+                            ? '#94a3b8'
+                            : 'linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%)',
+                        color: isIssuing || vanPayment.isProcessing ? '#ffffff' : '#0F241D',
                         fontSize: '22px',
                         fontWeight: 900,
                         display: 'flex',
                         alignItems: 'center',
                         gap: '10px',
-                        cursor: 'pointer',
+                        cursor: isIssuing || vanPayment.isProcessing ? 'not-allowed' : 'pointer',
                       }}
                     >
                       {isIssuing || vanPayment.isProcessing ? (
@@ -1539,6 +1556,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 };
