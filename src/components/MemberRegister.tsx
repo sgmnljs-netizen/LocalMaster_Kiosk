@@ -236,6 +236,14 @@ export function resolveSignupToastSuccess(
   return !member?.face_enroll_warning;
 }
 
+export function isValidKoreanMobileHp(rawHp: string): boolean {
+  const cleanHp = String(rawHp || '').replace(/[^0-9]/g, '');
+  if (cleanHp.startsWith('010')) {
+    return /^010\d{8}$/.test(cleanHp);
+  }
+  return /^01[16789]\d{7,8}$/.test(cleanHp);
+}
+
 export function validateMemberRegisterForm(inputs: MemberRegisterFormInputs): MemberRegisterValidationResult {
   const lang = (inputs.lang || 'KO').toUpperCase();
   const trimmedName = (inputs.name || '').trim();
@@ -256,7 +264,16 @@ export function validateMemberRegisterForm(inputs: MemberRegisterFormInputs): Me
   }
 
   const cleanHp = (inputs.hp || '').replace(/[^0-9]/g, '');
-  if (!/^01[016789]\d{7,8}$/.test(cleanHp)) {
+  if (cleanHp.startsWith('010') && cleanHp.length === 10) {
+    return {
+      isValid: false,
+      errorMsg:
+        lang === 'EN'
+          ? '010 mobile numbers must be 11 digits (010-XXXX-XXXX).'
+          : '010 휴대폰 번호는 11자리(010-XXXX-XXXX)로 정확히 입력해 주세요.',
+    };
+  }
+  if (!isValidKoreanMobileHp(cleanHp)) {
     return { isValid: false, errorMsg: lang === 'EN' ? 'Please enter a valid 10-11 digit mobile number.' : '올바른 휴대폰 번호(010 등 10~11자리)를 입력해 주세요.' };
   }
 
@@ -908,7 +925,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
     !/[ㄱ-ㅎㅏ-ㅣ]/.test(trimmedName) &&
     /^[가-힣a-zA-Z\s]+$/.test(trimmedName);
   const cleanHpDigits = hp.replace(/[^0-9]/g, '');
-  const isHpValid = /^01[016789]\d{7,8}$/.test(cleanHpDigits);
+  const isHpValid = isValidKoreanMobileHp(cleanHpDigits);
   const isTermsValid = privacyAgree;
   const completedStepCount = (isNameValid ? 1 : 0) + (isHpValid ? 1 : 0) + (isTermsValid ? 1 : 0);
   const guidedStage = resolveGuidedSignupStage({ isNameValid, isHpValid, privacyAgree, isFaceEnrollStep });

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Camera,
   Check,
   CreditCard,
   Loader2,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  isDemoEnvironment,
   type KioskShortgameCatalog,
   type KioskShortgameCatalogProduct,
   type KioskShortgameConfig,
@@ -29,6 +31,10 @@ import {
   resolveDefaultVanPort,
   resolveEnabledAuthModesForPurpose,
 } from '../stores/kioskSettings';
+import {
+  shouldAcceptKioskWalkinAutoFace,
+  type KioskWalkinFaceSignal,
+} from '../utils/kioskFlowPolicy';
 import { sanitizeVanPort, useKioskVanPayment } from '../hooks/useKioskVanPayment';
 import { kioskVanClient } from '../services/van/van_client';
 import { normalizeVanProvider, type CardApprovalResult } from '../services/van/van_types';
@@ -46,13 +52,24 @@ import {
   formatKioskTargetGroupBadge,
 } from '../utils/kioskPurchaseEligibility';
 import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
-import { maskDisplayName } from '../utils/masking';
+import { maskDisplayName, maskHp } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
+
+const AUTO_FACE_GLOBAL_SUPPRESS_MS = 15_000;
+const AUTO_FACE_SAME_MEMBER_SUPPRESS_MS = 30_000;
 
 export interface ShortgameWalkinKioskProps {
   initialConfig?: KioskShortgameConfig | null;
   authenticatedMember?: Member | null;
   faceTerminalEnabled?: boolean;
+  /** false(기본·실매장): 인증 직후 [예/아니오] 팝업 없이 중앙 인증 HUD + 회원가 즉시 전환 / true(데모·배리어프리): 확인 팝업 유지 */
+  requireConfirmModal?: boolean;
+  autoSubmitPhone8?: boolean;
+  autoSubmitPhoneDelayMs?: number;
+  isBarrierFreeActive?: boolean;
+  kioskFaceDetectedSignal?: KioskWalkinFaceSignal | null;
+  onAuthCenterHud?: (displayName: string, subtitle: string) => void;
+  onClearAuthCenterHud?: () => void;
   lang?: 'KO' | 'EN';
   onVanBusyChange?: (busy: boolean) => void;
   onCancel: () => void;
@@ -68,13 +85,26 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   initialConfig = null,
   authenticatedMember = null,
   faceTerminalEnabled = true,
+  requireConfirmModal = false,
+  autoSubmitPhone8 = true,
+  autoSubmitPhoneDelayMs = 400,
+  isBarrierFreeActive = false,
+  kioskFaceDetectedSignal = null,
+  onAuthCenterHud,
+  onClearAuthCenterHud,
   onVanBusyChange,
   onCancel,
 }) => {
   const { settings } = useKioskSettings();
   const vanPayment = useKioskVanPayment();
+  const isDemoRuntime = isDemoEnvironment();
+  const effectiveRequireConfirmModal = isDemoRuntime || isBarrierFreeActive ? true : requireConfirmModal;
+  const effectiveAutoSubmitPhone8 = isDemoRuntime || isBarrierFreeActive ? false : autoSubmitPhone8;
 
   const [member, setMember] = useState<Member | null>(authenticatedMember);
+  const [wasAutoFaceAuth, setWasAutoFaceAuth] = useState(false);
+  const [autoFaceSuppressedNotice, setAutoFaceSuppressedNotice] = useState(false);
+  const [forcePhoneAuthMode, setForcePhoneAuthMode] = useState(false);
   const [catalog, setCatalog] = useState<KioskShortgameCatalog | null>(null);
   const [storeInfo, setStoreInfo] = useState<KioskStoreInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,6 +121,24 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   const isSubmittingRef = useRef(false);
   const isMountedRef = useRef(true);
   const catalogSeqRef = useRef(0);
+  const mountedAtMsRef = useRef<number>(Date.now());
+  const lastConsumedFaceSerialRef = useRef<number>(0);
+  const lastHandledFaceSignalAtRef = useRef<number>(0);
+  const autoFaceGenRef = useRef<number>(0);
+  const autoFaceInFlightRef = useRef<boolean>(false);
+  const suppressAutoFaceUntilRef = useRef<number>(0);
+  const dismissedFaceMemberRef = useRef<{ memberNo: string; untilMs: number } | null>(null);
+  const suppressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const memberRef = useRef<Member | null>(member);
+  memberRef.current = member;
+  const showAuthModalRef = useRef<boolean>(showAuthModal);
+  showAuthModalRef.current = showAuthModal;
+  const issuedTicketsRef = useRef<KioskShortgameTicket[] | null>(issuedTickets);
+  issuedTicketsRef.current = issuedTickets;
+  const isBusyRef = useRef<boolean>(false);
+  isBusyRef.current = isIssuing || vanPayment.isProcessing;
+  const onAuthCenterHudRef = useRef(onAuthCenterHud);
+  onAuthCenterHudRef.current = onAuthCenterHud;
 
   // [DB-7] 서브가맹점 VAN 라우팅 변경 후 본점 기본 VAN 설정으로 100% 원복하는 가드
   const restoreDefaultVanConfig = useCallback(() => {
@@ -111,20 +159,29 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
   useEffect(() => {
     isMountedRef.current = true;
+    mountedAtMsRef.current = Date.now();
     return () => {
       isMountedRef.current = false;
+      autoFaceGenRef.current += 1;
+      if (suppressNoticeTimerRef.current) {
+        clearTimeout(suppressNoticeTimerRef.current);
+        suppressNoticeTimerRef.current = null;
+      }
       kioskVanClient.cancelCurrentRequest();
       restoreDefaultVanConfigRef.current();
     };
   }, []);
 
+  // Why: 완료 화면(issuedTickets !== null)이나 단순 카탈로그 조회(loading)까지 onVanBusyChange(true)로 묶으면
+  // KioskApp.handleGoHome()의 isCriticalPaymentLocked()에 걸려 [확인 (처음으로)]·10초 자동종료·하단 [처음으로]가
+  // 영구 차단(셀프 데드락)되므로, 실제 발권·VAN 결제·서멀 출력 중에만 잠금을 유지한다.
   useEffect(() => {
-    const busy = loading || isIssuing || vanPayment.isProcessing || isPrinting || issuedTickets !== null;
+    const busy = isIssuing || vanPayment.isProcessing || isPrinting;
     onVanBusyChange?.(busy);
     return () => {
       onVanBusyChange?.(false);
     };
-  }, [loading, isIssuing, vanPayment.isProcessing, isPrinting, issuedTickets, onVanBusyChange]);
+  }, [isIssuing, vanPayment.isProcessing, isPrinting, onVanBusyChange]);
 
   const loadCatalog = useCallback(async (memberNo?: string | null) => {
     const reqSeq = ++catalogSeqRef.current;
@@ -172,6 +229,89 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   const categoryName = activeConfig?.category_name || '숏게임';
   const crowd = activeConfig?.crowd_summary;
   const congestion = CONGESTION_BADGE[crowd?.congestion_level || 'LOW'] || CONGESTION_BADGE.LOW;
+  const activeOpenStatus = evaluateKioskShortgameOperatingHours(activeConfig, TimeMaster.getSyncedDate());
+  const isClosedZone = !activeOpenStatus.open;
+  const isAutoFaceReady = Boolean(
+    faceTerminalEnabled &&
+      settings.authMethods?.FACE !== false &&
+      !isDemoRuntime &&
+      !isBarrierFreeActive &&
+      !isClosedZone
+  );
+
+  // [무터치 파3 자동 회원가] 기존 백엔드 워처(/ws/kiosk `kiosk_face_detected`) Push 수신 시
+  // 별도 버튼 터치·추가 폴링 없이 즉시 회원가/보유 이용권을 적용한다.
+  useEffect(() => {
+    if (!kioskFaceDetectedSignal) return;
+    if (kioskFaceDetectedSignal.receivedAtMs === lastHandledFaceSignalAtRef.current) return;
+    if (autoFaceInFlightRef.current) return;
+
+    const boundFaceIp =
+      typeof localStorage !== 'undefined'
+        ? (localStorage.getItem('face_terminal_ip') || '').trim()
+        : '';
+
+    const accepted = shouldAcceptKioskWalkinAutoFace(kioskFaceDetectedSignal, {
+      enabled: isAutoFaceReady,
+      hasAuthenticatedMember: Boolean(memberRef.current),
+      isAuthModalOpen: showAuthModalRef.current,
+      isBusy: isBusyRef.current,
+      hasIssuedTickets: issuedTicketsRef.current !== null,
+      boundFaceIp,
+      mountedAtMs: mountedAtMsRef.current,
+      lastConsumedSerialNo: lastConsumedFaceSerialRef.current,
+      suppressedUntilMs: suppressAutoFaceUntilRef.current,
+      dismissedMemberNo: dismissedFaceMemberRef.current?.memberNo ?? null,
+      dismissedMemberUntilMs: dismissedFaceMemberRef.current?.untilMs ?? 0,
+    });
+    if (!accepted) return;
+
+    lastHandledFaceSignalAtRef.current = kioskFaceDetectedSignal.receivedAtMs;
+    if ((kioskFaceDetectedSignal.serialNo || 0) > 0) {
+      lastConsumedFaceSerialRef.current = Number(kioskFaceDetectedSignal.serialNo);
+    }
+
+    const reqGen = ++autoFaceGenRef.current;
+    autoFaceInFlightRef.current = true;
+    const targetMemberNo = kioskFaceDetectedSignal.memberNo;
+
+    void (async () => {
+      try {
+        const resolved = await api.getMember(targetMemberNo);
+        if (
+          !isMountedRef.current ||
+          autoFaceGenRef.current !== reqGen ||
+          memberRef.current !== null ||
+          showAuthModalRef.current ||
+          isBusyRef.current ||
+          issuedTicketsRef.current !== null
+        ) {
+          return;
+        }
+        if (!resolved || !resolved.member_no) return;
+        const resolvedWithChannel: Member = {
+          ...resolved,
+          auth_channel: resolved.auth_channel || 'FACE',
+        };
+        setMember(resolvedWithChannel);
+        setWasAutoFaceAuth(true);
+        setAutoFaceSuppressedNotice(false);
+        setErrorMsg(null);
+        const maskedName = maskDisplayName(resolvedWithChannel.member_name, '회원');
+        onAuthCenterHudRef.current?.(`${maskedName} 님`, '안면인식으로 인증되었습니다');
+        void api.writeKioskLog(
+          'AUTH_SUCCESS',
+          `[파3 무터치 안면인증] ${maskedName} 회원 자동 적용 (${maskHp(resolvedWithChannel.hp)})`,
+          resolvedWithChannel.member_no
+        );
+      } catch (autoErr) {
+        // 휴회/정지/미존재/일시 오류는 비회원 결제 흐름을 방해하지 않고 조용히 무시
+        console.warn('[ShortgameWalkinKiosk] auto-face lookup skipped:', autoErr);
+      } finally {
+        autoFaceInFlightRef.current = false;
+      }
+    })();
+  }, [kioskFaceDetectedSignal, isAutoFaceReady]);
 
   const selectedProduct: KioskShortgameCatalogProduct | null = useMemo(() => {
     if (!catalog?.daily_products?.length) return null;
@@ -231,6 +371,12 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     [storeInfo, settings.deviceName, categoryName, member]
   );
 
+  const handleCompleteClose = useCallback(() => {
+    onVanBusyChange?.(false);
+    onClearAuthCenterHud?.();
+    onCancel();
+  }, [onVanBusyChange, onClearAuthCenterHud, onCancel]);
+
   // [DM-7] 발권 완료 시 카운트다운 초기화 + 재출력(isPrinting) 중 카운트다운 일시정지 + 순수 업데이터 내 onCancel 호출 분리
   useEffect(() => {
     if (issuedTickets) {
@@ -241,14 +387,14 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   useEffect(() => {
     if (!issuedTickets || isPrinting) return;
     if (completeCountdown <= 0) {
-      onCancel();
+      handleCompleteClose();
       return;
     }
     const timer = window.setTimeout(() => {
       setCompleteCountdown((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [issuedTickets, isPrinting, completeCountdown, onCancel]);
+  }, [issuedTickets, isPrinting, completeCountdown, handleCompleteClose]);
 
   const handleIssueWithPass = async (memberItemId: number) => {
     if (!member || isSubmittingRef.current) return;
@@ -257,6 +403,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
       setErrorMsg(initialSgOpen.message || `현재 ${categoryName} 운영시간이 아닙니다.`);
       return;
     }
+    autoFaceGenRef.current += 1;
     isSubmittingRef.current = true;
     setIsIssuing(true);
     setErrorMsg(null);
@@ -336,6 +483,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
       setErrorMsg(tgCheck.message || '선택하신 상품은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.');
       return;
     }
+    autoFaceGenRef.current += 1;
     isSubmittingRef.current = true;
     setIsIssuing(true);
     setErrorMsg(null);
@@ -689,7 +837,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           </button>
           <button
             type="button"
-            onClick={onCancel}
+            disabled={isPrinting}
+            onClick={handleCompleteClose}
             style={{
               flex: 1.5,
               height: '72px',
@@ -699,7 +848,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               fontSize: '24px',
               fontWeight: 900,
               color: '#ffffff',
-              cursor: 'pointer',
+              cursor: isPrinting ? 'not-allowed' : 'pointer',
+              opacity: isPrinting ? 0.65 : 1,
             }}
           >
             확인 (처음으로)
@@ -710,8 +860,6 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   }
 
   const isBusy = isIssuing || vanPayment.isProcessing;
-  const activeOpenStatus = evaluateKioskShortgameOperatingHours(activeConfig, TimeMaster.getSyncedDate());
-  const isClosedZone = !activeOpenStatus.open;
 
   return (
     <div
@@ -829,11 +977,16 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
       {/* 회원 인증 / 우대가 안내 배너 */}
       <div
+        data-testid="shortgame-member-auth-banner"
         style={{
           borderRadius: '22px',
           padding: '18px 24px',
-          background: member ? '#ecfdf5' : '#f8fafc',
-          border: member ? '2px solid #6ee7b7' : '1.5px solid #e2e8f0',
+          background: member ? '#ecfdf5' : isAutoFaceReady && !autoFaceSuppressedNotice ? '#f0fdf4' : '#f8fafc',
+          border: member
+            ? '2px solid #6ee7b7'
+            : isAutoFaceReady && !autoFaceSuppressedNotice
+              ? '1.5px solid #86efac'
+              : '1.5px solid #e2e8f0',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -841,12 +994,34 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <UserCheck size={28} color={member ? '#059669' : '#475569'} />
+          {member ? (
+            <UserCheck size={28} color="#059669" />
+          ) : isAutoFaceReady && !autoFaceSuppressedNotice ? (
+            <Camera size={28} color="#059669" />
+          ) : (
+            <UserCheck size={28} color="#475569" />
+          )}
           <div>
             {member ? (
               <>
-                <div style={{ fontSize: '21px', fontWeight: 900, color: '#064e3b' }}>
-                  {maskDisplayName(member.member_name)} 회원님 인증 완료
+                <div style={{ fontSize: '21px', fontWeight: 900, color: '#064e3b', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span>{maskDisplayName(member.member_name)} 회원님 인증 완료</span>
+                  {wasAutoFaceAuth && (
+                    <span
+                      data-testid="shortgame-auto-face-badge"
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        color: '#047857',
+                        background: '#d1fae5',
+                        border: '1px solid #6ee7b7',
+                        padding: '2px 10px',
+                        borderRadius: '999px',
+                      }}
+                    >
+                      안면 자동 인식
+                    </span>
+                  )}
                 </div>
                 <div style={{ fontSize: '16px', fontWeight: 700, color: '#047857', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   {catalog?.has_active_practice_pass ? (
@@ -862,47 +1037,113 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                   )}
                 </div>
               </>
+            ) : isAutoFaceReady && !autoFaceSuppressedNotice ? (
+              <>
+                <div
+                  data-testid="shortgame-auto-face-hint"
+                  style={{ fontSize: '20px', fontWeight: 800, color: '#064e3b' }}
+                >
+                  카메라를 바라보시면 회원가가 자동 적용됩니다
+                </div>
+                <div style={{ fontSize: '15px', color: '#047857', marginTop: '2px' }}>
+                  연습장 회원권·{categoryName} 이용권 보유 시 자동 적용 · 비회원도 바로 결제 가능
+                </div>
+              </>
             ) : (
               <>
                 <div style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a' }}>
-                  연습장 회원권·{categoryName} 이용권을 보유 중이신가요?
+                  {autoFaceSuppressedNotice
+                    ? '비회원으로 전환되었습니다'
+                    : `연습장 회원권·${categoryName} 이용권을 보유 중이신가요?`}
                 </div>
                 <div style={{ fontSize: '15px', color: '#64748b', marginTop: '2px' }}>
-                  회원 인증 시 보유 이용권 0원 발권 및 연습장 회원 우대가가 자동 적용됩니다. (비회원도 바로 결제 가능)
+                  {autoFaceSuppressedNotice
+                    ? '회원 우대가·보유 이용권 적용이 필요하시면 [회원 인증하기]를 눌러 주세요.'
+                    : '회원 인증 시 보유 이용권 0원 발권 및 연습장 회원 우대가가 자동 적용됩니다. (비회원도 바로 결제 가능)'}
                 </div>
               </>
             )}
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => {
-            if (!isBusy) {
-              if (member) {
-                setMember(null);
-              } else {
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+          {member && (
+            <button
+              type="button"
+              data-testid="shortgame-change-member-btn"
+              disabled={isBusy}
+              onClick={() => {
+                if (isBusy) return;
+                autoFaceGenRef.current += 1;
+                onClearAuthCenterHud?.();
+                setForcePhoneAuthMode(true);
                 setShowAuthModal(true);
+              }}
+              style={{
+                height: '54px',
+                padding: '0 18px',
+                borderRadius: '16px',
+                border: '1.5px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#0f172a',
+                fontSize: '17px',
+                fontWeight: 800,
+                cursor: isBusy ? 'not-allowed' : 'pointer',
+                opacity: isBusy ? 0.55 : 1,
+              }}
+            >
+              회원 변경
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid={member ? 'shortgame-switch-guest-btn' : 'shortgame-open-auth-btn'}
+            disabled={isBusy}
+            onClick={() => {
+              if (!isBusy) {
+                if (member) {
+                  // Why: 타인 오인식·비회원 전환 직후 같은 얼굴이 0.5초 만에 재인식되는 루프를 차단한다.
+                  autoFaceGenRef.current += 1;
+                  const nowMs = Date.now();
+                  suppressAutoFaceUntilRef.current = nowMs + AUTO_FACE_GLOBAL_SUPPRESS_MS;
+                  dismissedFaceMemberRef.current = {
+                    memberNo: member.member_no,
+                    untilMs: nowMs + AUTO_FACE_SAME_MEMBER_SUPPRESS_MS,
+                  };
+                  setMember(null);
+                  setWasAutoFaceAuth(false);
+                  setAutoFaceSuppressedNotice(true);
+                  onClearAuthCenterHud?.();
+                  if (suppressNoticeTimerRef.current) {
+                    clearTimeout(suppressNoticeTimerRef.current);
+                  }
+                  suppressNoticeTimerRef.current = setTimeout(() => {
+                    if (isMountedRef.current) setAutoFaceSuppressedNotice(false);
+                  }, AUTO_FACE_GLOBAL_SUPPRESS_MS);
+                } else {
+                  autoFaceGenRef.current += 1;
+                  setForcePhoneAuthMode(false);
+                  setShowAuthModal(true);
+                }
               }
-            }
-          }}
-          style={{
-            height: '54px',
-            padding: '0 22px',
-            borderRadius: '16px',
-            border: 'none',
-            background: member ? '#ffffff' : '#0f172a',
-            color: member ? '#334155' : '#ffffff',
-            fontSize: '18px',
-            fontWeight: 800,
-            cursor: isBusy ? 'not-allowed' : 'pointer',
-            opacity: isBusy ? 0.55 : 1,
-            flexShrink: 0,
-          }}
-        >
-          {member ? '비회원 전환' : '회원 인증하기'}
-        </button>
+            }}
+            style={{
+              height: '54px',
+              padding: '0 22px',
+              borderRadius: '16px',
+              border: member ? '1.5px solid #cbd5e1' : 'none',
+              background: member ? '#ffffff' : '#0f172a',
+              color: member ? '#334155' : '#ffffff',
+              fontSize: '18px',
+              fontWeight: 800,
+              cursor: isBusy ? 'not-allowed' : 'pointer',
+              opacity: isBusy ? 0.55 : 1,
+              flexShrink: 0,
+            }}
+          >
+            {member ? '비회원 전환' : '회원 인증하기'}
+          </button>
+        </div>
       </div>
 
       {isClosedZone && (
@@ -950,7 +1191,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           {member && (catalog?.member_passes?.length ?? 0) > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>
-                보유 {categoryName} 이용권 (0원 바로 발권)
+                {maskDisplayName(member.member_name)}님 보유 {categoryName} 이용권 (0원 바로 발권)
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '12px' }}>
                 {catalog!.member_passes.map((pass) => (
@@ -1261,7 +1502,12 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             </button>
             <MemberAuth
               isSubModal={true}
-              initialAuthMode="SMART_TAG"
+              initialAuthMode={forcePhoneAuthMode ? 'PHONE_KEYPAD' : 'SMART_TAG'}
+              forceInitialAuthMode={forcePhoneAuthMode}
+              defaultAuthMode={settings.defaultAuthMode}
+              requireConfirmModal={effectiveRequireConfirmModal}
+              autoSubmitPhone8={effectiveAutoSubmitPhone8}
+              autoSubmitPhoneDelayMs={autoSubmitPhoneDelayMs}
               faceTerminalEnabled={faceTerminalEnabled}
               enabledAuthModes={resolveEnabledAuthModesForPurpose(
                 settings.authMethods,
@@ -1269,10 +1515,26 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 'BOOK_PAR3'
               )}
               onAuthSuccess={(authed) => {
+                autoFaceGenRef.current += 1;
+                suppressAutoFaceUntilRef.current = 0;
+                dismissedFaceMemberRef.current = null;
                 setMember(authed);
+                setWasAutoFaceAuth(false);
+                setAutoFaceSuppressedNotice(false);
                 setShowAuthModal(false);
+                setForcePhoneAuthMode(false);
+                const maskedName = maskDisplayName(authed.member_name, '회원');
+                onAuthCenterHud?.(`${maskedName} 님`, '인증되었습니다');
+                void api.writeKioskLog(
+                  'AUTH_SUCCESS',
+                  `[파3 회원인증] ${maskedName} 회원 인증 성공 (${maskHp(authed.hp)}, ch=${authed.auth_channel || 'STD'})`,
+                  authed.member_no
+                );
               }}
-              onCancel={() => setShowAuthModal(false)}
+              onCancel={() => {
+                setShowAuthModal(false);
+                setForcePhoneAuthMode(false);
+              }}
             />
           </div>
         </div>

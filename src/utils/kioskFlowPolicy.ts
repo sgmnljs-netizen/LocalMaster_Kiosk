@@ -177,6 +177,138 @@ export function shouldTriggerKioskApproachWake(
   return true;
 }
 
+export interface KioskWalkinFaceSignal {
+  memberNo: string;
+  deviceIp?: string;
+  role?: string;
+  serialNo?: number;
+  receivedAtMs: number;
+}
+
+export const KIOSK_AUTO_FACE_GLOBAL_SUPPRESS_MS = 15_000;
+export const KIOSK_AUTO_FACE_SAME_MEMBER_SUPPRESS_MS = 30_000;
+
+export interface KioskWalkinAutoFaceGateState {
+  enabled: boolean;
+  hasAuthenticatedMember: boolean;
+  isAuthModalOpen: boolean;
+  isBusy: boolean;
+  hasIssuedTickets: boolean;
+  boundFaceIp?: string;
+  mountedAtMs: number;
+  lastConsumedSerialNo: number;
+  suppressedUntilMs: number;
+  dismissedMemberNo?: string | null;
+  dismissedMemberUntilMs?: number;
+  nowMs?: number;
+}
+
+/**
+ * [SSOT] 파3 줄서기 발권(ShortgameWalkinKiosk) 무터치 자동 안면인식 수락 판정기
+ * - 별도 0.12s 롱폴링 없이 기존 백엔드 워처(/ws/kiosk `kiosk_face_detected`) Push를 재활용한다.
+ * - 직전 이용자·통행자 오인식을 차단하기 위해 ① 화면 진입 이후(receivedAtMs >= mountedAtMs) 신규 이벤트만 수락,
+ *   ② 다중 키오스크 IP(boundFaceIp) 일치 검증, ③ 이미 인증/결제/발권 중 덮어쓰기 차단,
+ *   ④ [비회원 전환] 직후 15초 전역·30초 동일회원 재인식 억제 쿨다운을 강제한다.
+ */
+export function shouldAcceptKioskWalkinAutoFace(
+  signal: KioskWalkinFaceSignal | null | undefined,
+  gate: KioskWalkinAutoFaceGateState
+): boolean {
+  if (!signal || typeof signal !== 'object') return false;
+  const memberNo = String(signal.memberNo || '').trim();
+  if (!memberNo) return false;
+
+  if (
+    !gate.enabled ||
+    gate.hasAuthenticatedMember ||
+    gate.isAuthModalOpen ||
+    gate.isBusy ||
+    gate.hasIssuedTickets
+  ) {
+    return false;
+  }
+
+  const boundFaceIp = String(gate.boundFaceIp || '').trim();
+  const incomingIp = String(signal.deviceIp || '').trim();
+  const role = String(signal.role || '').trim().toUpperCase();
+  if (boundFaceIp && incomingIp && boundFaceIp !== incomingIp) {
+    return false;
+  }
+  if (!boundFaceIp && role && role !== 'KIOSK') {
+    return false;
+  }
+
+  if (Number(signal.receivedAtMs || 0) < Number(gate.mountedAtMs || 0)) {
+    return false;
+  }
+
+  const serialNo = Number(signal.serialNo || 0);
+  if (serialNo > 0 && serialNo === Number(gate.lastConsumedSerialNo || 0)) {
+    return false;
+  }
+
+  const nowMs = typeof gate.nowMs === 'number' ? gate.nowMs : Date.now();
+  if (nowMs < Number(gate.suppressedUntilMs || 0)) {
+    return false;
+  }
+  if (
+    gate.dismissedMemberNo &&
+    String(gate.dismissedMemberNo).trim() === memberNo &&
+    nowMs < Number(gate.dismissedMemberUntilMs || 0)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+export interface KioskProductShopAutoFaceGateState {
+  step: string;
+  purpose: string | null | undefined;
+  enabled: boolean;
+  hasAuthenticatedMember: boolean;
+  isForegroundBlocked: boolean;
+  isStoreClosed: boolean;
+  isInFlight: boolean;
+  boundFaceIp?: string;
+  enteredShopAtMs: number;
+  lastConsumedSerialNo: number;
+  suppressedUntilMs: number;
+  dismissedMemberNo?: string | null;
+  dismissedMemberUntilMs?: number;
+  nowMs?: number;
+}
+
+/**
+ * [SSOT] 상품 매대(PRODUCT_SHOP: 일일 타석권 배정·회원권/상품 구매) 무터치 자동 안면인식 수락 판정기
+ * - 파3 줄서기 발권과 동일하게 기존 백엔드 워처(/ws/kiosk `kiosk_face_detected`) Push를 재활용한다.
+ * - 최초 1인 인증 후 덮어쓰기 차단, 영업종료/상위 모달 차단, 진입 이전 stale 신호 차단,
+ *   [비회원으로 전환] 직후 15초 전역·30초 동일회원 재인식 억제 쿨다운을 강제한다.
+ */
+export function shouldAcceptKioskProductShopAutoFace(
+  signal: KioskWalkinFaceSignal | null | undefined,
+  gate: KioskProductShopAutoFaceGateState
+): boolean {
+  if (gate.step !== 'PRODUCT_SHOP') return false;
+  if (gate.purpose !== 'ALLOCATE_DAILY' && gate.purpose !== 'PURCHASE_PRODUCT') {
+    return false;
+  }
+  return shouldAcceptKioskWalkinAutoFace(signal, {
+    enabled: gate.enabled && !gate.isStoreClosed,
+    hasAuthenticatedMember: gate.hasAuthenticatedMember,
+    isAuthModalOpen: false,
+    isBusy: Boolean(gate.isForegroundBlocked || gate.isInFlight),
+    hasIssuedTickets: false,
+    boundFaceIp: gate.boundFaceIp,
+    mountedAtMs: gate.enteredShopAtMs,
+    lastConsumedSerialNo: gate.lastConsumedSerialNo,
+    suppressedUntilMs: gate.suppressedUntilMs,
+    dismissedMemberNo: gate.dismissedMemberNo,
+    dismissedMemberUntilMs: gate.dismissedMemberUntilMs,
+    nowMs: gate.nowMs,
+  });
+}
+
 export interface PaymentPreflightResult {
   ready?: boolean;
   message?: string;

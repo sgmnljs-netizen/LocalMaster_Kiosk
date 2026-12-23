@@ -20,7 +20,7 @@ import { CompanionSetupModal, CompanionTargetItem } from './components/Companion
 import { ErrorMessageModal, ErrorModalData } from './components/ErrorMessageModal';
 import { CheckinSelect } from './components/CheckinSelect';
 import { AllocationCompleteModal } from './components/AllocationCompleteModal';
-import { AssetSelectModal, isNonAssignableKioskAssetStatus, resolveDefaultSelectedAssetId } from './components/AssetSelectModal';
+import { AssetSelectModal, filterValidAssignableAssets, isNonAssignableKioskAssetStatus, resolveDefaultSelectedAssetId } from './components/AssetSelectModal';
 import { PurchaseCompleteModal, CompletedPurchaseInfo } from './components/PurchaseCompleteModal';
 import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode, type KioskShortgameConfig, type KioskShortgameTicket } from './services/api';
 import {
@@ -65,10 +65,14 @@ import {
   type KioskParkingConfig,
 } from './stores/kioskSettings';
 import {
+  KIOSK_AUTO_FACE_GLOBAL_SUPPRESS_MS,
+  KIOSK_AUTO_FACE_SAME_MEMBER_SUPPRESS_MS,
   resolveKioskFaceSelfEnrollAvailable,
   resolveKioskTapReductionPolicy,
+  shouldAcceptKioskProductShopAutoFace,
   shouldTriggerKioskApproachWake,
   type KioskApproachWakeGateState,
+  type KioskWalkinFaceSignal,
 } from './utils/kioskFlowPolicy';
 import {
   hasKioskWebcamCapabilityFromMeta,
@@ -199,6 +203,41 @@ const TRANSLATIONS = {
 };
 
 const DEFAULT_SESSION_MIN = 60;
+
+export const INACTIVITY_GHOST_CLICK_GUARD_MS = 300;
+export const AUTO_WAKE_TOUCH_SHIELD_MS = 700;
+export const MANUAL_WAKE_TOUCH_SHIELD_MS = 300;
+export const WAKE_TOUCH_SHIELD_MAX_WINDOW_MS = 5000;
+
+export function resolveWakeShieldDurationMs(source: 'AUTO_WAKE' | 'MANUAL_TAP'): number {
+  return source === 'AUTO_WAKE' ? AUTO_WAKE_TOUCH_SHIELD_MS : MANUAL_WAKE_TOUCH_SHIELD_MS;
+}
+
+export function isWakeTouchShieldActive(
+  shieldUntilMs: number,
+  nowMs: number = Date.now()
+): boolean {
+  // Why: NTP 시계 역행 시 영구 입력 잠금을 방지하기 위해 잔여 시간이 0 < remaining <= 5000ms인 구간만 활성 판정한다.
+  if (!Number.isFinite(shieldUntilMs) || shieldUntilMs <= 0) return false;
+  const remaining = shieldUntilMs - nowMs;
+  return remaining > 0 && remaining <= WAKE_TOUCH_SHIELD_MAX_WINDOW_MS;
+}
+
+export function shouldIgnoreGlobalInactivityEvent(
+  eventType: string,
+  isWarningOpen: boolean
+): boolean {
+  // Why: 무조작 경고 모달 노출 중 touchstart/mousemove/pointerdown/mousedown/click으로
+  //      전역 리스너가 모달을 조기 언마운트하면 손가락을 떼는 순간 합성 click이 뒷배경 메뉴를 관통한다.
+  if (!isWarningOpen) return false;
+  return (
+    eventType === 'touchstart' ||
+    eventType === 'mousemove' ||
+    eventType === 'pointerdown' ||
+    eventType === 'mousedown' ||
+    eventType === 'click'
+  );
+}
 
 export default function KioskApp() {
   const { settings } = useKioskSettings();
@@ -338,6 +377,19 @@ export default function KioskApp() {
   };
   const [toast, setToast] = useState<{ message: string; success: boolean } | null>(null);
   const [authCenterHud, setAuthCenterHud] = useState<{ displayName: string; subtitle: string; shownAt: number } | null>(null);
+  const [kioskWalkinFaceSignal, setKioskWalkinFaceSignal] = useState<KioskWalkinFaceSignal | null>(null);
+  const [kioskProductShopFaceSignal, setKioskProductShopFaceSignal] = useState<KioskWalkinFaceSignal | null>(null);
+  const authMemberRef = useRef<Member | null>(authMember);
+  authMemberRef.current = authMember;
+  const purposeRef = useRef<KioskPurpose | null>(purpose);
+  purposeRef.current = purpose;
+  const productShopEnteredAtMsRef = useRef<number>(0);
+  const productShopLastHandledFaceAtRef = useRef<number>(0);
+  const productShopLastConsumedFaceSerialRef = useRef<number>(0);
+  const productShopSuppressAutoFaceUntilRef = useRef<number>(0);
+  const productShopDismissedFaceMemberRef = useRef<{ memberNo: string; untilMs: number } | null>(null);
+  const productShopAutoFaceInFlightRef = useRef<boolean>(false);
+  const isProductShopForegroundBlockedRef = useRef<boolean>(false);
   const [errorMasterCard, setErrorMasterCard] = useState<{ code: string; detail: string; traceId: string } | null>(null);
   const [errorModal, setErrorModal] = useState<ErrorModalData>({ isVisible: false, message: '' });
   const [storeName, setStoreName] = useState<string>('SGM Golf Academy');
@@ -539,6 +591,79 @@ export default function KioskApp() {
   const completedAllocationInfoRef = useRef(completedAllocationInfo);
   completedAllocationInfoRef.current = completedAllocationInfo;
   const [inactivityCountdown, setInactivityCountdown] = useState<number | null>(null);
+  const inactivityCountdownRef = useRef<number | null>(null);
+  inactivityCountdownRef.current = inactivityCountdown;
+  const resetInactivityTimerRef = useRef<(() => void) | null>(null);
+  const inactivityGhostClickUntilRef = useRef<number>(0);
+
+  const stopInactivityEventPropagation = useCallback((e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  }, []);
+
+  const handleDismissInactivityWarning = useCallback((e?: React.SyntheticEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    inactivityGhostClickUntilRef.current = Date.now() + INACTIVITY_GHOST_CLICK_GUARD_MS;
+    setInactivityCountdown(null);
+    inactivityCountdownRef.current = null;
+    resetInactivityTimerRef.current?.();
+  }, []);
+
+  const [wakeShieldMode, setWakeShieldMode] = useState<'NONE' | 'AUTO_WAKE' | 'MANUAL_TAP'>('NONE');
+  const wakeShieldUntilRef = useRef<number>(0);
+  const wakeShieldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearWakeTouchShield = useCallback(() => {
+    if (wakeShieldTimerRef.current) {
+      clearTimeout(wakeShieldTimerRef.current);
+      wakeShieldTimerRef.current = null;
+    }
+    wakeShieldUntilRef.current = 0;
+    setWakeShieldMode('NONE');
+  }, []);
+
+  const activateWakeTouchShield = useCallback((source: 'AUTO_WAKE' | 'MANUAL_TAP') => {
+    if (wakeShieldTimerRef.current) {
+      clearTimeout(wakeShieldTimerRef.current);
+      wakeShieldTimerRef.current = null;
+    }
+    const durationMs = resolveWakeShieldDurationMs(source);
+    wakeShieldUntilRef.current = Date.now() + durationMs;
+    setWakeShieldMode(source);
+    wakeShieldTimerRef.current = setTimeout(() => {
+      wakeShieldUntilRef.current = 0;
+      wakeShieldTimerRef.current = null;
+      setWakeShieldMode('NONE');
+    }, durationMs);
+  }, []);
+
+  // Why: Auto-Wake 직후 700ms(수동 터치 해제 직후 300ms) 동안 React 마운트·페인트 이전 0ms 시점부터
+  //      캡처 단계에서 오터치(다가가며 대기화면 풀려다 뻗은 손)를 무소음 흡수해 엉뚱한 메뉴 진입을 차단한다.
+  useEffect(() => {
+    const absorbWakeMidAirTap = (ev: Event) => {
+      if (
+        stepRef.current === 'MAIN_DASHBOARD' &&
+        isWakeTouchShieldActive(wakeShieldUntilRef.current)
+      ) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if ('stopImmediatePropagation' in ev && typeof ev.stopImmediatePropagation === 'function') {
+          ev.stopImmediatePropagation();
+        }
+      }
+    };
+    const shieldEvents = ['touchstart', 'pointerdown', 'mousedown', 'click'];
+    shieldEvents.forEach((evName) => window.addEventListener(evName, absorbWakeMidAirTap, true));
+    return () => {
+      shieldEvents.forEach((evName) => window.removeEventListener(evName, absorbWakeMidAirTap, true));
+      if (wakeShieldTimerRef.current) {
+        clearTimeout(wakeShieldTimerRef.current);
+        wakeShieldTimerRef.current = null;
+      }
+    };
+  }, []);
   const keepAuthAfterPurchaseRef = useRef(false);
   const [hasPreservedAuthSession, setHasPreservedAuthSession] = useState(false);
   const setPreservedAuthSession = useCallback((active: boolean) => {
@@ -555,6 +680,21 @@ export default function KioskApp() {
     type: 'checking' | 'error' | 'success';
   } | null>(null);
   const [isKioskActive, setIsKioskActive] = useState(true);
+  const isProductShopForegroundBlocked =
+    isSettingsOpen ||
+    isAdminPinOpen ||
+    errorModal.isVisible ||
+    Boolean(errorMasterCard) ||
+    inactivityCountdown !== null ||
+    settings.isMaintenanceMode ||
+    !isKioskActive ||
+    isNetworkOffline ||
+    paymentRetryStatus.active ||
+    isParkingPopupOpen ||
+    (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') ||
+    Boolean(closingPromptModal?.isVisible) ||
+    Boolean(hwFailAlert);
+  isProductShopForegroundBlockedRef.current = isProductShopForegroundBlocked;
   const [inactiveNotice, setInactiveNotice] = useState<string>('');
   const [kioskMenuConfigs, setKioskMenuConfigs] = useState<KioskMenuConfig[]>([]);
   const [shortgameConfig, setShortgameConfig] = useState<KioskShortgameConfig | null>(null);
@@ -1033,7 +1173,34 @@ export default function KioskApp() {
               'KIOSK_START',
               `안면인식 단말기 고객 접근 자동 해제 (Auto-Wake, type=${detectedType}, ip=${incomingIp || '-'})`
             );
+            activateWakeTouchShield('AUTO_WAKE');
+            stepRef.current = 'MAIN_DASHBOARD';
             setStep('MAIN_DASHBOARD');
+          }
+          return;
+        }
+        if (data.type === 'kiosk_face_detected' || data.event_type === 'KIOSK_FACE_DETECTED') {
+          // Why: 파3 줄서기 발권(PAR3_ALLOCATION) 및 상품 매대(PRODUCT_SHOP)에 머무는 동안에만
+          // 워처 안면인식 Push를 전달해 다른 화면의 회원 상태 오염·불필요한 리렌더를 원천 차단한다.
+          const activeStep = stepRef.current;
+          if (activeStep !== 'PAR3_ALLOCATION' && activeStep !== 'PRODUCT_SHOP') {
+            return;
+          }
+          const detectedMemberNo = String(data.member_no || '').trim();
+          if (!detectedMemberNo) {
+            return;
+          }
+          const faceSignal: KioskWalkinFaceSignal = {
+            memberNo: detectedMemberNo,
+            deviceIp: String(data.device_ip || '').trim(),
+            role: String(data.role || 'KIOSK').trim(),
+            serialNo: Number(data.serial_no || 0) || 0,
+            receivedAtMs: Date.now(),
+          };
+          if (activeStep === 'PAR3_ALLOCATION') {
+            setKioskWalkinFaceSignal(faceSignal);
+          } else {
+            setKioskProductShopFaceSignal(faceSignal);
           }
           return;
         }
@@ -1110,7 +1277,7 @@ export default function KioskApp() {
   useEffect(() => {
     if (!authCenterHud) return;
     if (
-      !authMember ||
+      (!authMember && step !== 'PAR3_ALLOCATION') ||
       errorMasterCard ||
       errorModal.isVisible ||
       isNetworkOffline ||
@@ -1136,6 +1303,7 @@ export default function KioskApp() {
   }, [
     authCenterHud,
     authMember,
+    step,
     errorMasterCard,
     errorModal.isVisible,
     isNetworkOffline,
@@ -1144,6 +1312,12 @@ export default function KioskApp() {
     isAdminPinOpen,
     inactivityCountdown,
   ]);
+
+  useEffect(() => {
+    if (step !== 'PAR3_ALLOCATION') {
+      setKioskWalkinFaceSignal(null);
+    }
+  }, [step]);
 
   const showToast = (message: string, success = true) => {
     setToast({ message, success });
@@ -1279,12 +1453,18 @@ export default function KioskApp() {
     setCompletedAllocationInfo(null);
     setCompletedPurchaseInfo(null);
     setInactivityCountdown(null);
+    clearWakeTouchShield();
     setSelectedZoneIds([]);
     setIsAdminPinOpen(false);
     setIsSettingsOpen(false);
     setIsParkingPopupOpen(false);
     setShowDispenserFlow(false);
     setAuthCenterHud(null);
+    setKioskWalkinFaceSignal(null);
+    setKioskProductShopFaceSignal(null);
+    productShopSuppressAutoFaceUntilRef.current = 0;
+    productShopDismissedFaceMemberRef.current = null;
+    productShopAutoFaceInFlightRef.current = false;
     setCustomMenuNotice(null);
     setErrorModal(prev => ({ ...prev, isVisible: false }));
     setHwFailAlert(null);
@@ -1436,12 +1616,29 @@ export default function KioskApp() {
       }, timeoutMs);
     };
 
+    resetInactivityTimerRef.current = resetTimer;
     resetTimer();
 
+    const handleGlobalActivity = (ev: Event) => {
+      if (shouldIgnoreGlobalInactivityEvent(ev.type, inactivityCountdownRef.current !== null)) {
+        return;
+      }
+      resetTimer();
+    };
+    const swallowGhostClick = (ev: MouseEvent) => {
+      if (Date.now() < inactivityGhostClickUntilRef.current) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+      }
+    };
     const events = ['click', 'mousemove', 'touchstart', 'keydown'];
-    events.forEach(ev => window.addEventListener(ev, resetTimer));
+    events.forEach(ev => window.addEventListener(ev, handleGlobalActivity));
+    window.addEventListener('click', swallowGhostClick, true);
     return () => {
-      events.forEach(ev => window.removeEventListener(ev, resetTimer));
+      resetInactivityTimerRef.current = null;
+      events.forEach(ev => window.removeEventListener(ev, handleGlobalActivity));
+      window.removeEventListener('click', swallowGhostClick, true);
       clearAllTimers();
     };
   }, [step, lang, tapPolicy.introScreenMode, showDispenserFlow, errorMasterCard, customMenuNotice, hasActivePreservedPracticeSession]);
@@ -1836,6 +2033,8 @@ export default function KioskApp() {
 
   const handleStartKiosk = () => {
     api.writeKioskLog('KIOSK_START', '키오스크 스크린 터치 시작');
+    activateWakeTouchShield('MANUAL_TAP');
+    stepRef.current = 'MAIN_DASHBOARD';
     setStep('MAIN_DASHBOARD');
   };
 
@@ -1885,6 +2084,7 @@ export default function KioskApp() {
     api.clearLocalBleCache();
     setClosingPromptModal(null);
     setAuthCenterHud(null);
+    setKioskProductShopFaceSignal(null);
     setPreservedAuthSession(false);
     setAuthMember(null);
     setSelectedAssetId(null);
@@ -1920,6 +2120,167 @@ export default function KioskApp() {
     setInitialAuthMode('PHONE_KEYPAD');
     setForceInitialAuthMode(true);
     setStep('MEMBER_AUTH');
+  };
+
+  // 상품 매대(PRODUCT_SHOP) 진입/이탈 시 무터치 안면인식 기준 시각·시그널 초기화
+  useEffect(() => {
+    if (step === 'PRODUCT_SHOP') {
+      productShopEnteredAtMsRef.current = Date.now();
+      productShopLastHandledFaceAtRef.current = 0;
+      productShopLastConsumedFaceSerialRef.current = 0;
+      setKioskProductShopFaceSignal(null);
+    } else {
+      productShopAutoFaceInFlightRef.current = false;
+      setKioskProductShopFaceSignal(null);
+    }
+  }, [step]);
+
+  // [무터치 상품매대 자동 회원인증] 일일 타석권(ALLOCATE_DAILY) · 회원권/상품 구매(PURCHASE_PRODUCT)에서
+  // 기존 백엔드 워처(/ws/kiosk `kiosk_face_detected`) Push 수신 시 최초 1인 한정 즉시 회원 혜택을 적용한다.
+  useEffect(() => {
+    if (!kioskProductShopFaceSignal) return;
+    if (kioskProductShopFaceSignal.receivedAtMs === productShopLastHandledFaceAtRef.current) return;
+    if (productShopAutoFaceInFlightRef.current) return;
+
+    const boundFaceIp =
+      typeof localStorage !== 'undefined'
+        ? (localStorage.getItem('face_terminal_ip') || '').trim()
+        : '';
+
+    const accepted = shouldAcceptKioskProductShopAutoFace(kioskProductShopFaceSignal, {
+      step,
+      purpose,
+      enabled: effectiveFaceTerminalEnabled && !isDemoRuntime,
+      hasAuthenticatedMember: Boolean(authMemberRef.current),
+      isForegroundBlocked: isProductShopForegroundBlocked,
+      isStoreClosed,
+      isInFlight: productShopAutoFaceInFlightRef.current,
+      boundFaceIp,
+      enteredShopAtMs: productShopEnteredAtMsRef.current,
+      lastConsumedSerialNo: productShopLastConsumedFaceSerialRef.current,
+      suppressedUntilMs: productShopSuppressAutoFaceUntilRef.current,
+      dismissedMemberNo: productShopDismissedFaceMemberRef.current?.memberNo ?? null,
+      dismissedMemberUntilMs: productShopDismissedFaceMemberRef.current?.untilMs ?? 0,
+    });
+    if (!accepted) return;
+
+    productShopLastHandledFaceAtRef.current = kioskProductShopFaceSignal.receivedAtMs;
+    if ((kioskProductShopFaceSignal.serialNo || 0) > 0) {
+      productShopLastConsumedFaceSerialRef.current = Number(kioskProductShopFaceSignal.serialNo);
+    }
+
+    const reqAuthGen = authSessionGenRef.current;
+    const targetPurpose = purpose;
+    const targetMemberNo = kioskProductShopFaceSignal.memberNo;
+    productShopAutoFaceInFlightRef.current = true;
+
+    void (async () => {
+      try {
+        const resolved = await api.getMember(targetMemberNo);
+        if (
+          authSessionGenRef.current !== reqAuthGen ||
+          stepRef.current !== 'PRODUCT_SHOP' ||
+          purposeRef.current !== targetPurpose ||
+          authMemberRef.current !== null ||
+          isProductShopForegroundBlockedRef.current ||
+          !resolved ||
+          !resolved.member_no
+        ) {
+          return;
+        }
+        const resolvedWithChannel: Member = {
+          ...resolved,
+          auth_channel: resolved.auth_channel || 'FACE',
+        };
+        setAuthMember(resolvedWithChannel);
+        const maskedName = maskDisplayName(resolvedWithChannel.member_name, '회원');
+        showAuthCenterHud(`${maskedName} 님`, '회원 인증 완료 · 회원 혜택 적용');
+        void api.writeKioskLog(
+          'AUTH_SUCCESS',
+          `[상품매대 무터치 안면인증] ${maskedName} 회원 자동 적용 (${maskHp(resolvedWithChannel.hp)}, purpose=${targetPurpose})`,
+          resolvedWithChannel.member_no
+        );
+      } catch (autoErr) {
+        // 휴회/정지/미존재/일시 오류는 비회원 결제 흐름을 방해하지 않고 조용히 무시
+        console.warn('[KioskApp] product-shop auto-face lookup skipped:', autoErr);
+      } finally {
+        productShopAutoFaceInFlightRef.current = false;
+      }
+    })();
+  }, [
+    kioskProductShopFaceSignal,
+    step,
+    purpose,
+    authMember,
+    effectiveFaceTerminalEnabled,
+    isDemoRuntime,
+    isProductShopForegroundBlocked,
+    isStoreClosed,
+  ]);
+
+  const handleProductShopSwitchToGuest = () => {
+    if (isCriticalPaymentLocked()) {
+      showToast(
+        lang === 'KO'
+          ? '카드 결제 또는 타석 배정 처리 진행 중에는 비회원으로 전환할 수 없습니다.'
+          : 'Cannot switch to guest while payment or allocation is in progress.',
+        false
+      );
+      return;
+    }
+    authSessionGenRef.current += 1;
+    const prevMemberNo = authMemberRef.current?.member_no || null;
+    const nowMs = Date.now();
+    productShopSuppressAutoFaceUntilRef.current = nowMs + KIOSK_AUTO_FACE_GLOBAL_SUPPRESS_MS;
+    productShopDismissedFaceMemberRef.current = prevMemberNo
+      ? { memberNo: prevMemberNo, untilMs: nowMs + KIOSK_AUTO_FACE_SAME_MEMBER_SUPPRESS_MS }
+      : null;
+    api.clearLocalBleCache();
+    setAuthCenterHud(null);
+    setPreservedAuthSession(false);
+    setAuthMember(null);
+    setSelectedAssetId(null);
+    setSelectedProduct(null);
+    setSelectedProductQty(1);
+    setSelectedCartItems([]);
+    setProductShopActiveTabId(null);
+    setKioskProductShopFaceSignal(null);
+    showToast('비회원 모드로 전환되었습니다.', true);
+  };
+
+  const handleSwitchDailyShopToMembershipAsset = () => {
+    if (!authMember || selectedBayNo === null || isCriticalPaymentLocked()) {
+      return;
+    }
+    const targetBay = bays.find((b) => Number(b.bay_no) === Number(selectedBayNo)) || null;
+    if (!targetBay) return;
+    if (
+      typeof targetBay.max_assignable_min === 'number' &&
+      Number.isFinite(targetBay.max_assignable_min) &&
+      targetBay.max_assignable_min <= 0
+    ) {
+      return;
+    }
+    const validAssets = filterValidAssignableAssets(authMember, targetBay, {
+      qrCouponOnlyMode: settings.qrCouponOnlyMode,
+    });
+    if (validAssets.length === 0) return;
+    setSelectedProduct(null);
+    setSelectedProductQty(1);
+    setSelectedCartItems([]);
+    setClosingPromptModal(null);
+    setPurpose('ALLOCATE_MEMBERSHIP');
+    setSelectedAssetId(
+      resolveDefaultSelectedAssetId(authMember, targetBay, {
+        qrCouponOnlyMode: settings.qrCouponOnlyMode,
+        autoSelectSingleAsset: tapPolicy.autoSelectSingleAsset,
+        prepareMin: storePrepareMin,
+        storeCloseTime,
+        storeOpenTime,
+        isStore24h,
+      })
+    );
+    setStep('ASSET_SELECT');
   };
 
   // --------------------------------------------------------------------------
@@ -4088,6 +4449,31 @@ export default function KioskApp() {
     }
   };
 
+  const selectedBayForProductShop =
+    selectedBayNo !== null
+      ? bays.find((b) => Number(b.bay_no) === Number(selectedBayNo)) || null
+      : null;
+  const assignablePassCountForSelectedBay = React.useMemo(() => {
+    if (
+      step !== 'PRODUCT_SHOP' ||
+      purpose !== 'ALLOCATE_DAILY' ||
+      !authMember ||
+      !selectedBayForProductShop
+    ) {
+      return 0;
+    }
+    if (
+      typeof selectedBayForProductShop.max_assignable_min === 'number' &&
+      Number.isFinite(selectedBayForProductShop.max_assignable_min) &&
+      selectedBayForProductShop.max_assignable_min <= 0
+    ) {
+      return 0;
+    }
+    return filterValidAssignableAssets(authMember, selectedBayForProductShop, {
+      qrCouponOnlyMode: settings.qrCouponOnlyMode,
+    }).length;
+  }, [step, purpose, authMember, selectedBayForProductShop, settings.qrCouponOnlyMode]);
+
   const effectiveParkingForTopBanner = isDemoRuntime
     ? DEFAULT_PARKING_CONFIG
     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
@@ -4173,7 +4559,7 @@ export default function KioskApp() {
 
       {/* 회원 인증 완료 전용 모니터 중앙 HUD (27인치 시야 골든존 · 터치 통과 · 1.7초 자동 소멸) */}
       {authCenterHud &&
-        Boolean(authMember) &&
+        (Boolean(authMember) || step === 'PAR3_ALLOCATION') &&
         !errorMasterCard &&
         !errorModal.isVisible &&
         !isNetworkOffline &&
@@ -4574,6 +4960,10 @@ export default function KioskApp() {
                   width: '100%',
                   minHeight: 0,
                   pointerEvents: isMainBackdropInert ? 'none' : undefined,
+                  animation:
+                    wakeShieldMode === 'AUTO_WAKE'
+                      ? 'kioskAutoWakeFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1)'
+                      : undefined,
                 }}
               >
                 <KioskMainDashboard 
@@ -4597,7 +4987,8 @@ export default function KioskApp() {
                   showDispenserFlow ||
                   errorModal.isVisible ||
                   Boolean(errorMasterCard) ||
-                  inactivityCountdown !== null
+                  inactivityCountdown !== null ||
+                  wakeShieldMode !== 'NONE'
                 }
                 onReturnToIntro={
                   !showDockedFaceTopBanner &&
@@ -5069,12 +5460,13 @@ export default function KioskApp() {
             {step === 'TEEBOX_MAP' && (
               <div style={{
                 flex: 1,
+                minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                justifyContent: 'center',
+                justifyContent: 'flex-start',
                 alignItems: 'center',
                 width: '100%',
-                margin: 'auto 0'
+                overflow: 'hidden',
               }}>
                 <TeeboxMap
                   memberNo={authMember?.member_no}
@@ -5148,21 +5540,8 @@ export default function KioskApp() {
                       hasActiveMembership={hasActivePeriodMembership}
                       memberAssets={authMember?.assets}
                       operationMode={storeOperationMode}
-                      isForegroundBlocked={
-                        isSettingsOpen ||
-                        isAdminPinOpen ||
-                        errorModal.isVisible ||
-                        Boolean(errorMasterCard) ||
-                        inactivityCountdown !== null ||
-                        settings.isMaintenanceMode ||
-                        !isKioskActive ||
-                        isNetworkOffline ||
-                        paymentRetryStatus.active ||
-                        isParkingPopupOpen ||
-                        (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') ||
-                        Boolean(closingPromptModal?.isVisible) ||
-                        Boolean(hwFailAlert)
-                      }
+                      isForegroundBlocked={isProductShopForegroundBlocked}
+                      isAutoFaceActive={effectiveFaceTerminalEnabled && !isDemoRuntime && !isStoreClosed}
                       isStoreClosed={isStoreClosed}
                       storeClosedReason={storeClosedReason}
                       storeOpenTime={storeOpenTime}
@@ -5184,6 +5563,11 @@ export default function KioskApp() {
                         setStep('MEMBER_AUTH');
                       }}
                       onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP', clearSelectedProduct: true }) : undefined}
+                      onSwitchToGuest={authMember ? handleProductShopSwitchToGuest : undefined}
+                      assignablePassCountForBay={assignablePassCountForSelectedBay}
+                      onSwitchToMembershipAsset={
+                        assignablePassCountForSelectedBay > 0 ? handleSwitchDailyShopToMembershipAsset : undefined
+                      }
                       onProductSelected={handleProductSelected}
                       onCancel={() => {
                         authSessionGenRef.current += 1;
@@ -5222,21 +5606,8 @@ export default function KioskApp() {
                   hasActiveMembership={hasActivePeriodMembership}
                   memberAssets={authMember?.assets}
                   operationMode={storeOperationMode}
-                  isForegroundBlocked={
-                    isSettingsOpen ||
-                    isAdminPinOpen ||
-                    errorModal.isVisible ||
-                    Boolean(errorMasterCard) ||
-                    inactivityCountdown !== null ||
-                    settings.isMaintenanceMode ||
-                    !isKioskActive ||
-                    isNetworkOffline ||
-                    paymentRetryStatus.active ||
-                    isParkingPopupOpen ||
-                    (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') ||
-                    Boolean(closingPromptModal?.isVisible) ||
-                    Boolean(hwFailAlert)
-                  }
+                  isForegroundBlocked={isProductShopForegroundBlocked}
+                  isAutoFaceActive={effectiveFaceTerminalEnabled && !isDemoRuntime && !isStoreClosed}
                   isStoreClosed={isStoreClosed}
                   storeClosedReason={storeClosedReason}
                   storeOpenTime={storeOpenTime}
@@ -5272,6 +5643,7 @@ export default function KioskApp() {
                     setStep('MEMBER_AUTH');
                   }}
                   onReauthenticate={authMember ? () => handleReauthenticate({ returnStep: 'PRODUCT_SHOP', clearSelectedProduct: true }) : undefined}
+                  onSwitchToGuest={authMember ? handleProductShopSwitchToGuest : undefined}
                   onProductSelected={handleProductSelected}
                   onCancel={handleGoHome}
                 />
@@ -5317,6 +5689,12 @@ export default function KioskApp() {
                 memberName={authMember?.member_name}
                 authenticatedMember={authMember}
                 faceTerminalEnabled={effectiveFaceTerminalEnabled}
+                requireConfirmModal={tapPolicy.requireAuthConfirmModal}
+                autoSubmitPhone8={tapPolicy.autoSubmitPhone8}
+                autoSubmitPhoneDelayMs={tapPolicy.autoSubmitPhoneDelayMs}
+                kioskFaceDetectedSignal={kioskWalkinFaceSignal}
+                onAuthCenterHud={showAuthCenterHud}
+                onClearAuthCenterHud={() => setAuthCenterHud(null)}
                 selectedZoneIds={selectedZoneIds}
                 lang={lang}
                 onVanBusyChange={setVanBusyState}
@@ -6062,7 +6440,6 @@ export default function KioskApp() {
       {inactivityCountdown !== null && step !== 'INTRO' && (
         <div
           data-testid="inactivity-warning-modal"
-          onClick={() => setInactivityCountdown(null)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -6076,6 +6453,10 @@ export default function KioskApp() {
             padding: '24px',
             cursor: 'pointer'
           }}
+          onTouchStart={stopInactivityEventPropagation}
+          onPointerDown={stopInactivityEventPropagation}
+          onMouseDown={stopInactivityEventPropagation}
+          onClick={handleDismissInactivityWarning}
         >
           <div
             style={{
@@ -6123,7 +6504,10 @@ export default function KioskApp() {
             <button
               type="button"
               data-testid="inactivity-continue-btn"
-              onClick={() => setInactivityCountdown(null)}
+              onTouchStart={stopInactivityEventPropagation}
+              onPointerDown={stopInactivityEventPropagation}
+              onMouseDown={stopInactivityEventPropagation}
+              onClick={handleDismissInactivityWarning}
               style={{
                 width: '100%',
                 height: '64px',

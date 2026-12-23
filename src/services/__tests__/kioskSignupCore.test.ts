@@ -11,6 +11,7 @@ const storageMap = new Map<string, string>();
 describe('Kiosk Signup Core & Validation Scenarios (R01 ~ R06)', () => {
   const originalFetch = global.fetch;
   let api: typeof import('../api').api;
+  let isValidKoreanMobileHp: typeof import('../../components/MemberRegister').isValidKoreanMobileHp;
   let validateMemberRegisterForm: typeof import('../../components/MemberRegister').validateMemberRegisterForm;
   let applyRegisterPhoneDigit: typeof import('../../components/MemberRegister').applyRegisterPhoneDigit;
   let applyRegisterPhoneBackspace: typeof import('../../components/MemberRegister').applyRegisterPhoneBackspace;
@@ -27,6 +28,7 @@ describe('Kiosk Signup Core & Validation Scenarios (R01 ~ R06)', () => {
     const mod = await import('../api');
     api = mod.api;
     const regMod = await import('../../components/MemberRegister');
+    isValidKoreanMobileHp = regMod.isValidKoreanMobileHp;
     validateMemberRegisterForm = regMod.validateMemberRegisterForm;
     applyRegisterPhoneDigit = regMod.applyRegisterPhoneDigit;
     applyRegisterPhoneBackspace = regMod.applyRegisterPhoneBackspace;
@@ -293,6 +295,53 @@ describe('Kiosk Signup Core & Validation Scenarios (R01 ~ R06)', () => {
       expect(res.isValid).toBe(true);
       expect(res.cleanName).toBe('김골프');
       expect(res.cleanHp).toBe('01088889999');
+    });
+
+    it('010 10자리 번호(중원골프 오가입 재현)는 차단하고 11자리 전용 안내를 반환하며 구형 011/016/017/018/019 10~11자리는 허용한다', () => {
+      expect(isValidKoreanMobileHp('010-378-2186')).toBe(false);
+      expect(isValidKoreanMobileHp('0103782186')).toBe(false);
+      expect(isValidKoreanMobileHp('010-8888-9999')).toBe(true);
+
+      const failKoDash = validateMemberRegisterForm({
+        name: '김골프',
+        hp: '010-378-2186',
+        privacyAgree: true,
+      });
+      expect(failKoDash.isValid).toBe(false);
+      expect(failKoDash.errorMsg).toBe('010 휴대폰 번호는 11자리(010-XXXX-XXXX)로 정확히 입력해 주세요.');
+
+      const failKoPlain = validateMemberRegisterForm({
+        name: '김골프',
+        hp: '0103782186',
+        privacyAgree: true,
+      });
+      expect(failKoPlain.isValid).toBe(false);
+      expect(failKoPlain.errorMsg).toBe('010 휴대폰 번호는 11자리(010-XXXX-XXXX)로 정확히 입력해 주세요.');
+
+      const failEn = validateMemberRegisterForm({
+        name: 'Kim Golf',
+        hp: '010-378-2186',
+        privacyAgree: true,
+        lang: 'EN',
+      });
+      expect(failEn.isValid).toBe(false);
+      expect(failEn.errorMsg).toBe('010 mobile numbers must be 11 digits (010-XXXX-XXXX).');
+
+      for (const legacyHp of [
+        '011-123-4567',
+        '016-123-4567',
+        '017-123-4567',
+        '018-123-4567',
+        '019-123-4567',
+        '011-1234-5678',
+        '016-1234-5678',
+        '017-1234-5678',
+        '018-1234-5678',
+        '019-1234-5678',
+      ]) {
+        expect(isValidKoreanMobileHp(legacyHp)).toBe(true);
+        expect(validateMemberRegisterForm({ name: '김골프', hp: legacyHp, privacyAgree: true }).isValid).toBe(true);
+      }
     });
   });
 

@@ -362,12 +362,12 @@ describe('🛡️ 5-Layer Payment Resilience Engine (순단·지연·장비 OFF 
     expect(preoccupyOk).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
 
-    // 11-2. preoccupyBays: 프로덕션 4회 전수 실패 시 Bay 12가 가짜 LM_BAYS 선점으로 변하지 않고 false 반환
+    // 11-2. preoccupyBays: 프로덕션 대화형 빠른 재시도(초기 1회 + 1회 재시도 = 총 2회) 전수 실패 시 Bay 12가 가짜 LM_BAYS 선점으로 변하지 않고 false 반환
     fetchSpy.mockReset();
     fetchSpy.mockRejectedValue(new Error('Persistent network outage'));
     const preoccupyFail = await api.preoccupyBays([12]);
     expect(preoccupyFail).toBe(false);
-    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
     const localBays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]');
     expect(localBays.find((b: any) => b.bay_no === 11)?.status).toBe('PRE_OCCUPIED');
     expect(localBays.find((b: any) => b.bay_no === 12)?.status).toBe('AVAILABLE');

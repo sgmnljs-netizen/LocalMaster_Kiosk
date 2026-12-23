@@ -94,6 +94,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
   const [activeFloor, setActiveFloor] = useState<number>(1);
   const [selectedBayNo, setSelectedBayNo] = useState<number | null>(null);
   const [preoccupyLoading, setPreoccupyLoading] = useState(false);
+  const [lockingBayNo, setLockingBayNo] = useState<number | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [countdown, setCountdown] = useState<number>(60); // 선점 락 카운트다운 (1분)
   const hasAutoFocusedFloorRef = useRef(false);
@@ -385,6 +387,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       isConfirmedRef.current = false;
       setErrorMsg('');
       setPreoccupyLoading(true);
+      setLockingBayNo(bay.bay_no);
 
       try {
         const success = await api.preoccupyBay(bay.bay_no);
@@ -421,6 +424,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       } finally {
         if (isMountedRef.current) {
           setPreoccupyLoading(false);
+          setLockingBayNo(null);
           onRefreshBays(); // 즉시 상태 갱신
         }
       }
@@ -431,8 +435,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
 
   // 배정 최종 확인 버튼 클릭 (useCallback 가딩)
   const handleConfirm = useCallback(async () => {
-    if (selectedBayNo !== null && !isConfirmedRef.current && !isLockingRef.current) {
+    if (selectedBayNo !== null && !isConfirmedRef.current && !isLockingRef.current && !isConfirming) {
       isConfirmedRef.current = true;
+      setIsConfirming(true);
       let confirmed = false;
       try {
         const result = await onBaySelected(selectedBayNo, currentBay?.bay_no);
@@ -444,13 +449,14 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
         selectedBayNoRef.current = null;
         if (isMountedRef.current) {
           setSelectedBayNo(null);
+          setIsConfirming(false);
         }
         if (!confirmed) {
           isConfirmedRef.current = false;
         }
       }
     }
-  }, [selectedBayNo, onBaySelected, currentBay?.bay_no]);
+  }, [selectedBayNo, onBaySelected, currentBay?.bay_no, isConfirming]);
 
   const getBayFloorNo = (b: Bay): number => parseNullableFloorNumber(b.floor_no ?? b.floor) ?? 1;
 
@@ -507,6 +513,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       style={{
         width: '100%',
         maxWidth: '100%',
+        height: '100%',
+        maxHeight: '100%',
+        minHeight: 0,
         margin: '0 auto',
         padding: '20px 14px',
         display: 'flex',
@@ -518,10 +527,11 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
         boxShadow: '0 24px 60px rgba(0,0,0,0.1)',
         color: '#1d1d1f',
         boxSizing: 'border-box',
+        overflow: 'hidden',
       }}
     >
       {/* 타석 맵 헤더 */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div
             style={{
@@ -775,7 +785,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 padding: '20px 24px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between'
+                justifyContent: 'space-between',
+                flexShrink: 0
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -821,7 +832,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                     padding: '20px 24px',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between'
+                    justifyContent: 'space-between',
+                    flexShrink: 0
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -861,7 +873,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    boxShadow: '0 4px 16px rgba(0,0,0,0.04)'
+                    boxShadow: '0 4px 16px rgba(0,0,0,0.04)',
+                    flexShrink: 0
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
@@ -930,8 +943,12 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div style={{ fontSize: '17px', color: '#059669', fontWeight: 800 }}>잔여시간 100% 보전 (상품 호환)</div>
-                    <div style={{ fontSize: '16px', color: selectedBayNo !== null ? '#1d1d1f' : '#6b7280', marginTop: '6px', fontWeight: selectedBayNo !== null ? 700 : 600 }}>
-                      {selectedBayNo !== null
+                    <div style={{ fontSize: '16px', color: (preoccupyLoading && lockingBayNo !== null) ? '#059669' : (selectedBayNo !== null ? '#1d1d1f' : '#6b7280'), marginTop: '6px', fontWeight: ((preoccupyLoading && lockingBayNo !== null) || selectedBayNo !== null) ? 700 : 600 }}>
+                      {preoccupyLoading && lockingBayNo !== null
+                        ? (lang === 'KO'
+                          ? `${lockingBayNo}번 타석 선점 상태를 확인하고 있습니다...`
+                          : `Checking availability for Teebox ${lockingBayNo}...`)
+                        : selectedBayNo !== null
                         ? `하단 [${isMoveMode ? '타석 이동 확정' : '선택 완료'}] 버튼을 누르면 즉시 이동됩니다.`
                         : '이동을 원하시는 빈 타석 카드를 선택해 주세요.'}
                     </div>
@@ -952,7 +969,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          color: '#065f46'
+          color: '#065f46',
+          flexShrink: 0
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span style={{ fontSize: '20px' }}>✨</span>
@@ -998,7 +1016,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
             borderRadius: '14px',
             display: 'flex',
             alignItems: 'center',
-            gap: '10px'
+            gap: '10px',
+            flexShrink: 0
           }}
         >
           <ShieldAlert size={20} style={{ color: '#dc2626' }} />
@@ -1015,7 +1034,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           background: '#f5f5f7', 
           padding: '14px 20px', 
           borderRadius: '16px',
-          border: '1px solid #e5e5ea' 
+          border: '1px solid #e5e5ea',
+          flexShrink: 0
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -1080,7 +1100,11 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           padding: "10px",
           borderRadius: "18px",
           border: "1px solid #e5e5ea",
-          minHeight: "340px"
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          alignContent: "start",
+          WebkitOverflowScrolling: "touch"
         }}
       >
         {floorBays.length === 0 ? (
@@ -1099,6 +1123,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 isSelected={isSelected}
                 isCurrentMyBay={isCurrentMyBay}
                 isMoveMode={isMoveMode}
+                isLocking={lockingBayNo === bay.bay_no}
                 lang={lang}
                 onSelect={(bayNo) => {
                   const target = floorBays.find((b) => b.bay_no === bayNo);
@@ -1117,7 +1142,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           justifyContent: 'space-between', 
           alignItems: 'center', 
           borderTop: '1px solid #e5e5ea', 
-          paddingTop: '20px' 
+          paddingTop: '20px',
+          flexShrink: 0
         }}
       >
         <div>
@@ -1199,7 +1225,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
         <div style={{ display: 'flex', gap: '14px' }}>
           {(() => {
             const isConfirmDisabled =
-              selectedBayNo === null || preoccupyLoading || isTimeRestricted || hasNoActiveBay || isGlobalPaused;
+              selectedBayNo === null || preoccupyLoading || isConfirming || isTimeRestricted || hasNoActiveBay || isGlobalPaused;
             return (
               <button
                 onClick={handleConfirm}
@@ -1234,7 +1260,13 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 }
               >
                 <span style={{ position: 'relative', zIndex: 2 }}>
-                  {preoccupyLoading ? '선점 처리 중...' : isMoveMode ? '타석 이동 확정' : '선택 완료'}
+                  {isConfirming
+                    ? (lang === 'KO' ? '이동 처리 중...' : 'Moving...')
+                    : preoccupyLoading
+                    ? '선점 처리 중...'
+                    : isMoveMode
+                    ? '타석 이동 확정'
+                    : '선택 완료'}
                 </span>
                 {!isConfirmDisabled && (
                   <ArrowRight size={22} strokeWidth={2.6} className="decision-btn-arrow" style={{ position: 'relative', zIndex: 2 }} />
@@ -1244,6 +1276,141 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           })()}
         </div>
       </div>
+
+      {/* ✨ 타석 이동 확정 중앙 모달 (26타석+ 스크롤 환경에서도 즉시 1-탭 확정 보장) */}
+      {isMoveMode &&
+        selectedBayNo !== null &&
+        currentBay &&
+        !isTimeRestricted &&
+        !hasNoActiveBay &&
+        !isGlobalPaused &&
+        feedbackCountdown === null && (
+          <div
+            data-testid="teebox-move-confirm-modal"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9500,
+              background: 'rgba(15, 23, 42, 0.48)',
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '24px 24px 120px 24px',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '640px',
+                background: '#ffffff',
+                borderRadius: '32px',
+                padding: '36px 34px',
+                boxShadow: '0 32px 80px rgba(15, 23, 42, 0.28)',
+                border: '1.5px solid rgba(15, 23, 42, 0.08)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '24px',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <span style={{ fontSize: '15px', fontWeight: 800, color: '#059669' }}>
+                  {lang === 'KO' ? '타석 이동 확인' : 'Teebox Move'}
+                </span>
+                <h3 style={{ fontSize: '30px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.6px' }}>
+                  {lang === 'KO' ? '선택하신 타석으로 이동할까요?' : 'Confirm Teebox Move'}
+                </h3>
+              </div>
+
+              <div
+                style={{
+                  background: '#f8fafc',
+                  border: '1.5px solid #e2e8f0',
+                  borderRadius: '24px',
+                  padding: '24px 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '24px',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#64748b' }}>
+                    {lang === 'KO' ? '현재 타석' : 'Current'}
+                  </span>
+                  <span style={{ fontSize: '38px', fontWeight: 900, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                    {currentBay.bay_no}번
+                  </span>
+                </div>
+                <ArrowLeftRight size={32} strokeWidth={2.6} style={{ color: '#059669' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 800, color: '#059669' }}>
+                    {lang === 'KO' ? '이동 타석' : 'Target'}
+                  </span>
+                  <span style={{ fontSize: '38px', fontWeight: 900, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>
+                    {selectedBayNo}번
+                  </span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: '#334155' }}>
+                <span style={{ fontSize: '20px', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                  {lang === 'KO' ? `남은 ${currentRemMin}분 100% 보전` : `${currentRemMin} min remaining preserved`}
+                  {currentBay.end_time ? ` (${formatEndTime(currentBay.end_time)} 종료)` : ''}
+                </span>
+                <span style={{ fontSize: '15px', fontWeight: 700, color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>
+                  {lang === 'KO' ? `선점 유지 ${countdown}초` : `Lock held for ${countdown}s`}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.25fr', gap: '14px', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  data-testid="teebox-move-cancel-btn"
+                  disabled={isConfirming}
+                  onClick={() => void handleRelease()}
+                  style={{
+                    height: '72px',
+                    borderRadius: '999px',
+                    border: '1.5px solid #cbd5e1',
+                    background: '#f8fafc',
+                    color: '#334155',
+                    fontSize: '21px',
+                    fontWeight: 800,
+                    cursor: isConfirming ? 'not-allowed' : 'pointer',
+                    opacity: isConfirming ? 0.6 : 1,
+                  }}
+                >
+                  {lang === 'KO' ? '다른 타석 선택' : 'Choose Another'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="teebox-move-confirm-btn"
+                  disabled={isConfirming || preoccupyLoading}
+                  onClick={() => void handleConfirm()}
+                  style={{
+                    height: '72px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                    color: '#ffffff',
+                    fontSize: '22px',
+                    fontWeight: 900,
+                    cursor: (isConfirming || preoccupyLoading) ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 10px 24px rgba(5, 150, 105, 0.28)',
+                    opacity: (isConfirming || preoccupyLoading) ? 0.7 : 1,
+                  }}
+                >
+                  {isConfirming
+                    ? (lang === 'KO' ? '타석 이동 중...' : 'Moving...')
+                    : (lang === 'KO' ? '타석 이동 확정' : 'Confirm Move')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         </>
       )}
     </div>

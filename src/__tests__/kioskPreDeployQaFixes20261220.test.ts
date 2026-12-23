@@ -231,10 +231,11 @@ describe('Kiosk Pre-Deploy QA Fixes (2026-12-20: H-01~H-04, M-01~M-04)', () => {
     expect(dispBlock).toContain('paymentRetryStatus.active');
     expect(dispBlock).toContain('isParkingPopupOpen');
 
-    const shopIdx = appSrc.indexOf('isForegroundBlocked={');
-    const shopBlock = appSrc.slice(shopIdx, shopIdx + 600);
+    const shopVarIdx = appSrc.indexOf('const isProductShopForegroundBlocked =');
+    const shopBlock = appSrc.slice(shopVarIdx, shopVarIdx + 600);
     expect(shopBlock).toContain('errorMasterCard');
     expect(shopBlock).toContain('paymentRetryStatus.active');
     expect(shopBlock).toContain('isParkingPopupOpen');
+    expect(appSrc).toContain('isForegroundBlocked={isProductShopForegroundBlocked}');
   });
 });

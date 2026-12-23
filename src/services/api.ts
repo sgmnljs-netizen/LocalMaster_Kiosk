@@ -1490,6 +1490,13 @@ const MIDDLEWARE_URL = import.meta.env.VITE_MIDDLEWARE_URL || _safeReadStorage('
 const KIOSK_WS_KEY = import.meta.env.VITE_KIOSK_WS_KEY || _safeReadStorage('LM_KIOSK_WS_KEY') || 'kiosk-ws-key-2025';
 const MIDDLEWARE_API_KEY_CLIENT = import.meta.env.VITE_MIDDLEWARE_API_KEY || _safeReadStorage('LM_MIDDLEWARE_API_KEY') || 'secret-key-changeme';
 
+export const PREOCCUPY_REQUEST_TIMEOUT_MS = 5000;
+export const PREOCCUPY_RETRY_DELAYS_MS: readonly number[] = [400];
+export const PREOCCUPY_SERVER_DELAY_ERROR_KO =
+  '서버 응답이 지연되고 있습니다. 잠시 후 다시 선택해 주세요.';
+export const PREOCCUPY_SERVER_DELAY_ERROR_EN =
+  'Server response is delayed. Please tap the teebox again shortly.';
+
 class HybridAPIClient {
   private terminalId: string;
   public isOnline: boolean = true;
@@ -3075,6 +3082,11 @@ class HybridAPIClient {
     const serverReason = this.consumeLastPreoccupyError();
     if (serverReason) {
       const normalized = serverReason.trim();
+      if (normalized === PREOCCUPY_SERVER_DELAY_ERROR_KO) {
+        return lang === 'KO'
+          ? PREOCCUPY_SERVER_DELAY_ERROR_KO
+          : PREOCCUPY_SERVER_DELAY_ERROR_EN;
+      }
       const isGenericConflict =
         normalized === '이미 다른 고객님이 선택 중인 타석입니다.' ||
         normalized === '이미 다른 고객님께서 선택 중인 타석입니다.';
@@ -3157,6 +3169,8 @@ class HybridAPIClient {
           },
           {
             label: '타석 선점 요청',
+            timeoutMs: PREOCCUPY_REQUEST_TIMEOUT_MS,
+            retryDelaysMs: PREOCCUPY_RETRY_DELAYS_MS,
             idempotencyKey: buildAttemptIdempotencyKey(`PREOCCUPY_${storeCd}_${terminalId}_${bayNos.join('-')}`),
           }
         );
@@ -3187,6 +3201,9 @@ class HybridAPIClient {
         } catch {
           this.lastPreoccupyError = null;
         }
+        if (res.status >= 500 && !this.lastPreoccupyError) {
+          this.lastPreoccupyError = PREOCCUPY_SERVER_DELAY_ERROR_KO;
+        }
         if (res.status === 409 || res.status === 400 || res.status === 422 || res.status === 403 || res.status === 401) {
           console.warn(`[Preoccupy] 서버에서 타석 선점 거절 (HTTP ${res.status}): ${this.lastPreoccupyError || 'no-detail'}`);
           return false;
@@ -3196,6 +3213,7 @@ class HybridAPIClient {
         }
       } catch (err) {
         console.error('Backend preoccupy failed. Falling back to EdgeDB:', err);
+        this.lastPreoccupyError = PREOCCUPY_SERVER_DELAY_ERROR_KO;
         if (!isDemoEnvironment()) {
           return false;
         }

@@ -57,6 +57,15 @@ export function resolveAllocationDisplayTimeRange(
   return { startDisplay, endDisplay };
 }
 
+export function shouldAutoPrintAllocationSlip(
+  checkinMode?: AllocationCompleteModalProps['checkinMode'],
+  settingsAutoPrintReceipt?: boolean
+): boolean {
+  // Why: 타석 이동(MOVE_BAY)은 결제 변동 없이 방금 선택한 타석으로 즉시 옮기는 동선이라
+  // 종이 확인표 자동 출력은 낭비이므로 화면 완료 안내(6초 자동 닫힘)만 표시한다.
+  return checkinMode !== 'MOVE_BAY' && (settingsAutoPrintReceipt ?? true);
+}
+
 export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = ({
   bayNo,
   oldBayNo,
@@ -89,7 +98,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
 }) => {
   const { settings } = useKioskSettings();
   const storeName = settings.deviceName || '골포스 스마트 키오스크';
-  const autoPrintReceipt = settings.autoPrintReceipt ?? true;
+  const autoPrintReceipt = shouldAutoPrintAllocationSlip(checkinMode, settings.autoPrintReceipt);
   const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
   const isPaidAllocation = payAmount > 0;
   const showAskReceiptButton = autoPrintReceipt && isPaidAllocation && receiptPrintMode === 'ASK';
@@ -352,7 +361,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
     return lang === 'KO' ? '즉시 배정 완료' : 'Assigned Now';
   })();
   const titleText = (() => {
-    if (checkinMode === 'MOVE_BAY') return lang === 'KO' ? '타석 이동 확인표' : 'Bay Relocation Confirmation Slip';
+    if (checkinMode === 'MOVE_BAY') return lang === 'KO' ? '타석 이동이 완료되었습니다' : 'Bay Relocation Complete';
     if (checkinMode === 'PRE_CHECKIN') return lang === 'KO' ? '사전 체크인 접수 확인표' : 'Pre-Checkin Confirmation Slip';
     if (checkinMode === 'PENDING_WAIT') return lang === 'KO' ? '타석 체크인 대기 확인표' : 'Check-in Waiting Slip';
     if (isWaitlist) return lang === 'KO' ? '타석 대기 예약 확인표' : 'Waitlist Booking Confirmation';

@@ -22,6 +22,7 @@ import {
   resolveEffectivePar3LeaderMemberNo,
 } from '../utils/kioskPurchaseEligibility';
 import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
+import type { KioskWalkinFaceSignal } from '../utils/kioskFlowPolicy';
 import { isNonAssignableKioskAssetStatus } from './AssetSelectModal';
 
 interface Par3AllocationProps {
@@ -29,6 +30,12 @@ interface Par3AllocationProps {
   memberName?: string;
   authenticatedMember?: Member | null;
   faceTerminalEnabled?: boolean;
+  requireConfirmModal?: boolean;
+  autoSubmitPhone8?: boolean;
+  autoSubmitPhoneDelayMs?: number;
+  kioskFaceDetectedSignal?: KioskWalkinFaceSignal | null;
+  onAuthCenterHud?: (displayName: string, subtitle: string) => void;
+  onClearAuthCenterHud?: () => void;
   selectedZoneIds?: (string | number)[];
   lang?: 'KO' | 'EN';
   onVanBusyChange?: (busy: boolean) => void;
@@ -113,6 +120,12 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   memberName,
   authenticatedMember,
   faceTerminalEnabled = true,
+  requireConfirmModal,
+  autoSubmitPhone8,
+  autoSubmitPhoneDelayMs,
+  kioskFaceDetectedSignal = null,
+  onAuthCenterHud,
+  onClearAuthCenterHud,
   selectedZoneIds = [],
   lang = 'KO',
   onVanBusyChange,
@@ -1332,6 +1345,12 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         initialConfig={walkInConfig}
         authenticatedMember={authenticatedMember}
         faceTerminalEnabled={faceTerminalEnabled}
+        requireConfirmModal={requireConfirmModal}
+        autoSubmitPhone8={autoSubmitPhone8}
+        autoSubmitPhoneDelayMs={autoSubmitPhoneDelayMs}
+        kioskFaceDetectedSignal={kioskFaceDetectedSignal}
+        onAuthCenterHud={onAuthCenterHud}
+        onClearAuthCenterHud={onClearAuthCenterHud}
         lang={lang}
         onVanBusyChange={onVanBusyChange}
         onCancel={onCancel}

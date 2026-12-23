@@ -215,10 +215,14 @@ interface ProductShopProps {
   onCartChange?: (items: KioskCartLine<Product>[]) => void;
   initialActiveTabId?: number | null;
   onActiveTabChange?: (tabId: number) => void;
+  isAutoFaceActive?: boolean;
   onMemberAuthClick?: () => void;
   onRequireMemberAuthForProduct?: (product: Product, quantity?: number) => void;
   onCartCheckout?: (items: KioskCartLine<Product>[]) => void;
   onReauthenticate?: () => void;
+  onSwitchToGuest?: () => void;
+  assignablePassCountForBay?: number;
+  onSwitchToMembershipAsset?: () => void;
   onProductSelected: (product: Product, quantity?: number) => void;
   onCancel: () => void;
 }
@@ -295,10 +299,14 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   onCartChange,
   initialActiveTabId = null,
   onActiveTabChange,
+  isAutoFaceActive = false,
   onMemberAuthClick,
   onRequireMemberAuthForProduct,
   onCartCheckout,
   onReauthenticate,
+  onSwitchToGuest,
+  assignablePassCountForBay = 0,
+  onSwitchToMembershipAsset,
   onProductSelected,
   onCancel
 }) => {
@@ -748,6 +756,15 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 </span>
                 <span><strong style={{ color: '#0f172a', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> 님 전용 구매</span>
               </p>
+            ) : isAutoFaceActive ? (
+              <p
+                data-testid="product-shop-auto-face-hint"
+                style={{ fontSize: '16px', color: '#047857', fontWeight: 800, margin: '6px 0 0 0' }}
+              >
+                {isDailyPurpose
+                  ? '안면인식기에 얼굴을 비추면 회원 할인가·보유 이용권이 자동 적용됩니다.'
+                  : '안면인식기에 얼굴을 비추면 회원 전용 상품·할인가가 자동으로 표시됩니다.'}
+              </p>
             ) : !isDailyPurpose ? (
               <p style={{ fontSize: '17px', color: '#515154', fontWeight: 700, margin: '6px 0 0 0' }}>
                 회원권·쿠폰은 결제 시 1회 회원 인증이 진행됩니다.
@@ -782,6 +799,33 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               }}
             >
               다른 회원으로 변경
+            </button>
+          )}
+          {onSwitchToGuest && Boolean(memberNo) && (
+            <button
+              type="button"
+              data-testid="product-shop-switch-guest-btn"
+              onClick={() => {
+                setDetailProductCd(null);
+                setCartItems([]);
+                setWarningMessage(null);
+                setWarningTitle(null);
+                onSwitchToGuest();
+              }}
+              style={{
+                height: '50px',
+                padding: '0 18px',
+                borderRadius: '999px',
+                background: '#ffffff',
+                border: '1.5px solid #cbd5e1',
+                color: '#475569',
+                fontSize: '15px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              비회원으로 전환
             </button>
           )}
           {onMemberAuthClick && !memberNo && (
@@ -900,6 +944,55 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           </div>
         );
       })()}
+
+      {/* 일일 타석권 진입 중 유효 보유 이용권 존재 시 1-Tap 보유 이용권 배정 전환 배너 */}
+      {isDailyPurpose && Boolean(memberNo) && assignablePassCountForBay > 0 && onSwitchToMembershipAsset && (
+        <div
+          data-testid="product-shop-use-membership-banner"
+          style={{
+            borderRadius: '22px',
+            padding: '18px 24px',
+            background: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)',
+            border: '2px solid #34d399',
+            boxShadow: '0 6px 18px rgba(5, 150, 105, 0.10)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+            <span style={{ fontSize: '21px', fontWeight: 900, color: '#065f46', letterSpacing: '-0.4px' }}>
+              보유 이용권 {assignablePassCountForBay}건 사용 가능
+            </span>
+            <span style={{ fontSize: '15px', fontWeight: 700, color: '#047857' }}>
+              일일권을 새로 결제하지 않고 보유 중인 이용권으로 바로 배정할 수 있습니다.
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="product-shop-use-membership-btn"
+            onClick={onSwitchToMembershipAsset}
+            style={{
+              height: '58px',
+              padding: '0 24px',
+              borderRadius: '16px',
+              background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+              border: 'none',
+              color: '#ffffff',
+              fontSize: '19px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              boxShadow: '0 6px 16px rgba(5, 150, 105, 0.28)',
+              flexShrink: 0,
+            }}
+          >
+            보유 이용권으로 배정
+          </button>
+        </div>
+      )}
 
       {/* 동적 카테고리 탭 목록 (회원권 · 쿠폰 · 기타 상품 매대 — 27인치 원거리 시인성 대형 탭) */}
       {!isDailyPurpose && displayCategories.length > 0 && (

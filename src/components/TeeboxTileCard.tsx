@@ -19,6 +19,7 @@ interface TeeboxTileCardProps {
   isJustAllocated?: boolean;
   isCurrentMyBay?: boolean; // ✨ 타석 이동 모드: 본인 현재 이용 타석
   isMoveMode?: boolean; // ✨ 타석 이동 모드 여부
+  isLocking?: boolean; // ✨ 타석 선점 API 진행 중 표시
 }
 
 export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
@@ -30,6 +31,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
   isJustAllocated = false,
   isCurrentMyBay = false,
   isMoveMode = false,
+  isLocking = false,
 }) => {
   const hwState = evaluateBayHardwareState(bay);
   const canonicalStatus = resolveCanonicalBayStatus(bay);
@@ -59,7 +61,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
 
   return (
     <div
-      onClick={() => isClickable && onSelect(bay.bay_no)}
+      onClick={() => isClickable && !isLocking && onSelect(bay.bay_no)}
       style={{
         position: 'relative',
         borderRadius: '20px',
@@ -68,9 +70,9 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
         flexDirection: 'column',
         justifyContent: 'space-between',
         aspectRatio: '1 / 1.22',
-        cursor: isCurrentMyBay ? 'default' : (isClickable ? 'pointer' : 'not-allowed'),
+        cursor: isLocking ? 'wait' : (isCurrentMyBay ? 'default' : (isClickable ? 'pointer' : 'not-allowed')),
         transition: 'all 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
-        transform: isJustAllocated ? 'scale(1.04) translateY(-3px)' : isSelected ? 'scale(1.02) translateY(-3px)' : 'scale(1)',
+        transform: isJustAllocated ? 'scale(1.04) translateY(-3px)' : (isSelected || isLocking) ? 'scale(1.02) translateY(-3px)' : 'scale(1)',
         boxSizing: 'border-box',
         
         // 애플 스타일 순백색 & 딥 차콜 고대비 패널 / 내 타석 에메랄드 하이라이트
@@ -78,7 +80,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
           ? 'linear-gradient(135deg, #064e3b 0%, #047857 100%)'
           : isSelected
           ? '#047857'
-          : isCurrentMyBay
+          : (isCurrentMyBay || isLocking)
           ? '#ecfdf5'
           : isAvailable
           ? '#ffffff'
@@ -92,7 +94,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
           ? '3px solid #10b981'
           : isSelected
           ? '2.5px solid #10b981'
-          : isCurrentMyBay
+          : (isCurrentMyBay || isLocking)
           ? '2.5px solid #059669'
           : isAvailable
           ? '1.5px solid rgba(16, 185, 129, 0.28)'
@@ -106,7 +108,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
           ? '0 0 24px rgba(16, 185, 129, 0.6), 0 16px 36px rgba(4, 120, 87, 0.4)'
           : isSelected
           ? '0 16px 36px rgba(4, 120, 87, 0.3), 0 2px 8px rgba(0, 0, 0, 0.08)'
-          : isCurrentMyBay
+          : (isCurrentMyBay || isLocking)
           ? '0 6px 18px rgba(5, 150, 105, 0.18)'
           : isAvailable
           ? '0 4px 16px rgba(0, 0, 0, 0.04), inset 0 1px 0 rgba(255, 255, 255, 1)'
@@ -311,7 +313,33 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
         {/* 우측 상단: 상태별 인디케이터 (가능 / 사용중 / 선점중 / 점검) */}
         {!selectionIndex && !isJustAllocated && !isCurrentMyBay && (
           <>
-            {(isAvailable || isSelected) && (
+            {isLocking && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  color: '#059669',
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  letterSpacing: '-0.3px',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '50%',
+                    backgroundColor: '#059669',
+                    flexShrink: 0,
+                  }}
+                />
+                <span>{lang === 'KO' ? '확인 중...' : 'Checking...'}</span>
+              </div>
+            )}
+            {!isLocking && (isAvailable || isSelected) && (
               <div
                 style={{
                   display: 'inline-flex',
@@ -338,7 +366,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 <span>{isSelected ? '선택됨' : '가능'}</span>
               </div>
             )}
-            {!isSelected && !isMaintenance && (isOccupied || isPrepare) && (
+            {!isLocking && !isSelected && !isMaintenance && (isOccupied || isPrepare) && (
               <div
                 style={{
                   display: 'inline-flex',
@@ -370,7 +398,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 </span>
               </div>
             )}
-            {!isSelected && !isMaintenance && isPreOccupied && (
+            {!isLocking && !isSelected && !isMaintenance && isPreOccupied && (
               <div
                 style={{
                   display: 'inline-flex',
@@ -447,7 +475,28 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
           </div>
         )}
 
-        {!isCurrentMyBay && (isAvailable || isSelected) && (
+        {!isCurrentMyBay && isLocking && (
+          <div
+            style={{
+              height: '52px',
+              borderRadius: '12px',
+              backgroundColor: '#d1fae5',
+              border: '1.5px solid #059669',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#065f46',
+              fontSize: '15px',
+              fontWeight: 800,
+              letterSpacing: '-0.3px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {lang === 'KO' ? '타석 선점 확인 중...' : 'Reserving...'}
+          </div>
+        )}
+
+        {!isCurrentMyBay && !isLocking && (isAvailable || isSelected) && (
           <div
             style={{
               height: '52px',
@@ -470,7 +519,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
           </div>
         )}
 
-        {!isCurrentMyBay && !isSelected && !isMaintenance && (isOccupied || isPrepare) && (
+        {!isCurrentMyBay && !isLocking && !isSelected && !isMaintenance && (isOccupied || isPrepare) && (
           <div
             style={{
               backgroundColor: isSelected ? 'rgba(255,255,255,0.14)' : '#ffffff',
@@ -640,7 +689,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
           </div>
         )}
 
-        {!isCurrentMyBay && !isSelected && !isMaintenance && isPreOccupied && (
+        {!isCurrentMyBay && !isLocking && !isSelected && !isMaintenance && isPreOccupied && (
           <div
             style={{
               height: '48px',
