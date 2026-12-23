@@ -128,15 +128,22 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       expect(policySkip.faceApproachAutoWake).toBe(false);
     });
 
-    it('TR-02: 데모 환경(isDemoEnv=true)은 쇼룸 인트로 보호 및 1.2초 자동인증 일일권 납치 차단을 위해 보수 기본값으로 강등한다', () => {
+    it('TR-02: 데모 환경(isDemoEnv=true)은 쇼룸 인트로·수동조회를 보호하되 본인확인 팝업 정책은 실매장과 동일하게 일반 단일 퍼널에서 생략하고 민감 퍼널에서만 유지한다', () => {
       const policy = resolveKioskTapReductionPolicy(
         { introScreenMode: 'SKIP', faceApproachAutoWake: true },
         { isDemoEnv: true, faceTerminalEnabled: true }
       );
       expect(policy.introScreenMode).toBe('BANNER');
       expect(policy.faceApproachAutoWake).toBe(false);
-      expect(policy.requireAuthConfirmModal).toBe(true);
+      expect(policy.requireAuthConfirmModal).toBe(false);
       expect(policy.autoSubmitPhone8).toBe(false);
+
+      expect(
+        resolveKioskTapReductionPolicy(DEFAULT_KIOSK_SETTINGS, {
+          isDemoEnv: true,
+          isGroupAllocation: true,
+        }).requireAuthConfirmModal
+      ).toBe(true);
     });
 
     it('TR-03: 배리어프리(isBarrierFreeActive=true)는 자동 전환 및 Auto-Wake를 해제하고 SKIP 설정만 존중한다', () => {

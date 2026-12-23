@@ -402,7 +402,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
 
   // 단일 인증 완료 헬퍼 (4개 채널 경로 통합 · requireConfirmModal=false 시 2차 팝업 없이 즉시 직행 + BLE 10초 대칭 쿨다운)
   // Why(옵션 A): 일반 단일 타석배정·라카·구매 퍼널은 후속 화면(ASSET_SELECT 등)이 성명·이용권·[다른 회원으로 변경]·확정 버튼을
-  //              제공하므로 1.5초 단축 Lookback 매칭에서도 중복 2차 팝업을 생략하고, 파3·동반자·배리어프리·데모(requireConfirmModal=true)에서만 팝업을 유지한다.
+  //              제공하므로 1.5초 단축 Lookback 매칭에서도 중복 2차 팝업을 생략하고, 파3·동반자·배리어프리(requireConfirmModal=true)에서만 팝업을 유지한다.
   const completeAuth = useCallback(
     (
       resolved: Member,
