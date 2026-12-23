@@ -33,6 +33,7 @@ interface Par3AllocationProps {
   requireConfirmModal?: boolean;
   autoSubmitPhone8?: boolean;
   autoSubmitPhoneDelayMs?: number;
+  isBarrierFreeActive?: boolean;
   kioskFaceDetectedSignal?: KioskWalkinFaceSignal | null;
   onAuthCenterHud?: (displayName: string, subtitle: string) => void;
   onClearAuthCenterHud?: () => void;
@@ -123,6 +124,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   requireConfirmModal,
   autoSubmitPhone8,
   autoSubmitPhoneDelayMs,
+  isBarrierFreeActive = false,
   kioskFaceDetectedSignal = null,
   onAuthCenterHud,
   onClearAuthCenterHud,
@@ -1348,6 +1350,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         requireConfirmModal={requireConfirmModal}
         autoSubmitPhone8={autoSubmitPhone8}
         autoSubmitPhoneDelayMs={autoSubmitPhoneDelayMs}
+        isBarrierFreeActive={isBarrierFreeActive}
         kioskFaceDetectedSignal={kioskFaceDetectedSignal}
         onAuthCenterHud={onAuthCenterHud}
         onClearAuthCenterHud={onClearAuthCenterHud}

@@ -2,7 +2,7 @@ import React from 'react';
 import { Check, X, AlertTriangle, CreditCard, ShieldAlert, ArrowRight } from 'lucide-react';
 import { Member, MemberAsset, Bay, isPeriodMembershipAsset } from '../services/api';
 import { useKioskSettings } from '../stores/kioskSettings';
-import { TimeMaster } from '../utils/timeMaster';
+import { TimeMaster, type KioskBreakTimeSlot } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
 import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
 import { parseNullableFloorNumber, type BayNumberOrder } from '../utils/floorUtils';
@@ -74,6 +74,7 @@ export interface AssetSelectModalProps {
   storeCloseTime?: string | null;
   storeOpenTime?: string | null;
   isStore24h?: boolean;
+  storeBreakTimes?: KioskBreakTimeSlot[] | null;
   now?: Date;
   onSelectAsset: (memberItemId: number) => void;
   onConfirm: (memberItemId: number) => void;
@@ -203,6 +204,7 @@ export function resolveDefaultSelectedAssetId(
     storeCloseTime?: string | null;
     storeOpenTime?: string | null;
     isStore24h?: boolean;
+    storeBreakTimes?: KioskBreakTimeSlot[] | null;
     now?: Date;
   }
 ): number | null {
@@ -232,6 +234,7 @@ export function resolveDefaultSelectedAssetId(
       storeCloseTime: options?.storeCloseTime,
       storeOpenTime: options?.storeOpenTime,
       isStore24h: options?.isStore24h,
+      storeBreakTimes: options?.storeBreakTimes,
       now: options?.now,
     });
     if (preview.isTruncated) return null;
@@ -252,6 +255,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
   storeCloseTime,
   storeOpenTime,
   isStore24h,
+  storeBreakTimes,
   now,
   onSelectAsset,
   onConfirm,
@@ -337,6 +341,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
     storeCloseTime,
     storeOpenTime,
     isStore24h,
+    storeBreakTimes,
     now: refNow,
     lang,
   });
@@ -729,6 +734,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                   storeCloseTime,
                   storeOpenTime,
                   isStore24h,
+                  storeBreakTimes,
                   now: refNow,
                   lang,
                 });

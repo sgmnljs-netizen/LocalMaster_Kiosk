@@ -15,7 +15,12 @@ import { Par3Allocation } from './components/Par3Allocation';
 import { TopTeeboxDashboard } from './components/TopTeeboxDashboard';
 import { KioskLiveClock, shouldShowKioskModalOverlayClock } from './components/KioskLiveClock';
 import { PracticeSelect } from './components/PracticeSelect';
-import { INTER_RESERVATION_GAP_MIN, TimeMaster } from './utils/timeMaster';
+import {
+  INTER_RESERVATION_GAP_MIN,
+  TimeMaster,
+  calcKioskBreakOverlapMinutes,
+  type KioskBreakTimeSlot,
+} from './utils/timeMaster';
 import { CompanionSetupModal, CompanionTargetItem } from './components/CompanionSetupModal';
 import { ErrorMessageModal, ErrorModalData } from './components/ErrorMessageModal';
 import { CheckinSelect } from './components/CheckinSelect';
@@ -239,7 +244,11 @@ export function shouldIgnoreGlobalInactivityEvent(
   );
 }
 
-export default function KioskApp() {
+export interface KioskAppProps {
+  isBarrierFreeActive?: boolean;
+}
+
+export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps = {}) {
   const { settings } = useKioskSettings();
   const [isAdminPinOpen, setIsAdminPinOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -257,7 +266,7 @@ export default function KioskApp() {
 
   const isDemoRuntime = checkIsDemoEnvironment();
   const [step, setStep] = useState<KioskStep>(() =>
-    resolveKioskTapReductionPolicy(getKioskSettings(), { isDemoEnv: isDemoRuntime }).introScreenMode === 'SKIP'
+    resolveKioskTapReductionPolicy(getKioskSettings(), { isDemoEnv: isDemoRuntime, isBarrierFreeActive }).introScreenMode === 'SKIP'
       ? 'MAIN_DASHBOARD'
       : 'INTRO'
   );
@@ -395,6 +404,7 @@ export default function KioskApp() {
   const [storeName, setStoreName] = useState<string>('SGM Golf Academy');
   const [storeOpenTime, setStoreOpenTime] = useState<string>('06:00');
   const [storeCloseTime, setStoreCloseTime] = useState<string>('24:00');
+  const [storeBreakTimes, setStoreBreakTimes] = useState<KioskBreakTimeSlot[]>([]);
   const [isStore24h, setIsStore24h] = useState<boolean>(false);
   const [isStoreClosed, setIsStoreClosed] = useState<boolean>(false);
   const [storeClosedReason, setStoreClosedReason] = useState<string | null>(null);
@@ -407,6 +417,7 @@ export default function KioskApp() {
   const [checkinPolicy, setCheckinPolicy] = useState<string>('CHECKIN_REQUIRED');
   const tapPolicy = resolveKioskTapReductionPolicy(settings, {
     isDemoEnv: isDemoRuntime,
+    isBarrierFreeActive,
     isGroupAllocation: selectedBayNos.length > 0,
     isDispenserMode: storeOperationMode === 'BALL_DISPENSER',
     faceTerminalEnabled: effectiveFaceTerminalEnabled,
@@ -479,6 +490,7 @@ export default function KioskApp() {
         }
         if (info.open_time) setStoreOpenTime(info.open_time);
         if (info.close_time) setStoreCloseTime(info.close_time);
+        if (Array.isArray(info.break_times)) setStoreBreakTimes(info.break_times);
         setIsStore24h(Boolean(info.is_24h));
         setIsStoreClosed(Boolean(info.is_closed));
         setStoreClosedReason(info.closed_reason ?? null);
@@ -1022,6 +1034,9 @@ export default function KioskApp() {
         }
         if (info.close_time) {
           setStoreCloseTime(info.close_time);
+        }
+        if (Array.isArray(info.break_times)) {
+          setStoreBreakTimes(info.break_times);
         }
         setIsStore24h(Boolean(info.is_24h));
         setIsStoreClosed(Boolean(info.is_closed));
@@ -2150,7 +2165,11 @@ export default function KioskApp() {
     const accepted = shouldAcceptKioskProductShopAutoFace(kioskProductShopFaceSignal, {
       step,
       purpose,
-      enabled: effectiveFaceTerminalEnabled && !isDemoRuntime,
+      enabled:
+        effectiveFaceTerminalEnabled &&
+        settings.authMethods?.FACE !== false &&
+        !isDemoRuntime &&
+        !isBarrierFreeActive,
       hasAuthenticatedMember: Boolean(authMemberRef.current),
       isForegroundBlocked: isProductShopForegroundBlocked,
       isStoreClosed,
@@ -2278,6 +2297,7 @@ export default function KioskApp() {
         storeCloseTime,
         storeOpenTime,
         isStore24h,
+        storeBreakTimes,
       })
     );
     setStep('ASSET_SELECT');
@@ -2422,6 +2442,7 @@ export default function KioskApp() {
               storeCloseTime,
               storeOpenTime,
               isStore24h,
+              storeBreakTimes,
             })
           );
           setStep('ASSET_SELECT');
@@ -2757,6 +2778,7 @@ export default function KioskApp() {
           storeCloseTime,
           storeOpenTime,
           isStore24h,
+          storeBreakTimes,
         })
       );
       setStep('ASSET_SELECT');
@@ -3057,6 +3079,7 @@ export default function KioskApp() {
               storeCloseTime,
               storeOpenTime,
               isStore24h,
+              storeBreakTimes,
             })
           );
         }
@@ -3298,9 +3321,18 @@ export default function KioskApp() {
         });
         const prepareMin = hasContinuousBay ? storePrepareMin : 0;
         const reqDuration = Math.max(...targets.map(t => t.durationMin ?? DEFAULT_SESSION_MIN));
-        const maxUserMin = Math.max(0, diffMin - (maxWaitOffsetMin + prepareMin + PAYMENT_BUFFER_MIN));
+        const compPlayStartMs = now.getTime() + (maxWaitOffsetMin + prepareMin) * 60 * 1000;
+        const compCloseBoundMs = now.getTime() + diffMin * 60 * 1000;
+        const compBreakOverlapMin =
+          !isStore24h && hasContinuousBay && storeBreakTimes.length > 0 && compCloseBoundMs > compPlayStartMs
+            ? calcKioskBreakOverlapMinutes(compPlayStartMs, compCloseBoundMs, storeBreakTimes)
+            : 0;
+        const maxUserMin = Math.max(
+          0,
+          diffMin - (maxWaitOffsetMin + prepareMin + compBreakOverlapMin + PAYMENT_BUFFER_MIN)
+        );
 
-        if (diffMin < reqDuration + maxWaitOffsetMin + prepareMin) {
+        if (diffMin < reqDuration + maxWaitOffsetMin + prepareMin + compBreakOverlapMin) {
           if (maxUserMin < 10) {
             // Why(W1-04): 마감 임박(10분 미만)으로 동반자 일일권 결제가 거절될 때도 선점된 다중 타석 락을 즉시 해제해 유령 잠금을 차단한다.
             const baysToRelease = targets.map(item => item.bayNo);
@@ -3571,10 +3603,16 @@ export default function KioskApp() {
       // 결제 소요 버퍼: 카드 투입 및 통신에 약 1~2분 소요되므로 백엔드 409 및 망취소 방어를 위해 2분 버퍼 확보
       const PAYMENT_BUFFER_MIN = 2;
       const prepareMin = isSelectedTimeSlot ? 0 : storePrepareMin;
-      const totalOffsetMin = waitMin + interGapMin + prepareMin + PAYMENT_BUFFER_MIN;
+      const dailyPlayStartMs = now.getTime() + (waitMin + interGapMin + prepareMin) * 60 * 1000;
+      const dailyCloseBoundMs = now.getTime() + diffMin * 60 * 1000;
+      const dailyBreakOverlapMin =
+        !isStore24h && !isSelectedTimeSlot && storeBreakTimes.length > 0 && dailyCloseBoundMs > dailyPlayStartMs
+          ? calcKioskBreakOverlapMinutes(dailyPlayStartMs, dailyCloseBoundMs, storeBreakTimes)
+          : 0;
+      const totalOffsetMin = waitMin + interGapMin + prepareMin + dailyBreakOverlapMin + PAYMENT_BUFFER_MIN;
       const maxUserMin = Math.max(0, diffMin - totalOffsetMin);
 
-      if (diffMin < prodDuration + waitMin + interGapMin + prepareMin) {
+      if (diffMin < prodDuration + waitMin + interGapMin + prepareMin + dailyBreakOverlapMin) {
         if (maxUserMin < 10) {
           showErrorModal(`영업 마감시간(${TimeMaster.formatDisplayTime(storeCloseTime, lang, storeCloseTime)}) 임박(최소 이용시간 10분 미만)으로 일일권을 구매하여 배정할 수 없습니다.`);
           return;
@@ -5245,6 +5283,7 @@ export default function KioskApp() {
                   storeCloseTime={storeCloseTime}
                   storeOpenTime={storeOpenTime}
                   isStore24h={isStore24h}
+                  storeBreakTimes={storeBreakTimes}
                   onAuthSuccess={handleAuthSuccess}
                   onSwitchToDaily={
                     purpose === 'ALLOCATE_MEMBERSHIP' &&
@@ -5541,12 +5580,19 @@ export default function KioskApp() {
                       memberAssets={authMember?.assets}
                       operationMode={storeOperationMode}
                       isForegroundBlocked={isProductShopForegroundBlocked}
-                      isAutoFaceActive={effectiveFaceTerminalEnabled && !isDemoRuntime && !isStoreClosed}
+                      isAutoFaceActive={
+                        effectiveFaceTerminalEnabled &&
+                        settings.authMethods?.FACE !== false &&
+                        !isDemoRuntime &&
+                        !isBarrierFreeActive &&
+                        !isStoreClosed
+                      }
                       isStoreClosed={isStoreClosed}
                       storeClosedReason={storeClosedReason}
                       storeOpenTime={storeOpenTime}
                       storeCloseTime={storeCloseTime}
                       isStore24h={isStore24h}
+                      storeBreakTimes={storeBreakTimes}
                       onMemberAuthClick={!authMember ? () => {
                         authReturnStepRef.current = 'PRODUCT_SHOP';
                         setInitialAuthMode('SMART_TAG');
@@ -5607,12 +5653,19 @@ export default function KioskApp() {
                   memberAssets={authMember?.assets}
                   operationMode={storeOperationMode}
                   isForegroundBlocked={isProductShopForegroundBlocked}
-                  isAutoFaceActive={effectiveFaceTerminalEnabled && !isDemoRuntime && !isStoreClosed}
+                  isAutoFaceActive={
+                    effectiveFaceTerminalEnabled &&
+                    settings.authMethods?.FACE !== false &&
+                    !isDemoRuntime &&
+                    !isBarrierFreeActive &&
+                    !isStoreClosed
+                  }
                   isStoreClosed={isStoreClosed}
                   storeClosedReason={storeClosedReason}
                   storeOpenTime={storeOpenTime}
                   storeCloseTime={storeCloseTime}
                   isStore24h={isStore24h}
+                  storeBreakTimes={storeBreakTimes}
                   initialCartItems={selectedCartItems}
                   onCartChange={setSelectedCartItems}
                   initialActiveTabId={productShopActiveTabId}
@@ -5692,6 +5745,7 @@ export default function KioskApp() {
                 requireConfirmModal={tapPolicy.requireAuthConfirmModal}
                 autoSubmitPhone8={tapPolicy.autoSubmitPhone8}
                 autoSubmitPhoneDelayMs={tapPolicy.autoSubmitPhoneDelayMs}
+                isBarrierFreeActive={isBarrierFreeActive}
                 kioskFaceDetectedSignal={kioskWalkinFaceSignal}
                 onAuthCenterHud={showAuthCenterHud}
                 onClearAuthCenterHud={() => setAuthCenterHud(null)}
@@ -5785,6 +5839,7 @@ export default function KioskApp() {
                 storeCloseTime={storeCloseTime}
                 storeOpenTime={storeOpenTime}
                 isStore24h={isStore24h}
+                storeBreakTimes={storeBreakTimes}
                 assignedLockerNo={selectedLockerDisplayNo || selectedLockerNo}
                 resId={purpose === 'EXTEND_LOCKER' ? null : (currentHoldResId || checkinResId)}
                 memberName={authMember?.member_name}
@@ -5946,6 +6001,7 @@ export default function KioskApp() {
                 storeCloseTime={storeCloseTime}
                 storeOpenTime={storeOpenTime}
                 isStore24h={isStore24h}
+                storeBreakTimes={storeBreakTimes}
                 onSelectAsset={(assetId) => {
                   if (isAllocatingRef.current) return;
                   setSelectedAssetId(assetId);

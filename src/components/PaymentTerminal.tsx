@@ -15,7 +15,7 @@ import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
 import { KioskTimeRangeDisplay } from './common/KioskTimeDisplay';
 
 
-import { TimeMaster } from '../utils/timeMaster';
+import { TimeMaster, type KioskBreakTimeSlot } from '../utils/timeMaster';
 import { runGuardedPaymentPreflightAndRoute } from '../utils/kioskFlowPolicy';
 import { normalizeKioskDiscountRatePercent } from '../utils/kioskPurchaseEligibility';
 import {
@@ -103,6 +103,7 @@ interface PaymentTerminalProps {
   storeCloseTime?: string | null;
   storeOpenTime?: string | null;
   isStore24h?: boolean;
+  storeBreakTimes?: KioskBreakTimeSlot[] | null;
   now?: Date;
   assignedLockerNo?: number | string | null;
   resId?: string | null;
@@ -157,6 +158,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   storeCloseTime,
   storeOpenTime,
   isStore24h,
+  storeBreakTimes,
   now,
   assignedLockerNo,
   resId,
@@ -959,6 +961,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         storeCloseTime,
         storeOpenTime,
         isStore24h,
+        storeBreakTimes,
         now,
       })
     : null;

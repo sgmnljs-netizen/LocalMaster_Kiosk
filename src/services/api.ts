@@ -6,7 +6,11 @@
  *   자동으로 개입하여 무중단 영업(결제, 타석 선점, 배정)을 보장합니다.
  */
 
-import { TimeMaster } from '../utils/timeMaster';
+import {
+  TimeMaster,
+  normalizeKioskBreakTimes,
+  type KioskBreakTimeSlot,
+} from '../utils/timeMaster';
 import type { KioskTodaySelfServiceSummary } from '../utils/selfServiceWindow';
 import {
   parseNullableFloorNumber,
@@ -724,6 +728,7 @@ export interface KioskStoreInfo {
   closed_reason?: string | null;
   break_start?: string | null;
   break_end?: string | null;
+  break_times?: KioskBreakTimeSlot[];
   prepare_time_min?: number;
   logo_url?: string;
   photo_url?: string;
@@ -2527,6 +2532,13 @@ class HybridAPIClient {
             closed_reason: resolvedClosedReason,
             break_start: (data.break_start ?? todayOp.break_start ?? baseOp.break_start ?? null) as string | null,
             break_end: (data.break_end ?? todayOp.break_end ?? baseOp.break_end ?? null) as string | null,
+            break_times: normalizeKioskBreakTimes(
+              Array.isArray(data.break_times)
+                ? data.break_times
+                : (Array.isArray(todayOp.break_times) ? todayOp.break_times : baseOp.break_times),
+              (data.break_start ?? todayOp.break_start ?? baseOp.break_start ?? null) as string | null,
+              (data.break_end ?? todayOp.break_end ?? baseOp.break_end ?? null) as string | null
+            ),
             prepare_time_min: resolvedPrepareMin,
             logo_url: data.logo_url || undefined,
             photo_url: data.photo_url || undefined,
@@ -2576,6 +2588,7 @@ class HybridAPIClient {
       closed_reason?: string | null;
       break_start?: string | null;
       break_end?: string | null;
+      break_times?: KioskBreakTimeSlot[];
       prepare_time_min?: number;
       logo_url?: string;
       photo_url?: string;
@@ -2623,6 +2636,15 @@ class HybridAPIClient {
       closed_reason: cached.closed_reason ?? null,
       break_start: cached.break_start ?? null,
       break_end: cached.break_end ?? null,
+      break_times: normalizeKioskBreakTimes(
+        Array.isArray(cached.break_times)
+          ? cached.break_times
+          : (cached.meta_data && typeof cached.meta_data === 'object'
+              ? (cached.meta_data as { operation?: { break_times?: unknown } }).operation?.break_times
+              : undefined),
+        cached.break_start ?? null,
+        cached.break_end ?? null
+      ),
       prepare_time_min:
         typeof cached.prepare_time_min === 'number' && Number.isFinite(cached.prepare_time_min) && cached.prepare_time_min >= 0
           ? Math.floor(cached.prepare_time_min)

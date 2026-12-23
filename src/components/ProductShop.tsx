@@ -39,7 +39,7 @@ import {
   summarizeKioskCart,
   type KioskCartLine,
 } from '../utils/kioskPurchaseEligibility';
-import { TimeMaster } from '../utils/timeMaster';
+import { TimeMaster, type KioskBreakTimeSlot } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
 
 const resolveProductTypeMeta = (
@@ -209,6 +209,7 @@ interface ProductShopProps {
   storeOpenTime?: string | null;
   storeCloseTime?: string | null;
   isStore24h?: boolean;
+  storeBreakTimes?: KioskBreakTimeSlot[] | null;
   nowOverride?: Date;
   initialProducts?: Product[];
   initialCartItems?: KioskCartLine<Product>[];
@@ -293,6 +294,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   storeOpenTime = null,
   storeCloseTime = null,
   isStore24h = false,
+  storeBreakTimes = null,
   nowOverride,
   initialProducts,
   initialCartItems,
@@ -891,6 +893,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           storeCloseTime,
           storeOpenTime,
           isStore24h,
+          storeBreakTimes,
           now: nowOverride,
         });
         return (
@@ -1154,6 +1157,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   storeCloseTime,
                   storeOpenTime,
                   isStore24h,
+                  storeBreakTimes,
                   now: nowOverride,
                 })
               : null;
