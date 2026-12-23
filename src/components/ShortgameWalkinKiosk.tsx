@@ -98,7 +98,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   const { settings } = useKioskSettings();
   const vanPayment = useKioskVanPayment();
   const isDemoRuntime = isDemoEnvironment();
-  const effectiveRequireConfirmModal = isDemoRuntime || isBarrierFreeActive ? true : requireConfirmModal;
+  const effectiveRequireConfirmModal = isBarrierFreeActive ? true : requireConfirmModal;
   const effectiveAutoSubmitPhone8 = isDemoRuntime || isBarrierFreeActive ? false : autoSubmitPhone8;
 
   const [member, setMember] = useState<Member | null>(authenticatedMember);

@@ -138,11 +138,12 @@ describe('파3 줄서기(ShortgameWalkinKiosk) 무터치 자동 안면인식 & 2
     const par3Src = readSrc('components/Par3Allocation.tsx');
     const appSrc = readSrc('KioskApp.tsx');
 
-    // 1) ShortgameWalkinKiosk: 동적 requireConfirmModal(데모/배리어프리 Fail-Closed 유지), autoSubmitPhone8, 중앙 HUD, 무터치 자동인식
+    // 1) ShortgameWalkinKiosk: 동적 requireConfirmModal(배리어프리만 Fail-Closed 유지 · 데모 오버라이드 영구 금지), autoSubmitPhone8, 중앙 HUD, 무터치 자동인식
     expect(sgSrc).toContain('shouldAcceptKioskWalkinAutoFace');
     expect(sgSrc).toContain('requireConfirmModal={effectiveRequireConfirmModal}');
     expect(sgSrc).toContain('autoSubmitPhone8={effectiveAutoSubmitPhone8}');
-    expect(sgSrc).toContain('isDemoRuntime || isBarrierFreeActive ? true : requireConfirmModal');
+    expect(sgSrc).toContain('isBarrierFreeActive ? true : requireConfirmModal');
+    expect(sgSrc).not.toContain('isDemoRuntime || isBarrierFreeActive ? true : requireConfirmModal');
     expect(sgSrc).toContain("onAuthCenterHudRef.current?.(`${maskedName} 님`, '안면인식으로 인증되었습니다')");
     expect(sgSrc).toContain("onAuthCenterHud?.(`${maskedName} 님`, '인증되었습니다')");
     expect(sgSrc).toContain('shortgame-change-member-btn');

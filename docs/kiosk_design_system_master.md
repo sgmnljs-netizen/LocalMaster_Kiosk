@@ -83,8 +83,9 @@
   - 외부 오버레이 컨테이너: `justifyContent: 'flex-start'`, 타석 배정 컨텍스트 진입 시 `paddingTop: '96px'`(비배정 일반 인증 시 `160px`).
   - 모달 카드 치수: **`width: 1,000px` × `minHeight: 1,260px`**(타석 배정 컨텍스트 티켓 바 포함 시; 비배정 일반 인증 시 `minHeight: 1,040px`).
   - 상단 Y좌표(Top Y)가 절대 고정되어 탭 전환이나 키패드 터치 시 **상하 들썩임(Layout Shift) 편차 0.0000px** 보장 (`Why`: 27인치 대형 터치스크린에서 인증 탭 전환 시 모달 높이가 출렁이면 손가락 목표 좌표가 어긋나 연속 오터치를 유발하기 때문).
-- **회원 이름 확인 모달 (`detectedMember`) 초대형 고대비 프리뷰**:
-  - AI `Sparkles` 아이콘·중복 이용권 요약 띠·이모지 장식을 전면 제거하고 모달 폭을 **`920px`**로 확대하며, **`[{마스킹 이름}] 회원님` (`56px`)** + **`본인이 맞으신가요?` (`32px`)**, 중앙 **`detected-member-allocation-preview`**(`즉시 배정`/`대기 예약 · 약 N분 대기` 배지 + `48px` `{층} · {NN}번 타석` + 이용권 선택 전 단계이므로 종료 시각 대신 **`46px` `HH:mm` + `28px` `즉시 시작` / `대기 시작`**) 및 하단 **`96px` 3D 택타일 `[예, 맞습니다!]`(`.decision-tactile-btn.kiosk-confirm-tactile-btn`) / `[아니오]` 필 버튼**을 적용합니다.
+- **본인 확인 2차 팝업(`"본인이 맞으신가요?"`) 기본 금지 & 1.7초 중앙 인증 HUD 표준 (`Never-Do`)**:
+  - 모든 일반 단일 퍼널(타석 배정·체크인·타석 이동·라카 연장·상품 구매·서비스 시간 연장·볼배급기·파3 줄서기 `ShortgameWalkinKiosk`) 및 **모든 데모 모드(`?demo=true`)**에서는 `"본인이 맞으신가요?"` 2차 확인 팝업을 **절대 띄우지 않으며**(`requireConfirmModal=false`), **1.7초 비차단 중앙 인증 HUD(`.kiosk-auth-center-hud`, `"OOO 님 · 인증되었습니다"`)**만 잠시 표출한 뒤 다음 화면으로 직행합니다. `isDemoRuntime` 등으로 `requireConfirmModal=true`를 강제 오버라이드하는 행위를 금지합니다(`Why`: 시연·QA 재발 및 실매장 UX 괴리 방지).
+  - 예외적으로 동반자 다중배정(`isGroupAllocation`), 레거시 티타임 파3(`Par3Allocation`), 배리어프리(`isBarrierFreeActive`), 동일 번호 가족 중복후보(`HTTP 409`)에서만 `detectedMember` 확인 팝업을 유지하며, 이때는 `920px` 모달(`[{마스킹 이름}] 회원님` `56px` + `본인이 맞으신가요?` `32px`, 중앙 `detected-member-allocation-preview`, 하단 `96px` 3D 택타일 `[예, 맞습니다!]`/`[아니오]`) 규약을 따릅니다.
   - 보유 이용권 선택 모달(`AssetSelectModal.tsx`)도 순백색 **`1,008px`** 시트(`46px` 헤드라인 + 1줄 컨텍스트 + **1장 보유 시에도 미선택 시작** + 단일 `480×296` / 다중 **2열 `458×286` `1.6:1` 직사각형 비율** · `30px` 상품명 · `25px` 잔여 가치 · `3단 정형 푸터` · `LESSON` 오차감 및 기소진 0회권 차단 + 2단 시선 릴레이 CTA + `44px` 최종 타석·시간 독)로 일원화하며, `AllocationCompleteModal.tsx`는 **`920px` 디지털 배정표** + 풀와이드 **`96px` 단일 `[확인]` 버튼**으로 마감합니다(`Why`: 배정표는 모달 오픈 시 자동 인쇄되며, 용지 소진·재출력 대응은 프런트포스 전담이므로 키오스크 불필요 `[영수증 재출력]` 버튼을 제거해 오터치와 감열지 중복 낭비를 차단).
 - **내부 콘텐츠 패널 높이 단일화 (Uniform 750px Workspace) & 1~4종 가변 슬라이딩 필 탭 바**:
   - 스마트 태그(`SMART_TAG`), 전화번호 키패드(`PHONE_KEYPAD`), 안면 인식(`FACE`), QR 스캔(`QR_SCAN`) 4대 인증 탭의 내부 작업 공간 높이를 **`height: 750px` (minHeight: 750px)**로 100% 일원화하며, 모달 카드 외곽은 순백(`#FFFFFF`) + 상단 은은한 포레스트/세이지 빛무리로 패밀리룩을 통일합니다.
@@ -109,6 +110,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | v10.1 | 본인확인 2차 팝업 금지 SSOT 명문화 | 일반 단일·파3 줄서기·데모(`?demo=true`) 전역 `"본인이 맞으신가요?"` 금지 및 1.7초 중앙 인증 HUD 직행 규약 명문화 |
 | 2026-12-24 | v10.0 | 전면 리뉴얼 (Concept A v2.2) | Warm Architectural Luxury 토큰·매트블랙 16:9 광고 대기화면·로컬 Pretendard·중원 52타석 무클리핑 전 화면 적용 |
 | 2026-12-10 | v9.10 | 공용 회원 본인인증(`MemberAuth`) 4대 탭 UX · 3D 키패드 · 블러 배경 고도화 | `MemberAuth.tsx` 순백 민트 빛무리 쉘 + 1~4종 `0.00px` 슬라이딩 필 탭 바(`isSubModal` 880px 4탭 `nowrap`·단일탭 `88px`/`78px` 스트립) + `PHONE_KEYPAD` 3D 햅틱 키패드(`.kiosk-signup-num-key`)·`4-4` 8도트·조회 중 경합 차단 + `FACE` GPU 에메랄드 스캔 빔(`0ms` BUG-M06 보존) + `SMART_TAG` 2중 BLE 파동·Zero-Emoji + `QR_SCAN` 레이저 빔 + `prefers-reduced-motion` 전수 제어; `KioskApp.tsx` `isPracticeBackdrop`↔`isMainShellBackdrop` 상호 배타 분리 및 시계·레이아웃 중복 차단 (`memberAuthVisualGuards.test.ts` 6건 추가, `124/124` 통과) |
 | 2026-12-10 | v9.9 | 순백 에디토리얼 모달 · 영수증 블루 두근두근 통일 · 순차 바통 터치 규약화 | 모달 전면 다크/원색 헤더 띠 및 암전 배경 금지(순백 카드 + 상단 은은한 민트 빛무리 + 크리스탈 블러 `0.38~0.42`/`3~6px` 투과 의무화), 전 완료 모달(`DispenserCompleteModal` 포함) 영수증 출력 `.kiosk-receipt-ask-pulse-btn` 블루 두근두근 역할 색상 통일, `MemberRegister` 순차 바통 터치(이름 호흡 ➔ 약관 두근두근 ➔ 최종 Shimmer+하트비트 CTA) 및 비범용 앱/타석 홍보문구 배제 원칙 명문화 |
