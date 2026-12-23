@@ -694,9 +694,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       style={{
         width: '100%',
         maxWidth: isDailyPurpose ? '980px' : '1052px',
-        height: isDailyPurpose ? undefined : 'calc(100vh - 188px)',
+        height: isDailyPurpose ? undefined : 'calc(var(--kiosk-vh, 100vh) - 188px)',
         minHeight: isDailyPurpose ? 0 : '640px',
-        maxHeight: isDailyPurpose ? '100%' : 'calc(100vh - 188px)',
+        maxHeight: isDailyPurpose ? '100%' : 'calc(var(--kiosk-vh, 100vh) - 188px)',
         flex: isDailyPurpose ? '0 1 auto' : undefined,
         overflowY: isDailyPurpose ? 'auto' : 'hidden',
         margin: isDailyPurpose ? '0 auto' : '0 auto',

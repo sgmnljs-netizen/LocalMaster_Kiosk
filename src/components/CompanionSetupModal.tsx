@@ -726,7 +726,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: 'calc(100vh - 140px)',
+          maxHeight: 'calc(var(--kiosk-vh, 100vh) - 140px)',
           border: '1px solid #DDD8CA'
         }}
       >

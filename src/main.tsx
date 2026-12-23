@@ -3,11 +3,11 @@ import ReactDOM from 'react-dom/client'
 import KioskApp from './KioskApp'
 import './styles/kiosk_v2_tokens.css'
 import './styles/kiosk_design_system.css'
-import { generateDefault50Bays, DEFAULT_50_ZONES, isDemoEnvironment, api } from './services/api'
+import { generateDefault50Bays, DEFAULT_50_ZONES, isDemoEnvironment, isJungwonDemoPreset, api } from './services/api'
 
 // [Demo Showcase Environment Init — 명시적 데모 모드(isDemoEnvironment)에서만 실행, 실매장 프로덕션 오염 원천 차단]
 function initDemoEnvironment() {
-  if (!isDemoEnvironment()) {
+  if (!isDemoEnvironment() || isJungwonDemoPreset()) {
     return;
   }
   if (!localStorage.getItem('LM_STORE_INFO')) {
@@ -71,6 +71,8 @@ function initPreviewViewportFit() {
     document.documentElement.style.height = '100%';
     document.documentElement.style.overflow = 'hidden';
     document.documentElement.style.zoom = '';
+    document.documentElement.style.setProperty('--kiosk-vw', '1080px');
+    document.documentElement.style.setProperty('--kiosk-vh', '1920px');
     // Why: CSS transform on body creates a 1080x1920 containing block for all position:fixed
     //      modals and body portals (AssetSelectModal, ProductShop, KioskBottomBar) so they scale identically to a real 27" kiosk.
     document.body.style.position = 'relative';

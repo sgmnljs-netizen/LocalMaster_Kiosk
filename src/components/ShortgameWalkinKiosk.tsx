@@ -876,7 +876,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '22px',
-        maxHeight: 'calc(100vh - 160px)',
+        maxHeight: 'calc(var(--kiosk-vh, 100vh) - 160px)',
         overflowY: 'auto',
       }}
     >

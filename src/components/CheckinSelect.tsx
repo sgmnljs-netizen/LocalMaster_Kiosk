@@ -192,7 +192,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '28px',
-          maxHeight: 'calc(100vh - 160px)'
+          maxHeight: 'calc(var(--kiosk-vh, 100vh) - 160px)'
         }}
       >
         {/* Header */}

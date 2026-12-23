@@ -438,8 +438,8 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         background: 'rgba(15, 23, 42, 0.54)',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
@@ -455,7 +455,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
         data-testid="dispenser-complete-modal-card"
         style={{
           width: '920px',
-          maxWidth: 'calc(100vw - 48px)',
+          maxWidth: 'calc(var(--kiosk-vw, 100vw) - 48px)',
           overflow: 'hidden',
           borderRadius: '36px',
           border: '1px solid rgba(15, 23, 42, 0.08)',

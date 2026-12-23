@@ -553,8 +553,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         style={{
           position: 'fixed',
           inset: 0,
-          width: '100vw',
-          height: '100vh',
+          width: '100%',
+          height: '100%',
           backgroundColor: '#F5F3EC',
           zIndex: 9000,
           display: 'flex',
@@ -647,8 +647,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         background: 'rgba(15, 23, 42, 0.44)',
         backdropFilter: 'blur(4px)',
         WebkitBackdropFilter: 'blur(4px)',
@@ -668,8 +668,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       <div
         style={{
           width: '960px',
-          maxWidth: 'calc(100vw - 48px)',
-          maxHeight: 'calc(100vh - 140px)',
+          maxWidth: 'calc(var(--kiosk-vw, 100vw) - 48px)',
+          maxHeight: 'calc(var(--kiosk-vh, 100vh) - 140px)',
           overflowY: 'auto',
           backgroundColor: '#ffffff',
           padding: '44px 44px',

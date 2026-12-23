@@ -386,7 +386,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
       style={{
         width: '1000px',
         maxWidth: '100%',
-        maxHeight: 'calc(100vh - 160px)',
+        maxHeight: 'calc(var(--kiosk-vh, 100vh) - 160px)',
         overflowY: 'auto',
         boxSizing: 'border-box',
         margin: '0 auto',

@@ -406,7 +406,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         style={{
           width: '100%',
           maxWidth: '920px',
-          maxHeight: 'calc(100vh - 216px)',
+          maxHeight: 'calc(var(--kiosk-vh, 100vh) - 216px)',
           overflowY: 'auto',
           background: '#FFFFFF',
           borderRadius: '38px',

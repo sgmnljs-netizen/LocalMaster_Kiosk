@@ -22,7 +22,7 @@ import { CheckinSelect } from './components/CheckinSelect';
 import { AllocationCompleteModal } from './components/AllocationCompleteModal';
 import { AssetSelectModal, filterValidAssignableAssets, isNonAssignableKioskAssetStatus, resolveDefaultSelectedAssetId } from './components/AssetSelectModal';
 import { PurchaseCompleteModal, CompletedPurchaseInfo } from './components/PurchaseCompleteModal';
-import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode, type KioskShortgameConfig, type KioskShortgameTicket } from './services/api';
+import { api, getCachedStoreOperationMode, isDemoEnvironment as checkIsDemoEnvironment, isJungwonDemoPreset, Member, Product, Bay, type KioskMenuConfig, type StoreOperationMode, type KioskShortgameConfig, type KioskShortgameTicket } from './services/api';
 import {
   evaluateKioskShortgameOperatingHours,
   isKioskGuestWalkinPackage,
@@ -256,6 +256,15 @@ export default function KioskApp() {
   };
 
   const isDemoRuntime = checkIsDemoEnvironment();
+  const isJungwonDemo = isJungwonDemoPreset();
+  const jungwonDemoParkingConfig = {
+    enabled: true,
+    url: 'https://golfos.co.kr',
+    buttonLabel: '무료 주차 등록',
+    idleTimeoutSec: 60,
+    popupWidthPct: 86,
+    popupHeightPct: 72,
+  };
   const [step, setStep] = useState<KioskStep>(() =>
     resolveKioskTapReductionPolicy(getKioskSettings(), { isDemoEnv: isDemoRuntime }).introScreenMode === 'SKIP'
       ? 'MAIN_DASHBOARD'
@@ -411,9 +420,10 @@ export default function KioskApp() {
     isDispenserMode: storeOperationMode === 'BALL_DISPENSER',
     faceTerminalEnabled: effectiveFaceTerminalEnabled,
   });
-  const effectiveMenuOverrides = isDemoRuntime
-    ? { ...settings.menuOverrides, CHECKIN: false, PAR3: false }
-    : settings.menuOverrides;
+  const effectiveMenuOverrides =
+    isDemoRuntime && !isJungwonDemo
+      ? { ...settings.menuOverrides, CHECKIN: false, PAR3: false }
+      : settings.menuOverrides;
 
   // 서버 비동기 hydrate로 SKIP 모드가 적용된 경우 INTRO 상태에서만 안전하게 MAIN_DASHBOARD로 전환 (사용 중 화면 강제 초기화 차단)
   useEffect(() => {
@@ -4475,7 +4485,7 @@ export default function KioskApp() {
   }, [step, purpose, authMember, selectedBayForProductShop, settings.qrCouponOnlyMode]);
 
   const effectiveParkingForTopBanner = isDemoRuntime
-    ? DEFAULT_PARKING_CONFIG
+    ? (isJungwonDemo ? jungwonDemoParkingConfig : DEFAULT_PARKING_CONFIG)
     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig);
   // Why: 타석 배정 퍼널(연습타석배정/일일권/회원권) 또는 배정 완료/카운트다운 모달 진행 중에는
   // PracticeSelect가 배경을 소유하므로 !isPracticeBackdrop을 최외곽 조건으로 강제해
@@ -4738,7 +4748,7 @@ export default function KioskApp() {
       {/* 🚗 공식 외부 주차할인 웹 팝업 모달 (설정 ON 시 메인 버튼으로 호출) */}
       <ParkingPopupModal
         isOpen={isParkingPopupOpen}
-        config={resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig)}
+        config={isJungwonDemo ? jungwonDemoParkingConfig : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig)}
         onClose={() => setIsParkingPopupOpen(false)}
       />
 
@@ -5003,7 +5013,7 @@ export default function KioskApp() {
                 dispenserLocationLabel={storeDispenserLocationLabel}
                 parkingConfig={
                   isDemoRuntime
-                    ? DEFAULT_PARKING_CONFIG
+                    ? (isJungwonDemo ? jungwonDemoParkingConfig : DEFAULT_PARKING_CONFIG)
                     : resolveEffectiveParkingConfig(settings.parkingConfig, serverParkingConfig)
                 }
                 onOpenParking={() => setIsParkingPopupOpen(true)}
@@ -5087,7 +5097,7 @@ export default function KioskApp() {
                   setAuthMember(null);
                   setStep('MEMBER_REGISTER');
                 }}
-                onCheckin={!isDemoRuntime && checkinPolicy !== 'DISABLED' ? handleCheckinAction : undefined}
+                onCheckin={(!isDemoRuntime || isJungwonDemo) && checkinPolicy !== 'DISABLED' ? handleCheckinAction : undefined}
                 onMenuClick={(menuId, zoneIds) => {
                   const zIds = zoneIds || [];
                   setSelectedZoneIds(zIds);

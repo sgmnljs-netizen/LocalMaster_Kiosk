@@ -1231,8 +1231,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           style={{
             position: 'fixed',
             inset: 0,
-            width: '100vw',
-            height: '100vh',
+            width: '100%',
+            height: '100%',
             background: 'rgba(15, 36, 29, 0.44)',
             backdropFilter: 'blur(4px)',
             WebkitBackdropFilter: 'blur(4px)',

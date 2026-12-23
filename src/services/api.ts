@@ -839,6 +839,97 @@ export const DEFAULT_50_ZONES = [
   { zone_cd: 'PAR3', zone_code: 'PAR3', zone_name: '천연잔디 PAR3 코스', floor_no: 1 },
 ];
 
+export const JUNGWON_52_ZONES = [
+  { zone_cd: 'bay', zone_code: 'bay', zone_name: '1F 연습타석 (1~26번)', floor_no: 1 },
+  { zone_cd: 'bay_2f', zone_code: 'bay_2f', zone_name: '2F 연습타석 (27~52번)', floor_no: 2 },
+  { zone_cd: 'PAR3', zone_code: 'PAR3', zone_name: '미니파3', floor_no: 0 },
+];
+
+export const generateJungwon52Bays = (): Bay[] => {
+  const nowMs = Date.now();
+  const occupiedMinutes: Record<number, number> = {
+    3: 24,
+    7: 42,
+    11: 18,
+    15: 55,
+    21: 31,
+    29: 27,
+    34: 48,
+    41: 15,
+    46: 36,
+  };
+  const maintenanceSet = new Set([19, 44]);
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+
+  return Array.from({ length: 52 }, (_, i) => {
+    const bayNo = i + 1;
+    const floorNo = bayNo <= 26 ? 1 : 2;
+    const floorStr = `${floorNo}F`;
+    const isBoth = bayNo === 26 || bayNo === 52;
+    const bayTypeName = isBoth ? '(좌우겸용)' : '(오픈형)';
+    const minLeft = occupiedMinutes[bayNo];
+
+    if (typeof minLeft === 'number') {
+      const endDate = new Date(nowMs + minLeft * 60000);
+      const endHm = `${pad2(endDate.getHours())}:${pad2(endDate.getMinutes())}`;
+      return {
+        bay_id: bayNo,
+        bay_no: bayNo,
+        floor_no: floorNo,
+        floor: floorStr,
+        zone_code: 'bay',
+        type: isBoth ? 'LEFT' : 'RIGHT',
+        handedness: isBoth ? 'BOTH' : 'RIGHT',
+        simulator_type: 'Zoomtech2005',
+        status: 'OCCUPIED',
+        current_user_name: '김*프',
+        current_user_hp: null,
+        minutes_left: minLeft,
+        end_time: endHm,
+        end_epoch_ms: endDate.getTime(),
+        waiting_count: bayNo === 7 || bayNo === 34 ? 1 : 0,
+        bay_name: `${bayNo}번 타석 ${bayTypeName}`,
+      };
+    }
+
+    if (maintenanceSet.has(bayNo)) {
+      return {
+        bay_id: bayNo,
+        bay_no: bayNo,
+        floor_no: floorNo,
+        floor: floorStr,
+        zone_code: 'bay',
+        type: isBoth ? 'LEFT' : 'RIGHT',
+        handedness: isBoth ? 'BOTH' : 'RIGHT',
+        simulator_type: 'Zoomtech2005',
+        status: 'MAINTENANCE',
+        current_user_name: null,
+        current_user_hp: null,
+        minutes_left: undefined,
+        end_time: null,
+        bay_name: `${bayNo}번 타석 ${bayTypeName}`,
+      };
+    }
+
+    return {
+      bay_id: bayNo,
+      bay_no: bayNo,
+      floor_no: floorNo,
+      floor: floorStr,
+      zone_code: 'bay',
+      type: isBoth ? 'LEFT' : 'RIGHT',
+      handedness: isBoth ? 'BOTH' : 'RIGHT',
+      simulator_type: 'Zoomtech2005',
+      status: 'AVAILABLE',
+      current_user_name: null,
+      current_user_hp: null,
+      minutes_left: undefined,
+      end_time: null,
+      bay_name: `${bayNo}번 타석 ${bayTypeName}`,
+    };
+  });
+};
+
 export const LM_SCHEMA_VERSION = 'v20261030_prod_clean_v5';
 
 export const isDemoEnvironment = (): boolean => {
@@ -854,6 +945,12 @@ export const isDemoEnvironment = (): boolean => {
     hostname.endsWith('segnet.co.kr') ||
     hostname.endsWith('golfos.co.kr')
   );
+};
+
+export const isJungwonDemoPreset = (): boolean => {
+  if (!isDemoEnvironment() || typeof window === 'undefined') return false;
+  const preset = new URLSearchParams(window.location.search || '').get('preset');
+  return (preset || '').trim().toLowerCase() === 'jungwon';
 };
 
 export const isStrictOnlineStoreRuntime = (forceProdCheck?: boolean): boolean => {
@@ -1243,39 +1340,95 @@ const initializeEdgeDB = () => {
 
   if (isDemoEnvironment()) {
     const DEMO_SEED_VER = 'v20261120_clean_v4';
-    const needsDemoRefresh = localStorage.getItem('LM_DEMO_SEED_VER') !== DEMO_SEED_VER;
+    const targetDemoPreset = isJungwonDemoPreset() ? 'jungwon' : 'default';
+    const needsDemoRefresh =
+      localStorage.getItem('LM_DEMO_SEED_VER') !== DEMO_SEED_VER ||
+      localStorage.getItem('LM_DEMO_PRESET') !== targetDemoPreset;
     if (needsDemoRefresh) {
-      ['LM_BAYS', 'LM_PRODUCTS', 'LM_LOCKERS', 'LM_MEMBERS', 'LM_ZONES'].forEach(key => localStorage.removeItem(key));
+      ['LM_STORE_INFO', 'LM_BAYS', 'LM_PRODUCTS', 'LM_LOCKERS', 'LM_MEMBERS', 'LM_ZONES'].forEach(key => localStorage.removeItem(key));
       localStorage.setItem('LM_DEMO_SEED_VER', DEMO_SEED_VER);
+      localStorage.setItem('LM_DEMO_PRESET', targetDemoPreset);
     }
 
-    // 1. 데모 전용 가맹점 정보
+    // 1. 데모 전용 가맹점 정보 (jungwon 프리셋 지원)
     if (!localStorage.getItem('LM_STORE_INFO') || localStorage.getItem('LM_STORE_INFO') === '{}') {
-      const activeStoreCd = getKioskSettings().storeCode || STORE_CODE;
-      localStorage.setItem('LM_STORE_INFO', JSON.stringify({
-        store_cd: activeStoreCd,
-        store_nm: '골포스 강남 1호점 (체험관)',
-        biz_no: '721-81-04039',
-        business_no: '721-81-04039',
-        ceo_name: '대표이사',
-        address: '서울특별시 강남구 테헤란로 123',
-        tel: '1566-8705',
-        close_time: '23:59',
-        is_24h: true,
-        checkin_policy: 'DISABLED',
-        meta_data: { integration: { face_terminal_yn: true } }
-      }));
+      if (targetDemoPreset === 'jungwon') {
+        localStorage.setItem('LM_STORE_INFO', JSON.stringify({
+          store_cd: 'S2899',
+          store_nm: '중원골프연습장',
+          biz_no: '303-81-32899',
+          business_no: '303-81-32899',
+          ceo_name: '류지원',
+          owner_nm: '류지원',
+          address: '충청북도 충주시 국원대로 300(금릉동)',
+          tel: '043-856-0755',
+          phone_no: '043-856-0755',
+          open_time: '05:30',
+          close_time: '21:00',
+          is_24h: true,
+          is_closed: false,
+          prepare_time_min: 1,
+          checkin_policy: 'IMMEDIATE_AUTO_START',
+          operation_mode: 'STANDARD',
+          today_self_service: {
+            enabled: true,
+            is_open_now: true,
+            open_time: '05:30',
+            close_time: '21:00',
+            allowed_ticket_types: ['PERIOD', 'COUNT'],
+          },
+          meta_data: {
+            integration: { face_terminal_yn: true },
+            operation: {
+              is_24h: true,
+              open_time: '05:30',
+              close_time: '21:00',
+              default_usage_min: 100,
+              self_service_extension: { enabled: true, allow_kiosk: true },
+            },
+          },
+        }));
+      } else {
+        const activeStoreCd = getKioskSettings().storeCode || STORE_CODE;
+        localStorage.setItem('LM_STORE_INFO', JSON.stringify({
+          store_cd: activeStoreCd,
+          store_nm: '골포스 강남 1호점 (체험관)',
+          biz_no: '721-81-04039',
+          business_no: '721-81-04039',
+          ceo_name: '대표이사',
+          address: '서울특별시 강남구 테헤란로 123',
+          tel: '1566-8705',
+          close_time: '23:59',
+          is_24h: true,
+          checkin_policy: 'DISABLED',
+          meta_data: { integration: { face_terminal_yn: true } }
+        }));
+      }
     }
 
-    // 2. 데모 전용 구역 정보 (ZONES: 1F, 2F, 3F)
+    // 2. 데모 전용 구역 정보 (ZONES: 기본 1F~3F / 중원 1F~2F + 미니파3)
     if (!localStorage.getItem('LM_ZONES') || localStorage.getItem('LM_ZONES') === '[]') {
-      localStorage.setItem('LM_ZONES', JSON.stringify(DEFAULT_50_ZONES.filter((z) => z.zone_code !== 'PAR3')));
+      localStorage.setItem(
+        'LM_ZONES',
+        JSON.stringify(
+          targetDemoPreset === 'jungwon'
+            ? JUNGWON_52_ZONES
+            : DEFAULT_50_ZONES.filter((z) => z.zone_code !== 'PAR3')
+        )
+      );
     }
 
     // 3. 데모 전용 타석 목록 (캐시가 비어있을 때만 시드 생성)
     const demoExistingBays = safeParseStorageArray<Bay>('LM_BAYS');
     if (demoExistingBays.length === 0) {
-      localStorage.setItem('LM_BAYS', JSON.stringify(generateDefault50Bays()));
+      localStorage.setItem(
+        'LM_BAYS',
+        JSON.stringify(
+          targetDemoPreset === 'jungwon'
+            ? generateJungwon52Bays()
+            : generateDefault50Bays()
+        )
+      );
     }
 
     // 4. 데모 전용 상품 목록 (PRODUCTS: 일일권 + 정기권 + 쿠폰 + 기타 현물 + 라카 연장 전용 상품)
@@ -1898,12 +2051,12 @@ class HybridAPIClient {
     const cachedBays = safeParseStorageArray<Bay>('LM_BAYS');
     const baysToReturn = cachedBays.length > 0
       ? cachedBays
-      : (isDemoEnvironment() ? generateDefault50Bays() : []);
+      : (isDemoEnvironment() ? (isJungwonDemoPreset() ? generateJungwon52Bays() : generateDefault50Bays()) : []);
 
     const cachedZones = safeParseStorageArray<KioskZone>('LM_ZONES');
     const zonesToReturn = cachedZones.length > 0
       ? cachedZones
-      : (isDemoEnvironment() ? DEFAULT_50_ZONES : []);
+      : (isDemoEnvironment() ? (isJungwonDemoPreset() ? JUNGWON_52_ZONES : DEFAULT_50_ZONES) : []);
 
     return {
       store_info: safeParseStorageObject<NonNullable<KioskMasterResponse['store_info']>>('LM_STORE_INFO'),
@@ -2589,7 +2742,9 @@ class HybridAPIClient {
     // BALL_DISPENSER/TEST 누수를 Fail-Closed 차단한다.
     const cachedStoreCd = String(rawCached.store_cd || '').trim();
     const cached =
-      activeStoreCd && (!cachedStoreCd || cachedStoreCd !== String(activeStoreCd).trim())
+      !isJungwonDemoPreset() &&
+      activeStoreCd &&
+      (!cachedStoreCd || cachedStoreCd !== String(activeStoreCd).trim())
         ? ({} as typeof rawCached)
         : rawCached;
     const fallbackTel = cached.phone_no || cached.tel || cached.tel_no || '1566-8705';
@@ -7263,6 +7418,27 @@ class HybridAPIClient {
     memberNo: string,
     bayNo?: number
   ): Promise<KioskSelfServiceEligibility> {
+    if (isJungwonDemoPreset()) {
+      return {
+        enabled: true,
+        channel_allowed: true,
+        eligible: false,
+        reason_code: 'NO_ACTIVE_SESSION',
+        reason_message: '현재 이용 중인 타석이 없습니다. 타석 배정 후 무료 연장하실 수 있습니다.',
+        remaining_minutes: 0,
+        slot_max_minutes: 0,
+        daily_limit_min: 30,
+        daily_used_min: 0,
+        daily_remaining_min: 30,
+        session_used_min: 0,
+        max_extendable_min: 0,
+        selectable_minutes: [],
+        trigger_mode: 'BEFORE_END',
+        trigger_minutes: 20,
+        allow_split: true,
+        step_minutes: 10,
+      };
+    }
     const storeCd = this.getStoreCd();
     const params = new URLSearchParams({
       store_cd: storeCd,
@@ -7400,6 +7576,32 @@ class HybridAPIClient {
    * 숏게임(파3) 현장 줄서기 발권 설정 조회
    */
   async getShortgameConfig(): Promise<KioskShortgameConfig | null> {
+    if (isJungwonDemoPreset()) {
+      return {
+        store_cd: 'S2899',
+        category_id: 'PAR3',
+        category_name: '미니파3',
+        booking_mode: 'WALK_IN_TICKET',
+        is_walk_in_mode: true,
+        is_active: true,
+        start_time: '05:30',
+        end_time: '21:00',
+        walk_in_ticket_config: {
+          mobile_issue_enabled: false,
+          member_benefit_max_qty: 1,
+          default_stay_warn_min: 80,
+          auto_expire_hours: 3,
+          settlement_mode: 'PREPAID_FIXED',
+        },
+        crowd_summary: {
+          today_total_count: 14,
+          active_running_count: 3,
+          recent_1h_count: 4,
+          recent_2h_count: 7,
+          congestion_level: 'LOW',
+        },
+      };
+    }
     if (isDemoEnvironment()) return null;
     try {
       const storeCd = this.getStoreCd();
@@ -7422,6 +7624,55 @@ class HybridAPIClient {
    * 숏게임(파3) 키오스크 카탈로그 및 회원 우대가/보유 이용권 조회
    */
   async getShortgameCatalog(memberNo?: string | null): Promise<KioskShortgameCatalog | null> {
+    if (isJungwonDemoPreset()) {
+      const cfg = await this.getShortgameConfig();
+      if (!cfg) return null;
+      return {
+        config: cfg,
+        member_no: memberNo ?? null,
+        has_active_practice_pass: Boolean(memberNo),
+        member_benefit_max_qty: 1,
+        member_benefit_used_today: 0,
+        member_benefit_remaining_today: 1,
+        daily_products: [
+          {
+            prod_cd: 'PAR3_1R',
+            prod_nm: '미니파3 1회 입장권',
+            shortgame_label: '9홀 · 1회',
+            logic_type: 'DAILY',
+            standard_price: 15000,
+            sale_price: 15000,
+            linked_member_price: 10000,
+            effective_unit_price: memberNo ? 10000 : 15000,
+            member_benefit_discount: memberNo ? 5000 : 0,
+            member_benefit_eligible_now: Boolean(memberNo),
+            shortgame_expected_min: 80,
+            vat_yn: 'Y',
+            merchant_id: 'MAIN',
+            allow_guest_package_walkin: true,
+          },
+          {
+            prod_cd: 'PAR3_2R',
+            prod_nm: '미니파3 2회 입장권',
+            shortgame_label: '18홀 · 2회',
+            logic_type: 'DAILY',
+            standard_price: 25000,
+            sale_price: 25000,
+            linked_member_price: 18000,
+            effective_unit_price: memberNo ? 18000 : 25000,
+            member_benefit_discount: memberNo ? 7000 : 0,
+            member_benefit_eligible_now: Boolean(memberNo),
+            shortgame_expected_min: 140,
+            vat_yn: 'Y',
+            merchant_id: 'MAIN',
+            allow_guest_package_walkin: true,
+          },
+        ],
+        pass_products: [],
+        package_products: [],
+        member_passes: [],
+      };
+    }
     if (isDemoEnvironment()) return null;
     try {
       const storeCd = this.getStoreCd();

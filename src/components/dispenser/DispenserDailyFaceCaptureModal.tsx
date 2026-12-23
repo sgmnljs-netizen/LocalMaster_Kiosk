@@ -446,8 +446,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
       style={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         background: 'rgba(15, 23, 42, 0.54)',
         backdropFilter: 'blur(5px)',
         WebkitBackdropFilter: 'blur(5px)',
@@ -462,7 +462,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
       <div
         style={{
           width: '940px',
-          maxWidth: 'calc(100vw - 48px)',
+          maxWidth: 'calc(var(--kiosk-vw, 100vw) - 48px)',
           overflow: 'hidden',
           borderRadius: '40px',
           border: '1.5px solid #DDD8CA',
