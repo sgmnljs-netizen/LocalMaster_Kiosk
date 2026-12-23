@@ -798,11 +798,11 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
       style={{
         width: '100%',
         maxWidth: isPhoneInputStage ? '780px' : '920px',
-        backgroundColor: '#ffffff',
+        backgroundColor: '#FFFFFF',
         borderRadius: '38px',
         padding: isPhoneInputStage ? '38px 40px 36px 40px' : '44px 48px',
-        boxShadow: '0 32px 88px rgba(15, 23, 42, 0.30), inset 0 1px 0 #ffffff',
-        border: '1.5px solid rgba(226, 232, 240, 0.92)',
+        boxShadow: '0 32px 88px rgba(15, 36, 29, 0.30), inset 0 1px 0 #FFFFFF',
+        border: '1.5px solid #DDD8CA',
         display: 'flex',
         flexDirection: 'column',
         gap: isPhoneInputStage ? '22px' : '24px',
@@ -817,16 +817,16 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               width: '60px',
               height: '60px',
               borderRadius: '20px',
-              background: 'linear-gradient(145deg, #065f46 0%, #064e3b 100%)',
-              border: '1.5px solid rgba(16, 185, 129, 0.35)',
-              boxShadow: '0 8px 20px rgba(6, 78, 59, 0.22)',
+              background: 'linear-gradient(145deg, #1E5442 0%, #143B2E 100%)',
+              border: '1.5px solid #B38E52',
+              boxShadow: '0 8px 20px rgba(15, 36, 29, 0.22)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <ScanFace size={31} strokeWidth={2.2} style={{ color: '#fde68a' }} />
+            <ScanFace size={31} strokeWidth={2.2} style={{ color: '#DFC086' }} />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -834,7 +834,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 style={{
                   fontSize: '32px',
                   fontWeight: 900,
-                  color: '#0f172a',
+                  color: '#0F241D',
                   margin: 0,
                   letterSpacing: '-0.8px',
                 }}
@@ -845,9 +845,9 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 style={{
                   fontSize: '14.5px',
                   fontWeight: 800,
-                  color: '#92400e',
-                  background: '#fef3c7',
-                  border: '1px solid #fcd34d',
+                  color: '#7D5F2E',
+                  background: '#F3ECE0',
+                  border: '1px solid #DEC08F',
                   padding: '4px 12px',
                   borderRadius: '999px',
                   whiteSpace: 'nowrap',
@@ -899,8 +899,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             gap: '8px',
             padding: '8px',
             borderRadius: '18px',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            background: '#F5F3EC',
+            border: '1px solid #DDD8CA',
           }}
         >
           {(lang === 'EN'
@@ -1102,8 +1102,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             style={{
               padding: '16px',
               borderRadius: '28px',
-              background: '#f1f5f9',
-              border: '1px solid #e2e8f0',
+              background: '#EDEAE1',
+              border: '1px solid #DDD8CA',
               display: 'grid',
               gridTemplateColumns: 'repeat(3, 1fr)',
               gap: '14px',
@@ -1208,12 +1208,12 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             style={{
               height: '88px',
               borderRadius: '999px',
-              border: isPhoneComplete && !isSearching ? '1px solid #047857' : '1px solid #cbd5e1',
+              border: isPhoneComplete && !isSearching ? '1px solid #B38E52' : '1px solid #CCC6B6',
               background:
                 isPhoneComplete && !isSearching
-                  ? 'linear-gradient(180deg, #065f46 0%, #064e3b 100%)'
-                  : '#e2e8f0',
-              color: isPhoneComplete && !isSearching ? '#ffffff' : '#64748b',
+                  ? 'linear-gradient(180deg, #1E5442 0%, #143B2E 100%)'
+                  : '#E7E3D9',
+              color: isPhoneComplete && !isSearching ? '#FAF8F2' : '#5A6862',
               fontSize: isPhoneComplete || isSearching ? '26px' : '21px',
               fontWeight: 800,
               cursor: isPhoneComplete && !isSearching ? 'pointer' : 'not-allowed',
@@ -1224,7 +1224,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               letterSpacing: '-0.4px',
               boxShadow:
                 isPhoneComplete && !isSearching
-                  ? 'inset 0 1.5px 0 rgba(255, 255, 255, 0.2), 0 14px 30px rgba(6, 78, 59, 0.30)'
+                  ? 'inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 14px 30px rgba(15, 36, 29, 0.28)'
                   : 'none',
             }}
           >
@@ -1826,13 +1826,13 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               maxWidth: '640px',
               height: '400px',
               borderRadius: '32px',
-              background: '#0f172a',
+              background: 'radial-gradient(circle at 50% 45%, #161E1A 0%, #0A0B0D 100%)',
               border:
                 capturePhase === 'FAILED'
-                  ? '3px solid #f43f5e'
+                  ? '3px solid #D92D20'
                   : capturePhase === 'ENROLLING'
-                    ? '3px solid #10b981'
-                    : '3px solid #38bdf8',
+                    ? '3px solid #22C58B'
+                    : '3px solid #B38E52',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -2080,12 +2080,12 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               marginTop: '8px',
               borderRadius: '999px',
               border: 'none',
-              background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-              color: '#ffffff',
+              background: 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)',
+              color: '#FAF8F2',
               fontSize: '25px',
               fontWeight: 900,
               cursor: 'pointer',
-              boxShadow: '0 12px 28px rgba(5, 150, 105, 0.28)',
+              boxShadow: '0 12px 28px rgba(15, 36, 29, 0.28)',
             }}
           >
             확인 ({resultCountdown}초)

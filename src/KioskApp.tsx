@@ -4592,7 +4592,7 @@ export default function KioskApp() {
             position: 'fixed',
             inset: 0,
             zIndex: 100000,
-            background: 'rgba(15, 23, 42, 0.72)',
+            background: 'rgba(15, 36, 29, 0.56)',
             backdropFilter: 'blur(8px)',
             WebkitBackdropFilter: 'blur(8px)',
             display: 'flex',
@@ -4603,14 +4603,14 @@ export default function KioskApp() {
         >
           <div
             style={{
-              background: '#ffffff',
+              background: '#FFFFFF',
               borderRadius: '32px',
               padding: '40px 36px',
               maxWidth: '540px',
               width: '100%',
               textAlign: 'center',
-              boxShadow: '0 32px 80px rgba(0, 0, 0, 0.35)',
-              border: '2px solid #2563eb',
+              boxShadow: '0 32px 80px rgba(15, 36, 29, 0.34)',
+              border: '2px solid #B38E52',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -4622,31 +4622,32 @@ export default function KioskApp() {
                 width: '72px',
                 height: '72px',
                 borderRadius: '50%',
-                background: '#eff6ff',
-                color: '#2563eb',
+                background: '#E3F2EA',
+                color: '#143B2E',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '1px solid #bfdbfe',
+                border: '1px solid #8FC4AA',
               }}
             >
               <RefreshCw size={36} className="animate-spin" />
             </div>
-            <h3 style={{ fontSize: '25px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.5px' }}>
+            <h3 style={{ fontSize: '25px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.5px' }}>
               카드 승인 완료 · 전산 등록 중입니다
             </h3>
-            <p style={{ fontSize: '17px', color: '#334155', fontWeight: 600, margin: 0, lineHeight: 1.55 }}>
+            <p style={{ fontSize: '17px', color: '#4D5A54', fontWeight: 600, margin: 0, lineHeight: 1.55 }}>
               일시적인 네트워크 지연으로 서버 재연결을 시도하고 있습니다.
               <br />
-              <strong>절대 자리를 뜨거나 카드를 다시 긁지 마시고 잠시만 기다려 주세요.</strong>
+              <strong style={{ color: '#0F241D' }}>절대 자리를 뜨거나 카드를 다시 긁지 마시고 잠시만 기다려 주세요.</strong>
             </p>
             <div
               style={{
                 marginTop: '6px',
                 padding: '10px 20px',
                 borderRadius: '999px',
-                background: '#f1f5f9',
-                color: '#1e40af',
+                background: '#F5F3EC',
+                color: '#143B2E',
+                border: '1px solid #DDD8CA',
                 fontSize: '15px',
                 fontWeight: 800,
               }}
@@ -4665,22 +4666,22 @@ export default function KioskApp() {
           display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', gap: 24
         }}>
-          <ShieldAlert size={72} color="#f59e0b" />
-          <h2 style={{ color: '#fff', fontSize: 28, fontWeight: 800, textAlign: 'center' }}>
+          <ShieldAlert size={72} color="#DFC086" />
+          <h2 style={{ color: '#FAF8F2', fontSize: 28, fontWeight: 800, textAlign: 'center' }}>
             {hwFailAlert.bayNo}번 타석 기기 전원 자동 연결 중
           </h2>
-          <p style={{ color: '#fde68a', fontSize: 18, textAlign: 'center', maxWidth: 520, lineHeight: 1.6 }}>
+          <p style={{ color: '#F3DFB8', fontSize: 18, textAlign: 'center', maxWidth: 520, lineHeight: 1.6 }}>
             결제 및 타석 배정은 정상 완료되었습니다.<br />
             타석 기기 전원 신호를 자동 재전송 중이오니 타석으로 이동해 주세요.<br />
-            <span style={{ color: '#fca5a5', fontSize: 15 }}>(타석 도착 후에도 화면이 켜지지 않으면 카운터에 문의해 주세요)</span>
+            <span style={{ color: '#E8B8A4', fontSize: 15 }}>(타석 도착 후에도 화면이 켜지지 않으면 카운터에 문의해 주세요)</span>
           </p>
-          <p style={{ color: '#9ca3af', fontSize: 14 }}>예약번호: {hwFailAlert.resId}</p>
+          <p style={{ color: '#A5ADA9', fontSize: 14 }}>예약번호: {hwFailAlert.resId}</p>
           <button
             onClick={() => { setHwFailAlert(null); }}
             style={{
               marginTop: 12, padding: '16px 48px',
-              background: '#f59e0b', color: '#111827',
-              border: 'none', borderRadius: 12,
+              background: '#FAF8F2', color: '#143B2E',
+              border: 'none', borderRadius: 999,
               fontSize: 20, fontWeight: 800, cursor: 'pointer'
             }}
           >
@@ -4845,15 +4846,15 @@ export default function KioskApp() {
                       gap: '8px',
                       padding: '8px 18px',
                       borderRadius: '999px',
-                      background: '#ffffff',
-                      border: '1px solid #e2e8f0',
-                      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+                      background: '#FFFFFF',
+                      border: '1px solid #DDD8CA',
+                      boxShadow: '0 2px 8px rgba(15, 36, 29, 0.05)',
                     }}
                     onClick={tapPolicy.introScreenMode !== 'SKIP' ? () => handleLogout() : undefined}
                     title={tapPolicy.introScreenMode !== 'SKIP' ? '대기화면으로 돌아가기' : undefined}
                   >
-                    <MapPin size={16} strokeWidth={2.5} style={{ color: '#059669' }} />
-                    <span style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.3px' }}>
+                    <MapPin size={16} strokeWidth={2.5} style={{ color: '#143B2E' }} />
+                    <span style={{ fontSize: '18px', fontWeight: 800, color: '#0F241D', letterSpacing: '-0.3px' }}>
                       {storeName.replace(/^골포스\s*/, '').replace(/^로컬마스터\s*/, '').trim() || '골프 아카데미'}
                     </span>
                   </div>
@@ -4875,9 +4876,9 @@ export default function KioskApp() {
                   position: 'fixed',
                   inset: 0,
                   zIndex: 99995,
-                  backgroundColor: 'rgba(15, 23, 42, 0.52)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
+                  backgroundColor: 'rgba(15, 36, 29, 0.50)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -4889,36 +4890,36 @@ export default function KioskApp() {
                   style={{
                     width: '100%',
                     maxWidth: '680px',
-                    background: '#ffffff',
-                    border: '1.5px solid #fecaca',
+                    background: '#FFFFFF',
+                    border: '1.5px solid #E5B4AE',
                     padding: '32px 34px',
                     borderRadius: '28px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '16px',
-                    boxShadow: '0 24px 60px rgba(15, 23, 42, 0.25)',
+                    boxShadow: '0 24px 60px rgba(15, 36, 29, 0.25)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#b91c1c' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#B42318' }}>
                     <ShieldAlert size={32} strokeWidth={2.4} />
-                    <h3 style={{ fontSize: '23px', fontWeight: 900, margin: 0, color: '#b91c1c', letterSpacing: '-0.02em' }}>
+                    <h3 style={{ fontSize: '23px', fontWeight: 900, margin: 0, color: '#B42318', letterSpacing: '-0.02em' }}>
                       이용 제한 안내
                     </h3>
                   </div>
 
-                  <p style={{ fontSize: '19px', color: '#1d1d1f', fontWeight: 700, lineHeight: 1.55, margin: 0 }}>
+                  <p style={{ fontSize: '19px', color: '#0F241D', fontWeight: 700, lineHeight: 1.55, margin: 0 }}>
                     {errorMasterCard.detail}
                   </p>
 
                   <div
                     style={{
-                      borderTop: '1px solid #f1f5f9',
+                      borderTop: '1px solid #EAE6DA',
                       paddingTop: '12px',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       fontSize: '13px',
-                      color: '#515154',
+                      color: '#5A6862',
                       fontFamily: 'monospace'
                     }}
                   >
@@ -4934,8 +4935,8 @@ export default function KioskApp() {
                       fontWeight: 800,
                       marginTop: '6px',
                       borderRadius: '999px',
-                      background: '#1d1d1f',
-                      color: '#ffffff',
+                      background: '#143B2E',
+                      color: '#FAF8F2',
                       border: 'none',
                       cursor: 'pointer'
                     }}
@@ -5196,9 +5197,9 @@ export default function KioskApp() {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  backgroundColor: 'rgba(15, 23, 42, 0.38)',
-                  backdropFilter: 'blur(3px)',
-                  WebkitBackdropFilter: 'blur(3px)',
+                  backgroundColor: 'rgba(15, 36, 29, 0.42)',
+                  backdropFilter: 'blur(4px)',
+                  WebkitBackdropFilter: 'blur(4px)',
                   zIndex: 9000,
                   display: 'flex',
                   flexDirection: 'column',
@@ -5297,7 +5298,7 @@ export default function KioskApp() {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                backgroundColor: 'rgba(15, 23, 42, 0.42)',
+                backgroundColor: 'rgba(15, 36, 29, 0.46)',
                 backdropFilter: 'blur(6px)',
                 WebkitBackdropFilter: 'blur(6px)',
                 zIndex: 9000,
@@ -5337,7 +5338,7 @@ export default function KioskApp() {
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                    backgroundColor: 'rgba(15, 36, 29, 0.56)',
                     backdropFilter: 'blur(12px)',
                     WebkitBackdropFilter: 'blur(12px)',
                     zIndex: 9000,
@@ -5502,9 +5503,9 @@ export default function KioskApp() {
                 <div style={{
                   position: 'fixed',
                   top: 0, left: 0, right: 0, bottom: 0,
-                  backgroundColor: 'rgba(15, 23, 42, 0.38)',
-                  backdropFilter: 'blur(3px)',
-                  WebkitBackdropFilter: 'blur(3px)',
+                  backgroundColor: 'rgba(15, 36, 29, 0.42)',
+                  backdropFilter: 'blur(4px)',
+                  WebkitBackdropFilter: 'blur(4px)',
                   zIndex: 9000,
                   display: 'flex',
                   flexDirection: 'column',
@@ -6045,38 +6046,40 @@ export default function KioskApp() {
           />
           <div
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: '#FFFFFF',
               borderRadius: '36px',
-              border: '1px solid #e5e5ea',
+              border: '1px solid #DDD8CA',
               padding: '48px 44px',
               maxWidth: '640px',
               width: '100%',
               textAlign: 'center',
-              boxShadow: '0 32px 80px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.04)',
-              color: '#1d1d1f',
+              boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
+              color: '#0F241D',
             }}
           >
-            <div style={{ fontSize: '60px', marginBottom: '16px' }}>📡</div>
-            <h2 style={{ fontSize: '30px', fontWeight: 900, color: '#1d1d1f', marginBottom: '14px', letterSpacing: '-0.6px' }}>
-              {lang === 'KO' ? '⚠️ 네트워크 연결 장애 - 카운터 문의' : '⚠️ Network Connection Error - Please Contact Counter'}
+            <div style={{ width: '76px', height: '76px', borderRadius: '50%', background: '#FAF0E4', border: '1px solid #DEC08F', color: '#B4691E', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 18px' }}>
+              <ShieldAlert size={40} strokeWidth={2.2} />
+            </div>
+            <h2 style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', marginBottom: '14px', letterSpacing: '-0.6px' }}>
+              {lang === 'KO' ? '네트워크 연결 장애 · 카운터 문의' : 'Network Connection Error · Please Contact Counter'}
             </h2>
-            <p style={{ fontSize: '18px', color: '#48484a', fontWeight: 600, lineHeight: '1.6', marginBottom: '24px' }}>
+            <p style={{ fontSize: '18px', color: '#4D5A54', fontWeight: 600, lineHeight: '1.6', marginBottom: '24px' }}>
               {lang === 'KO' ? (
                 <>
                   서버 및 인터넷 통신 연결이 일시적으로 원활하지 않습니다.<br />
                   이중 결제 및 예약 오류를 방지하기 위해 키오스크 운영을 일시 중단합니다.<br />
-                  <strong style={{ color: '#1d1d1f', fontWeight: 800 }}>카운터(안내 데스크) 직원에게 문의해 주세요.</strong>
+                  <strong style={{ color: '#0F241D', fontWeight: 800 }}>카운터(안내 데스크) 직원에게 문의해 주세요.</strong>
                 </>
               ) : (
                 <>
                   Temporary network disconnection to the server.<br />
                   Kiosk operations are paused to prevent double-billing.<br />
-                  <strong style={{ color: '#1d1d1f', fontWeight: 800 }}>Please contact the front desk staff.</strong>
+                  <strong style={{ color: '#0F241D', fontWeight: 800 }}>Please contact the front desk staff.</strong>
                 </>
               )}
             </p>
 
-            {/* 💡 실시간 상태 피드백 인라인 배너 */}
+            {/* 실시간 상태 피드백 인라인 배너 */}
             {networkRetryFeedback && (
               <div
                 data-testid="network-feedback-banner"
@@ -6092,22 +6095,22 @@ export default function KioskApp() {
                   gap: '8px',
                   backgroundColor:
                     networkRetryFeedback.type === 'checking'
-                      ? '#eff6ff'
+                      ? '#E6F0F5'
                       : networkRetryFeedback.type === 'success'
-                      ? '#ecfdf5'
-                      : '#fef2f2',
+                      ? '#E3F2EA'
+                      : '#FEF2F2',
                   color:
                     networkRetryFeedback.type === 'checking'
-                      ? '#1d4ed8'
+                      ? '#1D4E6B'
                       : networkRetryFeedback.type === 'success'
-                      ? '#047857'
-                      : '#b91c1c',
+                      ? '#143B2E'
+                      : '#B42318',
                   border: `1px solid ${
                     networkRetryFeedback.type === 'checking'
-                      ? '#bfdbfe'
+                      ? '#B8D4E3'
                       : networkRetryFeedback.type === 'success'
-                      ? '#a7f3d0'
-                      : '#fecaca'
+                      ? '#8FC4AA'
+                      : '#FECACA'
                   }`,
                 }}
               >
@@ -6125,13 +6128,13 @@ export default function KioskApp() {
                   height: '64px',
                   padding: '0 44px',
                   borderRadius: '999px',
-                  backgroundColor: isRetryingNetwork ? '#8e8e93' : '#1d1d1f',
-                  color: '#ffffff',
+                  backgroundColor: isRetryingNetwork ? '#8A9691' : '#143B2E',
+                  color: '#FAF8F2',
                   fontWeight: 900,
                   fontSize: '19px',
                   border: 'none',
                   cursor: isRetryingNetwork ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 10px 24px rgba(0, 0, 0, 0.18)',
+                  boxShadow: '0 10px 24px rgba(15, 36, 29, 0.22)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '10px',
@@ -6198,25 +6201,27 @@ export default function KioskApp() {
           />
           <div
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: '#FFFFFF',
               borderRadius: '36px',
-              border: '1px solid #e5e5ea',
+              border: '1px solid #DDD8CA',
               padding: '48px 44px',
               maxWidth: '640px',
               width: '100%',
               textAlign: 'center',
-              boxShadow: '0 32px 80px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.04)',
-              color: '#1d1d1f',
+              boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
+              color: '#0F241D',
             }}
           >
-            <div style={{ fontSize: '60px', marginBottom: '16px' }}>⚠️</div>
-            <h2 style={{ fontSize: '30px', fontWeight: 900, color: '#1d1d1f', marginBottom: '14px', letterSpacing: '-0.6px' }}>
+            <div style={{ width: '76px', height: '76px', borderRadius: '50%', background: '#FAF0E4', border: '1px solid #DEC08F', color: '#B4691E', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 18px' }}>
+              <ShieldAlert size={40} strokeWidth={2.2} />
+            </div>
+            <h2 style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', marginBottom: '14px', letterSpacing: '-0.6px' }}>
               타석 장비 미들웨어 점검 중
             </h2>
-            <p style={{ fontSize: '18px', color: '#48484a', fontWeight: 600, lineHeight: '1.6', marginBottom: '32px' }}>
+            <p style={{ fontSize: '18px', color: '#4D5A54', fontWeight: 600, lineHeight: '1.6', marginBottom: '32px' }}>
               현재 센서 기기 제어 서버(미들웨어) 점검 및 통신 확인 중입니다.<br />
               안전한 영업을 위해 키오스크 배정이 일시 차단되었습니다.<br />
-              <strong style={{ color: '#1d1d1f', fontWeight: 800 }}>안내 데스크 직원에게 문의해 주세요.</strong>
+              <strong style={{ color: '#0F241D', fontWeight: 800 }}>안내 데스크 직원에게 문의해 주세요.</strong>
             </p>
             <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
               <button
@@ -6229,16 +6234,16 @@ export default function KioskApp() {
                   height: '64px',
                   padding: '0 44px',
                   borderRadius: '999px',
-                  backgroundColor: '#1d1d1f',
-                  color: '#ffffff',
+                  backgroundColor: '#143B2E',
+                  color: '#FAF8F2',
                   fontWeight: 900,
                   fontSize: '19px',
                   border: 'none',
                   cursor: 'pointer',
-                  boxShadow: '0 10px 24px rgba(0, 0, 0, 0.18)',
+                  boxShadow: '0 10px 24px rgba(15, 36, 29, 0.22)',
                 }}
               >
-                🔔 직원 호출
+                직원 호출
               </button>
             </div>
           </div>
@@ -6346,23 +6351,25 @@ export default function KioskApp() {
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px'
         }}>
           <div style={{
-            background: '#ffffff', borderRadius: '36px', padding: '44px 40px', maxWidth: '540px', width: '100%',
-            textAlign: 'center', boxShadow: '0 32px 80px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.04)',
-            border: '1px solid #e5e5ea'
+            background: '#FFFFFF', borderRadius: '36px', padding: '44px 40px', maxWidth: '540px', width: '100%',
+            textAlign: 'center', boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
+            border: '1px solid #DDD8CA'
           }}>
-            <div style={{ fontSize: '56px', marginBottom: '16px' }}>📢</div>
-            <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#1d1d1f', marginBottom: '16px', letterSpacing: '-0.6px' }}>
+            <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: '#F3ECE0', border: '1px solid #DEC08F', color: '#8A6B38', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 18px' }}>
+              <Clock size={34} strokeWidth={2.2} />
+            </div>
+            <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0F241D', marginBottom: '16px', letterSpacing: '-0.6px' }}>
               {customMenuNotice.title}
             </h3>
-            <p style={{ fontSize: '18px', color: '#48484a', lineHeight: 1.6, marginBottom: '32px', fontWeight: 600 }}>
+            <p style={{ fontSize: '18px', color: '#4D5A54', lineHeight: 1.6, marginBottom: '32px', fontWeight: 600 }}>
               {customMenuNotice.desc}
             </p>
             <button
               type="button"
               onClick={() => setCustomMenuNotice(null)}
               style={{
-                width: '100%', height: '64px', borderRadius: '999px', background: '#1d1d1f', color: '#ffffff',
-                fontSize: '19px', fontWeight: 800, border: 'none', cursor: 'pointer', boxShadow: '0 10px 24px rgba(0, 0, 0, 0.18)'
+                width: '100%', height: '64px', borderRadius: '999px', background: '#143B2E', color: '#FAF8F2',
+                fontSize: '19px', fontWeight: 800, border: 'none', cursor: 'pointer', boxShadow: '0 10px 24px rgba(15, 36, 29, 0.22)'
               }}
             >
               확인 및 닫기
@@ -6383,28 +6390,28 @@ export default function KioskApp() {
           }}
         >
           <div style={{
-            background: '#ffffff', borderRadius: '36px', padding: '44px 40px', maxWidth: '560px', width: '100%',
-            textAlign: 'center', boxShadow: '0 32px 80px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.04)',
-            border: '1px solid #e5e5ea'
+            background: '#FFFFFF', borderRadius: '36px', padding: '44px 40px', maxWidth: '560px', width: '100%',
+            textAlign: 'center', boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
+            border: '1px solid #DDD8CA'
           }}>
             <div style={{
-              width: '76px', height: '76px', borderRadius: '50%', background: '#f5f5f7',
-              color: '#1d1d1f', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              margin: '0 auto 20px', border: '1px solid #e5e5ea'
+              width: '76px', height: '76px', borderRadius: '50%', background: '#FAF0E4',
+              color: '#B4691E', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              margin: '0 auto 20px', border: '1px solid #DEC08F'
             }}>
               <Clock style={{ width: '36px', height: '36px' }} />
             </div>
-            <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#1d1d1f', marginBottom: '14px', letterSpacing: '-0.6px' }}>
-              {closingPromptModal.title || (closingPromptModal.reason === 'NEXT_RESERVATION_LIMIT' ? '⚠️ 다음 예약 이용시간 안내' : '⏰ 영업 마감 이용시간 안내')}
+            <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0F241D', marginBottom: '14px', letterSpacing: '-0.6px' }}>
+              {closingPromptModal.title || (closingPromptModal.reason === 'NEXT_RESERVATION_LIMIT' ? '다음 예약 이용시간 안내' : '영업 마감 이용시간 안내')}
             </h3>
-            <p style={{ fontSize: '18px', color: '#48484a', lineHeight: 1.6, marginBottom: '20px', fontWeight: 600, whiteSpace: 'pre-line' }}>
+            <p style={{ fontSize: '18px', color: '#4D5A54', lineHeight: 1.6, marginBottom: '20px', fontWeight: 600, whiteSpace: 'pre-line' }}>
               {closingPromptModal.message || `영업 마감시각(${closingPromptModal.closeTime})까지 이용 가능한 시간은 [${closingPromptModal.maxMin}분]입니다.\n\n${closingPromptModal.maxMin}분으로 단축하여 배정을 진행하시겠습니까?`}
             </p>
             {closingPromptModal.noticeText && (
               <div style={{
-                padding: '14px 18px', background: '#f5f5f7', borderRadius: '16px',
-                marginBottom: '28px', fontSize: '14px', color: '#48484a', fontWeight: 700,
-                border: '1px solid #e5e5ea', textAlign: 'center'
+                padding: '14px 18px', background: '#F5F3EC', borderRadius: '16px',
+                marginBottom: '28px', fontSize: '14px', color: '#4D5A54', fontWeight: 700,
+                border: '1px solid #DDD8CA', textAlign: 'center'
               }}>
                 {closingPromptModal.noticeText}
               </div>
@@ -6414,8 +6421,8 @@ export default function KioskApp() {
                 type="button"
                 onClick={closingPromptModal.onCancel}
                 style={{
-                  height: '62px', borderRadius: '999px', background: '#f5f5f7', color: '#1d1d1f',
-                  fontSize: '18px', fontWeight: 800, border: '1px solid #d2d2d7', cursor: 'pointer'
+                  height: '62px', borderRadius: '999px', background: '#F5F3EC', color: '#0F241D',
+                  fontSize: '18px', fontWeight: 800, border: '1px solid #CCC6B6', cursor: 'pointer'
                 }}
               >
                 {closingPromptModal.reason === 'NEXT_RESERVATION_LIMIT' ? '취소 (다른 타석 선택)' : '취소'}
@@ -6424,9 +6431,9 @@ export default function KioskApp() {
                 type="button"
                 onClick={closingPromptModal.onConfirm}
                 style={{
-                  height: '62px', borderRadius: '999px', background: '#1d1d1f', color: '#ffffff',
+                  height: '62px', borderRadius: '999px', background: '#143B2E', color: '#FAF8F2',
                   fontSize: '18px', fontWeight: 900, border: 'none', cursor: 'pointer',
-                  boxShadow: '0 10px 24px rgba(0, 0, 0, 0.18)'
+                  boxShadow: '0 10px 24px rgba(15, 36, 29, 0.22)'
                 }}
               >
                 {closingPromptModal.maxMin}분으로 배정 진행
@@ -6460,13 +6467,14 @@ export default function KioskApp() {
         >
           <div
             style={{
-              background: '#ffffff',
+              background: '#FFFFFF',
               borderRadius: '36px',
               padding: '44px 40px',
               maxWidth: '480px',
               width: '100%',
               textAlign: 'center',
-              boxShadow: '0 32px 80px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.06)',
+              border: '1px solid #DDD8CA',
+              boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -6478,24 +6486,25 @@ export default function KioskApp() {
                 width: '84px',
                 height: '84px',
                 borderRadius: '50%',
-                background: '#f5f5f7',
-                border: '1px solid #e5e5ea',
+                background: '#FAF0E4',
+                border: '1.5px solid #DEC08F',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '36px',
                 fontWeight: 950,
-                color: '#1d1d1f',
-                letterSpacing: '-1px'
+                color: '#9A5412',
+                letterSpacing: '-1px',
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
               {inactivityCountdown}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <h3 style={{ fontSize: '26px', fontWeight: 900, color: '#1d1d1f', margin: 0, letterSpacing: '-0.6px' }}>
+              <h3 style={{ fontSize: '26px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.6px' }}>
                 {lang === 'KO' ? `${inactivityCountdown}초 후 처음 화면으로 돌아갑니다` : `Returning to home in ${inactivityCountdown}s`}
               </h3>
-              <p style={{ fontSize: '16px', color: '#86868b', fontWeight: 600, margin: 0, lineHeight: 1.5 }}>
+              <p style={{ fontSize: '16px', color: '#5A6862', fontWeight: 600, margin: 0, lineHeight: 1.5 }}>
                 {lang === 'KO'
                   ? '계속 이용하시려면 화면을 터치해 주세요.'
                   : 'Touch anywhere on the screen to continue.'}
@@ -6513,13 +6522,13 @@ export default function KioskApp() {
                 height: '64px',
                 marginTop: '6px',
                 borderRadius: '999px',
-                background: '#1d1d1f',
-                color: '#ffffff',
+                background: '#143B2E',
+                color: '#FAF8F2',
                 fontSize: '19px',
                 fontWeight: 800,
                 border: 'none',
                 cursor: 'pointer',
-                boxShadow: '0 10px 24px rgba(0, 0, 0, 0.18)'
+                boxShadow: '0 10px 24px rgba(15, 36, 29, 0.22)'
               }}
             >
               {lang === 'KO' ? '계속 이용하기' : 'Continue Session'}

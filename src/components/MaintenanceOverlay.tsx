@@ -19,7 +19,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: '#fbfbfd',
+        backgroundColor: '#F5F3EC',
         zIndex: 99997,
         display: 'flex',
         flexDirection: 'column',
@@ -27,7 +27,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
         justifyContent: 'center',
         padding: '32px',
         userSelect: 'none',
-        fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif',
+        fontFamily: '"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif',
       }}
     >
       {/* Invisible Top-Left 5-Tap Zone to Unlock */}
@@ -57,10 +57,10 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
           textAlign: 'center',
           maxWidth: '580px',
           width: '100%',
-          background: '#ffffff',
+          background: '#FFFFFF',
           borderRadius: '36px',
-          border: '1px solid #e5e5ea',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.08)',
+          border: '1px solid #DDD8CA',
+          boxShadow: '0 24px 60px rgba(15, 36, 29, 0.10)',
           padding: '52px 44px',
           gap: '24px',
         }}
@@ -70,12 +70,12 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
             width: '92px',
             height: '92px',
             borderRadius: '28px',
-            background: '#f5f5f7',
-            border: '1px solid #e5e5ea',
+            background: '#F3ECE0',
+            border: '1px solid #DEC08F',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#1d1d1f',
+            color: '#8A6B38',
           }}
         >
           <Wrench size={44} />
@@ -90,9 +90,9 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
                 gap: '6px',
                 padding: '6px 16px',
                 borderRadius: '999px',
-                background: '#f5f5f7',
-                border: '1px solid #e5e5ea',
-                color: '#1d1d1f',
+                background: '#F5F3EC',
+                border: '1px solid #DDD8CA',
+                color: '#143B2E',
                 fontSize: '12px',
                 fontWeight: 800,
                 letterSpacing: '0.8px',
@@ -103,7 +103,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
               System Maintenance
             </span>
           </div>
-          <h1 style={{ fontSize: '30px', fontWeight: 900, color: '#1d1d1f', margin: '8px 0 0 0', letterSpacing: '-0.6px' }}>
+          <h1 style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', margin: '8px 0 0 0', letterSpacing: '-0.6px' }}>
             현재 시스템 점검 중입니다
           </h1>
           {noticeMessage ? (

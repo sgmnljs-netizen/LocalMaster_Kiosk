@@ -80,12 +80,10 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '15px 20px 17px 20px',
-        background: 'rgba(20, 25, 32, 0.96)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-        boxShadow: '0 -10px 30px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
+        padding: '16px 28px 18px 28px',
+        background: '#143B2E',
+        borderTop: '1.5px solid rgba(223, 192, 134, 0.34)',
+        boxShadow: '0 -10px 28px rgba(10, 22, 18, 0.18)',
         boxSizing: 'border-box',
         animation: 'kioskBottomBarSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
         pointerEvents: 'auto',
@@ -118,10 +116,10 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '14px',
+          gap: '16px',
         }}
       >
-        {/* ‹ 이전 단계 (Back) 버튼 — 좌측 고정 · 다크 독 위 고대비 크리스탈 화이트 입체 버튼 */}
+        {/* ‹ 이전 단계 (Back) 버튼 — 좌측 고정 · 웜 아이보리 고대비 필 버튼 */}
         {showBackButton && (
           <button
             type="button"
@@ -129,12 +127,12 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
             onClick={onGoBack}
             style={{
               flex: 1.15,
-              height: '62px',
-              borderRadius: '18px',
-              background: 'linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)',
-              border: '1px solid rgba(255, 255, 255, 0.9)',
-              color: '#0f172a',
-              fontSize: '20px',
+              height: '66px',
+              borderRadius: '999px',
+              background: 'linear-gradient(180deg, #FAF8F2 0%, #EDE9DF 100%)',
+              border: '1.5px solid rgba(223, 192, 134, 0.65)',
+              color: '#0F241D',
+              fontSize: '22px',
               fontWeight: 900,
               letterSpacing: '-0.35px',
               display: 'flex',
@@ -143,29 +141,29 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
               gap: '8px',
               cursor: 'pointer',
               boxShadow:
-                'inset 0 1.5px 0 #ffffff, inset 0 -3px 0 rgba(15, 23, 42, 0.12), 0 6px 16px rgba(0, 0, 0, 0.28)',
+                'inset 0 1.5px 0 #FFFFFF, 0 6px 16px rgba(0, 0, 0, 0.22)',
               userSelect: 'none',
             }}
             className="kiosk-nav-btn"
           >
-            <ChevronLeft size={24} strokeWidth={2.8} style={{ color: '#0f172a', marginLeft: '-4px' }} />
+            <ChevronLeft size={25} strokeWidth={2.8} style={{ color: '#0F241D', marginLeft: '-4px' }} />
             <span>{lang === 'KO' ? '이전 단계' : 'Back'}</span>
           </button>
         )}
 
-        {/* ⌂ 처음으로 (Home) 버튼 — 우측 배치 · 다크 글래스 + 에메랄드 홈 아이콘 */}
+        {/* ⌂ 처음으로 (Home) 버튼 — 우측 배치 · 포레스트 글라스 + 브론즈 아이콘 */}
         <button
           type="button"
           data-testid="kiosk-bottom-home-btn"
           onClick={onGoHome}
           style={{
             flex: 1,
-            height: '62px',
-            borderRadius: '18px',
+            height: '66px',
+            borderRadius: '999px',
             background: 'rgba(255, 255, 255, 0.11)',
             border: '1.5px solid rgba(255, 255, 255, 0.22)',
-            color: '#f8fafc',
-            fontSize: '20px',
+            color: '#F5F3EC',
+            fontSize: '22px',
             fontWeight: 800,
             letterSpacing: '-0.35px',
             display: 'flex',
@@ -178,7 +176,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
           }}
           className="kiosk-nav-btn"
         >
-          <Home size={21} strokeWidth={2.4} style={{ color: '#34d399' }} />
+          <Home size={22} strokeWidth={2.4} style={{ color: '#DFC086' }} />
           <span>{lang === 'KO' ? '처음으로' : 'Home'}</span>
         </button>
       </div>

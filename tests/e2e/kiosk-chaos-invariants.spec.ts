@@ -36,6 +36,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
       try {
         window.localStorage.clear();
         window.sessionStorage.clear();
+        window.localStorage.setItem('LM_STORE_CD', 'H01-SE-001');
       } catch {
         // ignore sandbox storage error
       }
@@ -133,6 +134,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
 
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
+      await page.waitForTimeout(380);
       await page.locator('text=/(연습)?타석 배정/').first().click();
       await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
 
@@ -167,6 +169,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
     try {
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
+      await page.waitForTimeout(380);
       await page.locator('text=/(연습)?타석 배정/').first().click();
       await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
 
@@ -247,6 +250,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
 
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
+      await page.waitForTimeout(380);
       await page.locator('text=/(연습)?타석 배정/').first().click();
       await expect(page.getByRole('button', { name: '1F' })).toBeVisible({ timeout: 10000 });
 
@@ -338,6 +342,7 @@ test.describe('Kiosk Runtime Chaos & Invariant Suite (1080x1920)', () => {
 
       await page.goto('/');
       await page.locator('text=화면을 터치하여 시작하세요').click();
+      await page.waitForTimeout(380);
       await page.locator('text=예약 타석 체크인').first().click();
 
       const keypadTab = page.locator('button:has-text("전화번호")').first();

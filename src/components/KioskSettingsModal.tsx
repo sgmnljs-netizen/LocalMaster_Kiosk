@@ -773,12 +773,12 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
           maxHeight: '82vh',
           background: '#ffffff',
           borderRadius: '28px',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #DDD8CA',
           boxShadow: '0 24px 60px rgba(15, 23, 42, 0.18), 0 4px 16px rgba(15, 23, 42, 0.06)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          color: '#0f172a',
+          color: '#0F241D',
           fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif',
           boxSizing: 'border-box',
         }}
@@ -789,8 +789,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
           style={{
             flexShrink: 0,
             padding: '22px 28px',
-            background: '#f8fafc',
-            borderBottom: '1px solid #e2e8f0',
+            background: '#F5F3EC',
+            borderBottom: '1px solid #DDD8CA',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -800,10 +800,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
             <div
               style={{
                 padding: '10px',
-                background: '#ecfdf5',
-                border: '1px solid #a7f3d0',
+                background: '#E3F2EA',
+                border: '1px solid #9CCAB3',
                 borderRadius: '14px',
-                color: '#059669',
+                color: '#143B2E',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -812,10 +812,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               <Settings size={22} />
             </div>
             <div>
-              <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: 0, letterSpacing: '-0.5px' }}>
+              <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0F241D', margin: 0, letterSpacing: '-0.5px' }}>
                 무인 키오스크 시스템 설정
               </h2>
-              <p style={{ fontSize: '12.5px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
+              <p style={{ fontSize: '12.5px', color: '#5A6862', margin: '3px 0 0 0', fontWeight: 500 }}>
                 단말기(TID), 기기별 노출 메뉴 및 회원인증 방식을 설정합니다.
               </p>
             </div>
@@ -828,14 +828,14 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
             }}
             style={{
               background: '#ffffff',
-              border: '1px solid #cbd5e1',
+              border: '1px solid #CCC6B6',
               borderRadius: '50%',
               width: '38px',
               height: '38px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#475569',
+              color: '#4D5A54',
               cursor: 'pointer',
               boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
             }}
@@ -850,8 +850,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
           style={{
             flexShrink: 0,
             padding: '10px 20px',
-            background: '#f1f5f9',
-            borderBottom: '1px solid #e2e8f0',
+            background: '#EAE6DA',
+            borderBottom: '1px solid #DDD8CA',
             display: 'grid',
             gridTemplateColumns: 'repeat(4, 1fr)',
             gap: '8px',
@@ -882,9 +882,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   justifyContent: 'center',
                   gap: '6px',
                   borderRadius: '12px',
-                  border: isTabActive ? '1px solid #cbd5e1' : '1px solid transparent',
+                  border: isTabActive ? '1px solid #CCC6B6' : '1px solid transparent',
                   background: isTabActive ? '#ffffff' : 'transparent',
-                  color: isTabActive ? '#059669' : '#64748b',
+                  color: isTabActive ? '#143B2E' : '#5A6862',
                   boxShadow: isTabActive ? '0 2px 8px rgba(15, 23, 42, 0.06)' : 'none',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
@@ -913,8 +913,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '18px',
                 }}
@@ -928,10 +928,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     background: '#ffffff',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #CCC6B6',
                     borderRadius: '12px',
                     padding: '12px 14px',
-                    color: '#0f172a',
+                    color: '#0F241D',
                     fontSize: '14px',
                     fontWeight: 700,
                     outline: 'none',
@@ -940,12 +940,12 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   }}
                 >
                   {terminalList.map((opt) => (
-                    <option key={opt.device_id} value={opt.device_id} style={{ background: '#ffffff', color: '#0f172a' }}>
+                    <option key={opt.device_id} value={opt.device_id} style={{ background: '#ffffff', color: '#0F241D' }}>
                       {opt.device_name} {opt.terminal_id ? `(TID: ${opt.terminal_id} / ${opt.van_provider})` : ''}
                     </option>
                   ))}
                 </select>
-                <p style={{ fontSize: '12px', color: '#047857', fontWeight: 600, margin: '8px 0 0 0' }}>
+                <p style={{ fontSize: '12px', color: '#143B2E', fontWeight: 600, margin: '8px 0 0 0' }}>
                   * 선택 시 파트너센터에 등록된 단말기 번호(TID)가 자동 바인딩됩니다.
                 </p>
               </div>
@@ -953,8 +953,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                 <div
                   style={{
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
+                    background: '#F5F3EC',
+                    border: '1px solid #DDD8CA',
                     borderRadius: '16px',
                     padding: '16px',
                   }}
@@ -973,10 +973,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     style={{
                       width: '100%',
                       background: '#ffffff',
-                      border: activeKeyboardField === 'terminalId' ? '2px solid #059669' : '1px solid #cbd5e1',
+                      border: activeKeyboardField === 'terminalId' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                       borderRadius: '12px',
                       padding: '12px 14px',
-                      color: '#0f172a',
+                      color: '#0F241D',
                       fontFamily: 'monospace',
                       fontSize: '14px',
                       fontWeight: 700,
@@ -987,8 +987,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 </div>
                 <div
                   style={{
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
+                    background: '#F5F3EC',
+                    border: '1px solid #DDD8CA',
                     borderRadius: '16px',
                     padding: '16px',
                   }}
@@ -1007,10 +1007,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     style={{
                       width: '100%',
                       background: '#ffffff',
-                      border: activeKeyboardField === 'vcatPort' ? '2px solid #059669' : '1px solid #cbd5e1',
+                      border: activeKeyboardField === 'vcatPort' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                       borderRadius: '12px',
                       padding: '12px 14px',
-                      color: '#0f172a',
+                      color: '#0F241D',
                       fontFamily: 'monospace',
                       fontSize: '14px',
                       fontWeight: 700,
@@ -1023,8 +1023,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
 
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
@@ -1045,10 +1045,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     background: '#ffffff',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #CCC6B6',
                     borderRadius: '12px',
                     padding: '12px 14px',
-                    color: '#0f172a',
+                    color: '#0F241D',
                     fontSize: '14px',
                     fontWeight: 700,
                     outline: 'none',
@@ -1056,9 +1056,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  <option value="KCP_VAN" style={{ background: '#ffffff', color: '#0f172a' }}>💳 NHN KCP VAN (현장 단말기)</option>
-                  <option value="SMARTRO_VAN" style={{ background: '#ffffff', color: '#0f172a' }}>💳 스마트로 SMARTRO VAN (현장 단말기)</option>
-                  <option value="NICE_VAN" style={{ background: '#ffffff', color: '#0f172a' }}>💳 NICE 정보통신 VAN (현장 단말기)</option>
+                  <option value="KCP_VAN" style={{ background: '#ffffff', color: '#0F241D' }}>💳 NHN KCP VAN (현장 단말기)</option>
+                  <option value="SMARTRO_VAN" style={{ background: '#ffffff', color: '#0F241D' }}>💳 스마트로 SMARTRO VAN (현장 단말기)</option>
+                  <option value="NICE_VAN" style={{ background: '#ffffff', color: '#0F241D' }}>💳 NICE 정보통신 VAN (현장 단말기)</option>
                 </select>
               </div>
 
@@ -1070,8 +1070,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     padding: '13px',
-                    background: '#f8fafc',
-                    border: '1px solid #cbd5e1',
+                    background: '#F5F3EC',
+                    border: '1px solid #CCC6B6',
                     borderRadius: '14px',
                     color: '#1e293b',
                     fontSize: '13.5px',
@@ -1084,11 +1084,11 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
                   }}
                 >
-                  {isPinging ? <Loader2 size={16} className="animate-spin" color="#059669" /> : <Zap size={16} color="#d97706" />}
+                  {isPinging ? <Loader2 size={16} className="animate-spin" color="#143B2E" /> : <Zap size={16} color="#B4691E" />}
                   단말기 통신 점검 (VCAT Ping)
                 </button>
                 {pingStatus && (
-                  <p style={{ fontSize: '12.5px', color: '#059669', fontWeight: 700, textAlign: 'center', margin: '8px 0 0 0' }}>
+                  <p style={{ fontSize: '12.5px', color: '#143B2E', fontWeight: 700, textAlign: 'center', margin: '8px 0 0 0' }}>
                     {pingStatus}
                   </p>
                 )}
@@ -1098,8 +1098,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               <div
                 data-testid="kiosk-settings-printer-panel"
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #cbd5e1',
+                  background: '#F5F3EC',
+                  border: '1px solid #CCC6B6',
                   borderRadius: '14px',
                   padding: '14px',
                   display: 'flex',
@@ -1108,7 +1108,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '13px', fontWeight: 800, color: '#0F241D' }}>
                     <Printer size={15} color="#0284c7" />
                     <span>영수증 프린터 · 용지 센서 상태</span>
                   </div>
@@ -1123,13 +1123,13 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         hwHealth.printerCode === 'PAPER_OUT' || hwHealth.printerCode === 'COVER_OPEN' || hwHealth.printerStatus === 'OFFLINE'
                           ? '#fee2e2'
                           : hwHealth.printerCode === 'PAPER_NEAR_END'
-                            ? '#fef3c7'
+                            ? '#FAF0E4'
                             : '#dcfce7',
                       color:
                         hwHealth.printerCode === 'PAPER_OUT' || hwHealth.printerCode === 'COVER_OPEN' || hwHealth.printerStatus === 'OFFLINE'
                           ? '#b91c1c'
                           : hwHealth.printerCode === 'PAPER_NEAR_END'
-                            ? '#b45309'
+                            ? '#9A5412'
                             : '#15803d',
                     }}
                   >
@@ -1147,7 +1147,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 </div>
 
                 {hwHealth.printerErrorMessage && (
-                  <p style={{ margin: 0, fontSize: '12px', color: hwHealth.printerCode === 'PAPER_NEAR_END' ? '#b45309' : '#b91c1c', fontWeight: 700 }}>
+                  <p style={{ margin: 0, fontSize: '12px', color: hwHealth.printerCode === 'PAPER_NEAR_END' ? '#9A5412' : '#b91c1c', fontWeight: 700 }}>
                     {hwHealth.printerErrorMessage}
                   </p>
                 )}
@@ -1161,9 +1161,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     style={{
                       padding: '11px 10px',
                       background: '#ffffff',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #CCC6B6',
                       borderRadius: '11px',
-                      color: '#0f172a',
+                      color: '#0F241D',
                       fontSize: '12.5px',
                       fontWeight: 800,
                       display: 'flex',
@@ -1183,8 +1183,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     disabled={isTestingPrint}
                     style={{
                       padding: '11px 10px',
-                      background: '#0f172a',
-                      border: '1px solid #0f172a',
+                      background: '#0F241D',
+                      border: '1px solid #0F241D',
                       borderRadius: '11px',
                       color: '#ffffff',
                       fontSize: '12.5px',
@@ -1213,8 +1213,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         printerCheckTone === 'err'
                           ? '#b91c1c'
                           : printerCheckTone === 'warn'
-                            ? '#b45309'
-                            : '#059669',
+                            ? '#9A5412'
+                            : '#143B2E',
                     }}
                   >
                     {printerCheckMsg}
@@ -1231,10 +1231,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 <div
                   style={{
                     padding: '11px 14px',
-                    background: '#fffbeb',
-                    border: '1px solid #fde68a',
+                    background: '#FAF3E8',
+                    border: '1px solid #DEC08F',
                     borderRadius: '12px',
-                    color: '#b45309',
+                    color: '#9A5412',
                     fontSize: '12.5px',
                     fontWeight: 800,
                     display: 'flex',
@@ -1242,7 +1242,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     gap: '8px',
                   }}
                 >
-                  <AlertTriangle size={16} color="#d97706" />
+                  <AlertTriangle size={16} color="#B4691E" />
                   <span>{policyGuardMsg}</span>
                 </div>
               )}
@@ -1250,18 +1250,18 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               {/* Section 1: Kiosk Menu On/Off */}
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                   <div>
-                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F241D', margin: 0 }}>
                       메인 화면 메뉴 노출 제어 (기기별 개별 설정)
                     </h4>
-                    <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ fontSize: '11.5px', color: '#5A6862', margin: '2px 0 0 0', fontWeight: 500 }}>
                       파트너센터 설정과 무관하게 현재 키오스크에서 특정 메뉴만 개별 ON/OFF 할 수 있습니다.
                     </p>
                   </div>
@@ -1277,9 +1277,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '5px',
-                      background: Object.keys(formMenuOverrides).length > 0 ? '#ecfdf5' : '#f1f5f9',
-                      border: Object.keys(formMenuOverrides).length > 0 ? '1px solid #6ee7b7' : '1px solid #e2e8f0',
-                      color: Object.keys(formMenuOverrides).length > 0 ? '#047857' : '#94a3b8',
+                      background: Object.keys(formMenuOverrides).length > 0 ? '#E3F2EA' : '#EAE6DA',
+                      border: Object.keys(formMenuOverrides).length > 0 ? '1px solid #8FC4AA' : '1px solid #DDD8CA',
+                      color: Object.keys(formMenuOverrides).length > 0 ? '#143B2E' : '#94a3b8',
                       cursor: Object.keys(formMenuOverrides).length > 0 ? 'pointer' : 'not-allowed',
                     }}
                   >
@@ -1301,8 +1301,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         style={{
                           padding: '10px 12px',
                           borderRadius: '12px',
-                          background: isEnabled ? '#ffffff' : '#f1f5f9',
-                          border: isEnabled ? '1.5px solid #10b981' : '1px solid #cbd5e1',
+                          background: isEnabled ? '#ffffff' : '#EAE6DA',
+                          border: isEnabled ? '1.5px solid #10b981' : '1px solid #CCC6B6',
                           boxShadow: isEnabled ? '0 2px 6px rgba(16, 185, 129, 0.08)' : 'none',
                           display: 'flex',
                           alignItems: 'center',
@@ -1315,7 +1315,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{ fontSize: '14px' }}>{menu.emoji}</span>
-                            <span style={{ fontSize: '13px', fontWeight: 800, color: isEnabled ? '#0f172a' : '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 800, color: isEnabled ? '#0F241D' : '#5A6862', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {menu.label}
                             </span>
                           </div>
@@ -1326,8 +1326,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                                 fontWeight: 800,
                                 padding: '2px 6px',
                                 borderRadius: '6px',
-                                background: isOverridden ? '#fef3c7' : '#e2e8f0',
-                                color: isOverridden ? '#b45309' : '#475569',
+                                background: isOverridden ? '#FAF0E4' : '#DDD8CA',
+                                color: isOverridden ? '#9A5412' : '#4D5A54',
                               }}
                             >
                               {isOverridden ? '기기 개별설정' : `파트너센터(${partnerDefault ? 'ON' : 'OFF'})`}
@@ -1341,8 +1341,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                             borderRadius: '999px',
                             fontSize: '11px',
                             fontWeight: 800,
-                            background: isEnabled ? '#10b981' : '#cbd5e1',
-                            color: isEnabled ? '#ffffff' : '#475569',
+                            background: isEnabled ? '#10b981' : '#CCC6B6',
+                            color: isEnabled ? '#ffffff' : '#4D5A54',
                             flexShrink: 0,
                           }}
                         >
@@ -1357,17 +1357,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               {/* Section 2: Member Auth Methods On/Off & Default Tab */}
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
               >
                 <div style={{ marginBottom: '12px' }}>
-                  <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                  <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F241D', margin: 0 }}>
                     회원인증 수단 ON/OFF 및 기본 시작 탭
                   </h4>
-                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
+                  <p style={{ fontSize: '11.5px', color: '#5A6862', margin: '2px 0 0 0', fontWeight: 500 }}>
                     이 키오스크에 장착된 하드웨어(카메라, QR리더기, NFC)에 맞춰 인증 탭을 켜거나 끄고 첫 화면 기본 탭을 지정합니다.
                   </p>
                 </div>
@@ -1384,12 +1384,12 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         style={{
                           padding: '10px 12px',
                           borderRadius: '12px',
-                          background: isEnabled ? '#ffffff' : '#f1f5f9',
+                          background: isEnabled ? '#ffffff' : '#EAE6DA',
                           border: isDefault
-                            ? '2px solid #059669'
+                            ? '2px solid #143B2E'
                             : isEnabled
                             ? '1px solid #93c5fd'
-                            : '1px solid #cbd5e1',
+                            : '1px solid #CCC6B6',
                           boxShadow: isEnabled ? '0 2px 6px rgba(15, 23, 42, 0.04)' : 'none',
                           display: 'flex',
                           flexDirection: 'column',
@@ -1411,11 +1411,11 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span style={{ fontSize: '14px' }}>{item.emoji}</span>
-                              <span style={{ fontSize: '12.5px', fontWeight: 800, color: isEnabled ? '#0f172a' : '#64748b' }}>
+                              <span style={{ fontSize: '12.5px', fontWeight: 800, color: isEnabled ? '#0F241D' : '#5A6862' }}>
                                 {item.label}
                               </span>
                             </div>
-                            <p style={{ fontSize: '11px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
+                            <p style={{ fontSize: '11px', color: '#5A6862', margin: '3px 0 0 0', fontWeight: 500 }}>
                               {isServerDisabledFace ? '매장 정책상 안면인식 비활성화됨' : item.desc}
                             </p>
                           </div>
@@ -1426,8 +1426,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               borderRadius: '999px',
                               fontSize: '11px',
                               fontWeight: 800,
-                              background: isEnabled ? '#2563eb' : '#cbd5e1',
-                              color: isEnabled ? '#ffffff' : '#475569',
+                              background: isEnabled ? '#143B2E' : '#CCC6B6',
+                              color: isEnabled ? '#ffffff' : '#4D5A54',
                               flexShrink: 0,
                             }}
                           >
@@ -1435,7 +1435,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px solid #EAE6DA' }}>
                           <button
                             type="button"
                             disabled={!isEnabled}
@@ -1450,13 +1450,13 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               alignItems: 'center',
                               justifyContent: 'center',
                               gap: '4px',
-                              background: isDefault ? '#ecfdf5' : '#f8fafc',
-                              border: isDefault ? '1px solid #10b981' : '1px solid #e2e8f0',
-                              color: isDefault ? '#047857' : isEnabled ? '#475569' : '#94a3b8',
+                              background: isDefault ? '#E3F2EA' : '#F5F3EC',
+                              border: isDefault ? '1px solid #10b981' : '1px solid #DDD8CA',
+                              color: isDefault ? '#143B2E' : isEnabled ? '#4D5A54' : '#94a3b8',
                               cursor: isEnabled ? 'pointer' : 'not-allowed',
                             }}
                           >
-                            <Star size={11} fill={isDefault ? '#059669' : 'none'} color={isDefault ? '#059669' : 'currentColor'} />
+                            <Star size={11} fill={isDefault ? '#143B2E' : 'none'} color={isDefault ? '#143B2E' : 'currentColor'} />
                             {isDefault ? '현재 기본 시작 탭' : '기본 시작 탭으로 지정'}
                           </button>
                         </div>
@@ -1471,7 +1471,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     marginTop: '12px',
                     padding: '12px 14px',
                     borderRadius: '12px',
-                    background: formQrCouponOnlyMode ? '#ecfdf5' : '#fff7ed',
+                    background: formQrCouponOnlyMode ? '#E3F2EA' : '#fff7ed',
                     border: formQrCouponOnlyMode ? '1.5px solid #10b981' : '1.5px solid #fdba74',
                     display: 'flex',
                     alignItems: 'center',
@@ -1480,7 +1480,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   }}
                 >
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#0F241D', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span>🔒 QR 인증 시 일반 정기권 노출 차단 (쿠폰·횟수권 전용)</span>
                       <span
                         style={{
@@ -1488,14 +1488,14 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           padding: '2px 7px',
                           borderRadius: '999px',
                           fontWeight: 800,
-                          background: formQrCouponOnlyMode ? '#059669' : '#ea580c',
+                          background: formQrCouponOnlyMode ? '#143B2E' : '#ea580c',
                           color: '#ffffff',
                         }}
                       >
                         {formQrCouponOnlyMode ? '차단 중 (권장)' : '정기권 허용'}
                       </span>
                     </div>
-                    <p style={{ fontSize: '11px', color: '#475569', margin: '3px 0 0 0', fontWeight: 500, lineHeight: 1.4 }}>
+                    <p style={{ fontSize: '11px', color: '#4D5A54', margin: '3px 0 0 0', fontWeight: 500, lineHeight: 1.4 }}>
                       {formQrCouponOnlyMode
                         ? 'QR 사진 공유 시 본인 전용 기간제 정기권·포인트·등급할인은 자동 숨김 처리되고 쿠폰(횟수권/시간권)만 배정 가능합니다. (라카·상품구매는 QR 미노출)'
                         : '주의: QR 스캔 시 기간제 정기권도 함께 노출됩니다. QR 사진 양도 남용 우려가 없는 매장에서만 허용하세요.'}
@@ -1510,9 +1510,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       borderRadius: '10px',
                       fontSize: '12px',
                       fontWeight: 800,
-                      border: formQrCouponOnlyMode ? '1px solid #059669' : '1px solid #cbd5e1',
-                      background: formQrCouponOnlyMode ? '#059669' : '#ffffff',
-                      color: formQrCouponOnlyMode ? '#ffffff' : '#334155',
+                      border: formQrCouponOnlyMode ? '1px solid #143B2E' : '1px solid #CCC6B6',
+                      background: formQrCouponOnlyMode ? '#143B2E' : '#ffffff',
+                      color: formQrCouponOnlyMode ? '#ffffff' : '#2E3A35',
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
                     }}
@@ -1527,8 +1527,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     marginTop: '10px',
                     padding: '12px 14px',
                     borderRadius: '12px',
-                    background: formFaceSelfEnrollEnabled ? '#ecfdf5' : '#f8fafc',
-                    border: formFaceSelfEnrollEnabled ? '1.5px solid #10b981' : '1.5px solid #cbd5e1',
+                    background: formFaceSelfEnrollEnabled ? '#E3F2EA' : '#F5F3EC',
+                    border: formFaceSelfEnrollEnabled ? '1.5px solid #10b981' : '1.5px solid #CCC6B6',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
@@ -1544,7 +1544,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     }}
                   >
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#0F241D', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span>🙂 안면 미등록 회원 셀프 안면등록 허용 (최초 1회)</span>
                         <span
                           style={{
@@ -1552,14 +1552,14 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                             padding: '2px 7px',
                             borderRadius: '999px',
                             fontWeight: 800,
-                            background: formFaceSelfEnrollEnabled ? '#059669' : '#64748b',
+                            background: formFaceSelfEnrollEnabled ? '#143B2E' : '#5A6862',
                             color: '#ffffff',
                           }}
                         >
                           {formFaceSelfEnrollEnabled ? '사용 중 (ON)' : '미사용 (기본 OFF)'}
                         </span>
                       </div>
-                      <p style={{ fontSize: '11px', color: '#475569', margin: '3px 0 0 0', fontWeight: 500, lineHeight: 1.4 }}>
+                      <p style={{ fontSize: '11px', color: '#4D5A54', margin: '3px 0 0 0', fontWeight: 500, lineHeight: 1.4 }}>
                         {formAuthMethods.FACE === false
                           ? '상단 [AI 안면 인식 (카메라)] 수단이 OFF 상태이므로 메인 화면에 버튼이 노출되지 않습니다.'
                           : !faceTerminalEnabled || (!hasKioskFaceTerminal && !hasKioskWebcamAi)
@@ -1578,9 +1578,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         borderRadius: '10px',
                         fontSize: '12px',
                         fontWeight: 800,
-                        border: formFaceSelfEnrollEnabled ? '1px solid #059669' : '1px solid #cbd5e1',
-                        background: formFaceSelfEnrollEnabled ? '#059669' : '#ffffff',
-                        color: formFaceSelfEnrollEnabled ? '#ffffff' : '#334155',
+                        border: formFaceSelfEnrollEnabled ? '1px solid #143B2E' : '1px solid #CCC6B6',
+                        background: formFaceSelfEnrollEnabled ? '#143B2E' : '#ffffff',
+                        color: formFaceSelfEnrollEnabled ? '#ffffff' : '#2E3A35',
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
                       }}
@@ -1593,14 +1593,14 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   <div
                     style={{
                       paddingTop: '10px',
-                      borderTop: formFaceSelfEnrollEnabled ? '1px dashed rgba(5, 150, 105, 0.28)' : '1px dashed #cbd5e1',
+                      borderTop: formFaceSelfEnrollEnabled ? '1px dashed rgba(5, 150, 105, 0.28)' : '1px dashed #CCC6B6',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '6px',
                       opacity: formFaceSelfEnrollEnabled ? 1 : 0.65,
                     }}
                   >
-                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155' }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#2E3A35' }}>
                       메인 화면 [안면 등록] 버튼 노출 위치
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
@@ -1639,7 +1639,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               borderRadius: '10px',
                               textAlign: 'left',
                               background: isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
-                              border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
+                              border: isSelected ? '2px solid #143B2E' : '1px solid #CCC6B6',
                               boxShadow: isSelected ? '0 2px 8px rgba(5, 150, 105, 0.14)' : 'none',
                               cursor: 'pointer',
                               display: 'flex',
@@ -1647,10 +1647,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               gap: '2px',
                             }}
                           >
-                            <span style={{ fontSize: '11.5px', fontWeight: 800, color: isSelected ? '#047857' : '#334155' }}>
+                            <span style={{ fontSize: '11.5px', fontWeight: 800, color: isSelected ? '#143B2E' : '#2E3A35' }}>
                               {opt.title}
                             </span>
-                            <span style={{ fontSize: '10.5px', fontWeight: 500, color: '#64748b', lineHeight: 1.35 }}>
+                            <span style={{ fontSize: '10.5px', fontWeight: 500, color: '#5A6862', lineHeight: 1.35 }}>
                               {opt.desc}
                             </span>
                           </button>
@@ -1664,15 +1664,15 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           marginTop: '4px',
                           padding: '8px 10px',
                           borderRadius: '9px',
-                          background: '#ecfdf5',
-                          border: '1px solid #a7f3d0',
+                          background: '#E3F2EA',
+                          border: '1px solid #9CCAB3',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: '8px',
                         }}
                       >
-                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#065f46', lineHeight: 1.35 }}>
+                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#143B2E', lineHeight: 1.35 }}>
                           볼 배급기형 매장에서는 최상단 [연습장 이용 안내] 배너를 [안면 등록 공지 보드]로 즉시 교체하며 영업시간·1·2층 배급기 상태를 함께 표시합니다. 안정기에는 [중단 카드]/[하단 배너] 선택 시 이용안내 배너로 복귀합니다.
                         </span>
                       </div>
@@ -1684,15 +1684,15 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           marginTop: '4px',
                           padding: '8px 10px',
                           borderRadius: '9px',
-                          background: '#fffbeb',
-                          border: '1px solid #fcd34d',
+                          background: '#FAF3E8',
+                          border: '1px solid #D9B477',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: '8px',
                         }}
                       >
-                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#92400e', lineHeight: 1.35 }}>
+                        <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#824610', lineHeight: 1.35 }}>
                           상단 타석 현황판이 표시 중이면 [중단 메뉴 카드]로 자동 대체됩니다. 최상단 공지를 띄우려면 현황판을 &apos;표시 안 함&apos;으로 전환하세요.
                         </span>
                         <button
@@ -1701,9 +1701,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           style={{
                             padding: '5px 9px',
                             borderRadius: '7px',
-                            border: '1px solid #d97706',
+                            border: '1px solid #B4691E',
                             background: '#ffffff',
-                            color: '#b45309',
+                            color: '#9A5412',
                             fontSize: '10.5px',
                             fontWeight: 800,
                             whiteSpace: 'nowrap',
@@ -1722,18 +1722,18 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               {/* Section C: Intermediate Gap Threshold */}
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <div>
-                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F241D', margin: 0 }}>
                       ⏱️ 중간 빈타석 표시 기준 시간 (대기시간 포함 자동 계산)
                     </h4>
-                    <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ fontSize: '11.5px', color: '#5A6862', margin: '2px 0 0 0', fontWeight: 500 }}>
                       예약과 다음 예약 사이의 빈 시간이 기준 시간 미만이면 뒤 예약과 하나로 묶어 통합 종료시각으로 표시합니다. (기기 표준값: 60분)
                     </p>
                   </div>
@@ -1753,8 +1753,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           fontSize: '13px',
                           fontWeight: 800,
                           background: isSelected ? '#10b981' : '#ffffff',
-                          border: isSelected ? '1.5px solid #059669' : '1px solid #cbd5e1',
-                          color: isSelected ? '#ffffff' : '#334155',
+                          border: isSelected ? '1.5px solid #143B2E' : '1px solid #CCC6B6',
+                          color: isSelected ? '#ffffff' : '#2E3A35',
                           boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.25)' : 'none',
                           cursor: 'pointer',
                         }}
@@ -1769,17 +1769,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               {/* Section D: Top Teebox Dashboard Display Mode */}
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
               >
                 <div style={{ marginBottom: '10px' }}>
-                  <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                  <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F241D', margin: 0 }}>
                     📊 메인 화면 상단 실시간 타석 현황판 배열 모드
                   </h4>
-                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
+                  <p style={{ fontSize: '11.5px', color: '#5A6862', margin: '2px 0 0 0', fontWeight: 500 }}>
                     매장 층별 타석 수에 따라 상단 현황판 타일 크기와 줄 수를 자동 최적화하거나 가맹점 요청에 맞춰 고정할 수 있습니다.
                   </p>
                 </div>
@@ -1800,17 +1800,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           padding: '10px 12px',
                           borderRadius: '12px',
                           textAlign: 'left',
-                          background: isSelected ? '#ecfdf5' : '#ffffff',
-                          border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
-                          color: '#0f172a',
+                          background: isSelected ? '#E3F2EA' : '#ffffff',
+                          border: isSelected ? '2px solid #143B2E' : '1px solid #CCC6B6',
+                          color: '#0F241D',
                           boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
                           cursor: 'pointer',
                         }}
                       >
-                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: isSelected ? '#047857' : '#1e293b' }}>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: isSelected ? '#143B2E' : '#1e293b' }}>
                           {opt.label}
                         </div>
-                        <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px', fontWeight: 500 }}>
+                        <div style={{ fontSize: '10.5px', color: '#5A6862', marginTop: '3px', fontWeight: 500 }}>
                           {opt.desc}
                         </div>
                       </button>
@@ -1822,8 +1822,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               {/* Section D-2: 빠른 배정 UX 단계 축소 & 대기화면 동작 모드 */}
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                   display: 'flex',
@@ -1832,10 +1832,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 }}
               >
                 <div>
-                  <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                  <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F241D', margin: 0 }}>
                     ⚡ 빠른 배정 UX &amp; 대기화면 동작 모드
                   </h4>
-                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
+                  <p style={{ fontSize: '11.5px', color: '#5A6862', margin: '2px 0 0 0', fontWeight: 500 }}>
                     광고 대기화면 유지/생략, 안면 단말기 고객 접근 자동 해제(Auto-Wake) 및 영수증 출력 방식을 기기별로 설정합니다.
                   </p>
                 </div>
@@ -1856,17 +1856,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           padding: '10px 12px',
                           borderRadius: '12px',
                           textAlign: 'left',
-                          background: isSelected ? '#ecfdf5' : '#ffffff',
-                          border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
-                          color: '#0f172a',
+                          background: isSelected ? '#E3F2EA' : '#ffffff',
+                          border: isSelected ? '2px solid #143B2E' : '1px solid #CCC6B6',
+                          color: '#0F241D',
                           boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
                           cursor: 'pointer',
                         }}
                       >
-                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: isSelected ? '#047857' : '#1e293b' }}>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: isSelected ? '#143B2E' : '#1e293b' }}>
                           {opt.label}
                         </div>
-                        <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px', fontWeight: 500 }}>
+                        <div style={{ fontSize: '10.5px', color: '#5A6862', marginTop: '3px', fontWeight: 500 }}>
                           {opt.desc}
                         </div>
                       </button>
@@ -1881,15 +1881,15 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     justifyContent: 'space-between',
                     gap: '12px',
                     paddingTop: '10px',
-                    borderTop: '1px solid #e2e8f0',
+                    borderTop: '1px solid #DDD8CA',
                     opacity: formIntroScreenMode === 'SKIP' || faceTerminalEnabled === false ? 0.65 : 1,
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0F241D' }}>
                       안면인식 접근 시 대기화면 자동 해제 (Auto-Wake)
                     </div>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                    <div style={{ fontSize: '11px', color: '#5A6862', marginTop: '2px', fontWeight: 500 }}>
                       {faceTerminalEnabled === false
                         ? '매장에 키오스크 안면인식 단말기가 미연동 상태입니다 (화면 터치로 시작).'
                         : formIntroScreenMode === 'SKIP'
@@ -1906,9 +1906,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       borderRadius: '10px',
                       fontSize: '12px',
                       fontWeight: 800,
-                      border: formFaceApproachAutoWake ? '1px solid #059669' : '1px solid #cbd5e1',
-                      background: formFaceApproachAutoWake ? '#059669' : '#ffffff',
-                      color: formFaceApproachAutoWake ? '#ffffff' : '#475569',
+                      border: formFaceApproachAutoWake ? '1px solid #143B2E' : '1px solid #CCC6B6',
+                      background: formFaceApproachAutoWake ? '#143B2E' : '#ffffff',
+                      color: formFaceApproachAutoWake ? '#ffffff' : '#4D5A54',
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
                       flexShrink: 0,
@@ -1924,14 +1924,14 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     flexDirection: 'column',
                     gap: '8px',
                     paddingTop: '10px',
-                    borderTop: '1px solid #e2e8f0',
+                    borderTop: '1px solid #DDD8CA',
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0F241D' }}>
                       🧾 결제 영수증 출력 방식 (타석 배정표·라카 확인증은 기본 자동 출력)
                     </div>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                    <div style={{ fontSize: '11px', color: '#5A6862', marginTop: '2px', fontWeight: 500 }}>
                       감열지 낭비 방지를 위해 카드 매출전표를 고객 선택 시에만 출력할지 설정합니다.
                     </div>
                   </div>
@@ -1952,17 +1952,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                             padding: '10px 12px',
                             borderRadius: '12px',
                             textAlign: 'left',
-                            background: isSelected ? '#ecfdf5' : '#ffffff',
-                            border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
-                            color: '#0f172a',
+                            background: isSelected ? '#E3F2EA' : '#ffffff',
+                            border: isSelected ? '2px solid #143B2E' : '1px solid #CCC6B6',
+                            color: '#0F241D',
                             boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
                             cursor: 'pointer',
                           }}
                         >
-                          <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#047857' : '#1e293b' }}>
+                          <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#143B2E' : '#1e293b' }}>
                             {opt.label}
                           </div>
-                          <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px', fontWeight: 500 }}>
+                          <div style={{ fontSize: '10.5px', color: '#5A6862', marginTop: '3px', fontWeight: 500 }}>
                             {opt.desc}
                           </div>
                         </button>
@@ -1979,14 +1979,14 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         flexDirection: 'column',
                         gap: '8px',
                         paddingTop: '12px',
-                        borderTop: '1px solid #e2e8f0',
+                        borderTop: '1px solid #DDD8CA',
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0F241D' }}>
                           🎫 볼 배급 입실 확인표 출력 방식 (4.6cm 에코 · 바코드 없음)
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                        <div style={{ fontSize: '11px', color: '#5A6862', marginTop: '2px', fontWeight: 500 }}>
                           입실 배정·일일권 결제 시 배급기 위치·남은 횟수·이용법만 초압축 인쇄합니다. 오픈 초기에는 [회원·일일권 모두 자동], 안정기에는 [일일권만 자동] 전환을 권장합니다.
                         </div>
                       </div>
@@ -2019,17 +2019,17 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                                 padding: '10px 12px',
                                 borderRadius: '12px',
                                 textAlign: 'left',
-                                background: isSelected ? '#ecfdf5' : '#ffffff',
-                                border: isSelected ? '2px solid #059669' : '1px solid #cbd5e1',
-                                color: '#0f172a',
+                                background: isSelected ? '#E3F2EA' : '#ffffff',
+                                border: isSelected ? '2px solid #143B2E' : '1px solid #CCC6B6',
+                                color: '#0F241D',
                                 boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
                                 cursor: 'pointer',
                               }}
                             >
-                              <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#047857' : '#1e293b' }}>
+                              <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#143B2E' : '#1e293b' }}>
                                 {opt.label}
                               </div>
-                              <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px', fontWeight: 500 }}>
+                              <div style={{ fontSize: '10.5px', color: '#5A6862', marginTop: '3px', fontWeight: 500 }}>
                                 {opt.desc}
                               </div>
                             </button>
@@ -2045,15 +2045,15 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         justifyContent: 'space-between',
                         gap: '12px',
                         paddingTop: '12px',
-                        borderTop: '1px solid #e2e8f0',
+                        borderTop: '1px solid #DDD8CA',
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <Volume2 size={15} color="#059669" />
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0F241D', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Volume2 size={15} color="#143B2E" />
                           <span>볼 배급기 입실·일일권 결제 완료 음성 안내</span>
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
+                        <div style={{ fontSize: '11px', color: '#5A6862', marginTop: '2px', fontWeight: 500 }}>
                           ON 시 완료 화면에서 설정된 배급기 위치 문구를 키오스크 스피커로 자동 안내합니다. (위치 문구는 파트너센터 [기기 설정]에서 변경)
                         </div>
                       </div>
@@ -2080,9 +2080,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                             borderRadius: '10px',
                             fontSize: '11.5px',
                             fontWeight: 800,
-                            border: '1px solid #cbd5e1',
+                            border: '1px solid #CCC6B6',
                             background: '#ffffff',
-                            color: '#334155',
+                            color: '#2E3A35',
                             cursor: 'pointer',
                             whiteSpace: 'nowrap',
                           }}
@@ -2098,9 +2098,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                             borderRadius: '10px',
                             fontSize: '12px',
                             fontWeight: 800,
-                            border: formDispenserVoiceGuideEnabled ? '1px solid #059669' : '1px solid #cbd5e1',
-                            background: formDispenserVoiceGuideEnabled ? '#059669' : '#ffffff',
-                            color: formDispenserVoiceGuideEnabled ? '#ffffff' : '#475569',
+                            border: formDispenserVoiceGuideEnabled ? '1px solid #143B2E' : '1px solid #CCC6B6',
+                            background: formDispenserVoiceGuideEnabled ? '#143B2E' : '#ffffff',
+                            color: formDispenserVoiceGuideEnabled ? '#ffffff' : '#4D5A54',
                             cursor: 'pointer',
                             whiteSpace: 'nowrap',
                           }}
@@ -2116,8 +2116,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               {/* Section E: 공식 옵션 — 외부 주차할인 웹 팝업 연동 */}
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: formParkingConfig.enabled ? '1.5px solid #10b981' : '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: formParkingConfig.enabled ? '1.5px solid #10b981' : '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                   display: 'flex',
@@ -2127,11 +2127,11 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                   <div>
-                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <CarFront size={16} color="#059669" />
+                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F241D', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <CarFront size={16} color="#143B2E" />
                       <span>외부 주차할인 웹 팝업 연동 (공식 옵션)</span>
                     </h4>
-                    <p style={{ fontSize: '11.5px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ fontSize: '11.5px', color: '#5A6862', margin: '3px 0 0 0', fontWeight: 500 }}>
                       ON 설정 시 키오스크 메인에 주차 등록 버튼이 노출되며, 터치 시 전용 보안 팝업(로그인 쿠키 유지 · 유휴 자동 닫힘)으로 주차업체 웹을 띄웁니다.
                     </p>
                   </div>
@@ -2147,9 +2147,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       borderRadius: '10px',
                       fontSize: '12px',
                       fontWeight: 800,
-                      border: formParkingConfig.enabled ? '1px solid #059669' : '1px solid #cbd5e1',
-                      background: formParkingConfig.enabled ? '#059669' : '#ffffff',
-                      color: formParkingConfig.enabled ? '#ffffff' : '#475569',
+                      border: formParkingConfig.enabled ? '1px solid #143B2E' : '1px solid #CCC6B6',
+                      background: formParkingConfig.enabled ? '#143B2E' : '#ffffff',
+                      color: formParkingConfig.enabled ? '#ffffff' : '#4D5A54',
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
                       flexShrink: 0,
@@ -2178,10 +2178,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       style={{
                         width: '100%',
                         background: '#ffffff',
-                        border: activeKeyboardField === 'parkingUrl' ? '2px solid #059669' : '1px solid #cbd5e1',
+                        border: activeKeyboardField === 'parkingUrl' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                         borderRadius: '10px',
                         padding: '10px 12px',
-                        color: '#0f172a',
+                        color: '#0F241D',
                         fontFamily: 'monospace',
                         fontSize: '13px',
                         fontWeight: 700,
@@ -2206,10 +2206,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       style={{
                         width: '100%',
                         background: '#ffffff',
-                        border: activeKeyboardField === 'parkingLabel' ? '2px solid #059669' : '1px solid #cbd5e1',
+                        border: activeKeyboardField === 'parkingLabel' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                         borderRadius: '10px',
                         padding: '10px 12px',
-                        color: '#0f172a',
+                        color: '#0F241D',
                         fontSize: '13px',
                         fontWeight: 700,
                         outline: 'none',
@@ -2237,9 +2237,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               borderRadius: '8px',
                               fontSize: '11.5px',
                               fontWeight: 800,
-                              border: selected ? '1.5px solid #059669' : '1px solid #cbd5e1',
-                              background: selected ? '#ecfdf5' : '#ffffff',
-                              color: selected ? '#047857' : '#475569',
+                              border: selected ? '1.5px solid #143B2E' : '1px solid #CCC6B6',
+                              background: selected ? '#E3F2EA' : '#ffffff',
+                              color: selected ? '#143B2E' : '#4D5A54',
                               cursor: 'pointer',
                             }}
                           >
@@ -2280,9 +2280,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                               borderRadius: '8px',
                               fontSize: '11.5px',
                               fontWeight: 800,
-                              border: selected ? '1.5px solid #059669' : '1px solid #cbd5e1',
-                              background: selected ? '#ecfdf5' : '#ffffff',
-                              color: selected ? '#047857' : '#475569',
+                              border: selected ? '1.5px solid #143B2E' : '1px solid #CCC6B6',
+                              background: selected ? '#E3F2EA' : '#ffffff',
+                              color: selected ? '#143B2E' : '#4D5A54',
                               cursor: 'pointer',
                             }}
                           >
@@ -2304,7 +2304,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       padding: '8px 14px',
                       borderRadius: '10px',
                       border: '1px solid #0284c7',
-                      background: isSafeParkingHttpUrl(formParkingConfig.url) ? '#f0f9ff' : '#f1f5f9',
+                      background: isSafeParkingHttpUrl(formParkingConfig.url) ? '#f0f9ff' : '#EAE6DA',
                       color: isSafeParkingHttpUrl(formParkingConfig.url) ? '#0369a1' : '#94a3b8',
                       fontSize: '12px',
                       fontWeight: 800,
@@ -2335,9 +2335,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     style={{
                       padding: '8px 14px',
                       borderRadius: '10px',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #CCC6B6',
                       background: '#ffffff',
-                      color: '#475569',
+                      color: '#4D5A54',
                       fontSize: '12px',
                       fontWeight: 800,
                       display: 'inline-flex',
@@ -2350,7 +2350,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     <span>주차 로그인 초기화</span>
                   </button>
                   {parkingSessionMsg && (
-                    <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#047857' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#143B2E' }}>
                       {parkingSessionMsg}
                     </span>
                   )}
@@ -2364,8 +2364,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
@@ -2384,10 +2384,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     background: '#ffffff',
-                    border: activeKeyboardField === 'apiUrl' ? '2px solid #059669' : '1px solid #cbd5e1',
+                    border: activeKeyboardField === 'apiUrl' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                     borderRadius: '12px',
                     padding: '12px 14px',
-                    color: '#0f172a',
+                    color: '#0F241D',
                     fontFamily: 'monospace',
                     fontSize: '14px',
                     fontWeight: 700,
@@ -2399,8 +2399,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
 
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
@@ -2419,10 +2419,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     background: '#ffffff',
-                    border: activeKeyboardField === 'storeCode' ? '2px solid #059669' : '1px solid #cbd5e1',
+                    border: activeKeyboardField === 'storeCode' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                     borderRadius: '12px',
                     padding: '12px 14px',
-                    color: '#0f172a',
+                    color: '#0F241D',
                     fontFamily: 'monospace',
                     fontSize: '14px',
                     fontWeight: 700,
@@ -2435,8 +2435,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
 
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '16px',
                 }}
@@ -2455,10 +2455,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     background: '#ffffff',
-                    border: activeKeyboardField === 'deviceKey' ? '2px solid #059669' : '1px solid #cbd5e1',
+                    border: activeKeyboardField === 'deviceKey' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                     borderRadius: '12px',
                     padding: '12px 14px',
-                    color: '#0f172a',
+                    color: '#0F241D',
                     fontFamily: 'monospace',
                     fontSize: '14px',
                     fontWeight: 700,
@@ -2514,10 +2514,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     padding: '13px',
-                    background: '#ecfdf5',
-                    border: '1px solid #a7f3d0',
+                    background: '#E3F2EA',
+                    border: '1px solid #9CCAB3',
                     borderRadius: '14px',
-                    color: '#065f46',
+                    color: '#143B2E',
                     fontSize: '13.5px',
                     fontWeight: 800,
                     display: 'flex',
@@ -2527,11 +2527,11 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  {isBootstrapping ? <Loader2 size={16} className="animate-spin" color="#059669" /> : <RotateCcw size={16} color="#059669" />}
+                  {isBootstrapping ? <Loader2 size={16} className="animate-spin" color="#143B2E" /> : <RotateCcw size={16} color="#143B2E" />}
                   서버 기기정보 자동 불러오기 (매장코드 · 인증키 · 단말기)
                 </button>
                 {bootstrapMsg && (
-                  <p style={{ fontSize: '12.5px', color: bootstrapMsg.startsWith('✅') ? '#059669' : '#b45309', fontWeight: 700, textAlign: 'center', margin: '8px 0 0 0' }}>
+                  <p style={{ fontSize: '12.5px', color: bootstrapMsg.startsWith('✅') ? '#143B2E' : '#9A5412', fontWeight: 700, textAlign: 'center', margin: '8px 0 0 0' }}>
                     {bootstrapMsg}
                   </p>
                 )}
@@ -2545,8 +2545,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               <div
                 style={{
                   padding: '18px 20px',
-                  background: formIsMaintenance ? '#fffbeb' : '#f8fafc',
-                  border: formIsMaintenance ? '1.5px solid #f59e0b' : '1px solid #e2e8f0',
+                  background: formIsMaintenance ? '#FAF3E8' : '#F5F3EC',
+                  border: formIsMaintenance ? '1.5px solid #f59e0b' : '1px solid #DDD8CA',
                   borderRadius: '16px',
                   display: 'flex',
                   alignItems: 'center',
@@ -2554,11 +2554,11 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
-                    <AlertTriangle size={17} color="#d97706" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 800, color: '#0F241D', marginBottom: '4px' }}>
+                    <AlertTriangle size={17} color="#B4691E" />
                     임시 점검 모드 (화면 잠금)
                   </div>
-                  <p style={{ fontSize: '12px', color: '#64748b', margin: 0, fontWeight: 500 }}>
+                  <p style={{ fontSize: '12px', color: '#5A6862', margin: 0, fontWeight: 500 }}>
                     활성화 시 일반 고객의 터치를 차단하고 점검 안내를 띄웁니다.
                   </p>
                 </div>
@@ -2572,8 +2572,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
 
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   borderRadius: '16px',
                   padding: '18px',
                 }}
@@ -2596,10 +2596,10 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     width: '100%',
                     background: '#ffffff',
-                    border: activeKeyboardField === 'adminPin' ? '2px solid #059669' : '1px solid #cbd5e1',
+                    border: activeKeyboardField === 'adminPin' ? '2px solid #143B2E' : '1px solid #CCC6B6',
                     borderRadius: '12px',
                     padding: '12px 14px',
-                    color: '#0f172a',
+                    color: '#0F241D',
                     fontFamily: 'monospace',
                     fontSize: formAdminPin ? '20px' : '14px',
                     fontWeight: 800,
@@ -2609,7 +2609,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     boxSizing: 'border-box',
                   }}
                 />
-                <p style={{ fontSize: '12px', color: '#64748b', margin: '8px 0 0 0', fontWeight: 500 }}>
+                <p style={{ fontSize: '12px', color: '#5A6862', margin: '8px 0 0 0', fontWeight: 500 }}>
                   * 좌측 상단 5회 탭 시 입력할 관리자 비밀번호입니다. 비워두면 기존 PIN이 그대로 유지됩니다.
                 </p>
               </div>
@@ -2617,8 +2617,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               {/* 관리자 전용 키오스크 프로그램 종료 / 재실행 제어 카드 */}
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #cbd5e1',
+                  background: '#F5F3EC',
+                  border: '1px solid #CCC6B6',
                   borderRadius: '16px',
                   padding: '18px',
                   display: 'flex',
@@ -2627,11 +2627,11 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 800, color: '#0F241D', marginBottom: '4px' }}>
                     <Monitor size={17} color="#0284c7" />
                     키오스크 프로그램 제어 (관리자 전용)
                   </div>
-                  <p style={{ fontSize: '12px', color: '#64748b', margin: 0, fontWeight: 500 }}>
+                  <p style={{ fontSize: '12px', color: '#5A6862', margin: 0, fontWeight: 500 }}>
                     현장 점검 또는 윈도우 바탕화면 확인이 필요할 때 물리 키보드 없이 프로그램을 재실행하거나 종료할 수 있습니다.
                   </p>
                 </div>
@@ -2718,9 +2718,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                         style={{
                           padding: '9px 14px',
                           borderRadius: '10px',
-                          border: '1px solid #cbd5e1',
+                          border: '1px solid #CCC6B6',
                           background: '#ffffff',
-                          color: '#475569',
+                          color: '#4D5A54',
                           fontSize: '12px',
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -2756,9 +2756,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     style={{
                       padding: '10px 12px',
                       borderRadius: '10px',
-                      background: '#f1f5f9',
-                      border: '1px solid #cbd5e1',
-                      color: '#334155',
+                      background: '#EAE6DA',
+                      border: '1px solid #CCC6B6',
+                      color: '#2E3A35',
                       fontSize: '12px',
                       fontWeight: 700,
                     }}
@@ -2856,7 +2856,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
           };
           const cfg = kbMeta[activeKeyboardField];
           return (
-            <div style={{ flexShrink: 0, padding: '10px 18px', background: '#f1f5f9', borderTop: '1px solid #e2e8f0' }}>
+            <div style={{ flexShrink: 0, padding: '10px 18px', background: '#EAE6DA', borderTop: '1px solid #DDD8CA' }}>
               <VirtualKeyboard
                 key={activeKeyboardField}
                 mode={cfg.mode}
@@ -2880,8 +2880,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
           style={{
             flexShrink: 0,
             padding: '16px 24px',
-            background: '#f8fafc',
-            borderTop: '1px solid #e2e8f0',
+            background: '#F5F3EC',
+            borderTop: '1px solid #DDD8CA',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -2911,9 +2911,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                   style={{
                     padding: '7px 12px',
                     borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #CCC6B6',
                     background: '#ffffff',
-                    color: '#475569',
+                    color: '#4D5A54',
                     fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -2950,9 +2950,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               style={{
                 padding: '9px 14px',
                 borderRadius: '10px',
-                background: '#f8fafc',
-                border: '1px solid #cbd5e1',
-                color: '#0f172a',
+                background: '#F5F3EC',
+                border: '1px solid #CCC6B6',
+                color: '#0F241D',
                 fontSize: '12px',
                 fontWeight: 700,
               }}
@@ -2980,9 +2980,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 style={{
                   padding: '12px 18px',
                   background: '#ffffff',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #CCC6B6',
                   borderRadius: '12px',
-                  color: '#475569',
+                  color: '#4D5A54',
                   fontSize: '13px',
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -3046,7 +3046,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
               onClick={handleSave}
               style={{
                 padding: '12px 24px',
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                background: 'linear-gradient(135deg, #10b981 0%, #143B2E 100%)',
                 border: 'none',
                 borderRadius: '14px',
                 color: '#ffffff',

@@ -50,30 +50,30 @@ const resolveProductTypeMeta = (
 ): { label: string; dotColor: string } => {
   const rawUpper = (rawLogicType || '').trim().toUpperCase();
   if (resolvedLogicType === 'DAILY') {
-    return { label: '일일 타석권', dotColor: isWaitlist ? '#d97706' : '#0071e3' };
+    return { label: '일일 타석권', dotColor: isWaitlist ? '#B4691E' : '#1D4E6B' };
   }
   if (rawUpper === 'PAR3' || resolvedLogicType === 'PAR3') {
-    return { label: '파3 이용권', dotColor: '#059669' };
+    return { label: '파3 이용권', dotColor: '#143B2E' };
   }
   if (rawUpper === 'COMPLEX' || resolvedLogicType === 'COMPLEX') {
-    return { label: '복합 패키지', dotColor: '#059669' };
+    return { label: '복합 패키지', dotColor: '#143B2E' };
   }
   if (resolvedLogicType === 'COUNT') {
     return {
       label: operationMode === 'BALL_DISPENSER' ? '볼 쿠폰 이용권' : '횟수 이용권',
-      dotColor: '#0071e3',
+      dotColor: '#8A6B38',
     };
   }
   if (resolvedLogicType === 'TIME') {
-    return { label: '시간 정액권', dotColor: '#0891b2' };
+    return { label: '시간 정액권', dotColor: '#1D4E6B' };
   }
   if (resolvedLogicType === 'LESSON') {
-    return { label: '프로 레슨권', dotColor: '#7c3aed' };
+    return { label: '프로 레슨권', dotColor: '#453C7A' };
   }
   if (resolvedLogicType === 'RETAIL' || resolvedLogicType === 'RENTAL') {
-    return { label: '부가 서비스', dotColor: '#475569' };
+    return { label: '부가 서비스', dotColor: '#4D5A54' };
   }
-  return { label: '정기 회원권', dotColor: '#059669' };
+  return { label: '정기 회원권', dotColor: '#143B2E' };
 };
 
 export interface DailyPassCardFooterProps {
@@ -111,10 +111,10 @@ export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
   <div
     data-testid="daily-pass-card-footer"
     style={{
-      background: '#f5f5f7',
+      background: '#F5F3EC',
       borderRadius: '18px',
       padding: '13px 16px',
-      border: '1px solid #e5e7eb',
+      border: '1px solid #DDD8CA',
       display: 'flex',
       flexDirection: 'column',
       gap: '9px',
@@ -133,7 +133,7 @@ export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
         style={{
           fontSize: '31px',
           fontWeight: 950,
-          color: hasAnyDiscount ? '#059669' : '#0f172a',
+          color: hasAnyDiscount ? '#143B2E' : '#0F241D',
           letterSpacing: '-0.8px',
           lineHeight: 1.05,
           fontVariantNumeric: 'tabular-nums',
@@ -145,10 +145,10 @@ export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
       </span>
       {hasAnyDiscount && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <span style={{ fontSize: '13.5px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600, whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: '13.5px', color: '#8A9691', textDecoration: 'line-through', fontWeight: 600, whiteSpace: 'nowrap' }}>
             {safeStandardPrice.toLocaleString()}원
           </span>
-          <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '2px 7px', borderRadius: '6px', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#143B2E', background: '#E3F2EA', padding: '2px 7px', borderRadius: '6px', whiteSpace: 'nowrap' }}>
             {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
           </span>
         </div>
@@ -163,7 +163,7 @@ export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
           justifyContent: 'space-between',
           gap: '8px',
           paddingTop: '9px',
-          borderTop: '1px solid #e2e8f0',
+          borderTop: '1px solid #DDD8CA',
         }}
       >
         <KioskTimeRangeDisplay
@@ -174,10 +174,10 @@ export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
           crossPeriodDigitFontSize={17.5}
           badgeFontSize={12}
           fontWeight={950}
-          color={isWaitlist ? '#b45309' : '#059669'}
+          color={isWaitlist ? '#B4691E' : '#143B2E'}
         />
         {prepareMin > 0 && effectiveDurationMin != null && (
-          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#5A6862', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
             {effectiveDurationMin}분 · 준비 {prepareMin}분
           </span>
         )}
@@ -706,7 +706,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         gap: isDailyPurpose ? '24px' : '16px',
         background: '#ffffff',
         borderRadius: isDailyPurpose ? '40px' : '34px',
-        border: '1.5px solid #e5e5ea',
+        border: '1.5px solid #DDD8CA',
         boxShadow: '0 25px 70px rgba(0, 0, 0, 0.16), 0 4px 18px rgba(0, 0, 0, 0.04)',
         boxSizing: 'border-box',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif'
@@ -729,8 +729,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             <div
               style={{
                 background: isDailyPurpose
-                  ? 'linear-gradient(145deg, #1a8cff 0%, #0071e3 100%)'
-                  : 'linear-gradient(145deg, #10b981 0%, #059669 100%)',
+                  ? 'linear-gradient(145deg, #1a8cff 0%, #143B2E 100%)'
+                  : 'linear-gradient(145deg, #10b981 0%, #143B2E 100%)',
                 borderRadius: '50%',
                 width: '56px',
                 height: '56px',
@@ -746,20 +746,20 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             </div>
           </div>
           <div>
-            <h2 style={{ fontSize: '38px', fontWeight: 900, color: '#1d1d1f', margin: 0, letterSpacing: '-0.9px', lineHeight: 1.15 }}>
+            <h2 style={{ fontSize: '38px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.9px', lineHeight: 1.15 }}>
               {isDailyPurpose ? '일일 타석권 선택 및 결제' : '회원권 · 쿠폰 · 상품 구매'}
             </h2>
             {memberName ? (
               <p style={{ fontSize: '17px', color: '#4b5563', fontWeight: 700, margin: '6px 0 0 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', padding: '3px 10px', borderRadius: '999px', fontSize: '13px', fontWeight: 800 }}>
+                <span style={{ background: '#E3F2EA', color: '#143B2E', border: '1px solid #9CCAB3', padding: '3px 10px', borderRadius: '999px', fontSize: '13px', fontWeight: 800 }}>
                   인증 완료
                 </span>
-                <span><strong style={{ color: '#0f172a', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> 님 전용 구매</span>
+                <span><strong style={{ color: '#0F241D', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> 님 전용 구매</span>
               </p>
             ) : isAutoFaceActive ? (
               <p
                 data-testid="product-shop-auto-face-hint"
-                style={{ fontSize: '16px', color: '#047857', fontWeight: 800, margin: '6px 0 0 0' }}
+                style={{ fontSize: '16px', color: '#143B2E', fontWeight: 800, margin: '6px 0 0 0' }}
               >
                 {isDailyPurpose
                   ? '안면인식기에 얼굴을 비추면 회원 할인가·보유 이용권이 자동 적용됩니다.'
@@ -771,7 +771,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               </p>
             ) : null}
             {isDailyPurpose && typeof maxAssignableMin === 'number' && maxAssignableMin > 0 && (
-              <p style={{ fontSize: '15px', color: '#b45309', fontWeight: 800, margin: '6px 0 0 0' }}>
+              <p style={{ fontSize: '15px', color: '#9A5412', fontWeight: 800, margin: '6px 0 0 0' }}>
                 다음 예약({TimeMaster.formatDisplayTime(nextLimitResStartTime, 'KO', '예정')}) 전까지 최대 [{maxAssignableMin}분] 이용 가능
               </p>
             )}
@@ -789,9 +789,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 height: '50px',
                 padding: '0 18px',
                 borderRadius: '999px',
-                background: '#f8fafc',
-                border: '1.5px solid #cbd5e1',
-                color: '#334155',
+                background: '#F5F3EC',
+                border: '1.5px solid #CCC6B6',
+                color: '#2E3A35',
                 fontSize: '15px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -817,8 +817,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 padding: '0 18px',
                 borderRadius: '999px',
                 background: '#ffffff',
-                border: '1.5px solid #cbd5e1',
-                color: '#475569',
+                border: '1.5px solid #CCC6B6',
+                color: '#4D5A54',
                 fontSize: '15px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -837,9 +837,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 height: '54px',
                 padding: '0 20px',
                 borderRadius: '999px',
-                background: '#f5f5f7',
+                background: '#F5F3EC',
                 border: '1.5px solid #d1d5db',
-                color: '#1d1d1f',
+                color: '#0F241D',
                 fontSize: '16px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -862,9 +862,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               width: '60px',
               height: '60px',
               borderRadius: '50%',
-              background: '#f1f5f9',
-              border: '2px solid #cbd5e1',
-              color: '#334155',
+              background: '#EAE6DA',
+              border: '2px solid #CCC6B6',
+              color: '#2E3A35',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -873,9 +873,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
               flexShrink: 0
             }}
-            onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.92)'; e.currentTarget.style.background = '#e2e8f0'; }}
-            onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.background = '#f1f5f9'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.background = '#f1f5f9'; }}
+            onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.92)'; e.currentTarget.style.background = '#DDD8CA'; }}
+            onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.background = '#EAE6DA'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.background = '#EAE6DA'; }}
           >
             <X size={28} strokeWidth={2.6} />
           </button>
@@ -901,8 +901,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               padding: '24px 28px',
               minHeight: '94px',
               boxSizing: 'border-box',
-              background: shopPreview.isWaitlist ? '#fffbeb' : '#f0fdf4',
-              border: shopPreview.isWaitlist ? '2px solid #f59e0b' : '2px solid #6ee7b7',
+              background: shopPreview.isWaitlist ? '#FAF3E8' : '#F0F7F3',
+              border: shopPreview.isWaitlist ? '2px solid #f59e0b' : '2px solid #8FC4AA',
               boxShadow: shopPreview.isWaitlist
                 ? '0 8px 20px rgba(217, 119, 6, 0.10)'
                 : '0 8px 20px rgba(5, 150, 105, 0.08)',
@@ -913,14 +913,14 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
-              <span style={{ fontSize: '40px', fontWeight: 950, color: '#1d1d1f', letterSpacing: '-1.1px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.05, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '40px', fontWeight: 950, color: '#0F241D', letterSpacing: '-1.1px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.05, whiteSpace: 'nowrap' }}>
                 {shopPreview.bayWithFloorLabel}
               </span>
               <span
                 style={{
                   padding: '7px 16px',
                   borderRadius: '999px',
-                  background: shopPreview.isWaitlist ? '#d97706' : '#059669',
+                  background: shopPreview.isWaitlist ? '#B4691E' : '#143B2E',
                   color: '#ffffff',
                   fontSize: '17px',
                   fontWeight: 900,
@@ -938,7 +938,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               digitFontSize={36}
               badgeFontSize={18}
               fontWeight={950}
-              color={shopPreview.isWaitlist ? '#b45309' : '#059669'}
+              color={shopPreview.isWaitlist ? '#9A5412' : '#143B2E'}
               gap={7}
             />
           </div>
@@ -952,7 +952,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           style={{
             borderRadius: '22px',
             padding: '18px 24px',
-            background: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)',
+            background: 'linear-gradient(135deg, #E3F2EA 0%, #F0F7F3 100%)',
             border: '2px solid #34d399',
             boxShadow: '0 6px 18px rgba(5, 150, 105, 0.10)',
             display: 'flex',
@@ -963,10 +963,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-            <span style={{ fontSize: '21px', fontWeight: 900, color: '#065f46', letterSpacing: '-0.4px' }}>
+            <span style={{ fontSize: '21px', fontWeight: 900, color: '#143B2E', letterSpacing: '-0.4px' }}>
               보유 이용권 {assignablePassCountForBay}건 사용 가능
             </span>
-            <span style={{ fontSize: '15px', fontWeight: 700, color: '#047857' }}>
+            <span style={{ fontSize: '15px', fontWeight: 700, color: '#143B2E' }}>
               일일권을 새로 결제하지 않고 보유 중인 이용권으로 바로 배정할 수 있습니다.
             </span>
           </div>
@@ -978,7 +978,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
               height: '58px',
               padding: '0 24px',
               borderRadius: '16px',
-              background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+              background: 'linear-gradient(135deg, #143B2E 0%, #143B2E 100%)',
               border: 'none',
               color: '#ffffff',
               fontSize: '19px',
@@ -1003,9 +1003,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             overflowX: 'auto',
             gap: '10px',
             padding: '8px',
-            background: '#f1f5f9',
+            background: '#EAE6DA',
             borderRadius: '22px',
-            border: '1.5px solid #e2e8f0',
+            border: '1.5px solid #DDD8CA',
             flexShrink: 0,
           }}
         >
@@ -1038,18 +1038,18 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '10px',
-                  border: isActive ? '1.5px solid #0f172a' : '1px solid #e2e8f0',
+                  border: isActive ? '1.5px solid #0F241D' : '1px solid #DDD8CA',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
-                  color: isActive ? '#ffffff' : '#334155',
-                  background: isActive ? '#0f172a' : '#ffffff',
+                  color: isActive ? '#ffffff' : '#2E3A35',
+                  background: isActive ? '#0F241D' : '#ffffff',
                   boxShadow: isActive
                     ? '0 6px 16px rgba(15, 23, 42, 0.22)'
                     : '0 2px 6px rgba(15, 23, 42, 0.04)',
                   whiteSpace: 'nowrap',
                 }}
               >
-                <Layers size={22} strokeWidth={2.5} style={{ color: isActive ? '#34d399' : '#64748b', flexShrink: 0 }} />
+                <Layers size={22} strokeWidth={2.5} style={{ color: isActive ? '#34d399' : '#5A6862', flexShrink: 0 }} />
                 <span>{cat.name}</span>
                 {visibleCount > 0 && (
                   <span
@@ -1058,8 +1058,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                       fontWeight: 900,
                       padding: '3px 10px',
                       borderRadius: '999px',
-                      background: isActive ? 'rgba(255, 255, 255, 0.16)' : '#f1f5f9',
-                      color: isActive ? '#a7f3d0' : '#475569',
+                      background: isActive ? 'rgba(255, 255, 255, 0.16)' : '#EAE6DA',
+                      color: isActive ? '#9CCAB3' : '#4D5A54',
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
@@ -1088,7 +1088,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         }
       >
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '260px', fontSize: '20px', color: '#86868b', fontWeight: 700 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '260px', fontSize: '20px', color: '#6A7570', fontWeight: 700 }}>
           상품 정보를 로딩하고 있습니다...
         </div>
       ) : filteredProducts.length > 0 ? (() => {
@@ -1282,10 +1282,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         style={{
                           borderRadius: '20px',
                           border: isSoldOut
-                            ? '1.5px solid #cbd5e1'
+                            ? '1.5px solid #CCC6B6'
                             : isInCart
-                              ? '2.5px solid #059669'
-                              : '1.5px solid #e2e8f0',
+                              ? '2.5px solid #143B2E'
+                              : '1.5px solid #DDD8CA',
                           background: isInCart ? '#f8fffc' : '#ffffff',
                           cursor: isSoldOut ? 'not-allowed' : 'pointer',
                           opacity: isSoldOut ? 0.72 : 1,
@@ -1312,8 +1312,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               background: resolvedImageUrl
                                 ? '#f3f5f8'
                                 : isFnb
-                                  ? 'linear-gradient(145deg, #fff7ed 0%, #f8fafc 100%)'
-                                  : 'linear-gradient(145deg, #f0fdf4 0%, #f8fafc 100%)',
+                                  ? 'linear-gradient(145deg, #fff7ed 0%, #F5F3EC 100%)'
+                                  : 'linear-gradient(145deg, #F0F7F3 0%, #F5F3EC 100%)',
                               borderBottom: '1px solid #eef2f6',
                               display: 'flex',
                               alignItems: 'center',
@@ -1351,12 +1351,12 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     height: '54px',
                                     borderRadius: '16px',
                                     background: '#ffffff',
-                                    border: '1.5px solid #e2e8f0',
+                                    border: '1.5px solid #DDD8CA',
                                     boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    color: isFnb ? '#ea580c' : '#059669',
+                                    color: isFnb ? '#ea580c' : '#143B2E',
                                   }}
                                 >
                                   {isFnb ? (
@@ -1369,7 +1369,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                   style={{
                                     fontSize: '11.5px',
                                     fontWeight: 800,
-                                    color: '#64748b',
+                                    color: '#5A6862',
                                     letterSpacing: '-0.2px',
                                   }}
                                 >
@@ -1426,7 +1426,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     padding: '3px 8px',
                                     borderRadius: '999px',
                                     background: 'rgba(255, 255, 255, 0.92)',
-                                    color: isFnb ? '#c2410c' : '#334155',
+                                    color: isFnb ? '#c2410c' : '#2E3A35',
                                     border: '1px solid rgba(203, 213, 225, 0.8)',
                                   }}
                                 >
@@ -1454,7 +1454,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     height: '28px',
                                     padding: '0 8px',
                                     borderRadius: '999px',
-                                    background: '#059669',
+                                    background: '#143B2E',
                                     color: '#ffffff',
                                     fontSize: '14px',
                                     fontWeight: 950,
@@ -1476,8 +1476,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     padding: '3px 7px',
                                     borderRadius: '999px',
                                     background: 'rgba(255, 251, 235, 0.96)',
-                                    color: '#b45309',
-                                    border: '1px solid #fcd34d',
+                                    color: '#9A5412',
+                                    border: '1px solid #D9B477',
                                     whiteSpace: 'nowrap',
                                   }}
                                 >
@@ -1493,10 +1493,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     background: isGuestAllowed
                                       ? 'rgba(236, 253, 245, 0.95)'
                                       : 'rgba(239, 246, 255, 0.95)',
-                                    color: isGuestAllowed ? '#047857' : '#1d4ed8',
+                                    color: isGuestAllowed ? '#143B2E' : '#1D4E6B',
                                     border: isGuestAllowed
-                                      ? '1px solid #a7f3d0'
-                                      : '1px solid #bfdbfe',
+                                      ? '1px solid #9CCAB3'
+                                      : '1px solid #BDD4E0',
                                     whiteSpace: 'nowrap',
                                   }}
                                 >
@@ -1520,7 +1520,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                   style={{
                                     padding: '6px 16px',
                                     borderRadius: '999px',
-                                    background: '#0f172a',
+                                    background: '#0F241D',
                                     color: '#ffffff',
                                     fontSize: '14px',
                                     fontWeight: 900,
@@ -1562,7 +1562,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     gap: '4px',
                                     fontSize: '11.5px',
                                     fontWeight: 800,
-                                    color: isFnb ? '#c2410c' : '#475569',
+                                    color: isFnb ? '#c2410c' : '#4D5A54',
                                   }}
                                 >
                                   {isFnb ? <Coffee size={13} strokeWidth={2.4} /> : <ShoppingBag size={13} strokeWidth={2.4} />}
@@ -1576,7 +1576,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                       height: '24px',
                                       padding: '0 7px',
                                       borderRadius: '999px',
-                                      background: '#059669',
+                                      background: '#143B2E',
                                       color: '#ffffff',
                                       fontSize: '12.5px',
                                       fontWeight: 950,
@@ -1595,9 +1595,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                       fontWeight: 900,
                                       padding: '2px 7px',
                                       borderRadius: '999px',
-                                      background: '#fffbeb',
-                                      color: '#b45309',
-                                      border: '1px solid #fcd34d',
+                                      background: '#FAF3E8',
+                                      color: '#9A5412',
+                                      border: '1px solid #D9B477',
                                       whiteSpace: 'nowrap',
                                     }}
                                   >
@@ -1610,9 +1610,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                       fontWeight: 800,
                                       padding: '2px 7px',
                                       borderRadius: '999px',
-                                      background: isGuestAllowed ? '#ecfdf5' : '#eff6ff',
-                                      color: isGuestAllowed ? '#047857' : '#1d4ed8',
-                                      border: isGuestAllowed ? '1px solid #a7f3d0' : '1px solid #bfdbfe',
+                                      background: isGuestAllowed ? '#E3F2EA' : '#F0F5F7',
+                                      color: isGuestAllowed ? '#143B2E' : '#1D4E6B',
+                                      border: isGuestAllowed ? '1px solid #9CCAB3' : '1px solid #BDD4E0',
                                       whiteSpace: 'nowrap',
                                     }}
                                   >
@@ -1626,7 +1626,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               style={{
                                 fontSize: '16.5px',
                                 fontWeight: 900,
-                                color: '#0f172a',
+                                color: '#0F241D',
                                 letterSpacing: '-0.4px',
                                 margin: 0,
                                 lineHeight: 1.28,
@@ -1647,14 +1647,14 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#64748b' }}>
+                                <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#5A6862' }}>
                                   판매가
                                 </span>
                                 <span
                                   style={{
                                     fontSize: '20px',
                                     fontWeight: 950,
-                                    color: hasAnyDiscount ? '#059669' : '#0f172a',
+                                    color: hasAnyDiscount ? '#143B2E' : '#0F241D',
                                     letterSpacing: '-0.5px',
                                     fontVariantNumeric: 'tabular-nums',
                                   }}
@@ -1681,10 +1681,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     fontWeight: 800,
                                     padding: '2px 7px',
                                     borderRadius: '999px',
-                                    background: targetGenderNorm === 'F' ? '#fdf2f8' : '#eff6ff',
-                                    color: targetGenderNorm === 'F' ? '#db2777' : '#1d4ed8',
+                                    background: targetGenderNorm === 'F' ? '#fdf2f8' : '#F0F5F7',
+                                    color: targetGenderNorm === 'F' ? '#db2777' : '#1D4E6B',
                                     border:
-                                      targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe',
+                                      targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #BDD4E0',
                                   }}
                                 >
                                   {genderBadge}
@@ -1699,8 +1699,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               style={{
                                 height: '38px',
                                 borderRadius: '11px',
-                                background: '#e2e8f0',
-                                color: '#64748b',
+                                background: '#DDD8CA',
+                                color: '#5A6862',
                                 fontSize: '13.5px',
                                 fontWeight: 900,
                                 display: 'flex',
@@ -1716,8 +1716,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               style={{
                                 height: '38px',
                                 borderRadius: '11px',
-                                background: '#ecfdf5',
-                                border: '1.5px solid #6ee7b7',
+                                background: '#E3F2EA',
+                                border: '1.5px solid #8FC4AA',
                                 padding: '0 4px',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1737,9 +1737,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                   width: '30px',
                                   height: '30px',
                                   borderRadius: '8px',
-                                  border: '1px solid #a7f3d0',
+                                  border: '1px solid #9CCAB3',
                                   background: '#ffffff',
-                                  color: '#047857',
+                                  color: '#143B2E',
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
@@ -1754,7 +1754,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 style={{
                                   fontSize: '14.5px',
                                   fontWeight: 950,
-                                  color: '#047857',
+                                  color: '#143B2E',
                                   fontVariantNumeric: 'tabular-nums',
                                 }}
                               >
@@ -1773,8 +1773,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                   width: '30px',
                                   height: '30px',
                                   borderRadius: '8px',
-                                  border: '1px solid #a7f3d0',
-                                  background: inCartQty >= maxOrderQty ? '#f1f5f9' : '#059669',
+                                  border: '1px solid #9CCAB3',
+                                  background: inCartQty >= maxOrderQty ? '#EAE6DA' : '#143B2E',
                                   color: inCartQty >= maxOrderQty ? '#94a3b8' : '#ffffff',
                                   display: 'flex',
                                   alignItems: 'center',
@@ -1798,9 +1798,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 width: '100%',
                                 height: '38px',
                                 borderRadius: '11px',
-                                border: '1px solid #a7f3d0',
-                                background: '#f0fdf4',
-                                color: '#047857',
+                                border: '1px solid #9CCAB3',
+                                background: '#F0F7F3',
+                                color: '#143B2E',
                                 fontSize: '13.5px',
                                 fontWeight: 900,
                                 display: 'inline-flex',
@@ -1865,7 +1865,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         style={{
                           padding: '16px 18px 14px 18px',
                           borderRadius: '20px',
-                          border: '1.5px solid #cbd5e1',
+                          border: '1.5px solid #CCC6B6',
                           background: 'linear-gradient(180deg, #f8fffc 0%, #ffffff 34%)',
                           cursor: 'pointer',
                           display: 'flex',
@@ -1890,7 +1890,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 flexShrink: 0,
                               }}
                             />
-                            <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#64748b', letterSpacing: '-0.2px', whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#5A6862', letterSpacing: '-0.2px', whiteSpace: 'nowrap' }}>
                               {typeMeta.label}
                             </span>
                           </div>
@@ -1903,11 +1903,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                   fontWeight: 800,
                                   padding: '2px 8px',
                                   borderRadius: '999px',
-                                  background: isKioskGuestPurchasableProduct(prod) ? '#ecfdf5' : '#f1f5f9',
-                                  color: isKioskGuestPurchasableProduct(prod) ? '#047857' : '#475569',
+                                  background: isKioskGuestPurchasableProduct(prod) ? '#E3F2EA' : '#EAE6DA',
+                                  color: isKioskGuestPurchasableProduct(prod) ? '#143B2E' : '#4D5A54',
                                   border: isKioskGuestPurchasableProduct(prod)
-                                    ? '1px solid #a7f3d0'
-                                    : '1px solid #e2e8f0',
+                                    ? '1px solid #9CCAB3'
+                                    : '1px solid #DDD8CA',
                                   whiteSpace: 'nowrap',
                                 }}
                               >
@@ -1920,9 +1920,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 fontWeight: 800,
                                 padding: '2px 9px',
                                 borderRadius: '999px',
-                                background: targetGenderNorm === 'F' ? '#fdf2f8' : '#eff6ff',
-                                color: targetGenderNorm === 'F' ? '#db2777' : '#1d4ed8',
-                                border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe',
+                                background: targetGenderNorm === 'F' ? '#fdf2f8' : '#F0F5F7',
+                                color: targetGenderNorm === 'F' ? '#db2777' : '#1D4E6B',
+                                border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #BDD4E0',
                                 whiteSpace: 'nowrap',
                               }}>
                                 {genderBadge}
@@ -1951,9 +1951,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 fontWeight: 900,
                                 padding: '2px 9px',
                                 borderRadius: '999px',
-                                background: '#ecfdf5',
-                                color: '#047857',
-                                border: '1px solid #a7f3d0',
+                                background: '#E3F2EA',
+                                color: '#143B2E',
+                                border: '1px solid #9CCAB3',
                                 whiteSpace: 'nowrap',
                               }}>
                                 {customBadge}
@@ -1964,7 +1964,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
 
                         {/* [2단: 상품명 + 핵심 스펙 1줄 + Exception-Only 제한 칩] */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
-                          <h3 style={{ fontSize: '23px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.6px', margin: 0, lineHeight: 1.22, wordBreak: 'keep-all' }}>
+                          <h3 style={{ fontSize: '23px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.6px', margin: 0, lineHeight: 1.22, wordBreak: 'keep-all' }}>
                             {displayName}
                           </h3>
 
@@ -1974,7 +1974,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 style={{
                                   fontSize: '17.5px',
                                   fontWeight: 900,
-                                  color: '#059669',
+                                  color: '#143B2E',
                                   fontVariantNumeric: 'tabular-nums',
                                   whiteSpace: 'nowrap',
                                 }}
@@ -1985,11 +1985,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             {nonTimeTokens.map((tok, tokIdx) => (
                               <React.Fragment key={tokIdx}>
                                 {(hasTimeBenefit || tokIdx > 0) && (
-                                  <span style={{ fontSize: '15px', color: '#cbd5e1', fontWeight: 700 }}>·</span>
+                                  <span style={{ fontSize: '15px', color: '#CCC6B6', fontWeight: 700 }}>·</span>
                                 )}
-                                <span style={{ fontSize: '15px', color: '#475569', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                <span style={{ fontSize: '15px', color: '#4D5A54', fontWeight: 700, whiteSpace: 'nowrap' }}>
                                   {tok.label}
-                                  {tok.highlight ? <strong style={{ color: '#047857', fontWeight: 900 }}>{tok.highlight}</strong> : null}
+                                  {tok.highlight ? <strong style={{ color: '#143B2E', fontWeight: 900 }}>{tok.highlight}</strong> : null}
                                   {tok.suffix || ''}
                                 </span>
                               </React.Fragment>
@@ -2010,10 +2010,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               {specSummary.restrictionChips.map((chip) => {
                                 const chipStyle =
                                   chip.tone === 'amber'
-                                    ? { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }
+                                    ? { background: '#FAF3E8', color: '#9A5412', border: '1px solid #DEC08F' }
                                     : chip.tone === 'emerald'
-                                      ? { background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }
-                                      : { background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
+                                      ? { background: '#E3F2EA', color: '#143B2E', border: '1px solid #9CCAB3' }
+                                      : { background: '#EAE6DA', color: '#2E3A35', border: '1px solid #CCC6B6' };
                                 return (
                                   <span
                                     key={chip.key}
@@ -2055,7 +2055,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 <span style={{ fontSize: '12px', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 600 }}>
                                   {safeStandardPrice.toLocaleString()}원
                                 </span>
-                                <span style={{ fontSize: '11px', fontWeight: 900, color: '#059669', background: '#dcfce7', padding: '1px 6px', borderRadius: '6px' }}>
+                                <span style={{ fontSize: '11px', fontWeight: 900, color: '#143B2E', background: '#dcfce7', padding: '1px 6px', borderRadius: '6px' }}>
                                   {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
                                 </span>
                               </div>
@@ -2064,7 +2064,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               style={{
                                 fontSize: '26px',
                                 fontWeight: 950,
-                                color: hasAnyDiscount ? '#059669' : '#0f172a',
+                                color: hasAnyDiscount ? '#143B2E' : '#0F241D',
                                 letterSpacing: '-0.7px',
                                 lineHeight: 1.08,
                                 fontVariantNumeric: 'tabular-nums',
@@ -2120,14 +2120,14 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         padding: '24px 24px 22px 24px',
                         borderRadius: '26px',
                         border: isWaitlistCard
-                          ? '2px solid #fcd34d'
+                          ? '2px solid #D9B477'
                           : isDailyPurpose
-                            ? '2px solid #bfdbfe'
-                            : '2px solid #a7f3d0',
+                            ? '2px solid #BDD4E0'
+                            : '2px solid #9CCAB3',
                         background: isWaitlistCard
-                          ? 'linear-gradient(180deg, #fffbeb 0%, #ffffff 42%)'
+                          ? 'linear-gradient(180deg, #FAF3E8 0%, #ffffff 42%)'
                           : isDailyPurpose
-                            ? 'linear-gradient(180deg, #eff6ff 0%, #ffffff 42%)'
+                            ? 'linear-gradient(180deg, #F0F5F7 0%, #ffffff 42%)'
                             : 'linear-gradient(180deg, #f0fdf8 0%, #ffffff 42%)',
                         cursor: 'pointer',
                         display: 'flex',
@@ -2172,11 +2172,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                   fontWeight: 800,
                                   padding: '4px 10px',
                                   borderRadius: '999px',
-                                  background: isKioskGuestPurchasableProduct(prod) ? '#ecfdf5' : '#eff6ff',
-                                  color: isKioskGuestPurchasableProduct(prod) ? '#047857' : '#1d4ed8',
+                                  background: isKioskGuestPurchasableProduct(prod) ? '#E3F2EA' : '#F0F5F7',
+                                  color: isKioskGuestPurchasableProduct(prod) ? '#143B2E' : '#1D4E6B',
                                   border: isKioskGuestPurchasableProduct(prod)
-                                    ? '1px solid #a7f3d0'
-                                    : '1px solid #bfdbfe',
+                                    ? '1px solid #9CCAB3'
+                                    : '1px solid #BDD4E0',
                                   whiteSpace: 'nowrap',
                                 }}
                               >
@@ -2189,9 +2189,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 fontWeight: 800,
                                 padding: '5px 12px',
                                 borderRadius: '999px',
-                                background: targetGenderNorm === 'F' ? '#fdf2f8' : '#eff6ff',
-                                color: targetGenderNorm === 'F' ? '#db2777' : '#1d4ed8',
-                                border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe'
+                                background: targetGenderNorm === 'F' ? '#fdf2f8' : '#F0F5F7',
+                                color: targetGenderNorm === 'F' ? '#db2777' : '#1D4E6B',
+                                border: targetGenderNorm === 'F' ? '1px solid #fbcfe8' : '1px solid #BDD4E0'
                               }}>
                                 {genderBadge}
                               </span>
@@ -2218,9 +2218,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 fontWeight: 800,
                                 padding: '5px 12px',
                                 borderRadius: '999px',
-                                background: '#ecfdf5',
-                                color: '#047857',
-                                border: '1px solid #a7f3d0'
+                                background: '#E3F2EA',
+                                color: '#143B2E',
+                                border: '1px solid #9CCAB3'
                               }}>
                                 {customBadge}
                               </span>
@@ -2232,7 +2232,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                       {/* [2단: 대형 상품명 + 우측 통일 시간 칩(일일권) + 일반 매대 KPI + Exception-Only 제한 칩] */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                          <h3 style={{ fontSize: '30px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.8px', margin: 0, lineHeight: 1.2, wordBreak: 'keep-all' }}>
+                          <h3 style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.8px', margin: 0, lineHeight: 1.2, wordBreak: 'keep-all' }}>
                             {displayName}
                           </h3>
                           {isDailyPurpose && hasTimeBenefit && (
@@ -2245,9 +2245,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 fontWeight: 900,
                                 fontVariantNumeric: 'tabular-nums',
                                 whiteSpace: 'nowrap',
-                                background: isWaitlistCard ? '#fef3c7' : '#eff6ff',
-                                color: isWaitlistCard ? '#b45309' : '#0071e3',
-                                border: isWaitlistCard ? '1.5px solid #fcd34d' : '1.5px solid #bfdbfe',
+                                background: isWaitlistCard ? '#FAF0E4' : '#F0F5F7',
+                                color: isWaitlistCard ? '#9A5412' : '#143B2E',
+                                border: isWaitlistCard ? '1.5px solid #D9B477' : '1.5px solid #BDD4E0',
                               }}
                             >
                               {cardPreview?.isTruncated && cardPreview.effectiveDurationMin
@@ -2264,7 +2264,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 style={{
                                   fontSize: '23px',
                                   fontWeight: 900,
-                                  color: isWaitlistCard ? '#b45309' : '#059669',
+                                  color: isWaitlistCard ? '#9A5412' : '#143B2E',
                                   fontVariantNumeric: 'tabular-nums',
                                   whiteSpace: 'nowrap',
                                 }}
@@ -2275,11 +2275,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             {nonTimeTokens.map((tok, tokIdx) => (
                               <React.Fragment key={tokIdx}>
                                 {(hasTimeBenefit || tokIdx > 0) && (
-                                  <span style={{ fontSize: '18px', color: '#cbd5e1', fontWeight: 700 }}>·</span>
+                                  <span style={{ fontSize: '18px', color: '#CCC6B6', fontWeight: 700 }}>·</span>
                                 )}
-                                <span style={{ fontSize: '18px', color: '#475569', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                                <span style={{ fontSize: '18px', color: '#4D5A54', fontWeight: 800, whiteSpace: 'nowrap' }}>
                                   {tok.label}
-                                  {tok.highlight ? <strong style={{ color: '#047857' }}>{tok.highlight}</strong> : null}
+                                  {tok.highlight ? <strong style={{ color: '#143B2E' }}>{tok.highlight}</strong> : null}
                                   {tok.suffix || ''}
                                 </span>
                               </React.Fragment>
@@ -2301,10 +2301,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             {specSummary.restrictionChips.map((chip) => {
                               const chipStyle =
                                 chip.tone === 'amber'
-                                  ? { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }
+                                  ? { background: '#FAF3E8', color: '#9A5412', border: '1px solid #DEC08F' }
                                   : chip.tone === 'emerald'
-                                    ? { background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }
-                                    : { background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
+                                    ? { background: '#E3F2EA', color: '#143B2E', border: '1px solid #9CCAB3' }
+                                    : { background: '#EAE6DA', color: '#2E3A35', border: '1px solid #CCC6B6' };
                               return (
                                 <span
                                   key={chip.key}
@@ -2381,8 +2381,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                       style={{
                         width: '100%',
                         borderRadius: '20px',
-                        border: '1.5px dashed #cbd5e1',
-                        background: '#f5f5f7',
+                        border: '1.5px dashed #CCC6B6',
+                        background: '#F5F3EC',
                         opacity: 0.82,
                         cursor: 'not-allowed',
                         display: 'flex',
@@ -2398,7 +2398,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                           <span style={{ fontSize: '21px', fontWeight: 800, color: '#4b5563' }}>
                             {displayName}
                           </span>
-                          <span style={{ fontSize: '16px', fontWeight: 700, color: '#6e6e73', fontVariantNumeric: 'tabular-nums' }}>
+                          <span style={{ fontSize: '16px', fontWeight: 700, color: '#5A6862', fontVariantNumeric: 'tabular-nums' }}>
                             {priceFormatted}원
                           </span>
                           {dailyEligibility?.badgeLabel && (
@@ -2408,9 +2408,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 fontWeight: 800,
                                 padding: '3px 10px',
                                 borderRadius: '999px',
-                                background: '#fef3c7',
-                                color: '#b45309',
-                                border: '1px solid #fcd34d',
+                                background: '#FAF0E4',
+                                color: '#9A5412',
+                                border: '1px solid #D9B477',
                                 whiteSpace: 'nowrap',
                               }}
                             >
@@ -2429,8 +2429,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 style={{
                                   fontSize: '12.5px',
                                   fontWeight: 700,
-                                  color: '#475569',
-                                  background: '#e2e8f0',
+                                  color: '#4D5A54',
+                                  background: '#DDD8CA',
                                   padding: '3px 9px',
                                   borderRadius: '999px',
                                 }}
@@ -2468,7 +2468,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         );
       })() : (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', gap: '10px' }}>
-          <span style={{ fontSize: '18px', color: '#86868b', fontWeight: 700 }}>
+          <span style={{ fontSize: '18px', color: '#6A7570', fontWeight: 700 }}>
             {isDailyPurpose
               ? '현재 선택 가능한 일일 타석권 상품이 없습니다.'
               : '이 카테고리에는 판매 중인 상품이 없습니다.'}
@@ -2483,11 +2483,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           data-testid="retail-cart-dock"
           style={{
             flexShrink: 0,
-            background: cartItems.length > 0 ? '#0f172a' : '#f8fafc',
-            border: cartItems.length > 0 ? '1.5px solid #1e293b' : '1.5px solid #e2e8f0',
+            background: cartItems.length > 0 ? '#0F241D' : '#F5F3EC',
+            border: cartItems.length > 0 ? '1.5px solid #1e293b' : '1.5px solid #DDD8CA',
             borderRadius: '24px',
             padding: cartItems.length > 0 ? '16px 20px' : '14px 20px',
-            color: cartItems.length > 0 ? '#ffffff' : '#0f172a',
+            color: cartItems.length > 0 ? '#ffffff' : '#0F241D',
             boxShadow:
               cartItems.length > 0
                 ? '0 16px 36px rgba(15, 23, 42, 0.24)'
@@ -2505,9 +2505,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     width: '44px',
                     height: '44px',
                     borderRadius: '14px',
-                    background: '#ecfdf5',
-                    border: '1px solid #a7f3d0',
-                    color: '#059669',
+                    background: '#E3F2EA',
+                    border: '1px solid #9CCAB3',
+                    color: '#143B2E',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2517,10 +2517,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   <ShoppingCart size={22} strokeWidth={2.4} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-                  <span style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
+                  <span style={{ fontSize: '16px', fontWeight: 900, color: '#0F241D' }}>
                     장바구니가 비어 있습니다
                   </span>
-                  <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#64748b' }}>
+                  <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#5A6862' }}>
                     위 상품을 터치해 담아주세요 · 결제 후 영수증을 지참해 카운터에서 수령합니다
                   </span>
                 </div>
@@ -2533,8 +2533,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   height: '52px',
                   padding: '0 24px',
                   borderRadius: '16px',
-                  border: '1px solid #cbd5e1',
-                  background: '#e2e8f0',
+                  border: '1px solid #CCC6B6',
+                  background: '#DDD8CA',
                   color: '#94a3b8',
                   fontSize: '16px',
                   fontWeight: 900,
@@ -2560,7 +2560,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                       padding: '3px 10px',
                       borderRadius: '999px',
                       background: 'rgba(16, 185, 129, 0.22)',
-                      color: '#6ee7b7',
+                      color: '#8FC4AA',
                       border: '1px solid rgba(52, 211, 153, 0.35)',
                       fontVariantNumeric: 'tabular-nums',
                     }}
@@ -2583,7 +2583,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     borderRadius: '10px',
                     background: 'rgba(255, 255, 255, 0.08)',
                     border: '1px solid rgba(255, 255, 255, 0.14)',
-                    color: '#cbd5e1',
+                    color: '#CCC6B6',
                     fontSize: '13px',
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -2630,7 +2630,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         style={{
                           fontSize: '14px',
                           fontWeight: 800,
-                          color: '#f8fafc',
+                          color: '#F5F3EC',
                           maxWidth: '180px',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -2665,7 +2665,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             textAlign: 'center',
                             fontSize: '14px',
                             fontWeight: 900,
-                            color: '#6ee7b7',
+                            color: '#8FC4AA',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
@@ -2682,7 +2682,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             borderRadius: '7px',
                             border: '1px solid rgba(255,255,255,0.2)',
                             background: line.quantity >= maxQ ? 'rgba(255,255,255,0.04)' : 'rgba(16,185,129,0.3)',
-                            color: line.quantity >= maxQ ? '#64748b' : '#ffffff',
+                            color: line.quantity >= maxQ ? '#5A6862' : '#ffffff',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -2713,7 +2713,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                           borderRadius: '999px',
                           border: 'none',
                           background: 'rgba(255,255,255,0.12)',
-                          color: '#cbd5e1',
+                          color: '#CCC6B6',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -2798,7 +2798,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             padding: '6px 12px 2px 12px',
             fontSize: '13.5px',
             fontWeight: 700,
-            color: '#86868b',
+            color: '#6A7570',
           }}
         >
           {isDailyPurpose
@@ -2877,7 +2877,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             width: '100%',
             textAlign: 'center',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-            border: '1px solid #e5e5ea'
+            border: '1px solid #DDD8CA'
           }}>
             <div
               style={{
@@ -2889,14 +2889,14 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: warningMessage.includes('다음 예약') || warningTitle?.includes('시간')
-                  ? '#fffbeb'
+                  ? '#FAF3E8'
                   : warningTitle?.includes('구역')
-                    ? '#eff6ff'
+                    ? '#F0F5F7'
                     : '#fef2f2',
                 color: warningMessage.includes('다음 예약') || warningTitle?.includes('시간')
-                  ? '#d97706'
+                  ? '#B4691E'
                   : warningTitle?.includes('구역')
-                    ? '#0071e3'
+                    ? '#143B2E'
                     : '#dc2626',
               }}
             >
@@ -2908,7 +2908,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 <ShieldAlert size={36} strokeWidth={2.4} />
               )}
             </div>
-            <h3 style={{ fontSize: '22px', fontWeight: 900, color: '#1d1d1f', marginBottom: '12px' }}>
+            <h3 style={{ fontSize: '22px', fontWeight: 900, color: '#0F241D', marginBottom: '12px' }}>
               {warningTitle ||
                 (warningMessage.includes('다음 예약')
                   ? '이용 시간 초과 상품 안내'
@@ -2926,7 +2926,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 width: '100%',
                 height: '56px',
                 borderRadius: '999px',
-                background: '#1d1d1f',
+                background: '#0F241D',
                 color: '#ffffff',
                 fontSize: '18px',
                 fontWeight: 800,

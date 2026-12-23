@@ -1033,20 +1033,20 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          backgroundColor: '#ffffff',
+          backgroundColor: '#FFFFFF',
           backgroundImage:
-            'radial-gradient(ellipse 85% 32% at 50% 0%, rgba(16, 185, 129, 0.10) 0%, rgba(255, 255, 255, 0) 68%)',
+            'radial-gradient(ellipse 85% 32% at 50% 0%, rgba(20, 59, 46, 0.06) 0%, rgba(255, 255, 255, 0) 68%)',
           borderRadius: '36px',
-          border: '1px solid rgba(15, 23, 42, 0.08)',
-          boxShadow: '0 32px 90px rgba(15, 23, 42, 0.28), 0 4px 18px rgba(15, 23, 42, 0.06)',
-          fontFamily: '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+          border: '1.5px solid #DDD8CA',
+          boxShadow: '0 32px 90px rgba(15, 36, 29, 0.28), 0 4px 18px rgba(15, 36, 29, 0.06)',
+          fontFamily: '"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif',
         }}
       >
-        {/* 1. 골포스 순백 에디토리얼 헤더 (DispenserCompleteModal · 메인 대시보드 100% 패밀리룩) */}
+        {/* 1. Concept A 헤더 */}
         <div
           style={{
             padding: '32px 42px 22px 42px',
-            borderBottom: '1px solid #f1f5f9',
+            borderBottom: '1px solid #EAE6DA',
             display: 'flex',
             flexDirection: 'column',
             gap: '18px',
@@ -1056,7 +1056,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
               <div
                 style={{
-                  background: 'linear-gradient(145deg, #10b981 0%, #059669 65%, #047857 100%)',
+                  background: 'linear-gradient(145deg, #1E5442 0%, #143B2E 100%)',
                   borderRadius: '18px',
                   width: '58px',
                   height: '58px',
@@ -1064,11 +1064,11 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxShadow:
-                    '0 8px 20px rgba(5, 150, 105, 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+                    '0 8px 20px rgba(15, 36, 29, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.25)',
                   flexShrink: 0,
                 }}
               >
-                <UserPlus size={29} color="#ffffff" strokeWidth={2.4} />
+                <UserPlus size={29} color="#DFC086" strokeWidth={2.4} />
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -1076,7 +1076,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     style={{
                       fontSize: '36px',
                       fontWeight: 950,
-                      color: '#0f172a',
+                      color: '#0F241D',
                       margin: 0,
                       letterSpacing: '-1px',
                       lineHeight: 1.15,
@@ -1091,19 +1091,19 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       gap: '5px',
                       fontSize: '14.5px',
                       fontWeight: 900,
-                      color: '#047857',
-                      background: '#ecfdf5',
+                      color: '#7D5F2E',
+                      background: '#F3ECE0',
                       padding: '5px 13px',
                       borderRadius: '999px',
-                      border: '1px solid #a7f3d0',
+                      border: '1px solid #DEC08F',
                       letterSpacing: '-0.2px',
                     }}
                   >
-                    <Zap size={14} fill="#059669" color="#059669" />
+                    <Zap size={14} fill="#B38E52" color="#B38E52" />
                     {lang === 'EN' ? 'Quick 30s' : '30초 간편 가입'}
                   </span>
                 </div>
-                <p style={{ fontSize: '16.5px', color: '#047857', margin: '5px 0 0 0', fontWeight: 750, letterSpacing: '-0.2px' }}>
+                <p style={{ fontSize: '16.5px', color: '#4D5A54', margin: '5px 0 0 0', fontWeight: 750, letterSpacing: '-0.2px' }}>
                   {guidedSubtitle}
                 </p>
               </div>
@@ -1115,9 +1115,9 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
               disabled={loading}
               className="kiosk-signup-tactile"
               style={{
-                background: '#f8fafc',
-                border: '1.5px solid #e2e8f0',
-                color: '#334155',
+                background: '#F5F3EC',
+                border: '1.5px solid #DDD8CA',
+                color: '#0F241D',
                 padding: '11px 24px',
                 borderRadius: '999px',
                 cursor: loading ? 'not-allowed' : 'pointer',
@@ -1125,18 +1125,18 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 fontSize: '16px',
                 fontWeight: 800,
                 flexShrink: 0,
-                boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
+                boxShadow: '0 2px 6px rgba(15, 36, 29, 0.04)',
               }}
             >
               {lang === 'EN' ? 'Cancel' : '취소'}
             </button>
           </div>
 
-          {/* 밝고 산뜻한 3단계 실시간 체크 게이지 바 */}
+          {/* 3단계 실시간 체크 게이지 바 */}
           <div
             style={{
-              background: '#f8fafc',
-              border: '1.5px solid #e2e8f0',
+              background: '#F5F3EC',
+              border: '1.5px solid #DDD8CA',
               borderRadius: '18px',
               padding: '12px 18px',
               display: 'flex',
@@ -1171,8 +1171,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '8px',
-                          background: isCurrentStep ? '#ecfdf5' : 'transparent',
-                          border: isCurrentStep ? '1.5px solid #6ee7b7' : '1.5px solid transparent',
+                          background: isCurrentStep ? '#E3F2EA' : 'transparent',
+                          border: isCurrentStep ? '1.5px solid #8FC4AA' : '1.5px solid transparent',
                           borderRadius: '999px',
                           padding: '4px 10px 4px 6px',
                           cursor: isFaceEnrollStep ? 'default' : 'pointer',
@@ -1191,10 +1191,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                             justifyContent: 'center',
                             fontSize: '12px',
                             fontWeight: 900,
-                            background: st.done ? '#059669' : isCurrentStep ? '#10b981' : '#ffffff',
-                            color: st.done || isCurrentStep ? '#ffffff' : '#64748b',
-                            border: st.done ? '1px solid #059669' : isCurrentStep ? '1px solid #059669' : '1.5px solid #cbd5e1',
-                            boxShadow: st.done || isCurrentStep ? '0 3px 10px rgba(5, 150, 105, 0.30)' : 'none',
+                            background: st.done ? '#143B2E' : isCurrentStep ? '#1A7A55' : '#FFFFFF',
+                            color: st.done || isCurrentStep ? '#FAF8F2' : '#5A6862',
+                            border: st.done ? '1px solid #143B2E' : isCurrentStep ? '1px solid #1A7A55' : '1.5px solid #CCC6B6',
+                            boxShadow: st.done || isCurrentStep ? '0 3px 10px rgba(20, 59, 46, 0.26)' : 'none',
                             transition: 'all 0.22s ease',
                           }}
                         >
@@ -1204,7 +1204,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           style={{
                             fontSize: '15px',
                             fontWeight: st.done || isCurrentStep ? 900 : 700,
-                            color: st.done || isCurrentStep ? '#047857' : '#64748b',
+                            color: st.done || isCurrentStep ? '#143B2E' : '#5A6862',
                             transition: 'color 0.2s ease',
                           }}
                         >
@@ -1217,7 +1217,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                             width: '22px',
                             height: '2px',
                             borderRadius: '999px',
-                            background: st.done ? '#10b981' : '#e2e8f0',
+                            background: st.done ? '#1A7A55' : '#DDD8CA',
                             transition: 'background 0.25s ease',
                           }}
                         />
@@ -1233,14 +1233,14 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   fontWeight: 900,
                   padding: '4px 12px',
                   borderRadius: '999px',
-                  background: isFormReady ? '#ecfdf5' : '#ffffff',
-                  border: isFormReady ? '1px solid #6ee7b7' : '1px solid #e2e8f0',
-                  color: isFormReady ? '#047857' : '#475569',
+                  background: isFormReady ? '#E3F2EA' : '#FFFFFF',
+                  border: isFormReady ? '1px solid #8FC4AA' : '1px solid #DDD8CA',
+                  color: isFormReady ? '#143B2E' : '#4D5A54',
                   transition: 'all 0.25s ease',
                 }}
               >
                 {isFormReady
-                  ? (lang === 'EN' ? '✨ Ready!' : '✨ 입력 완료!')
+                  ? (lang === 'EN' ? 'Ready!' : '입력 완료!')
                   : `${completedStepCount} / 3`}
               </span>
             </div>
@@ -1250,7 +1250,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 width: '100%',
                 height: '5px',
                 borderRadius: '999px',
-                background: '#e2e8f0',
+                background: '#DDD8CA',
                 overflow: 'hidden',
               }}
             >
@@ -1259,8 +1259,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   width: `${progressPct}%`,
                   height: '100%',
                   borderRadius: '999px',
-                  background: 'linear-gradient(90deg, #10b981 0%, #059669 100%)',
-                  boxShadow: progressPct > 0 ? '0 0 10px rgba(16, 185, 129, 0.45)' : 'none',
+                  background: 'linear-gradient(90deg, #1E5442 0%, #B38E52 100%)',
+                  boxShadow: progressPct > 0 ? '0 0 8px rgba(179, 142, 82, 0.35)' : 'none',
                   transition: 'width 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
@@ -1780,97 +1780,96 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           gap: '4px',
                           fontSize: '13px',
                           fontWeight: 900,
-                          color: gender === 'F' ? '#be185d' : '#1d4ed8',
-                          background: gender === 'F' ? '#fdf2f8' : '#eff6ff',
-                          padding: '3px 10px',
-                          borderRadius: '999px',
-                          border: gender === 'F' ? '1px solid #fbcfe8' : '1px solid #bfdbfe',
-                        }}
-                      >
-                        <Check size={12} strokeWidth={3.5} />
-                        {gender === 'F'
-                          ? (lang === 'EN' ? 'Female' : '여성 선택됨')
-                          : (lang === 'EN' ? 'Male' : '남성 선택됨')}
-                      </span>
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 800,
-                          color: '#be185d',
-                          background: '#fdf2f8',
-                          padding: '3px 10px',
-                          borderRadius: '999px',
-                          border: '1px solid #fbcfe8',
-                        }}
-                      >
-                        {lang === 'EN' ? 'Tap Female if applicable' : '여성 분은 [여성 ♀]을 눌러주세요'}
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    style={{
-                      position: 'relative',
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      padding: '6px',
-                      borderRadius: '20px',
-                      background: '#f1f5f9',
-                      border: '1.5px solid #cbd5e1',
-                      height: '74px',
-                      boxSizing: 'border-box',
+                      color: gender === 'F' ? '#7D5F2E' : '#143B2E',
+                      background: gender === 'F' ? '#F3ECE0' : '#E3F2EA',
+                      padding: '3px 10px',
+                      borderRadius: '999px',
+                      border: gender === 'F' ? '1px solid #DEC08F' : '1px solid #8FC4AA',
                     }}
                   >
-                    {/* 슬라이딩 컬러 강조 필 (남: 딥블루 슬레이트 / 여: 로즈) */}
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        position: 'absolute',
-                        top: '6px',
-                        bottom: '6px',
-                        left: '6px',
-                        width: 'calc(50% - 6px)',
-                        borderRadius: '15px',
-                        background:
-                          gender === 'F'
-                            ? 'linear-gradient(135deg, #db2777 0%, #be185d 100%)'
-                            : 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
-                        boxShadow:
-                          gender === 'F'
-                            ? '0 6px 18px rgba(190, 24, 93, 0.28)'
-                            : '0 6px 18px rgba(15, 23, 42, 0.24)',
-                        transform: gender === 'F' ? 'translateX(100%)' : 'translateX(0%)',
-                        transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease',
-                        pointerEvents: 'none',
+                    <Check size={12} strokeWidth={3.5} />
+                    {gender === 'F'
+                      ? (lang === 'EN' ? 'Female' : '여성 선택됨')
+                      : (lang === 'EN' ? 'Male' : '남성 선택됨')}
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      color: '#7D5F2E',
+                      background: '#F3ECE0',
+                      padding: '3px 10px',
+                      borderRadius: '999px',
+                      border: '1px solid #DEC08F',
+                    }}
+                  >
+                    {lang === 'EN' ? 'Tap Female if applicable' : '여성 분은 [여성 ♀]을 눌러주세요'}
+                  </span>
+                )}
+              </div>
+              <div
+                style={{
+                  position: 'relative',
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  padding: '6px',
+                  borderRadius: '20px',
+                  background: '#E7E3D9',
+                  border: '1.5px solid #DDD8CA',
+                  height: '74px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                {/* 슬라이딩 강조 필 (남: 매트 헤리티지 포레스트 / 여: 샴페인 브론즈) */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '6px',
+                    bottom: '6px',
+                    left: '6px',
+                    width: 'calc(50% - 6px)',
+                    borderRadius: '15px',
+                    background:
+                      gender === 'F'
+                        ? 'linear-gradient(135deg, #B38E52 0%, #8A6B38 100%)'
+                        : 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)',
+                    boxShadow:
+                      gender === 'F'
+                        ? '0 6px 18px rgba(138, 107, 56, 0.28)'
+                        : '0 6px 18px rgba(15, 36, 29, 0.24)',
+                    transform: gender === 'F' ? 'translateX(100%)' : 'translateX(0%)',
+                    transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease',
+                    pointerEvents: 'none',
+                  }}
+                />
+                {([['M', lang === 'EN' ? 'Male ♂' : '남성 ♂'], ['F', lang === 'EN' ? 'Female ♀' : '여성 ♀']] as const).map(([val, label]) => {
+                  const isSelected = gender === val;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      data-testid={`member-gender-${val}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setGender(val);
+                        setGenderTouched(true);
+                        if (activeField === 'NAME' && isNameValid) {
+                          setActiveField(isHpValid ? null : 'HP');
+                        }
                       }}
-                    />
-                    {([['M', lang === 'EN' ? 'Male ♂' : '남성 ♂'], ['F', lang === 'EN' ? 'Female ♀' : '여성 ♀']] as const).map(([val, label]) => {
-                      const isSelected = gender === val;
-                      return (
-                        <button
-                          key={val}
-                          type="button"
-                          data-testid={`member-gender-${val}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setGender(val);
-                            setGenderTouched(true);
-                            // 이름 입력을 마친 뒤 성별을 고르면 자연스럽게 전화번호로 바통 터치, 미입력 시에는 키보드 유지
-                            if (activeField === 'NAME' && isNameValid) {
-                              setActiveField(isHpValid ? null : 'HP');
-                            }
-                          }}
-                          className="kiosk-signup-tactile"
-                          style={{
-                            position: 'relative',
-                            zIndex: 1,
-                            height: '100%',
-                            fontSize: '21px',
-                            fontWeight: isSelected ? 950 : 850,
-                            borderRadius: '15px',
-                            border: 'none',
-                            background: 'transparent',
-                            color: isSelected ? '#ffffff' : val === 'F' ? '#9d174d' : '#334155',
+                      className="kiosk-signup-tactile"
+                      style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        height: '100%',
+                        fontSize: '21px',
+                        fontWeight: isSelected ? 950 : 850,
+                        borderRadius: '15px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: isSelected ? '#FAF8F2' : '#4D5A54',
                             cursor: 'pointer',
                             transition: 'color 0.22s ease',
                           }}
@@ -2451,18 +2450,18 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     justifyContent: 'center',
                     gap: '2px',
                     marginTop: '6px',
-                    background: isFormReady
-                      ? 'linear-gradient(135deg, #10b981 0%, #059669 52%, #047857 100%)'
-                      : 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
-                    color: '#ffffff',
-                    border: isFormReady
-                      ? '1.5px solid rgba(167, 243, 208, 0.65)'
-                      : '1.5px solid rgba(148, 163, 184, 0.25)',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    opacity: loading ? 0.72 : 1,
-                    boxShadow: isFormReady
-                      ? '0 14px 32px rgba(5, 150, 105, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.28)'
-                      : '0 6px 18px rgba(15, 23, 42, 0.16)',
+                      background: isFormReady
+                        ? 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)'
+                        : 'linear-gradient(135deg, #4D5A54 0%, #3A4641 100%)',
+                      color: '#FAF8F2',
+                      border: isFormReady
+                        ? '1.5px solid #B38E52'
+                        : '1.5px solid rgba(148, 163, 184, 0.25)',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      opacity: loading ? 0.72 : 1,
+                      boxShadow: isFormReady
+                        ? '0 14px 32px rgba(15, 36, 29, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.20)'
+                        : '0 6px 18px rgba(15, 36, 29, 0.16)',
                     transition: 'background 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease',
                     letterSpacing: '-0.4px',
                   }}

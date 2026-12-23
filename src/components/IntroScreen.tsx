@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Hand, Play, ShieldAlert, Sparkles, Tv } from 'lucide-react';
+import { ArrowRight, Hand, ShieldAlert } from 'lucide-react';
 import {
   api,
   isDemoEnvironment,
@@ -40,48 +40,48 @@ function buildOfflineGolfSlideDataUri(
 const DEFAULT_ADS: KioskIntroSlide[] = [
   {
     type: 'image',
-    url: buildOfflineGolfSlideDataUri('#06281e', '#0b3b2d', '#10b981'),
-    title: 'PREMIUM GOLF CLUB',
-    subtitle: '국내 최고 수준의 프리미엄 프라이빗 GDR 골프 연습장',
+    url: buildOfflineGolfSlideDataUri('#0F1512', '#17231E', '#C9A96E'),
+    title: '',
+    subtitle: '',
     tag: 'PROMOTION',
   },
   {
     type: 'image',
-    url: buildOfflineGolfSlideDataUri('#0b2239', '#0a332b', '#34d399'),
-    title: 'Professional 1:1 Lessons',
-    subtitle: 'KPGA/KLPGA 투어 출신 강사진의 고품격 분석 레슨',
+    url: buildOfflineGolfSlideDataUri('#111417', '#192620', '#B38E52'),
+    title: '',
+    subtitle: '',
     tag: 'PROMOTION',
   },
   {
     type: 'image',
-    url: buildOfflineGolfSlideDataUri('#111827', '#063226', '#fbbf24'),
-    title: 'Smart Unattended Operation',
-    subtitle: '24시간 모바일 앱 및 키오스크 연동 무인 자동화 타석 배정',
+    url: buildOfflineGolfSlideDataUri('#0B0D0F', '#14221C', '#6FE0B3'),
+    title: '',
+    subtitle: '',
     tag: 'PROMOTION',
-  }
+  },
 ];
 
 const DEMO_ADS: KioskIntroSlide[] = [
   {
     type: 'image',
     url: '/demo/kiosk-banners/slide2.jpg',
-    title: 'PREMIUM GOLF CLUB',
-    subtitle: '국내 최고 수준의 프리미엄 프라이빗 골프 연습장',
-    tag: 'PROMOTION',
+    title: '',
+    subtitle: '',
+    tag: 'AD',
   },
   {
     type: 'image',
     url: '/demo/kiosk-banners/slide1.jpg',
-    title: 'Professional 1:1 Lessons',
-    subtitle: 'KPGA/KLPGA 투어 출신 강사진의 고품격 분석 레슨',
-    tag: 'PROMOTION',
+    title: '',
+    subtitle: '',
+    tag: 'AD',
   },
   {
     type: 'image',
     url: '/demo/kiosk-banners/slide3.jpg',
-    title: 'Smart Unattended Operation',
-    subtitle: '24시간 모바일 앱 및 키오스크 연동 무인 자동화 타석 배정',
-    tag: 'PROMOTION',
+    title: '',
+    subtitle: '',
+    tag: 'AD',
   },
 ];
 
@@ -225,362 +225,374 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
   }, []);
 
   return (
-    <div className="kiosk-container" style={{ position: 'relative' }} onClick={onStart}>
-      {/* 우측 상단 24시간제 실시간 시계 캡슐 */}
+    <div className="kiosk-container" style={{ position: 'relative', background: '#0A0B0D' }} onClick={onStart}>
+      {/* 1. 상단 16:9 FHD 광고 무대 (원본 무훼손 풀-블리드) */}
+      <div className="kiosk-ad-area" style={{ borderBottom: 'none', height: '608px', flexShrink: 0 }}>
+        {slides.map((ad, idx) => (
+          <div
+            key={idx}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              opacity: idx === currentAdIdx ? 1 : 0,
+              transition: 'opacity 1.0s ease-in-out',
+              backgroundColor: '#0A0B0D',
+              backgroundImage: `url("${ad.url}")`,
+              backgroundPosition: 'center',
+              backgroundSize: 'cover',
+              backgroundRepeat: 'no-repeat',
+            }}
+          />
+        ))}
+        {slides.length > 1 && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '24px',
+              right: '28px',
+              zIndex: 20,
+              padding: '7px 16px',
+              borderRadius: '999px',
+              background: 'rgba(10, 11, 13, 0.58)',
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
+              border: '1px solid rgba(255, 255, 255, 0.22)',
+              fontSize: '16px',
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              color: 'rgba(255, 255, 255, 0.92)',
+              pointerEvents: 'none',
+            }}
+          >
+            {`AD · ${currentAdIdx + 1} / ${slides.length}`}
+          </div>
+        )}
+      </div>
+
+      {/* 광고 하단 4px 샴페인 브론즈 구분 바 */}
+      <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.10)', flexShrink: 0 }}>
+        <div
+          style={{
+            width: `${slides.length > 0 ? ((currentAdIdx + 1) / slides.length) * 100 : 100}%`,
+            height: '100%',
+            background: 'linear-gradient(90deg, #B38E52 0%, #DFC086 100%)',
+            transition: 'width 0.6s ease',
+          }}
+        />
+      </div>
+
+      {/* 2. 하단 매트 블랙 럭셔리 터치 유도 영역 (Concept A v2.2) */}
       <div
+        className="kiosk-terminal-area-luxury"
         style={{
-          position: 'absolute',
-          top: '26px',
-          right: '32px',
-          zIndex: 30,
-          pointerEvents: 'none',
-        }}
-      >
-        <KioskLiveClock lang="KO" variant="dark" />
-      </div>
-
-      {/* 1. 상단 FHD 광고 영역 (16:9) */}
-      <div className="kiosk-ad-area">
-        {slides.map((ad, idx) => {
-          const hideTextOverlay =
-            !ad.title ||
-            ad.title.trim() === '' ||
-            ad.title.trim() === '-' ||
-            ad.title.trim().toUpperCase() === 'NONE';
-          return (
-            <div
-              key={idx}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                opacity: idx === currentAdIdx ? 1 : 0,
-                transition: 'opacity 1.2s ease-in-out',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'flex-end',
-                backgroundColor: '#071914',
-                backgroundImage: hideTextOverlay
-                  ? `url("${ad.url}")`
-                  : `linear-gradient(to top, rgba(10, 12, 16, 0.95) 10%, rgba(10,12,16,0.3) 50%, rgba(0,0,0,0) 100%), url("${ad.url}")`,
-                backgroundPosition: 'center',
-                backgroundSize: 'cover',
-                backgroundRepeat: 'no-repeat',
-              }}
-            >
-              {!hideTextOverlay && (
-                <div style={{ padding: '30px 40px', paddingBottom: '50px', width: '100%' }}>
-                  <div
-                    style={{
-                      background: 'rgba(10, 12, 16, 0.7)',
-                      backdropFilter: 'blur(24px)',
-                      WebkitBackdropFilter: 'blur(24px)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: '24px',
-                      padding: '24px 30px',
-                      width: 'fit-content',
-                      maxWidth: '85%',
-                      boxShadow: '0 12px 40px rgba(0,0,0,0.6)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        background: 'rgba(16, 185, 129, 0.08)',
-                        border: '0.5px solid var(--neon-indigo)',
-                        padding: '6px 16px',
-                        borderRadius: '20px',
-                        width: 'fit-content',
-                        marginBottom: '16px',
-                        backdropFilter: 'blur(8px)',
-                      }}
-                    >
-                      <Tv size={16} style={{ color: 'var(--neon-indigo)' }} />
-                      <span
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: 900,
-                          letterSpacing: '2px',
-                          color: 'var(--text-secondary)',
-                        }}
-                      >
-                        {ad.tag || 'PROMOTION'}
-                      </span>
-                    </div>
-                    <h2
-                      style={{
-                        fontSize: '36px',
-                        fontWeight: 800,
-                        color: '#fff',
-                        marginBottom: ad.subtitle ? '10px' : '0px',
-                        textShadow: '0 2px 8px rgba(0,0,0,0.8)',
-                      }}
-                    >
-                      {ad.title}
-                    </h2>
-                    {ad.subtitle && (
-                      <p
-                        style={{
-                          fontSize: '18px',
-                          color: 'var(--text-secondary)',
-                          textShadow: '0 1px 4px rgba(0,0,0,0.8)',
-                        }}
-                      >
-                        {ad.subtitle}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 2. 하단 본격 키오스크 터치 유도 영역 */}
-      <div 
-        className="kiosk-terminal-area-luxury animate-fluid-gradient" 
-        style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          justifyContent: 'center',
+          flex: 1,
+          height: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '80px 60px 60px 60px',
-          background: 'linear-gradient(135deg, rgba(0,0,0,1) 0%, rgba(10,12,16,1) 100%)'
+          padding: '38px 48px 28px 48px',
+          background: 'linear-gradient(180deg, #0A0B0D 0%, #0E1012 62%, #111316 100%)',
+          color: '#F5F3EC',
         }}
       >
-        
-        {/* 🟢 [실시간 층별 타석 현황 럭셔리 요약 위젯] GOLF CLUB 로고 직상단 배치 */}
-        {(() => {
-          const practiceBays = (bays || []).filter(b => {
-            const zCode = b.zone_code || b.zoneCode || '';
-            return zCode !== 'PAR3' && zCode !== 'ROOM';
-          });
-          if (practiceBays.length === 0) return null;
+        {/* 상단 스트립: 좌측 LIVE 타석 현황 캡슐 / 우측 12시간제 다크 시계 */}
+        <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+          {(() => {
+            const practiceBays = (bays || []).filter((b) => {
+              const zCode = b.zone_code || b.zoneCode || '';
+              return zCode !== 'PAR3' && zCode !== 'ROOM';
+            });
+            if (practiceBays.length === 0) return <div />;
+            const isBayAvailable = (b: Bay) => isBayTrulyAvailableForKiosk(b);
+            const floorMap: { [key: string]: { total: number; avail: number } } = {};
+            practiceBays.forEach((b) => {
+              const fKey = normalizeFloorZoneToken(b.floor ?? b.floor_no) || (b.floor ? String(b.floor).trim() : '1F');
+              if (!floorMap[fKey]) floorMap[fKey] = { total: 0, avail: 0 };
+              floorMap[fKey].total += 1;
+              if (isBayAvailable(b)) floorMap[fKey].avail += 1;
+            });
+            const sortedFloorKeys = sortFloorsAscending(Object.keys(floorMap));
+            const totalAvail = practiceBays.filter(isBayAvailable).length;
 
-          const isBayAvailable = (b: Bay) => isBayTrulyAvailableForKiosk(b);
-
-          const floorMap: { [key: string]: { total: number; avail: number } } = {};
-          practiceBays.forEach(b => {
-            const fKey = normalizeFloorZoneToken(b.floor ?? b.floor_no) || (b.floor ? String(b.floor).trim() : '1F');
-            if (!floorMap[fKey]) floorMap[fKey] = { total: 0, avail: 0 };
-            floorMap[fKey].total += 1;
-            if (isBayAvailable(b)) floorMap[fKey].avail += 1;
-          });
-
-          const sortedFloorKeys = sortFloorsAscending(Object.keys(floorMap));
-
-          const totalAvail = practiceBays.filter(isBayAvailable).length;
-
-          return (
-            <div 
-              style={{
-                marginBottom: '40px',
-                padding: '20px 44px',
-                borderRadius: '32px',
-                background: 'rgba(255, 255, 255, 0.07)',
-                backdropFilter: 'blur(24px)',
-                WebkitBackdropFilter: 'blur(24px)',
-                border: '1.5px solid rgba(16, 185, 129, 0.45)',
-                boxShadow: '0 16px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(16, 185, 129, 0.25)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '24px'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span 
-                  style={{
-                    width: '14px',
-                    height: '14px',
-                    borderRadius: '50%',
-                    backgroundColor: '#10b981',
-                    boxShadow: '0 0 12px #10b981'
-                  }}
-                  className="animate-pulse-ring"
-                />
-                <span style={{ fontSize: '22px', fontWeight: 900, color: '#10b981', letterSpacing: '-0.5px' }}>
-                  LIVE 타석 현황
+            return (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '16px',
+                  height: '66px',
+                  padding: '0 26px',
+                  borderRadius: '999px',
+                  background: 'rgba(255, 255, 255, 0.048)',
+                  border: '1.5px solid rgba(201, 169, 110, 0.30)',
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    style={{
+                      width: '12px',
+                      height: '12px',
+                      borderRadius: '50%',
+                      backgroundColor: totalAvail > 0 ? '#6FE0B3' : '#DFC086',
+                      boxShadow: totalAvail > 0 ? '0 0 0 5px rgba(111, 224, 179, 0.16)' : 'none',
+                    }}
+                  />
+                  <span style={{ fontSize: '19px', fontWeight: 800, color: '#F5F3EC' }}>LIVE</span>
+                </span>
+                <span style={{ width: '1.5px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
+                {sortedFloorKeys.map((fKey) => (
+                  <span key={fKey} style={{ fontSize: '19px', fontWeight: 700, color: '#A2A8A6' }}>
+                    {fKey}
+                    <strong style={{ color: '#FFFFFF', fontSize: '22px', fontWeight: 900, marginLeft: '4px' }}>
+                      {floorMap[fKey].avail}
+                    </strong>
+                    /{floorMap[fKey].total}
+                  </span>
+                ))}
+                <span style={{ width: '1.5px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
+                <span style={{ fontSize: '20px', fontWeight: 800, color: totalAvail > 0 ? '#6FE0B3' : '#DFC086' }}>
+                  총 <strong style={{ fontSize: '28px', fontWeight: 900 }}>{totalAvail}</strong>석 가능
                 </span>
               </div>
+            );
+          })()}
 
-              <div style={{ width: '1.5px', height: '24px', background: 'rgba(255, 255, 255, 0.2)' }} />
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                {sortedFloorKeys.map(fKey => (
-                  <div key={fKey} style={{ display: 'flex', alignItems: 'baseline', gap: '5px' }}>
-                    <span style={{ fontSize: '20px', fontWeight: 800, color: 'rgba(255, 255, 255, 0.65)' }}>
-                      {fKey}
-                    </span>
-                    <span style={{ fontSize: '30px', fontWeight: 950, color: '#ffffff', letterSpacing: '-0.5px' }}>
-                      {floorMap[fKey].avail}
-                    </span>
-                    <span style={{ fontSize: '18px', color: 'rgba(255, 255, 255, 0.4)', fontWeight: 700 }}>
-                      /{floorMap[fKey].total}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div style={{ width: '1.5px', height: '24px', background: 'rgba(255, 255, 255, 0.2)' }} />
-
-              <div style={{ fontSize: '20px', fontWeight: 800, color: '#a7f3d0' }}>
-                총 <strong style={{ fontSize: '32px', color: '#10b981', fontWeight: 950 }}>{totalAvail}</strong>석 가능
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* 거대한 상호명 타이포그래피 (High Contrast) */}
-        <div style={{ textAlign: 'center', width: '100%', marginBottom: '60px' }}>
-          {logoUrl && (
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
-              <img
-                src={logoUrl}
-                alt={storeName}
-                style={{
-                  maxHeight: '80px',
-                  maxWidth: '260px',
-                  objectFit: 'contain',
-                  filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))',
-                  borderRadius: '12px'
-                }}
-              />
-            </div>
-          )}
-          <h1 style={{ fontSize: '64px', letterSpacing: '-2px', color: '#fff', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 800, color: '#ffffff', letterSpacing: '-1.5px', textShadow: '0 4px 24px rgba(0,0,0,0.5)' }}>
-              {storeName.replace(/^골포스\s*/, '').replace(/^로컬마스터\s*/, '').trim() || '골프 아카데미'}
-            </span>
-          </h1>
-          <p style={{ fontSize: '24px', color: '#86868b', fontWeight: 600, letterSpacing: '-0.5px', marginTop: '14px' }}>
-            The Next Generation of Golf Club.
-          </p>
+          <div style={{ pointerEvents: 'none', flexShrink: 0 }}>
+            <KioskLiveClock lang="KO" variant="dark" />
+          </div>
         </div>
 
-        {/* 메인 액션 탭: 기존 깔끔한 전체 터치 유도 카드 유지 (+ 안면 Auto-Wake 활성 시 1줄 절제 안내) */}
-        <div 
-          onClick={onStart}
+        {/* 중앙 브랜드 타이포 & 정제된 터치 유도 카드 */}
+        <div
           style={{
+            width: '100%',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            cursor: 'pointer',
-            padding: '50px 40px',
-            borderRadius: '40px',
-            background: 'rgba(255, 255, 255, 0.03)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.05)',
-            transition: 'all 0.4s cubic-bezier(0.25, 1, 0.5, 1)',
-            position: 'relative',
-            width: '100%',
-            maxWidth: '780px',
-            marginBottom: '40px',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.3)'
+            gap: '54px',
+            padding: '0 8px',
           }}
-          onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.95)')}
-          onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
-          onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
         >
-          <div style={{ position: 'relative', marginBottom: '20px' }}>
-            {/* 3D 느낌 맥박 손가락 그래픽 */}
-            <Hand 
-              size={120} 
-              color="#10b981" 
-              strokeWidth={1.5} 
-              className="animate-hand-tap"
+          <div style={{ textAlign: 'center', width: '100%' }}>
+            {logoUrl && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '22px' }}>
+                <img
+                  src={logoUrl}
+                  alt={storeName}
+                  style={{
+                    maxHeight: '84px',
+                    maxWidth: '280px',
+                    objectFit: 'contain',
+                    borderRadius: '12px',
+                  }}
+                />
+              </div>
+            )}
+            <div
               style={{
-                filter: 'drop-shadow(0 10px 20px rgba(16, 185, 129, 0.4))'
-              }}
-            />
-          </div>
-          
-          <h2 
-            className="animate-glow-text"
-            style={{ 
-              fontSize: '48px', 
-              fontWeight: 900, 
-              letterSpacing: '-1.5px', 
-              margin: 0,
-              whiteSpace: 'nowrap'
-            }}
-          >
-            화면을 터치하여 시작하세요
-          </h2>
-          <p style={{ color: 'var(--neon-indigo)', fontSize: '20px', fontWeight: 700, marginTop: '12px', letterSpacing: '-0.5px', opacity: 0.85 }}>
-            Touch the screen to start
-          </p>
-          {faceApproachAutoWake && (
-            <p
-              data-testid="intro-auto-wake-hint"
-              style={{
-                color: 'rgba(167, 243, 208, 0.86)',
-                fontSize: '18px',
-                fontWeight: 700,
-                marginTop: '14px',
-                marginBottom: 0,
-                letterSpacing: '-0.3px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '14px',
+                fontSize: '19px',
+                fontWeight: 800,
+                letterSpacing: '0.16em',
+                color: '#C9A96E',
+                marginBottom: '18px',
               }}
             >
-              안면인식 카메라 앞에 서시면 자동으로 화면이 열립니다
+              <span style={{ width: '34px', height: '1.5px', background: 'rgba(201, 169, 110, 0.52)' }} />
+              <span>GOLFOS · SELF KIOSK</span>
+              <span style={{ width: '34px', height: '1.5px', background: 'rgba(201, 169, 110, 0.52)' }} />
+            </div>
+            <h1
+              style={{
+                fontSize: '72px',
+                fontWeight: 900,
+                letterSpacing: '-0.03em',
+                color: '#FFFFFF',
+                margin: 0,
+                lineHeight: 1.12,
+                wordBreak: 'keep-all',
+              }}
+            >
+              {storeName.replace(/^골포스\s*/, '').replace(/^로컬마스터\s*/, '').trim() || '골프 아카데미'}
+            </h1>
+            <p
+              style={{
+                fontSize: '25px',
+                color: '#A2A8A6',
+                fontWeight: 600,
+                letterSpacing: '-0.01em',
+                marginTop: '18px',
+                marginBottom: 0,
+              }}
+            >
+              타석 배정 · 이용권 구매 · 라카 연장 · 타석 이동
             </p>
-          )}
+          </div>
+
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '940px',
+              borderRadius: '40px',
+              background: 'rgba(255, 255, 255, 0.038)',
+              border: '1.5px solid rgba(201, 169, 110, 0.34)',
+              boxShadow: '0 28px 70px rgba(0, 0, 0, 0.52)',
+              padding: '54px 52px 48px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '38px',
+              cursor: 'pointer',
+              transition: 'transform 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+            }}
+            onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
+            onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+            onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+          >
+            <div
+              style={{
+                width: '122px',
+                height: '122px',
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(201, 169, 110, 0.22) 0%, rgba(201, 169, 110, 0.04) 70%, transparent 100%)',
+                border: '1.5px solid rgba(201, 169, 110, 0.50)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: '-14px',
+                  borderRadius: '50%',
+                  border: '1px solid rgba(201, 169, 110, 0.22)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <Hand size={54} color="#DFC086" strokeWidth={1.7} className="animate-hand-tap" />
+            </div>
+
+            <div
+              style={{
+                width: '100%',
+                height: '134px',
+                borderRadius: '999px',
+                background: 'linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%)',
+                border: '2px solid #DFC086',
+                boxShadow: '0 18px 40px rgba(0, 0, 0, 0.42), inset 0 2px 0 #FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0 28px 0 60px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '42px',
+                  fontWeight: 900,
+                  letterSpacing: '-0.025em',
+                  color: '#0F241D',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                화면을 터치하여 시작하세요
+              </span>
+              <span
+                style={{
+                  width: '80px',
+                  height: '80px',
+                  borderRadius: '50%',
+                  background: '#143B2E',
+                  color: '#F5F3EC',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <ArrowRight size={38} strokeWidth={2.6} />
+              </span>
+            </div>
+
+            {faceApproachAutoWake && (
+              <p
+                data-testid="intro-auto-wake-hint"
+                style={{
+                  color: '#A8B2AE',
+                  fontSize: '21px',
+                  fontWeight: 600,
+                  margin: '-12px 0 0 0',
+                  letterSpacing: '-0.01em',
+                }}
+              >
+                안면인식 카메라 앞에 서시면 자동으로 화면이 열립니다
+              </p>
+            )}
+          </div>
         </div>
 
-        {/* 하단 시스템 스태터스 바 (애플의 차분한 풋터 마감) */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', borderTop: '0.5px solid rgba(255, 255, 255, 0.08)', paddingTop: '24px', zIndex: 2 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div 
-              style={{ 
-                width: '8px', 
-                height: '8px', 
-                borderRadius: '50%', 
-                backgroundColor: isOnline ? '#34c759' : '#ff3b30',
-                transition: 'all 0.2s ease',
-                boxShadow: `0 0 8px ${isOnline ? 'rgba(52, 199, 89, 0.5)' : 'rgba(255, 59, 48, 0.5)'}`
-              }} 
+        {/* 하단 시스템 상태 바 */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            width: '100%',
+            borderTop: '1px solid rgba(255, 255, 255, 0.09)',
+            paddingTop: '22px',
+            zIndex: 2,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div
+              style={{
+                width: '9px',
+                height: '9px',
+                borderRadius: '50%',
+                backgroundColor: isOnline ? '#34C759' : '#DC2626',
+              }}
             />
-            <span style={{ fontSize: '15px', color: '#86868b', fontWeight: 600 }}>
+            <span style={{ fontSize: '16px', color: '#848C89', fontWeight: 600 }}>
               {isOnline ? 'Cloud Sync Online' : 'Hybrid Edge DB Mode (무중단 가동)'}
             </span>
             {!isOnline && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#ff3b30', marginLeft: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#F87171', marginLeft: '10px' }}>
                 <ShieldAlert size={15} />
-                <span style={{ fontSize: '13px', fontWeight: 700 }}>오프라인 모드 작동 중</span>
+                <span style={{ fontSize: '14px', fontWeight: 700 }}>오프라인 모드 작동 중</span>
               </div>
             )}
           </div>
 
-          {/* 우측 GOLFOS SYSTEM & 공식 홈페이지 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div 
-              style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '12px', 
-                padding: '10px 22px', 
-                borderRadius: '28px', 
-                background: 'rgba(16, 185, 129, 0.08)', 
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                backdropFilter: 'blur(12px)',
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.25)'
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '11px 24px',
+                borderRadius: '999px',
+                background: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid rgba(201, 169, 110, 0.30)',
               }}
             >
-              <span style={{ fontSize: '22px', fontWeight: 900, letterSpacing: '0.8px', color: '#10b981', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '0.06em', color: '#C9A96E' }}>
                 GOLFOS SYSTEM
               </span>
-              <span style={{ fontSize: '18px', color: 'rgba(255, 255, 255, 0.25)', fontWeight: 300 }}>|</span>
-              <span style={{ fontSize: '20px', color: 'rgba(255, 255, 255, 0.9)', fontWeight: 700, letterSpacing: '0.4px' }}>
+              <span style={{ fontSize: '18px', color: 'rgba(255, 255, 255, 0.22)' }}>|</span>
+              <span style={{ fontSize: '19px', color: '#D5DAD8', fontWeight: 600 }}>
                 www.golfos.co.kr
               </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
-              <span style={{ fontSize: '12px', color: '#6b7280' }}>ID: {api.getTerminalId()}</span>
-              <span style={{ fontSize: '11px', color: '#10b981', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '1px 6px', borderRadius: '4px', fontFamily: 'monospace', fontWeight: 700 }}>
+              <span style={{ fontSize: '12px', color: '#7C8381' }}>ID: {api.getTerminalId()}</span>
+              <span style={{ fontSize: '11px', color: '#DFC086', background: 'rgba(201, 169, 110, 0.14)', border: '1px solid rgba(201, 169, 110, 0.30)', padding: '1px 6px', borderRadius: '4px', fontFamily: 'monospace', fontWeight: 700 }}>
                 {__APP_VERSION__}
               </span>
             </div>

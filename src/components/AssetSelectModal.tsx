@@ -363,9 +363,9 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
         inset: 0,
         width: '100%',
         height: '100%',
-        backgroundColor: 'rgba(15, 23, 42, 0.56)',
-        backdropFilter: 'blur(18px)',
-        WebkitBackdropFilter: 'blur(18px)',
+        backgroundColor: 'rgba(15, 36, 29, 0.54)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
         zIndex: 9000,
         display: 'flex',
         flexDirection: 'column',
@@ -384,15 +384,15 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
           minHeight: 0,
           maxHeight: '100%',
           overflowY: 'auto',
-          background: '#ffffff',
+          background: '#FFFFFF',
           borderRadius: '38px',
-          border: '1px solid rgba(0, 0, 0, 0.08)',
-          boxShadow: '0 32px 80px rgba(0, 0, 0, 0.26)',
+          border: '1px solid #DDD8CA',
+          boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
           padding: '34px 36px',
           display: 'flex',
           flexDirection: 'column',
           gap: '18px',
-          color: '#1d1d1f',
+          color: '#0F241D',
           position: 'relative',
           boxSizing: 'border-box'
         }}
@@ -405,7 +405,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               style={{
                 fontSize: '46px',
                 fontWeight: 900,
-                color: '#1d1d1f',
+                color: '#0F241D',
                 letterSpacing: '-1.2px',
                 lineHeight: 1.12,
                 margin: 0,
@@ -419,17 +419,17 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 style={{
                   padding: '5px 14px',
                   borderRadius: '999px',
-                  background: '#f5f5f7',
-                  border: '1px solid #e5e7eb',
+                  background: '#F5F3EC',
+                  border: '1px solid #DDD8CA',
                   fontSize: '18px',
                   fontWeight: 800,
-                  color: '#4b5563',
+                  color: '#4D5A54',
                   whiteSpace: 'nowrap',
                 }}
               >
                 {lang === 'KO' ? '보유 이용권 선택' : 'Pass Selection'}
               </span>
-              <span style={{ fontSize: '26px', fontWeight: 900, color: '#1d1d1f' }}>
+              <span style={{ fontSize: '26px', fontWeight: 900, color: '#0F241D' }}>
                 {maskDisplayName(authMember.member_name)} 님
               </span>
               {onReauthenticate && (
@@ -441,9 +441,9 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                     height: '40px',
                     padding: '0 16px',
                     borderRadius: '999px',
-                    background: '#f8fafc',
-                    border: '1.5px solid #cbd5e1',
-                    color: '#334155',
+                    background: '#F5F3EC',
+                    border: '1.5px solid #CCC6B6',
+                    color: '#0F241D',
                     fontSize: '15px',
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -455,8 +455,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               )}
               {selectedBayNo !== null && (
                 <>
-                  <span style={{ fontSize: '24px', color: '#d1d5db', fontWeight: 700 }}>·</span>
-                  <span style={{ fontSize: '26px', fontWeight: 900, color: '#1d1d1f', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontSize: '24px', color: '#CCC6B6', fontWeight: 700 }}>·</span>
+                  <span style={{ fontSize: '26px', fontWeight: 900, color: '#0F241D', fontVariantNumeric: 'tabular-nums' }}>
                     {finalPreview.floorLabel ? `${finalPreview.floorLabel} · ` : ''}{selectedBayNo}번 타석
                   </span>
                   <span
@@ -464,8 +464,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                     style={{
                       padding: '6px 16px',
                       borderRadius: '999px',
-                      background: finalPreview.isWaitlist ? '#d97706' : '#059669',
-                      color: '#ffffff',
+                      background: finalPreview.isWaitlist ? '#B4691E' : '#143B2E',
+                      color: '#FAF8F2',
                       fontSize: '20px',
                       fontWeight: 900,
                       letterSpacing: '-0.3px',
@@ -701,12 +701,12 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 const fullValidityText = startStr ? `${startStr} ~ ${expiryStr}` : `~ ${expiryStr}`;
 
                 const passMeta = (() => {
-                  if (isTimeBasedAsset(asset)) return { label: '시간 이용권', accent: '#4f46e5' };
+                  if (isTimeBasedAsset(asset)) return { label: '시간 이용권', accent: '#453C7A' };
                   if (logicType === 'DAILY' || logicType === 'ONE_DAY' || logicType === 'ONEDAY' || logicType === 'SINGLE') {
-                    return { label: '일일 이용권', accent: '#0284c7' };
+                    return { label: '일일 이용권', accent: '#1D4E6B' };
                   }
-                  if (isCountBasedAsset(asset)) return { label: '회수 이용권', accent: '#0071e3' };
-                  return { label: '정기 회원권', accent: '#059669' };
+                  if (isCountBasedAsset(asset)) return { label: '회수 이용권', accent: '#8A6B38' };
+                  return { label: '정기 회원권', accent: '#143B2E' };
                 })();
 
                 const remainingText = (() => {
@@ -759,16 +759,16 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                       ...(!shouldPulseHint
                         ? {
                             border: isAssetSelected
-                              ? (finalPreview.isWaitlist ? '3px solid #d97706' : '3px solid #059669')
-                              : '3px solid #e5e7eb',
+                              ? (finalPreview.isWaitlist ? '3px solid #B4691E' : '3px solid #143B2E')
+                              : '2px solid #DDD8CA',
                             background: isAssetSelected
-                              ? (finalPreview.isWaitlist ? '#fffbeb' : '#ecfdf5')
-                              : '#fafafa',
+                              ? (finalPreview.isWaitlist ? '#FAF3E8' : '#F0F7F3')
+                              : '#FAF8F2',
                             boxShadow: isAssetSelected
                               ? (finalPreview.isWaitlist
-                                  ? '0 0 0 4px rgba(217, 119, 6, 0.22), 0 16px 34px rgba(217, 119, 6, 0.24)'
-                                  : '0 0 0 4px rgba(5, 150, 105, 0.22), 0 16px 34px rgba(5, 150, 105, 0.24)')
-                              : '0 2px 8px rgba(0, 0, 0, 0.03)',
+                                  ? '0 0 0 4px rgba(180, 105, 30, 0.18), 0 16px 34px rgba(180, 105, 30, 0.20)'
+                                  : '0 0 0 4px rgba(20, 59, 46, 0.16), 0 16px 34px rgba(15, 36, 29, 0.20)')
+                              : '0 2px 8px rgba(15, 36, 29, 0.03)',
                             opacity: isAssetSelected ? 1 : 0.78,
                           }
                         : ({
@@ -1102,11 +1102,11 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
             style={{
               borderRadius: '26px',
               background: finalPreview.isWaitlist
-                ? '#fffbeb'
-                : (selectedAssetObj ? '#f0fdf6' : '#f5f5f7'),
+                ? '#FAF3E8'
+                : (selectedAssetObj ? '#F0F7F3' : '#F5F3EC'),
               border: finalPreview.isWaitlist
-                ? '2px solid #d97706'
-                : (selectedAssetObj ? '2px solid #6ee7b7' : '1.5px solid #e5e7eb'),
+                ? '2px solid #C97D32'
+                : (selectedAssetObj ? '2px solid #8FC4AA' : '1.5px solid #DDD8CA'),
               padding: '20px 26px',
               display: 'flex',
               flexDirection: 'column',
@@ -1203,9 +1203,9 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               flex: 0.58,
               height: '108px',
               borderRadius: '999px',
-              background: '#f5f5f7',
-              color: '#1d1d1f',
-              border: '1.5px solid #d1d5db',
+              background: '#F5F3EC',
+              color: '#0F241D',
+              border: '1.5px solid #CCC6B6',
               fontSize: '28px',
               fontWeight: 800,
               cursor: 'pointer',

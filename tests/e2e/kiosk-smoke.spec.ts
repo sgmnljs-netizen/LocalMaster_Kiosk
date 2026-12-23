@@ -1,6 +1,15 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Layer 1: 키오스크 스모크 크롤러 (Smoke Crawler)', () => {
+  test.beforeEach(async ({ page, context }) => {
+    await context.clearCookies();
+    await page.addInitScript(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+      window.localStorage.setItem('LM_STORE_CD', 'H01-SE-001');
+    });
+  });
+
   test('S1. 대기 화면(INTRO) 진입 및 터치하여 메인 대시보드 전환 검증', async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on('console', msg => {
@@ -19,6 +28,7 @@ test.describe('Layer 1: 키오스크 스모크 크롤러 (Smoke Crawler)', () =>
 
     // 화면 터치 (클릭)
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 메인 대시보드 6대 메뉴 확인
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
@@ -35,6 +45,7 @@ test.describe('Layer 1: 키오스크 스모크 크롤러 (Smoke Crawler)', () =>
   test('S2. 연습타석 배정 진입 및 층별 전환 무결성 검증', async ({ page }) => {
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 연습타석 배정 카드 클릭
     await page.locator('text=/(연습)?타석 배정/').first().click();
@@ -62,6 +73,7 @@ test.describe('Layer 1: 키오스크 스모크 크롤러 (Smoke Crawler)', () =>
   test('S3. 회원가입 및 회원인증(구매진입) 화면 무결성 검증', async ({ page }) => {
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 1) 회원가입 메뉴 진입
     await page.locator('text=회원가입').first().click();

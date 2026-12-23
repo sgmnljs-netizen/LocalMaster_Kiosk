@@ -71,6 +71,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await page.addInitScript(() => {
       window.localStorage.clear();
       window.sessionStorage.clear();
+      window.localStorage.setItem('LM_STORE_CD', 'H01-SE-001');
     });
     // 매장 로컬 DB에서 PHONE_KEYPAD가 꺼져 있더라도 골든 패스 키패드 시나리오가 결정론적으로 동작하도록 테스트 세션 응답만 보강
     await page.route(/\/v1\/kiosk\/device-settings(?:\?.*)?$/i, async (route) => {
@@ -109,6 +110,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await page.goto('/');
     await expect(page.locator('text=화면을 터치하여 시작하세요')).toBeVisible({ timeout: 10000 });
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 2. 메인 대시보드에서 [연습타석 배정] 클릭
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
@@ -165,6 +167,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     // 1. 대기 화면 진입
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 2. [연습타석 배정] 클릭
     await page.locator('text=/(연습)?타석 배정/').first().click();
@@ -232,6 +235,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     // 1. 대기 화면 진입
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 2. 메인 대시보드에서 [타석 이동] 클릭
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
@@ -249,14 +253,14 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await targetBay.click();
     await page.waitForTimeout(500);
 
-    // 하단 [타석 이동 확정] 버튼 클릭
-    const moveConfirmBtn = page.locator('button:has-text("타석 이동 확정")');
+    // 하단 [타석 이동 확정] 버튼 또는 확인 모달 [타석 이동 확정] 버튼 클릭
+    const moveConfirmBtn = page.locator('button:has-text("타석 이동 확정")').last();
     if (await moveConfirmBtn.isEnabled({ timeout: 3000 }).catch(() => false)) {
       await moveConfirmBtn.click();
     }
 
     // 타석 이동 완료 배정표 모달 표출 확인 및 닫기
-    const moveModal = page.locator('text=/타석 이동.*확인표|골프 타석 배정표/');
+    const moveModal = page.locator('text=/타석 이동.*(확인표|완료)|골프 타석 배정표/').first();
     await expect(moveModal).toBeVisible({ timeout: 10000 });
     const confirmCloseBtn = page.locator('button:has-text("확인")').last();
     await confirmCloseBtn.click({ force: true });
@@ -270,6 +274,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     // 1. 대기 화면 진입
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 2. 메인 대시보드에서 [회원가입] 클릭
     await page.locator('text=회원가입').first().click();
@@ -314,6 +319,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     // 1. 대기 화면 진입
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 2. 메인 대시보드에서 [회원권/상품 구매] 클릭 (회원·비회원 공용 상품 매대 직행)
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
@@ -373,6 +379,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     // 1. 대기 화면 진입
     await page.goto('/');
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 2. 메인 대시보드에서 [라카 대여/연장] 클릭
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
@@ -443,6 +450,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       await expect(page.locator('text=화면을 터치하여 시작하세요')).toBeVisible({ timeout: 10000 });
       await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
       // 2. 메인 대시보드에서 [예약 타석 체크인] 클릭
       await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });
@@ -503,6 +511,7 @@ test.describe('Layer 2: 키오스크 P0 8대 골든 패스 (Golden Paths E2E)', 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('text=화면을 터치하여 시작하세요')).toBeVisible({ timeout: 10000 });
     await page.locator('text=화면을 터치하여 시작하세요').click();
+    await page.waitForTimeout(380);
 
     // 2. 메인 대시보드에서 [연습타석 배정] 클릭
     await expect(page.locator('text=원하시는 서비스를 선택해 주세요')).toBeVisible({ timeout: 5000 });

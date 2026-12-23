@@ -518,8 +518,8 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
     expect(htmlTopBanner).toContain('기존 회원님은 이용 전 먼저');
     expect(htmlTopBanner).toContain('안면인식 등록');
     expect(htmlTopBanner).toContain('지금 안면 등록하기');
-    expect(htmlTopBanner).toContain('#fef7e0');
-    expect(htmlTopBanner).toContain('#b45309');
+    expect(htmlTopBanner).toContain('#F4EFE3');
+    expect(htmlTopBanner).toContain('#8A6B38');
     expect(htmlTopBanner).toContain('휴대폰 번호 조회');
     expect(htmlTopBanner).toContain('카메라 정면 3초 촬영');
     // 파3 포함 4개 서브메뉴가 2x2 대칭 복원되어 풀폭 와이드 카드가 사라져야 함

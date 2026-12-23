@@ -77,14 +77,17 @@ function resolvePortalZoomScale(): number {
 
 function resolveHeaderHaloTint(accentColor: string): string {
   switch (accentColor) {
+    case '#1D4E6B':
     case '#0071e3':
-      return 'rgba(0, 113, 227, 0.09)';
+      return 'rgba(29, 78, 107, 0.08)';
+    case '#8A6B38':
     case '#0891b2':
-      return 'rgba(8, 145, 178, 0.09)';
+      return 'rgba(179, 142, 82, 0.10)';
+    case '#453C7A':
     case '#7c3aed':
-      return 'rgba(124, 58, 237, 0.09)';
+      return 'rgba(69, 60, 122, 0.08)';
     default:
-      return 'rgba(16, 185, 129, 0.10)';
+      return 'rgba(20, 59, 46, 0.08)';
   }
 }
 
@@ -268,7 +271,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
         inset: 0,
         zoom: portalZoom,
         zIndex: 99995,
-        backgroundColor: 'rgba(15, 23, 42, 0.44)',
+        backgroundColor: 'rgba(15, 36, 29, 0.46)',
         backdropFilter: 'blur(7px)',
         WebkitBackdropFilter: 'blur(7px)',
         display: 'flex',
@@ -291,9 +294,9 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
           maxWidth: '940px',
           maxHeight: '100%',
           borderRadius: '38px',
-          background: `radial-gradient(ellipse 88% 26% at 50% 0%, ${haloTint}, transparent 70%), #ffffff`,
-          border: '1.5px solid #e2e8f0',
-          boxShadow: '0 32px 84px rgba(15, 23, 42, 0.24), 0 6px 20px rgba(15, 23, 42, 0.06)',
+          background: `radial-gradient(ellipse 88% 26% at 50% 0%, ${haloTint}, transparent 70%), #FFFFFF`,
+          border: '1.5px solid #DDD8CA',
+          boxShadow: '0 32px 84px rgba(15, 36, 29, 0.24), 0 6px 20px rgba(15, 36, 29, 0.06)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',

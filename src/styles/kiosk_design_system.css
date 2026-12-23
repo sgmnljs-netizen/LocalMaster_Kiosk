@@ -3,44 +3,44 @@
    ========================================================================== */
 
 :root {
-  /* Colors - Vibrant Luxury Web (Apple-inspired) */
-  --bg-primary: #f5f5f7;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #e8e8ed;
+  /* Colors - Concept A: Warm Architectural Luxury */
+  --bg-primary: #F5F3EC;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #E7E3D9;
   
-  /* 2026 Kiosk Standard Colors */
-  --color-cloud-dancer: #F1F0EC;
-  --color-morning-yellow: #F9D71C;
-  --color-sweet-corn: #FBE79F;
-  --color-transformative-teal: #006666;
+  /* Concept A Architectural Aliases */
+  --color-cloud-dancer: #F5F3EC;
+  --color-morning-yellow: #DFC086;
+  --color-sweet-corn: #F5EEE1;
+  --color-transformative-teal: #143B2E;
 
-  --glass-bg: rgba(255, 255, 255, 0.7); /* White glass */
-  --glass-border: rgba(255, 255, 255, 0.4); /* Liquid glass border */
-  --glass-glow: rgba(249, 215, 28, 0.15); /* Morning Yellow glow */
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(14, 36, 28, 0.10);
+  --glass-glow: rgba(179, 142, 82, 0.14);
 
-  --text-primary: #1d1d1f; /* Apple Charcoal */
-  --text-secondary: #86868b; /* Apple Slate */
-  --text-muted: #a1a1a6;
+  --text-primary: #0F241D;
+  --text-secondary: #525E59;
+  --text-muted: #76807B;
 
-  /* Theme Status Colors (Emerald to Mint gradients) */
-  --neon-indigo: #0071e3; /* iOS Blue */
-  --neon-indigo-glow: rgba(0, 113, 227, 0.15);
+  /* Theme Status Colors (Mapped to Concept A Restrained Luxury) */
+  --neon-indigo: #1D4E6B;
+  --neon-indigo-glow: rgba(29, 78, 107, 0.14);
   
-  --neon-green: #34c759; /* iOS Green */
-  --neon-green-glow: rgba(52, 199, 89, 0.15);
+  --neon-green: #1A7A55;
+  --neon-green-glow: rgba(26, 122, 85, 0.14);
 
-  --neon-amber: #ff9f0a; /* iOS Orange */
-  --neon-amber-glow: rgba(255, 159, 10, 0.15);
+  --neon-amber: #B4691E;
+  --neon-amber-glow: rgba(180, 105, 30, 0.14);
 
-  --neon-red: #ff453a; /* iOS Red */
-  --neon-red-glow: rgba(255, 69, 58, 0.15);
+  --neon-red: #B91C1C;
+  --neon-red-glow: rgba(185, 28, 28, 0.14);
 
-  --neon-cyan: #30d158; /* iOS Available Green */
-  --neon-cyan-glow: rgba(48, 209, 88, 0.15);
+  --neon-cyan: #1A7A55;
+  --neon-cyan-glow: rgba(26, 122, 85, 0.14);
 
-  /* Typography - Windows ClearType & Korean Legibility Optimized */
-  --font-primary: 'Pretendard Variable', 'Pretendard', 'Segoe UI', 'Malgun Gothic', '맑은 고딕', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
-  --font-display: 'Pretendard Variable', 'Pretendard', 'Outfit', 'Segoe UI', 'Malgun Gothic', '맑은 고딕', sans-serif;
+  /* Typography - Offline Bundled Pretendard Variable */
+  --font-primary: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Pretendard Variable', 'Pretendard', 'Outfit', 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', sans-serif;
 
   /* Spacing */
   --space-xs: 4px;
@@ -168,7 +168,7 @@ body {
   background: radial-gradient(circle at 50% 30%, #0d1211 0%, var(--bg-primary) 75%);
 }
 
-/* 🎨 Vibrant Forest Luxury Web (Apple-inspired) 테마 클래스 - 맑은 퓨어 스노우 베이스 */
+/* Concept A Warm Alabaster Canvas */
 .kiosk-terminal-area-luxury {
   width: 1080px;
   height: 1312.5px;
@@ -176,7 +176,9 @@ body {
   flex-direction: column;
   padding: var(--space-lg);
   position: relative;
-  background: #f8f8fa;
+  background:
+    radial-gradient(ellipse 90% 24% at 50% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(245, 243, 236, 0) 70%),
+    #F5F3EC;
   overflow: hidden;
 }
 
@@ -372,10 +374,10 @@ body {
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100% - 64px);
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 36, 29, 0.94);
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
-  color: #f8fafc;
+  color: #F5F3EC;
   padding: 13px 26px 13px 16px;
   border-radius: 999px;
   font-weight: 800;
@@ -383,11 +385,11 @@ body {
   letter-spacing: -0.4px;
   line-height: 1.25;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 18px 42px rgba(15, 23, 42, 0.34),
-    0 4px 12px rgba(15, 23, 42, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 42px rgba(10, 22, 18, 0.34),
+    0 4px 12px rgba(10, 22, 18, 0.18);
   z-index: 100001;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(201, 169, 110, 0.38);
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -399,9 +401,9 @@ body {
   width: 32px;
   height: 32px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.18);
-  border: 1px solid rgba(52, 211, 153, 0.36);
-  color: #34d399;
+  background: rgba(201, 169, 110, 0.22);
+  border: 1px solid rgba(223, 192, 134, 0.45);
+  color: #DFC086;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -454,18 +456,18 @@ body {
   min-width: 460px;
   max-width: calc(100% - 96px);
   background:
-    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(16, 185, 129, 0.24) 0%, rgba(15, 23, 42, 0) 70%),
-    rgba(15, 23, 42, 0.94);
+    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(201, 169, 110, 0.20) 0%, rgba(15, 36, 29, 0) 70%),
+    rgba(15, 36, 29, 0.96);
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
-  color: #f8fafc;
+  color: #F5F3EC;
   padding: 28px 46px 28px 34px;
   border-radius: 34px;
-  border: 1.5px solid rgba(52, 211, 153, 0.45);
+  border: 1.5px solid rgba(223, 192, 134, 0.48);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 28px 72px rgba(15, 23, 42, 0.46),
-    0 8px 24px rgba(5, 150, 105, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 28px 72px rgba(10, 22, 18, 0.46),
+    0 8px 24px rgba(14, 36, 28, 0.22);
   z-index: 100001;
   display: inline-flex;
   align-items: center;
@@ -479,14 +481,14 @@ body {
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: rgba(16, 185, 129, 0.2);
-  border: 2px solid rgba(52, 211, 153, 0.52);
-  color: #34d399;
+  background: rgba(201, 169, 110, 0.20);
+  border: 2px solid rgba(223, 192, 134, 0.56);
+  color: #DFC086;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 0 24px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 18px rgba(201, 169, 110, 0.24);
 }
 
 .kiosk-auth-center-hud-body {
@@ -999,42 +1001,42 @@ body {
 }
 
 .asset-cta-ready {
-  background: linear-gradient(180deg, #10b981 0%, #059669 52%, #047857 100%);
+  background: linear-gradient(180deg, #1B4B3B 0%, #143B2E 58%, #102F25 100%);
+  border: 1.5px solid rgba(223, 192, 134, 0.45);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
-    0 16px 36px rgba(5, 150, 105, 0.38),
-    0 0 0 2px rgba(16, 185, 129, 0.32);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -3px 0 rgba(8, 22, 17, 0.36),
+    0 16px 34px rgba(14, 36, 28, 0.30);
 }
 
 .asset-cta-ready-amber {
-  background: linear-gradient(180deg, #f59e0b 0%, #d97706 52%, #b45309 100%);
+  background: linear-gradient(180deg, #C97A26 0%, #B4691E 58%, #965514 100%);
+  border: 1.5px solid rgba(245, 222, 179, 0.45);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
-    0 16px 36px rgba(217, 119, 6, 0.38),
-    0 0 0 2px rgba(245, 158, 11, 0.34);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -3px 0 rgba(100, 50, 8, 0.32),
+    0 16px 34px rgba(180, 105, 30, 0.28);
 }
 
 .asset-cta-ready::before,
 .asset-cta-ready-amber::before {
   content: '';
   position: absolute;
-  inset: -7px;
+  inset: -6px;
   border-radius: 999px;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.88;
+  opacity: 0.72;
 }
 
 .asset-cta-ready::before {
-  border: 3.5px solid #10b981;
-  box-shadow: 0 0 26px rgba(16, 185, 129, 0.52);
+  border: 2.5px solid #B38E52;
+  box-shadow: 0 0 18px rgba(179, 142, 82, 0.32);
 }
 
 .asset-cta-ready-amber::before {
-  border: 3.5px solid #f59e0b;
-  box-shadow: 0 0 26px rgba(245, 158, 11, 0.54);
+  border: 2.5px solid #D9852B;
+  box-shadow: 0 0 18px rgba(217, 133, 43, 0.32);
 }
 
 .asset-cta-sheen-clip {
@@ -1096,11 +1098,11 @@ body {
   flex-shrink: 0;
   padding: 14px 16px 14px 20px;
   border-radius: 22px;
-  border: 1.5px solid #dbeafe;
-  background: linear-gradient(180deg, #fafcff 0%, #f1f7fe 100%);
+  border: 1.5px solid rgba(179, 142, 82, 0.40);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F3EA 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 4px 14px rgba(0, 113, 227, 0.06);
+    0 4px 14px rgba(14, 36, 28, 0.05);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1118,24 +1120,21 @@ body {
 }
 
 .asset-daily-switch-bar:hover {
-  border-color: #93c5fd;
-  background: linear-gradient(180deg, #ffffff 0%, #e8f2fe 100%);
+  border-color: #B38E52;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F3ECE0 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    0 8px 20px rgba(0, 113, 227, 0.12);
+    0 8px 20px rgba(14, 36, 28, 0.09);
 }
 
 .asset-daily-switch-bar:active {
   scale: 0.985;
-  border-color: #60a5fa;
-  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
-  box-shadow:
-    inset 0 2px 4px rgba(0, 113, 227, 0.08),
-    0 2px 6px rgba(0, 113, 227, 0.08);
+  border-color: #B38E52;
+  background: #F3ECE0;
 }
 
 .asset-daily-switch-bar:focus-visible {
-  outline: 3px solid #0071e3;
+  outline: 3px solid #143B2E;
   outline-offset: 4px;
 }
 
@@ -1143,14 +1142,13 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  background: linear-gradient(180deg, #e0f2fe 0%, #dbeafe 100%);
-  border: 1px solid rgba(0, 113, 227, 0.16);
-  color: #0071e3;
+  background: #F5EEE1;
+  border: 1px solid rgba(179, 142, 82, 0.42);
+  color: #7D5D2B;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .asset-daily-switch-pill {
@@ -1160,14 +1158,14 @@ body {
   gap: 8px;
   padding: 10px 18px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1.5px solid #bfdbfe;
-  color: #0058b9;
+  background: #FFFFFF;
+  border: 1.5px solid #143B2E;
+  color: #143B2E;
   font-size: 17px;
   font-weight: 900;
   letter-spacing: -0.3px;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.09);
+  box-shadow: 0 2px 8px rgba(14, 36, 28, 0.07);
   transition:
     background-color 160ms ease-out,
     border-color 160ms ease-out,
@@ -1177,10 +1175,10 @@ body {
 
 .asset-daily-switch-bar:hover .asset-daily-switch-pill,
 .asset-daily-switch-bar:active .asset-daily-switch-pill {
-  background: #0071e3;
-  border-color: #0071e3;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.24);
+  background: #143B2E;
+  border-color: #143B2E;
+  color: #F5F3EC;
+  box-shadow: 0 4px 12px rgba(14, 36, 28, 0.18);
 }
 
 .asset-daily-switch-arrow {
@@ -1209,25 +1207,25 @@ body {
 }
 
 .decision-card-emerald {
-  background: linear-gradient(180deg, #f0fdf8 0%, #ffffff 55%);
-  border: 2px solid #86efac;
-  box-shadow: 0 14px 34px rgba(5, 150, 105, 0.11), inset 0 1px 0 #ffffff;
+  background: linear-gradient(180deg, #F0F7F3 0%, #FFFFFF 55%);
+  border: 2px solid #8FC4AA;
+  box-shadow: 0 14px 34px rgba(14, 36, 28, 0.09), inset 0 1px 0 #FFFFFF;
 }
 
 .decision-card-amber {
-  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 55%);
-  border: 2px solid #fcd34d;
-  box-shadow: 0 14px 34px rgba(217, 119, 6, 0.12), inset 0 1px 0 #ffffff;
+  background: linear-gradient(180deg, #FAF3E8 0%, #FFFFFF 55%);
+  border: 2px solid #E5BF8F;
+  box-shadow: 0 14px 34px rgba(180, 105, 30, 0.09), inset 0 1px 0 #FFFFFF;
 }
 
 .decision-card-blue {
-  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 55%);
-  border: 2px solid #93c5fd;
-  box-shadow: 0 14px 34px rgba(0, 113, 227, 0.11), inset 0 1px 0 #ffffff;
+  background: linear-gradient(180deg, #F7F4EC 0%, #FFFFFF 55%);
+  border: 2px solid rgba(179, 142, 82, 0.55);
+  box-shadow: 0 14px 34px rgba(14, 36, 28, 0.08), inset 0 1px 0 #FFFFFF;
 }
 
 .decision-choice-card:active {
-  transform: scale(0.978) translateY(2px);
+  transform: scale(0.98) translateY(2px);
 }
 
 .decision-tactile-btn {
@@ -1241,7 +1239,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: #ffffff;
+  color: #FFFFFF;
   font-size: 25px;
   font-weight: 900;
   letter-spacing: -0.5px;
@@ -1260,35 +1258,35 @@ body {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.12) 24%,
-    rgba(255, 255, 255, 0.48) 50%,
-    rgba(255, 255, 255, 0.12) 76%,
+    rgba(255, 255, 255, 0.08) 24%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(255, 255, 255, 0.08) 76%,
     transparent 100%
   );
 }
 
 .decision-btn-emerald {
-  background: linear-gradient(180deg, #10b981 0%, #059669 55%, #047857 100%);
+  background: linear-gradient(180deg, #1B4B3B 0%, #143B2E 58%, #102F25 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.44),
-    inset 0 -5px 0 rgba(4, 92, 65, 0.52),
-    0 14px 28px rgba(5, 150, 105, 0.34);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -3px 0 rgba(8, 22, 17, 0.42),
+    0 12px 24px rgba(14, 36, 28, 0.24);
 }
 
 .decision-btn-amber {
-  background: linear-gradient(180deg, #f59e0b 0%, #d97706 55%, #b45309 100%);
+  background: linear-gradient(180deg, #C97A26 0%, #B4691E 58%, #965514 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.44),
-    inset 0 -5px 0 rgba(146, 64, 14, 0.52),
-    0 14px 28px rgba(217, 119, 6, 0.34);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -3px 0 rgba(100, 50, 8, 0.36),
+    0 12px 24px rgba(180, 105, 30, 0.24);
 }
 
 .decision-btn-blue {
-  background: linear-gradient(180deg, #1a8cff 0%, #0071e3 55%, #0058b9 100%);
+  background: linear-gradient(180deg, #255D7E 0%, #1D4E6B 58%, #153B52 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.44),
-    inset 0 -5px 0 rgba(0, 62, 140, 0.55),
-    0 14px 28px rgba(0, 113, 227, 0.34);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -3px 0 rgba(12, 34, 48, 0.42),
+    0 12px 24px rgba(21, 59, 82, 0.24);
 }
 
 .decision-choice-card:active .decision-tactile-btn {
@@ -1468,38 +1466,47 @@ body {
    KioskMainDashboard — Hero · 서브 메뉴 · 신규 회원가입 3단계 시각 위계 택타일 CTA
    ========================================================================== */
 .dashboard-hero-tactile-btn {
-  height: 66px;
-  font-size: 23px;
+  height: 76px;
+  font-size: 26px;
   font-weight: 900;
   gap: 10px;
   border: none;
   cursor: pointer;
 }
 
+.decision-btn-emerald.dashboard-hero-tactile-btn {
+  background: linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%);
+  color: #0F241D;
+  border: 1.5px solid rgba(223, 192, 134, 0.65);
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -3px 0 rgba(14, 36, 28, 0.10),
+    0 10px 22px rgba(0, 0, 0, 0.18);
+}
+
 .shop-tactile-card:active .dashboard-hero-tactile-btn {
-  transform: translateY(3px);
+  transform: translateY(2px);
 }
 
 .dashboard-hero-snow-btn {
-  background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
-  color: #064e3b;
-  border: 1px solid rgba(167, 243, 208, 0.85);
+  background: linear-gradient(180deg, #1B4B3B 0%, #143B2E 100%);
+  color: #FFFFFF;
+  border: 1.5px solid rgba(20, 59, 46, 0.90);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -4px 0 rgba(16, 185, 129, 0.28),
-    0 10px 22px rgba(2, 44, 34, 0.28);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -3px 0 rgba(8, 22, 17, 0.38),
+    0 10px 22px rgba(14, 36, 28, 0.18);
 }
 
 .shop-tactile-card:active .dashboard-hero-snow-btn {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -2px 0 rgba(16, 185, 129, 0.28),
-    0 4px 10px rgba(2, 44, 34, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 10px rgba(14, 36, 28, 0.16);
 }
 
 .dashboard-sub-cta {
   width: 100%;
-  height: 58px;
+  height: 60px;
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -1518,27 +1525,21 @@ body {
 
 .dashboard-signup-cta {
   width: auto;
-  height: 60px;
-  padding: 0 28px;
-  font-size: 20px;
+  height: 66px;
+  padding: 0 30px;
+  font-size: 22px;
   font-weight: 900;
   gap: 8px;
-  color: #0071e3;
-  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
-  border: 1.5px solid #93c5fd;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -3.5px 0 rgba(0, 113, 227, 0.16),
-    0 6px 14px rgba(0, 113, 227, 0.10);
+  color: #143B2E;
+  background: #FFFFFF;
+  border: 2.5px solid #143B2E;
+  box-shadow: 0 4px 12px rgba(14, 36, 28, 0.07);
   flex-shrink: 0;
 }
 
 .shop-tactile-card:active .dashboard-signup-cta {
   transform: translateY(2px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1.5px 0 rgba(0, 113, 227, 0.16),
-    0 2px 6px rgba(0, 113, 227, 0.08);
+  background: #F5F3EC;
 }
 
 /* ==========================================================================
@@ -1581,13 +1582,13 @@ body {
   position: relative;
   overflow: visible;
   isolation: isolate;
-  background: linear-gradient(180deg, #0a84ff 0%, #0071e3 52%, #0055b3 100%) !important;
-  color: #ffffff !important;
-  border: 2px solid #0055b3 !important;
+  background: linear-gradient(180deg, #255D7E 0%, #1D4E6B 55%, #153B52 100%) !important;
+  color: #FFFFFF !important;
+  border: 2px solid #153B52 !important;
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.34),
-    0 12px 28px rgba(0, 113, 227, 0.36) !important;
-  animation: receiptAskHeartbeat 1.9s ease-in-out infinite;
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.24),
+    0 12px 26px rgba(21, 59, 82, 0.30) !important;
+  animation: receiptAskHeartbeat 2.1s ease-in-out infinite;
   will-change: transform;
 }
 
@@ -1596,10 +1597,10 @@ body {
   position: absolute;
   inset: -4px;
   border-radius: inherit;
-  border: 3px solid rgba(0, 113, 227, 0.82);
+  border: 2.5px solid rgba(29, 78, 107, 0.65);
   pointer-events: none;
   z-index: -1;
-  animation: receiptAskRingRipple 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: receiptAskRingRipple 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .kiosk-receipt-ask-pulse-btn:not(:disabled):active {
@@ -1706,11 +1707,11 @@ body {
 
 .kiosk-signup-num-key:not(:disabled):active,
 .kiosk-signup-num-key:not(:disabled).is-pressed {
-  transform: translateY(3px) scale(0.94);
-  background: #ecfdf5 !important;
-  border-color: #10b981 !important;
-  color: #047857 !important;
-  animation: signupKeyGlow 0.28s ease-out;
+  transform: translateY(3px) scale(0.95);
+  background: #E3F2EA !important;
+  border-color: #143B2E !important;
+  color: #0F241D !important;
+  animation: signupKeyGlow 0.24s ease-out;
 }
 
 .kiosk-signup-tactile {

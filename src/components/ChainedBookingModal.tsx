@@ -39,8 +39,8 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(16px)',
+        backgroundColor: 'rgba(15, 36, 29, 0.60)',
+        backdropFilter: 'blur(12px)',
         zIndex: 9999,
         display: 'flex',
         alignItems: 'center',
@@ -50,13 +50,13 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
     >
       <div
         style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: '#FFFFFF',
           borderRadius: '32px',
           padding: '36px 40px',
           maxWidth: '540px',
           width: '100%',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          border: '1px solid #e2e8f0',
+          boxShadow: '0 25px 50px -12px rgba(15, 36, 29, 0.30)',
+          border: '1px solid #DDD8CA',
           position: 'relative',
           animation: 'modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
@@ -68,8 +68,8 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
             position: 'absolute',
             top: '24px',
             right: '24px',
-            background: '#f1f5f9',
-            border: 'none',
+            background: '#F5F3EC',
+            border: '1px solid #DDD8CA',
             borderRadius: '50%',
             width: '40px',
             height: '40px',
@@ -77,7 +77,7 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            color: '#64748b',
+            color: '#143B2E',
           }}
         >
           <X size={20} />
@@ -89,8 +89,8 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
             style={{
               padding: '10px',
               borderRadius: '16px',
-              backgroundColor: '#fff7ed',
-              color: '#ea580c',
+              backgroundColor: '#FAF0E4',
+              color: '#B4691E',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -99,44 +99,44 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
             <AlertTriangle size={28} />
           </div>
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#ea580c', letterSpacing: '-0.2px' }}>
+            <div style={{ fontSize: '14px', fontWeight: 800, color: '#B4691E', letterSpacing: '-0.2px' }}>
               연쇄 예약 안내 (Next-Slot Booking)
             </div>
-            <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.5px' }}>
+            <div style={{ fontSize: '20px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.5px' }}>
               {String(bay.bay_no).padStart(2, '0')}번 타석 연쇄 배정
             </div>
           </div>
         </div>
 
-        {/* 2. 메인 시각 안내 카드 (강렬한 강조) */}
+        {/* 2. 메인 시각 안내 카드 */}
         <div
           style={{
-            backgroundColor: '#f0fdf4',
-            border: '2px solid #22c55e',
+            backgroundColor: '#F0F7F3',
+            border: '2px solid #8FC4AA',
             borderRadius: '24px',
             padding: '24px',
             textAlign: 'center',
             marginBottom: '24px',
-            boxShadow: '0 10px 25px -5px rgba(34, 197, 94, 0.15)',
+            boxShadow: '0 10px 25px -5px rgba(20, 59, 46, 0.12)',
           }}
         >
-          <div style={{ fontSize: '15px', fontWeight: 700, color: '#15803d', marginBottom: '6px' }}>
+          <div style={{ fontSize: '15px', fontWeight: 700, color: '#143B2E', marginBottom: '6px' }}>
             입장 예정 시각 (앞 세션 종료 1분 후)
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '34px', lineHeight: 1 }}>⏰</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+            <Clock size={30} strokeWidth={2.4} style={{ color: '#143B2E', flexShrink: 0 }} />
             <KioskTimeDisplay
               value={startTimeStr}
               lang={lang}
               suffix=" 시작"
               digitFontSize={38}
               badgeFontSize={18}
-              color="#15803d"
+              color="#143B2E"
               fallback={startTimeStr}
               gap={7}
             />
           </div>
-          <div style={{ fontSize: '15px', fontWeight: 800, color: '#16a34a', marginTop: '8px' }}>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: '#1A7A55', marginTop: '8px' }}>
             ({minutesWait > 0 ? `${minutesWait}분 뒤 입장` : '즉시 입장 가능'})
           </div>
         </div>
@@ -144,7 +144,8 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
         {/* 3. 이용 예정 상세 스펙 */}
         <div
           style={{
-            backgroundColor: '#f8fafc',
+            backgroundColor: '#F5F3EC',
+            border: '1px solid #DDD8CA',
             borderRadius: '20px',
             padding: '20px',
             display: 'flex',
@@ -152,12 +153,12 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
             gap: '12px',
             marginBottom: '28px',
             fontSize: '15px',
-            color: '#334155',
+            color: '#4D5A54',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 600, color: '#64748b' }}>이용 구간</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 800, color: '#0f172a' }}>
+            <span style={{ fontWeight: 600, color: '#5A6862' }}>이용 구간</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 800, color: '#0F241D' }}>
               <KioskTimeRangeDisplay
                 start={startTimeStr}
                 end={endTimeStr}
@@ -166,18 +167,18 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
                 crossPeriodDigitFontSize={15}
                 badgeFontSize={11}
                 fontWeight={800}
-                color="#0f172a"
+                color="#0F241D"
               />
               <span>({durationMin}분)</span>
             </span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 600, color: '#64748b' }}>타석 번호</span>
-            <span style={{ fontWeight: 800, color: '#0f172a' }}>{String(bay.bay_no).padStart(2, '0')}번 타석</span>
+            <span style={{ fontWeight: 600, color: '#5A6862' }}>타석 번호</span>
+            <span style={{ fontWeight: 800, color: '#0F241D' }}>{String(bay.bay_no).padStart(2, '0')}번 타석</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 600, color: '#64748b' }}>자동 알림</span>
-            <span style={{ fontWeight: 800, color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ fontWeight: 600, color: '#5A6862' }}>자동 알림</span>
+            <span style={{ fontWeight: 800, color: '#143B2E', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <CheckCircle size={15} /> 알림 설정 매장은 알림톡·문자 안내 발송
             </span>
           </div>
@@ -191,9 +192,9 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
               flex: 1,
               padding: '18px',
               borderRadius: '16px',
-              border: '1px solid #cbd5e1',
-              backgroundColor: '#ffffff',
-              color: '#475569',
+              border: '1px solid #CCC6B6',
+              backgroundColor: '#FAF8F2',
+              color: '#0F241D',
               fontWeight: 800,
               fontSize: '18px',
               cursor: 'pointer',
@@ -207,13 +208,13 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
               flex: 1.6,
               padding: '18px',
               borderRadius: '16px',
-              border: 'none',
-              backgroundColor: '#059669',
-              color: '#ffffff',
+              border: '1px solid #B38E52',
+              backgroundColor: '#143B2E',
+              color: '#FAF8F2',
               fontWeight: 900,
               fontSize: '18px',
               cursor: 'pointer',
-              boxShadow: '0 10px 20px -5px rgba(5, 150, 105, 0.4)',
+              boxShadow: '0 10px 20px -5px rgba(15, 36, 29, 0.32)',
             }}
           >
             {displayStart} 배정 결제하기

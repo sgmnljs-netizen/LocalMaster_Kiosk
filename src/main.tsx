@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import KioskApp from './KioskApp'
+import './styles/kiosk_v2_tokens.css'
 import './styles/kiosk_design_system.css'
 import { generateDefault50Bays, DEFAULT_50_ZONES, isDemoEnvironment, api } from './services/api'
 

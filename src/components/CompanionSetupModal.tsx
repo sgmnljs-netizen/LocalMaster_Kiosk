@@ -705,7 +705,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
       style={{
         position: 'fixed',
         top: 0, left: 0, right: 0, bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
+        backgroundColor: 'rgba(15, 36, 29, 0.62)',
         backdropFilter: 'blur(12px)',
         zIndex: 9500,
         display: 'flex',
@@ -720,37 +720,37 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '920px',
-          background: '#ffffff',
+          background: '#FFFFFF',
           borderRadius: '32px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+          boxShadow: '0 25px 50px -12px rgba(15, 36, 29, 0.28)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
           maxHeight: 'calc(100vh - 140px)',
-          border: '1px solid rgba(255, 255, 255, 0.2)'
+          border: '1px solid #DDD8CA'
         }}
       >
         {/* Header */}
         <div 
           style={{
             background: '#ffffff',
-            borderBottom: '1px solid #e5e5ea',
+            borderBottom: '1px solid #DDD8CA',
             padding: '28px 36px',
-            color: '#1d1d1f',
+            color: '#0F241D',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ background: '#f5f5f7', border: '1px solid #e5e5ea', padding: '12px', borderRadius: '16px' }}>
-              <UserPlus size={28} color="#1d1d1f" />
+            <div style={{ background: '#F5F3EC', border: '1px solid #DDD8CA', padding: '12px', borderRadius: '16px' }}>
+              <UserPlus size={28} color="#0F241D" />
             </div>
             <div>
-              <h2 style={{ fontSize: '26px', fontWeight: 900, margin: 0, color: '#1d1d1f', letterSpacing: '-0.5px' }}>
+              <h2 style={{ fontSize: '26px', fontWeight: 900, margin: 0, color: '#0F241D', letterSpacing: '-0.5px' }}>
                 {lang === 'KO' ? '동반자 타석 동시 배정 설정' : 'Companion Bay Allocation Setup'}
               </h2>
-              <p style={{ fontSize: '15px', color: '#6e6e73', fontWeight: 600, margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: '15px', color: '#5A6862', fontWeight: 600, margin: '4px 0 0 0' }}>
                 {lang === 'KO' ? `선택하신 ${selectedBayNos.length}개 타석의 사용 정보를 설정해주세요.` : `Configure details for ${selectedBayNos.length} selected teeboxes.`}
               </p>
             </div>
@@ -763,16 +763,16 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                background: '#f5f5f7',
-                border: '1px solid #e5e5ea',
-                color: '#1d1d1f',
+                background: '#F5F3EC',
+                border: '1px solid #DDD8CA',
+                color: '#0F241D',
                 padding: '8px 16px',
                 borderRadius: '999px',
                 fontSize: '16px',
                 fontWeight: 800
               }}
             >
-              <Timer size={18} color="#1d1d1f" />
+              <Timer size={18} color="#0F241D" />
               <span>{Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, '0')}</span>
             </div>
             <button 
@@ -782,9 +782,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                 width: '42px',
                 height: '42px',
                 borderRadius: '50%',
-                background: '#f5f5f7',
-                border: '1px solid #e5e5ea',
-                color: '#48484a',
+                background: '#F5F3EC',
+                border: '1px solid #DDD8CA',
+                color: '#4D5A54',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -799,7 +799,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
         {/* Content Body */}
         <div style={{ padding: '32px 36px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* 타석 선택 탭 */}
-          <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', padding: '6px', background: '#f5f5f7', borderRadius: '20px', border: '1px solid #e5e5ea' }}>
+          <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', padding: '6px', background: '#E7E3D9', borderRadius: '20px', border: '1px solid #DDD8CA' }}>
             {targets.map((t, idx) => {
               const isActive = idx === activeBayIdx;
               return (
@@ -820,8 +820,8 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                     padding: '14px 20px',
                     borderRadius: '16px',
                     border: 'none',
-                    background: isActive ? '#1d1d1f' : 'transparent',
-                    color: isActive ? '#ffffff' : '#6e6e73',
+                    background: isActive ? '#143B2E' : 'transparent',
+                    color: isActive ? '#FAF8F2' : '#4D5A54',
                     fontWeight: 800,
                     fontSize: '18px',
                     cursor: 'pointer',
@@ -829,11 +829,11 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                     flexDirection: 'column',
                     alignItems: 'center',
                     gap: '4px',
-                    boxShadow: isActive ? '0 4px 12px rgba(0, 0, 0, 0.14)' : 'none',
+                    boxShadow: isActive ? '0 4px 12px rgba(15, 36, 29, 0.20)' : 'none',
                     transition: 'all 0.2s ease'
                   }}
                 >
-                  <span style={{ fontSize: '12px', color: isActive ? 'rgba(255, 255, 255, 0.78)' : '#86868b', fontWeight: 700 }}>
+                  <span style={{ fontSize: '12px', color: isActive ? 'rgba(255, 255, 255, 0.78)' : '#6A7570', fontWeight: 700 }}>
                     {t.isLeader ? '[대표자]' : `[동반자 ${idx}]`}
                   </span>
                   <span>{t.bayNo}번 타석</span>
@@ -844,17 +844,17 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
 
           {/* Active Bay Detail Form */}
           {currentTarget && (
-            <div style={{ background: '#f5f5f7', borderRadius: '24px', padding: '28px', border: '1px solid #e5e5ea', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div style={{ background: '#F5F3EC', borderRadius: '24px', padding: '28px', border: '1px solid #DDD8CA', display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ fontSize: '20px', fontWeight: 900, margin: 0, color: '#1d1d1f', letterSpacing: '-0.4px' }}>
+                <h3 style={{ fontSize: '20px', fontWeight: 900, margin: 0, color: '#0F241D', letterSpacing: '-0.4px' }}>
                   {currentTarget.bayNo}번 타석 설정 ({currentTarget.isLeader ? '대표자' : `동반자 ${activeBayIdx}`})
                 </h3>
                 {currentTarget.isLeader ? (
-                  <span style={{ background: '#1d1d1f', color: '#ffffff', padding: '6px 14px', borderRadius: '999px', fontSize: '13px', fontWeight: 800 }}>
+                  <span style={{ background: '#0F241D', color: '#ffffff', padding: '6px 14px', borderRadius: '999px', fontSize: '13px', fontWeight: 800 }}>
                     인증 회원 ({maskDisplayName(currentTarget.memberName)})
                   </span>
                 ) : (
-                  <div style={{ display: 'flex', gap: '6px', background: '#ffffff', padding: '4px', borderRadius: '999px', border: '1px solid #d2d2d7' }}>
+                  <div style={{ display: 'flex', gap: '6px', background: '#ffffff', padding: '4px', borderRadius: '999px', border: '1px solid #CCC6B6' }}>
                     <button
                       type="button"
                       onClick={() => {
@@ -867,8 +867,8 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                         fontSize: '14px',
                         fontWeight: 800,
                         border: 'none',
-                        background: !currentTarget.isGuest ? '#1d1d1f' : 'transparent',
-                        color: !currentTarget.isGuest ? '#ffffff' : '#6e6e73',
+                        background: !currentTarget.isGuest ? '#0F241D' : 'transparent',
+                        color: !currentTarget.isGuest ? '#ffffff' : '#5A6862',
                         cursor: 'pointer'
                       }}
                     >
@@ -901,8 +901,8 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                         fontSize: '14px',
                         fontWeight: 800,
                         border: 'none',
-                        background: currentTarget.isGuest ? '#1d1d1f' : 'transparent',
-                        color: currentTarget.isGuest ? '#ffffff' : '#6e6e73',
+                        background: currentTarget.isGuest ? '#0F241D' : 'transparent',
+                        color: currentTarget.isGuest ? '#ffffff' : '#5A6862',
                         cursor: 'pointer'
                       }}
                     >
@@ -914,20 +914,20 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
 
               {/* 회원 검색 폼 + 터치 숫자 키패드 (동반자 회원 선택 시) */}
               {!currentTarget.isLeader && !currentTarget.isGuest && (
-                <div style={{ background: '#ffffff', padding: '18px', borderRadius: '18px', border: '1px solid #e5e5ea', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ background: '#ffffff', padding: '18px', borderRadius: '18px', border: '1px solid #DDD8CA', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                     <input 
                       type="text"
                       readOnly
                       placeholder={lang === 'KO' ? '010- 뒷 8자리 터치 입력 (예: 1234-5678)' : '010- Tap 8 digits'}
                       value={formatCompanionHpDisplay(searchHp)}
-                      style={{ flex: 1, padding: '12px 16px', borderRadius: '12px', border: '1.5px solid #1d1d1f', fontSize: '20px', fontWeight: 900, letterSpacing: '2px', color: '#1d1d1f', background: '#f5f5f7' }}
+                      style={{ flex: 1, padding: '12px 16px', borderRadius: '12px', border: '1.5px solid #0F241D', fontSize: '20px', fontWeight: 900, letterSpacing: '2px', color: '#0F241D', background: '#F5F3EC' }}
                     />
                     <button
                       type="button"
                       onClick={handleSearchCompanion}
                       disabled={searchLoading || extractCompanionSuffix8(searchHp).length < 8}
-                      style={{ padding: '14px 28px', background: extractCompanionSuffix8(searchHp).length === 8 ? '#1d1d1f' : '#cbd5e1', color: '#fff', border: 'none', borderRadius: '999px', fontSize: '16px', fontWeight: 900, cursor: extractCompanionSuffix8(searchHp).length === 8 ? 'pointer' : 'not-allowed', whiteSpace: 'nowrap' }}
+                      style={{ padding: '14px 28px', background: extractCompanionSuffix8(searchHp).length === 8 ? '#0F241D' : '#CCC6B6', color: '#fff', border: 'none', borderRadius: '999px', fontSize: '16px', fontWeight: 900, cursor: extractCompanionSuffix8(searchHp).length === 8 ? 'pointer' : 'not-allowed', whiteSpace: 'nowrap' }}
                     >
                       {searchLoading ? '검색 중...' : '회원 조회'}
                     </button>
@@ -956,9 +956,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                         style={{
                           height: '46px',
                           borderRadius: '12px',
-                          border: '1px solid #e5e5ea',
-                          background: key === '초기화' || key === '←' ? '#e8e8ed' : '#f5f5f7',
-                          color: '#1d1d1f',
+                          border: '1px solid #DDD8CA',
+                          background: key === '초기화' || key === '←' ? '#e8e8ed' : '#F5F3EC',
+                          color: '#0F241D',
                           fontSize: key === '초기화' ? '14px' : '18px',
                           fontWeight: 800,
                           cursor: 'pointer'
@@ -979,9 +979,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                           style={{
                             padding: '10px 16px',
                             borderRadius: '10px',
-                            border: '1.5px solid #064e3b',
-                            background: '#ecfdf5',
-                            color: '#065f46',
+                            border: '1.5px solid #143B2E',
+                            background: '#E3F2EA',
+                            color: '#143B2E',
                             fontSize: '14px',
                             fontWeight: 800,
                             cursor: 'pointer',
@@ -994,7 +994,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                   )}
 
                   {currentTarget.memberNo && (
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#1d1d1f', background: '#f5f5f7', border: '1px solid #d2d2d7', padding: '10px 14px', borderRadius: '12px' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#0F241D', background: '#F5F3EC', border: '1px solid #CCC6B6', padding: '10px 14px', borderRadius: '12px' }}>
                       ✅ 조회된 동반 회원: {maskDisplayName(currentTarget.memberName)}{currentTarget.hp ? ` (${maskHp(currentTarget.hp)})` : ''}
                     </div>
                   )}
@@ -1008,7 +1008,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
 
               {/* 이용권 / 상품 지정 */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <label style={{ fontSize: '15px', fontWeight: 800, color: '#48484a' }}>배정 및 이용 방식 선택</label>
+                <label style={{ fontSize: '15px', fontWeight: 800, color: '#4D5A54' }}>배정 및 이용 방식 선택</label>
                 {!currentTarget.isGuest && currentAssignableAssets.length > 1 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     {currentAssignableAssets.map((asset) => {
@@ -1048,9 +1048,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                             borderRadius: '999px',
                             fontSize: '13px',
                             fontWeight: 800,
-                            border: isSelectedAsset ? '1.5px solid #1d1d1f' : '1px solid #d2d2d7',
-                            background: isSelectedAsset ? '#1d1d1f' : '#ffffff',
-                            color: isSelectedAsset ? '#ffffff' : '#48484a',
+                            border: isSelectedAsset ? '1.5px solid #0F241D' : '1px solid #CCC6B6',
+                            background: isSelectedAsset ? '#0F241D' : '#ffffff',
+                            color: isSelectedAsset ? '#ffffff' : '#4D5A54',
                             cursor: 'pointer'
                           }}
                         >
@@ -1086,14 +1086,14 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                       padding: '20px',
                       borderRadius: '18px',
                       textAlign: 'left',
-                      border: currentTarget.ticketType === 'MEMBERSHIP' ? '2px solid #1d1d1f' : '1px solid #d2d2d7',
+                      border: currentTarget.ticketType === 'MEMBERSHIP' ? '2px solid #0F241D' : '1px solid #CCC6B6',
                       background: '#ffffff',
                       cursor: (currentTarget.isGuest || (!currentTarget.memberItemId && !selectedAsset)) ? 'not-allowed' : 'pointer',
                       opacity: (currentTarget.isGuest || (!currentTarget.memberItemId && !selectedAsset)) ? 0.5 : 1,
                       boxShadow: currentTarget.ticketType === 'MEMBERSHIP' ? '0 6px 16px rgba(0, 0, 0, 0.08)' : 'none'
                     }}
                   >
-                    <div style={{ fontWeight: 900, fontSize: '17px', color: '#1d1d1f', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ fontWeight: 900, fontSize: '17px', color: '#0F241D', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span>🎟️ 회원권 차감</span>
                       {selectedAsset && formatKioskCoupleBadge(selectedAsset, lang) && (
                         <span
@@ -1111,7 +1111,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: '13px', color: '#6e6e73', fontWeight: 600, marginTop: '4px' }}>
+                    <div style={{ fontSize: '13px', color: '#5A6862', fontWeight: 600, marginTop: '4px' }}>
                       {selectedAsset ? `${resolveAssetTicketName(selectedAsset)} (0원)` : '보유 중인 회원 이용권으로 배정 (0원)'}
                     </div>
                   </button>
@@ -1137,17 +1137,17 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                       padding: '20px',
                       borderRadius: '18px',
                       textAlign: 'left',
-                      border: currentTarget.ticketType === 'DAILY' ? '2px solid #1d1d1f' : '1px solid #d2d2d7',
+                      border: currentTarget.ticketType === 'DAILY' ? '2px solid #0F241D' : '1px solid #CCC6B6',
                       background: '#ffffff',
                       cursor: 'pointer',
                       boxShadow: currentTarget.ticketType === 'DAILY' ? '0 6px 16px rgba(0, 0, 0, 0.08)' : 'none'
                     }}
                   >
-                    <div style={{ fontWeight: 900, fontSize: '17px', color: '#1d1d1f', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <CreditCard size={18} color="#1d1d1f" />
+                    <div style={{ fontWeight: 900, fontSize: '17px', color: '#0F241D', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <CreditCard size={18} color="#0F241D" />
                       <span>일일 타석권 결제</span>
                     </div>
-                    <div style={{ fontSize: '13px', color: '#1d1d1f', fontWeight: 800, marginTop: '4px' }}>{dailyPrice.toLocaleString()} 원 ({dailyDurationMin}분 이용)</div>
+                    <div style={{ fontSize: '13px', color: '#0F241D', fontWeight: 800, marginTop: '4px' }}>{dailyPrice.toLocaleString()} 원 ({dailyDurationMin}분 이용)</div>
                   </button>
                 </div>
               </div>
@@ -1159,7 +1159,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
         <div
           style={{
             padding: '22px 36px',
-            borderTop: '1px solid #e5e5ea',
+            borderTop: '1px solid #DDD8CA',
             background: '#ffffff',
             display: 'flex',
             alignItems: 'center',
@@ -1170,8 +1170,8 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flex: '1 1 0' }}>
             <div
               style={{
-                background: '#f8fafc',
-                border: '1.5px solid #e2e8f0',
+                background: '#F5F3EC',
+                border: '1.5px solid #DDD8CA',
                 borderRadius: '16px',
                 padding: '10px 14px',
                 display: 'flex',
@@ -1181,12 +1181,12 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                 maxWidth: '240px',
               }}
             >
-              <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 800, whiteSpace: 'nowrap' }}>배정 타석 확인</span>
+              <span style={{ fontSize: '12px', color: '#5A6862', fontWeight: 800, whiteSpace: 'nowrap' }}>배정 타석 확인</span>
               <span
                 style={{
                   fontSize: '16px',
                   fontWeight: 900,
-                  color: '#1d1d1f',
+                  color: '#0F241D',
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -1197,8 +1197,8 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
               </span>
             </div>
             <div style={{ flexShrink: 0 }}>
-              <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 700, whiteSpace: 'nowrap' }}>총 결제 필요 금액</span>
-              <div style={{ fontSize: '28px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.8px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '13px', color: '#5A6862', fontWeight: 700, whiteSpace: 'nowrap' }}>총 결제 필요 금액</span>
+              <div style={{ fontSize: '28px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.8px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                 {totalPrice.toLocaleString()} <span style={{ fontSize: '18px', fontWeight: 800 }}>원</span>
               </div>
             </div>
@@ -1212,9 +1212,9 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                 height: '66px',
                 padding: '0 26px',
                 borderRadius: '999px',
-                border: '1.5px solid #cbd5e1',
+                border: '1.5px solid #CCC6B6',
                 background: '#ffffff',
-                color: '#334155',
+                color: '#2E3A35',
                 fontSize: '17px',
                 fontWeight: 800,
                 cursor: 'pointer',

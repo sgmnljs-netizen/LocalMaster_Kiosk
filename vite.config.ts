@@ -17,7 +17,7 @@ export default defineConfig({
   },
   plugins: [react()],
   server: {
-    port: 5179, // 기존 백엔드/POS 포트와 충돌을 방지하기 위해 5179로 설정
+    port: Number(process.env.VITE_PORT || 5189), // 리뉴얼 격리 worktree 전용 포트 (운영 5179 분리)
     host: true
   }
 })

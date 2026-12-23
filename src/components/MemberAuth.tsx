@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, User, X, Check, ArrowRight, Smartphone, QrCode, Delete, Hash, CreditCard, Wifi } from 'lucide-react';
+import { AlertTriangle, Camera, User, X, Check, ArrowRight, Smartphone, QrCode, Delete, Hash, CreditCard, Wifi } from 'lucide-react';
 import { api, isDemoEnvironment, Member, Bay } from '../services/api';
 import { useHardwareScanner } from '../services/hardware/hooks/useHardwareScanner';
 import {
@@ -1268,17 +1268,17 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         margin: '0 auto',
         padding: isSubModal ? '34px 36px' : '38px 44px',
         background:
-          'radial-gradient(ellipse 85% 28% at 50% 0%, rgba(16, 185, 129, 0.09) 0%, rgba(255, 255, 255, 0) 68%), #ffffff',
+          'radial-gradient(ellipse 85% 28% at 50% 0%, rgba(20, 59, 46, 0.06) 0%, rgba(255, 255, 255, 0) 68%), #FFFFFF',
         borderRadius: '36px',
-        border: '1.5px solid rgba(15, 23, 42, 0.08)',
-        boxShadow: '0 28px 80px rgba(15, 23, 42, 0.22), 0 4px 18px rgba(15, 23, 42, 0.06)',
+        border: '1.5px solid #DDD8CA',
+        boxShadow: '0 28px 80px rgba(15, 36, 29, 0.24), 0 4px 18px rgba(15, 36, 29, 0.06)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         gap: '18px',
       }}
     >
-      {/* 상단 타이틀 바 (스페이스 블랙 원형 아이콘 배지 + 36px 타이틀 + 우측 돌아가기 솔리드 캡슐) */}
+      {/* 상단 타이틀 바 (Concept A 매트 포레스트 원형 아이콘 배지 + 36px 타이틀 + 우측 돌아가기 캡슐) */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1287,14 +1287,14 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 width: '56px',
                 height: '56px',
                 borderRadius: '50%',
-                background: '#111827',
+                background: '#143B2E',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 8px 20px rgba(17, 24, 39, 0.16)',
+                boxShadow: '0 8px 20px rgba(15, 36, 29, 0.20)',
               }}
             >
-              <User size={28} strokeWidth={2.5} style={{ color: '#ffffff' }} />
+              <User size={28} strokeWidth={2.5} style={{ color: '#FAF8F2' }} />
             </div>
             <div
               style={{
@@ -1304,18 +1304,18 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 width: '14px',
                 height: '14px',
                 borderRadius: '50%',
-                background: '#10b981',
-                border: '2.5px solid #ffffff',
+                background: '#DFC086',
+                border: '2.5px solid #FFFFFF',
               }}
             />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <h2 style={{ fontSize: isSubModal ? '30px' : '36px', fontWeight: 900, color: '#111827', margin: 0, letterSpacing: '-0.8px', lineHeight: 1.15 }}>
+              <h2 style={{ fontSize: isSubModal ? '30px' : '36px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.8px', lineHeight: 1.15 }}>
                 회원 본인 인증
               </h2>
             </div>
-            <span style={{ fontSize: '16px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
+            <span style={{ fontSize: '16px', fontWeight: 700, color: '#5A6862', letterSpacing: '-0.2px' }}>
               {isDemoMode
                 ? '카메라 정면을 응시하시면 AI 안면인식으로 1초 만에 자동 인증됩니다'
                 : `원하시는 인증 수단을 선택해 주세요 (${activeAuthModes.map((m) => AUTH_MODE_SHORT_LABELS[m]).join(' · ')})`}
@@ -1328,9 +1328,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           className="kiosk-signup-tactile"
           style={{
             height: '52px',
-            background: '#f8fafc',
-            border: '1.5px solid #e2e8f0',
-            color: '#334155',
+            background: '#F5F3EC',
+            border: '1.5px solid #DDD8CA',
+            color: '#143B2E',
             padding: '0 24px',
             borderRadius: '999px',
             cursor: 'pointer',
@@ -1340,7 +1340,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             alignItems: 'center',
             gap: '8px',
             flexShrink: 0,
-            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
+            boxShadow: '0 2px 6px rgba(15, 36, 29, 0.05)',
           }}
         >
           <X size={20} strokeWidth={2.6} />
@@ -1355,13 +1355,13 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           style={{
             borderRadius: '26px',
             padding: '20px 28px',
-            background: authAllocationPreview.isWaitlist ? '#fffbeb' : '#ffffff',
-            border: authAllocationPreview.isWaitlist ? '2px solid #d97706' : '2px solid #e5e7eb',
+            background: authAllocationPreview.isWaitlist ? '#FAF3E8' : '#F0F7F3',
+            border: authAllocationPreview.isWaitlist ? '2px solid #C97D32' : '2px solid #9CCAB3',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '20px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.05)',
+            boxShadow: '0 8px 24px rgba(15, 36, 29, 0.05)',
             boxSizing: 'border-box',
           }}
         >
@@ -1371,8 +1371,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               style={{
                 padding: '9px 18px',
                 borderRadius: '999px',
-                background: authAllocationPreview.isWaitlist ? '#d97706' : '#059669',
-                color: '#ffffff',
+                background: authAllocationPreview.isWaitlist ? '#B4691E' : '#143B2E',
+                color: '#FAF8F2',
                 fontSize: '20px',
                 fontWeight: 900,
                 letterSpacing: '-0.3px',
@@ -1390,7 +1390,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 style={{
                   fontSize: '38px',
                   fontWeight: 900,
-                  color: '#1d1d1f',
+                  color: '#0F241D',
                   letterSpacing: '-1px',
                   lineHeight: 1.05,
                   fontVariantNumeric: 'tabular-nums',
@@ -1404,7 +1404,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   style={{
                     fontSize: '16px',
                     fontWeight: 700,
-                    color: authAllocationPreview.isWaitlist ? '#b45309' : '#6e6e73',
+                    color: authAllocationPreview.isWaitlist ? '#9A5412' : '#4D5A54',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -1424,11 +1424,11 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               suffix={authAllocationPreview.isWaitlist ? ' 대기 시작' : ' 즉시 시작'}
               digitFontSize={26}
               badgeFontSize={14}
-              color={authAllocationPreview.isWaitlist ? '#b45309' : '#059669'}
+              color={authAllocationPreview.isWaitlist ? '#9A5412' : '#143B2E'}
               gap={5}
             />
             {resolvedTargetBay && typeof resolvedTargetBay.max_assignable_min === 'number' && Number.isFinite(resolvedTargetBay.max_assignable_min) && resolvedTargetBay.max_assignable_min >= 0 && (
-              <span style={{ fontSize: '17px', fontWeight: 700, color: '#b45309', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '17px', fontWeight: 700, color: '#9A5412', whiteSpace: 'nowrap' }}>
                 {resolvedTargetBay.max_assignable_min > 0
                   ? `다음 예약(${TimeMaster.formatDisplayTime(resolvedTargetBay.next_limit_res_start_time, 'KO', '예정')}) 전 최대 ${resolvedTargetBay.max_assignable_min}분`
                   : `다음 예약(${TimeMaster.formatDisplayTime(resolvedTargetBay.next_limit_res_start_time, 'KO', '예정')}) 임박 · 이용 불가`}
@@ -1480,10 +1480,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           data-testid="member-auth-single-mode-strip"
           style={{
             height: isSubModal ? '78px' : '88px',
-            background: '#f8fafc',
+            background: '#F5F3EC',
             padding: '0 24px',
             borderRadius: '22px',
-            border: '1.5px solid #e2e8f0',
+            border: '1.5px solid #DDD8CA',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1498,18 +1498,18 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               gap: '10px',
               padding: '10px 22px',
               borderRadius: '999px',
-              background: '#0f172a',
-              color: '#ffffff',
+              background: '#143B2E',
+              color: '#FAF8F2',
               fontSize: isSubModal ? '19px' : '21px',
               fontWeight: 850,
               letterSpacing: '-0.3px',
-              boxShadow: '0 6px 16px rgba(15, 23, 42, 0.16)',
+              boxShadow: '0 6px 16px rgba(15, 36, 29, 0.18)',
             }}
           >
-            {authMode === 'SMART_TAG' && <Smartphone size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
-            {authMode === 'PHONE_KEYPAD' && <Hash size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
-            {authMode === 'QR_SCAN' && <QrCode size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
-            {authMode === 'FACE' && <Camera size={22} strokeWidth={2.5} style={{ color: '#34d399' }} />}
+            {authMode === 'SMART_TAG' && <Smartphone size={22} strokeWidth={2.5} style={{ color: '#DFC086' }} />}
+            {authMode === 'PHONE_KEYPAD' && <Hash size={22} strokeWidth={2.5} style={{ color: '#DFC086' }} />}
+            {authMode === 'QR_SCAN' && <QrCode size={22} strokeWidth={2.5} style={{ color: '#DFC086' }} />}
+            {authMode === 'FACE' && <Camera size={22} strokeWidth={2.5} style={{ color: '#DFC086' }} />}
             <span>
               {authMode === 'SMART_TAG'
                 ? '앱 스마트 체크인'
@@ -1525,10 +1525,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         <div
           data-testid="member-auth-tab-bar"
           style={{
-            background: '#f1f5f9',
+            background: '#E7E3D9',
             padding: '8px',
             borderRadius: '22px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #DDD8CA',
             isolation: 'isolate',
             boxSizing: 'border-box',
           }}
@@ -1541,7 +1541,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               gap: 0,
             }}
           >
-            {/* 0.00px 정밀 슬라이딩 다크 슬레이트 필 */}
+            {/* 0.00px 정밀 슬라이딩 매트 헤리티지 포레스트 필 */}
             <div
               aria-hidden="true"
               className="auth-tab-slider"
@@ -1553,8 +1553,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 width: `calc(100% / ${orderedActiveModes.length})`,
                 transform: `translateX(${activeTabIndex * 100}%)`,
                 borderRadius: '16px',
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                boxShadow: '0 8px 20px rgba(15, 23, 42, 0.22)',
+                background: 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)',
+                boxShadow: '0 8px 20px rgba(15, 36, 29, 0.24)',
                 pointerEvents: 'none',
                 zIndex: 1,
               }}
@@ -1600,7 +1600,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                     border: 'none',
                     cursor: 'pointer',
                     transition: 'color 0.2s ease',
-                    color: isSelected ? '#ffffff' : '#64748b',
+                    color: isSelected ? '#FAF8F2' : '#4D5A54',
                     background: 'transparent',
                     letterSpacing: '-0.4px',
                     whiteSpace: 'nowrap',
@@ -1610,7 +1610,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   <TabIcon
                     size={iconSize}
                     strokeWidth={2.5}
-                    style={{ color: isSelected ? '#34d399' : '#64748b', flexShrink: 0 }}
+                    style={{ color: isSelected ? '#DFC086' : '#5A6862', flexShrink: 0 }}
                   />
                   <span>{tabLabel}</span>
                 </button>
@@ -1651,10 +1651,15 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               letterSpacing: '-0.3px',
               lineHeight: 1.4,
               wordBreak: 'keep-all',
-              boxShadow: '0 12px 28px rgba(239, 68, 68, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px',
+              boxShadow: '0 12px 28px rgba(180, 35, 24, 0.20)',
             }}
           >
-            ⚠️ {errorMsg}
+            <AlertTriangle size={24} strokeWidth={2.4} style={{ flexShrink: 0 }} />
+            <span>{errorMsg}</span>
           </div>
         )}
 
@@ -1665,9 +1670,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             width: '100%',
             height: isSubModal ? 'auto' : '750px',
             minHeight: isSubModal ? 'auto' : '750px',
-            background: '#f8fafc',
+            background: '#F5F3EC',
             borderRadius: '28px',
-            border: '1.5px solid #e2e8f0',
+            border: '1.5px solid #DDD8CA',
             padding: '28px',
             display: 'flex',
             flexDirection: 'column',
@@ -1676,15 +1681,15 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             boxSizing: 'border-box',
           }}
         >
-          {/* 스캐너 메인 뷰 (가로 100% 와이드 밸런스, 560px 대형 뷰파인더) */}
+          {/* 스캐너 메인 뷰 (옵시디언 다크 스튜디오 뷰파인더 + 보태니컬 에메랄드 스캔 빔) */}
           <div 
             className="premium-glass-card"
             style={{
               width: '100%',
               height: isSubModal ? '380px' : '560px',
-              background: 'radial-gradient(circle at 50% 45%, #1e293b 0%, #0f172a 100%)',
+              background: 'radial-gradient(circle at 50% 45%, #161E1A 0%, #0A0B0D 100%)',
               borderRadius: '24px',
-              border: `2px solid ${faceMatchResult ? '#10b981' : 'rgba(255, 255, 255, 0.12)'}`,
+              border: `2px solid ${faceMatchResult ? '#22C58B' : 'rgba(179, 142, 82, 0.35)'}`,
               position: 'relative',
               overflow: 'hidden',
               display: 'flex',
@@ -1906,31 +1911,31 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '12px',
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                color: '#ffffff',
+                background: 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)',
+                color: '#FAF8F2',
                 border: 'none',
-                boxShadow: '0 10px 24px rgba(15, 23, 42, 0.22)',
+                boxShadow: '0 10px 24px rgba(15, 36, 29, 0.24)',
                 cursor: 'pointer',
                 letterSpacing: '-0.4px'
               }}
             >
-              <Camera size={28} strokeWidth={2.5} style={{ color: '#34d399' }} />
+              <Camera size={28} strokeWidth={2.5} style={{ color: '#DFC086' }} />
               다시 안면인식 시도
             </button>
           )}
         </div>
       )}
 
-      {/* 1. 스마트폰 NFC / BLE 비접촉 태그 패널 (딥 포레스트 그린 & 솔리드 벤토) */}
+      {/* 1. 스마트폰 NFC / BLE 비접촉 태그 패널 (Concept A 매트 포레스트 & 웜 스톤 벤토) */}
       {authMode === 'SMART_TAG' && (
         <div 
           style={{
             width: '100%',
             height: isSubModal ? 'auto' : '750px',
             minHeight: isSubModal ? 'auto' : '750px',
-            background: '#f8fafc',
+            background: '#F5F3EC',
             borderRadius: '28px',
-            border: '1.5px solid #e2e8f0',
+            border: '1.5px solid #DDD8CA',
             position: 'relative',
             overflow: 'hidden',
             display: 'flex',
@@ -1942,7 +1947,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             boxSizing: 'border-box',
           }}
         >
-          {/* 딥 포레스트 그린 원형 배지 (140x140px) + 2중 무선 BLE 파동 링 */}
+          {/* 매트 포레스트 원형 배지 (140x140px) + 2중 무선 BLE 파동 링 */}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '140px', height: '140px' }}>
             <span className="auth-ble-wave-ring" aria-hidden="true" />
             <span className="auth-ble-wave-ring auth-ble-wave-ring-delayed" aria-hidden="true" />
@@ -1953,39 +1958,39 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 width: '140px',
                 height: '140px',
                 borderRadius: '50%',
-                background: 'linear-gradient(145deg, #065f46 0%, #064e3b 100%)',
-                border: '4px solid rgba(52, 211, 153, 0.45)',
+                background: 'linear-gradient(145deg, #1E5442 0%, #143B2E 100%)',
+                border: '4px solid rgba(223, 192, 134, 0.55)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 16px 36px rgba(6, 78, 59, 0.28)',
+                boxShadow: '0 16px 36px rgba(15, 36, 29, 0.28)',
               }}
             >
-              <Smartphone size={64} strokeWidth={2.3} style={{ color: '#34d399' }} />
+              <Smartphone size={64} strokeWidth={2.3} style={{ color: '#DFC086' }} />
             </div>
           </div>
 
           <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '24px', width: '100%' }}>
-            <h3 style={{ fontSize: isSubModal ? '26px' : '32px', fontWeight: 900, color: '#111827', letterSpacing: '-0.6px', margin: 0, lineHeight: 1.3, wordBreak: 'keep-all' }}>
-              골포스 앱에서 <span style={{ color: '#059669' }}>[스마트 체크인]</span>을 눌러주세요
+            <h3 style={{ fontSize: isSubModal ? '26px' : '32px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.6px', margin: 0, lineHeight: 1.3, wordBreak: 'keep-all' }}>
+              골포스 앱에서 <span style={{ color: '#143B2E' }}>[스마트 체크인]</span>을 눌러주세요
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', width: '100%' }}>
-              <div style={{ background: '#ffffff', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid #e2e8f0', textAlign: 'left', boxShadow: '0 6px 18px rgba(15, 23, 42, 0.04)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
+              <div style={{ background: '#FFFFFF', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid #DDD8CA', textAlign: 'left', boxShadow: '0 6px 18px rgba(15, 36, 29, 0.04)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ background: '#0f172a', color: '#ffffff', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 1</span>
-                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#0f172a' }}>골포스 앱 실행</span>
+                  <span style={{ background: '#26302C', color: '#FAF8F2', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 1</span>
+                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#0F241D' }}>골포스 앱 실행</span>
                 </div>
-                <div style={{ fontSize: '18px', color: '#475569', fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
-                  스마트폰에서 <b style={{ color: '#0f172a' }}>골포스(GOLFOS) 앱</b>을 실행해 주세요.
+                <div style={{ fontSize: '18px', color: '#4D5A54', fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
+                  스마트폰에서 <b style={{ color: '#0F241D' }}>골포스(GOLFOS) 앱</b>을 실행해 주세요.
                 </div>
               </div>
-              <div style={{ background: '#ffffff', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid #a7f3d0', textAlign: 'left', boxShadow: '0 6px 18px rgba(5, 150, 105, 0.06)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
+              <div style={{ background: '#FFFFFF', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid #9CCAB3', textAlign: 'left', boxShadow: '0 6px 18px rgba(20, 59, 46, 0.06)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ background: '#059669', color: '#ffffff', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 2</span>
-                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#0f172a' }}>[스마트 체크인] 터치</span>
+                  <span style={{ background: '#143B2E', color: '#FAF8F2', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 2</span>
+                  <span style={{ fontSize: '21px', fontWeight: 800, color: '#0F241D' }}>[스마트 체크인] 터치</span>
                 </div>
-                <div style={{ fontSize: '18px', color: '#475569', fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
-                  홈 화면의 <b style={{ color: '#059669' }}>[스마트 체크인]</b> 버튼을 누르면 즉시 자동 인증됩니다.
+                <div style={{ fontSize: '18px', color: '#4D5A54', fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
+                  홈 화면의 <b style={{ color: '#143B2E' }}>[스마트 체크인]</b> 버튼을 누르면 즉시 자동 인증됩니다.
                 </div>
               </div>
             </div>
@@ -1996,32 +2001,32 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               justifyContent: 'center',
               gap: '9px',
               padding: '12px 24px',
-              background: '#ffffff',
-              border: '1.5px solid #e2e8f0',
+              background: '#FFFFFF',
+              border: '1.5px solid #DDD8CA',
               borderRadius: '999px',
-              color: '#475569',
+              color: '#4D5A54',
               fontSize: '16px',
               fontWeight: 700,
               margin: '0 auto',
-              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+              boxShadow: '0 2px 8px rgba(15, 36, 29, 0.03)',
             }}>
-              <Wifi size={18} strokeWidth={2.5} style={{ color: '#059669', flexShrink: 0 }} aria-hidden="true" />
+              <Wifi size={18} strokeWidth={2.5} style={{ color: '#143B2E', flexShrink: 0 }} aria-hidden="true" />
               <span>키오스크 기기에 스마트폰을 대지 않아도 무선으로 안전하게 자동 인식됩니다.</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* 2. 전화번호 직접 입력 텐키 키패드 패널 (가로 100% 솔리드 벤토 웰) */}
+      {/* 2. 전화번호 직접 입력 텐키 키패드 패널 (Concept A 웜 스톤 웰 + 웜 화이트 햅틱 키) */}
       {authMode === 'PHONE_KEYPAD' && (
         <div 
           style={{
             width: '100%',
             height: isSubModal ? 'auto' : '750px',
             minHeight: isSubModal ? 'auto' : '750px',
-            background: '#f8fafc',
+            background: '#F5F3EC',
             borderRadius: '28px',
-            border: '1.5px solid #e2e8f0',
+            border: '1.5px solid #DDD8CA',
             padding: '28px 32px',
             display: 'flex',
             flexDirection: 'column',
@@ -2030,30 +2035,30 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             boxSizing: 'border-box',
           }}
         >
-          {/* 휴대폰 번호 디스플레이 창 (높이 100px · 좌측 라벨+4-4 도트 2단 · 우측 42px/36px 숫자 팝) */}
+          {/* 휴대폰 번호 디스플레이 창 */}
           <div
             data-testid="member-auth-phone-display"
             style={{
               width: '100%',
               height: '100px',
-              background: isPhoneReadyToSubmit ? '#f0fdf4' : '#ffffff',
+              background: isPhoneReadyToSubmit ? '#F0F7F3' : '#FFFFFF',
               borderRadius: '22px',
-              border: isPhoneReadyToSubmit ? '2px solid #10b981' : '2px solid #0f172a',
+              border: isPhoneReadyToSubmit ? '2px solid #1A7A55' : '2px solid #143B2E',
               padding: '0 26px',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '16px',
               boxShadow: isPhoneReadyToSubmit
-                ? '0 0 0 4px rgba(16, 185, 129, 0.14)'
-                : '0 4px 14px rgba(15, 23, 42, 0.04)',
+                ? '0 0 0 4px rgba(26, 122, 85, 0.14)'
+                : '0 4px 14px rgba(15, 36, 29, 0.05)',
               transition: 'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
               boxSizing: 'border-box',
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'nowrap' }}>
-                <span style={{ fontSize: isSubModal ? '19px' : '21px', color: '#475569', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: isSubModal ? '19px' : '21px', color: '#4D5A54', fontWeight: 800, whiteSpace: 'nowrap' }}>
                   휴대폰 번호 (010 제외 8자리)
                 </span>
                 {isPhoneReadyToSubmit && (
@@ -2063,8 +2068,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
-                      background: '#d1fae5',
-                      color: '#065f46',
+                      background: '#E3F2EA',
+                      color: '#143B2E',
                       fontSize: '14px',
                       fontWeight: 900,
                       padding: '4px 10px',
@@ -2077,7 +2082,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   </span>
                 )}
               </div>
-              {/* 4-4 실시간 8자리 에메랄드 진행 도트 */}
+              {/* 4-4 실시간 8자리 진행 도트 */}
               <div
                 data-testid="member-auth-phone-dots"
                 style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -2088,7 +2093,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                     return (
                       <span
                         key="sep"
-                        style={{ width: '8px', height: '2px', borderRadius: '999px', background: '#cbd5e1', margin: '0 2px' }}
+                        style={{ width: '8px', height: '2px', borderRadius: '999px', background: '#CCC6B6', margin: '0 2px' }}
                       />
                     );
                   }
@@ -2100,8 +2105,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                         width: filled ? '9px' : '7px',
                         height: filled ? '9px' : '7px',
                         borderRadius: '50%',
-                        background: filled ? '#10b981' : '#cbd5e1',
-                        boxShadow: filled ? '0 0 8px rgba(16, 185, 129, 0.6)' : 'none',
+                        background: filled ? '#143B2E' : '#CCC6B6',
+                        boxShadow: filled ? '0 0 8px rgba(20, 59, 46, 0.35)' : 'none',
                         transition: 'all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1)',
                       }}
                     />
@@ -2115,7 +2120,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               style={{
                 fontSize: isSubModal ? '36px' : '42px',
                 fontWeight: 900,
-                color: '#0f172a',
+                color: '#0F241D',
                 letterSpacing: '1.8px',
                 fontVariantNumeric: 'tabular-nums',
                 lineHeight: 1,
@@ -2130,7 +2135,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               ) : (
                 <>
                   <span>010-</span>
-                  <span style={{ fontSize: isSubModal ? '22px' : '26px', color: '#94a3b8', letterSpacing: '-0.3px', marginLeft: '6px' }}>
+                  <span style={{ fontSize: isSubModal ? '22px' : '26px', color: '#8A9691', letterSpacing: '-0.3px', marginLeft: '6px' }}>
                     뒷 8자리 입력
                   </span>
                 </>
@@ -2138,7 +2143,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             </span>
           </div>
 
-          {/* 3x4 3D 햅틱 텐키 키패드 (높이 98px 황금비율 보존 · 숫자키 에메랄드 글로우 / C·DEL 시맨틱 분리) */}
+          {/* 3x4 3D 햅틱 텐키 키패드 (Concept A 웜 화이트 키) */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
@@ -2170,19 +2175,19 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                     fontSize: isClearKey || isDelKey ? '24px' : '36px',
                     fontWeight: 850,
                     borderRadius: '22px',
-                    border: isClearKey ? '1.5px solid #fecaca' : isDelKey ? '1.5px solid #cbd5e1' : '1.5px solid #e2e8f0',
-                    background: isClearKey ? '#fef2f2' : isDelKey ? '#f1f5f9' : '#ffffff',
-                    color: isClearKey ? '#dc2626' : isDelKey ? '#334155' : '#0f172a',
+                    border: isClearKey ? '1.5px solid #E5B4AE' : isDelKey ? '1.5px solid #CCC6B6' : '1.5px solid #DDD8CA',
+                    background: isClearKey ? '#FEF2F2' : isDelKey ? '#EAE6DA' : '#FFFFFF',
+                    color: isClearKey ? '#B42318' : isDelKey ? '#0F241D' : '#0F241D',
                     cursor: isSearching || isAuthConfirmed ? 'not-allowed' : 'pointer',
                     opacity: isSearching || isAuthConfirmed ? 0.65 : 1,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     boxShadow: isClearKey
-                      ? '0 4px 0 #fecaca'
+                      ? '0 4px 0 #E5B4AE'
                       : isDelKey
-                        ? '0 4px 0 #cbd5e1'
-                        : '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
+                        ? '0 4px 0 #CCC6B6'
+                        : '0 4px 0 #DDD8CA, 0 6px 14px rgba(15, 36, 29, 0.05)',
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
@@ -2192,7 +2197,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             })}
           </div>
 
-          {/* 회원 조회 확인 버튼 (8자리 완성 시 에메랄드 그라데이션 + Shimmer 점등 · autoSubmitPhone8 깜빡임 및 인증확정 후 연타 배제) */}
+          {/* 회원 조회 확인 버튼 */}
           {(() => {
             const showReadyCtaHighlight =
               isPhoneReadyToSubmit && !isSearching && !isAuthConfirmed && !autoSubmitPhone8;
@@ -2209,15 +2214,15 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   height: '84px',
                   borderRadius: '22px',
                   background: isPhoneReadyToSubmit
-                    ? 'linear-gradient(135deg, #10b981 0%, #059669 55%, #047857 100%)'
-                    : '#cbd5e1',
-                  color: '#ffffff',
+                    ? 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)'
+                    : '#CCC6B6',
+                  color: '#FAF8F2',
                   fontSize: '26px',
                   fontWeight: 900,
-                  border: isPhoneReadyToSubmit ? '1.5px solid rgba(167, 243, 208, 0.65)' : 'none',
+                  border: isPhoneReadyToSubmit ? '1.5px solid rgba(223, 192, 134, 0.55)' : 'none',
                   cursor: isPhoneReadyToSubmit && !isSearching && !isAuthConfirmed ? 'pointer' : 'not-allowed',
                   boxShadow: isPhoneReadyToSubmit
-                    ? '0 12px 28px rgba(5, 150, 105, 0.30), inset 0 2px 0 rgba(255, 255, 255, 0.25)'
+                    ? '0 12px 28px rgba(15, 36, 29, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.20)'
                     : 'none',
                   display: 'flex',
                   alignItems: 'center',
@@ -2246,9 +2251,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             width: '100%',
             height: isSubModal ? 'auto' : '750px',
             minHeight: isSubModal ? 'auto' : '750px',
-            background: '#f8fafc',
+            background: '#F5F3EC',
             borderRadius: '28px',
-            border: '1.5px solid #e2e8f0',
+            border: '1.5px solid #DDD8CA',
             padding: '38px 34px',
             display: 'flex',
             flexDirection: 'column',
@@ -2265,20 +2270,20 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             width: '220px',
             height: '220px',
             borderRadius: '28px',
-            border: '2px solid #a7f3d0',
+            border: '2px solid #9CCAB3',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: '#ffffff',
-            boxShadow: '0 14px 32px rgba(6, 78, 59, 0.12)',
+            background: '#FFFFFF',
+            boxShadow: '0 14px 32px rgba(15, 36, 29, 0.10)',
             position: 'relative',
             overflow: 'hidden',
           }}>
             {[
-              { top: '14px', left: '14px', borderTop: '4px solid #059669', borderLeft: '4px solid #059669', borderTopLeftRadius: '10px' },
-              { top: '14px', right: '14px', borderTop: '4px solid #059669', borderRight: '4px solid #059669', borderTopRightRadius: '10px' },
-              { bottom: '14px', left: '14px', borderBottom: '4px solid #059669', borderLeft: '4px solid #059669', borderBottomLeftRadius: '10px' },
-              { bottom: '14px', right: '14px', borderBottom: '4px solid #059669', borderRight: '4px solid #059669', borderBottomRightRadius: '10px' },
+              { top: '14px', left: '14px', borderTop: '4px solid #143B2E', borderLeft: '4px solid #143B2E', borderTopLeftRadius: '10px' },
+              { top: '14px', right: '14px', borderTop: '4px solid #143B2E', borderRight: '4px solid #143B2E', borderTopRightRadius: '10px' },
+              { bottom: '14px', left: '14px', borderBottom: '4px solid #143B2E', borderLeft: '4px solid #143B2E', borderBottomLeftRadius: '10px' },
+              { bottom: '14px', right: '14px', borderBottom: '4px solid #143B2E', borderRight: '4px solid #143B2E', borderBottomRightRadius: '10px' },
             ].map((pos, idx) => (
               <span
                 key={idx}
@@ -2286,16 +2291,16 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 style={{ position: 'absolute', width: '26px', height: '26px', ...pos }}
               />
             ))}
-            <QrCode size={108} style={{ color: '#064e3b' }} />
+            <QrCode size={108} style={{ color: '#143B2E' }} />
             <div className="auth-qr-scan-beam" aria-hidden="true" />
           </div>
 
           <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '720px', alignItems: 'center' }}>
-            <h3 style={{ fontSize: isSubModal ? '26px' : '32px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.6px' }}>
+            <h3 style={{ fontSize: isSubModal ? '26px' : '32px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.6px' }}>
               모바일 출입 QR을 하단 스캐너에 비춰주세요
             </h3>
-            <p style={{ fontSize: '20px', color: '#475569', margin: 0, fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
-              골포스 회원 전용 앱의 <b style={{ color: '#059669' }}>[출입용 QR 티켓]</b> 또는 카카오톡 알림톡 QR을 키오스크 하단 바코드 리더기에 인식시켜 주세요.
+            <p style={{ fontSize: '20px', color: '#4D5A54', margin: 0, fontWeight: 700, lineHeight: 1.5, wordBreak: 'keep-all' }}>
+              골포스 회원 전용 앱의 <b style={{ color: '#143B2E' }}>[출입용 QR 티켓]</b> 또는 카카오톡 알림톡 QR을 키오스크 하단 바코드 리더기에 인식시켜 주세요.
             </p>
             <span
               style={{
@@ -2304,9 +2309,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 gap: '8px',
                 padding: '10px 20px',
                 borderRadius: '999px',
-                background: '#ecfdf5',
-                border: '1px solid #a7f3d0',
-                color: '#047857',
+                background: '#E3F2EA',
+                border: '1px solid #9CCAB3',
+                color: '#143B2E',
                 fontSize: '16px',
                 fontWeight: 800,
               }}
@@ -2330,9 +2335,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             bottom: 0,
             width: '100vw',
             height: '100vh',
-            background: 'rgba(15, 23, 42, 0.5)',
-            backdropFilter: 'blur(24px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            background: 'rgba(15, 36, 29, 0.50)',
+            backdropFilter: 'blur(20px) saturate(160%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -2352,9 +2357,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               flexDirection: 'column',
               alignItems: 'center',
               gap: '22px',
-              background: '#ffffff',
-              border: '1.5px solid #e2e8f0',
-              boxShadow: '0 25px 60px rgba(0, 0, 0, 0.25)',
+              background: '#FFFFFF',
+              border: '1.5px solid #DDD8CA',
+              boxShadow: '0 25px 60px rgba(15, 36, 29, 0.25)',
               animation: 'scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
           >
@@ -2363,9 +2368,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 style={{
                   padding: '8px 18px',
                   borderRadius: '999px',
-                  background: authAllocationPreview.isWaitlist ? '#fffbeb' : '#ecfdf5',
-                  border: authAllocationPreview.isWaitlist ? '2px solid #f59e0b' : '1.5px solid #34d399',
-                  color: authAllocationPreview.isWaitlist ? '#b45309' : '#047857',
+                  background: authAllocationPreview.isWaitlist ? '#FAF0E4' : '#E3F2EA',
+                  border: authAllocationPreview.isWaitlist ? '2px solid #C97D32' : '1.5px solid #8FC4AA',
+                  color: authAllocationPreview.isWaitlist ? '#9A5412' : '#143B2E',
                   fontSize: '17px',
                   fontWeight: 900,
                 }}
@@ -2375,10 +2380,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             )}
 
             <div>
-              <h3 style={{ fontSize: '32px', fontWeight: 800, color: '#0f172a', marginBottom: '8px', letterSpacing: '-0.6px' }}>
+              <h3 style={{ fontSize: '32px', fontWeight: 800, color: '#0F241D', marginBottom: '8px', letterSpacing: '-0.6px' }}>
                 이용하실 회원님을 선택해 주세요
               </h3>
-              <p style={{ fontSize: '20px', color: '#475569', fontWeight: 700, margin: 0 }}>
+              <p style={{ fontSize: '20px', color: '#4D5A54', fontWeight: 700, margin: 0 }}>
                 동일 번호로 등록된 가족/다중 회원이 확인되었습니다.
               </p>
             </div>
@@ -2398,22 +2403,22 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                     width: '100%',
                     padding: '22px 26px',
                     borderRadius: '18px',
-                    border: '2px solid #10b981',
-                    background: '#f8fafc',
+                    border: '2px solid #8FC4AA',
+                    background: '#F5F3EC',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     cursor: 'pointer',
                     fontSize: '24px',
                     fontWeight: 800,
-                    color: '#0f172a',
-                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)',
+                    color: '#0F241D',
+                    boxShadow: '0 4px 12px rgba(15, 36, 29, 0.04)',
                   }}
                 >
                   <span>
-                    <strong style={{ color: '#059669' }}>[{cand.masked_name || buildMaskedName(cand.member_name)}]</strong> 회원님
+                    <strong style={{ color: '#143B2E' }}>[{cand.masked_name || buildMaskedName(cand.member_name)}]</strong> 회원님
                   </span>
-                  <span style={{ fontSize: '18px', color: '#475569', fontWeight: 700 }}>
+                  <span style={{ fontSize: '18px', color: '#4D5A54', fontWeight: 700 }}>
                     회원번호 {cand.member_no}
                   </span>
                 </button>
@@ -2430,9 +2435,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 borderRadius: '999px',
                 fontSize: '21px',
                 fontWeight: 800,
-                background: '#f1f5f9',
-                color: '#334155',
-                border: '1.5px solid #cbd5e1',
+                background: '#EAE6DA',
+                color: '#0F241D',
+                border: '1.5px solid #CCC6B6',
                 cursor: 'pointer'
               }}
             >
@@ -2469,9 +2474,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 bottom: 0,
                 width: '100vw',
                 height: '100vh',
-                background: 'rgba(15, 23, 42, 0.54)',
-                backdropFilter: 'blur(24px) saturate(180%)',
-                WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+                background: 'rgba(15, 36, 29, 0.54)',
+                backdropFilter: 'blur(20px) saturate(160%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(160%)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -2492,33 +2497,33 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   flexDirection: 'column',
                   alignItems: 'center',
                   gap: '28px',
-                  background: '#ffffff',
-                  border: '1px solid rgba(0, 0, 0, 0.08)',
-                  boxShadow: '0 32px 72px rgba(0, 0, 0, 0.24), 0 4px 16px rgba(0, 0, 0, 0.06)',
+                  background: '#FFFFFF',
+                  border: '1px solid #DDD8CA',
+                  boxShadow: '0 32px 72px rgba(15, 36, 29, 0.26)',
                   animation: 'scaleIn 0.28s cubic-bezier(0.16, 1, 0.3, 1)',
                   boxSizing: 'border-box',
                 }}
               >
                 <div>
-                  <h3 style={{ fontSize: '56px', fontWeight: 900, color: '#1d1d1f', marginBottom: '10px', letterSpacing: '-1.2px', lineHeight: 1.1 }}>
-                    <span style={{ color: '#059669', fontWeight: 900 }}>
+                  <h3 style={{ fontSize: '56px', fontWeight: 900, color: '#0F241D', marginBottom: '10px', letterSpacing: '-1.2px', lineHeight: 1.1 }}>
+                    <span style={{ color: '#143B2E', fontWeight: 900 }}>
                       [{maskDisplayName(detectedMember.masked_name || detectedMember.member_name, '회원')}]
                     </span> 회원님
                   </h3>
-                  <p style={{ fontSize: '32px', color: '#374151', fontWeight: 800, margin: 0, letterSpacing: '-0.5px' }}>
+                  <p style={{ fontSize: '32px', color: '#4D5A54', fontWeight: 800, margin: 0, letterSpacing: '-0.5px' }}>
                     본인이 맞으신가요?
                   </p>
                 </div>
 
-                {/* 배정 타석 & 시작 시각 프리뷰 (이용권 선택 전이므로 시작 시간만 표기) */}
+                {/* 배정 타석 & 시작 시각 프리뷰 */}
                 {detectedPreview.hasTargetBay && (
                   <div
                     data-testid="detected-member-allocation-preview"
                     style={{
                       width: '100%',
                       borderRadius: '26px',
-                      background: detectedPreview.isWaitlist ? '#fffbeb' : '#f5f5f7',
-                      border: detectedPreview.isWaitlist ? '2px solid #d97706' : '1.5px solid #e5e7eb',
+                      background: detectedPreview.isWaitlist ? '#FAF3E8' : '#F0F7F3',
+                      border: detectedPreview.isWaitlist ? '2px solid #C97D32' : '1.5px solid #9CCAB3',
                       padding: '22px 26px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -2531,8 +2536,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                         style={{
                           padding: '8px 22px',
                           borderRadius: '999px',
-                          background: detectedPreview.isWaitlist ? '#d97706' : '#059669',
-                          color: '#ffffff',
+                          background: detectedPreview.isWaitlist ? '#B4691E' : '#143B2E',
+                          color: '#FAF8F2',
                           fontSize: '22px',
                           fontWeight: 900,
                           letterSpacing: '-0.3px',
@@ -2543,7 +2548,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                           : '즉시 배정'}
                       </span>
                       {detectedPreview.isWaitlist && (
-                        <span style={{ fontSize: '20px', fontWeight: 800, color: '#b45309' }}>
+                        <span style={{ fontSize: '20px', fontWeight: 800, color: '#9A5412' }}>
                           앞 타임 종료 후 대기 입장
                         </span>
                       )}
@@ -2551,10 +2556,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
 
                     <div
                       style={{
-                        background: '#ffffff',
+                        background: '#FFFFFF',
                         borderRadius: '20px',
                         padding: '22px 28px',
-                        border: detectedPreview.isWaitlist ? '1.5px solid #fde68a' : '1.5px solid #e5e7eb',
+                        border: detectedPreview.isWaitlist ? '1.5px solid #DEC08F' : '1.5px solid #C5E0D2',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -2562,21 +2567,21 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                       }}
                     >
                       <div style={{ textAlign: 'left' }}>
-                        <div style={{ fontSize: '18px', fontWeight: 700, color: '#6e6e73', marginBottom: '4px' }}>배정 타석</div>
-                        <div style={{ fontSize: '48px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-1px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontSize: '18px', fontWeight: 700, color: '#5A6862', marginBottom: '4px' }}>배정 타석</div>
+                        <div style={{ fontSize: '48px', fontWeight: 900, color: '#0F241D', letterSpacing: '-1px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>
                           {detectedPreview.bayWithFloorLabel}
                         </div>
                       </div>
 
-                      <div style={{ width: '1.5px', height: '64px', background: '#e5e7eb', flexShrink: 0 }} />
+                      <div style={{ width: '1.5px', height: '64px', background: '#DDD8CA', flexShrink: 0 }} />
 
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '18px', fontWeight: 700, color: '#6e6e73', marginBottom: '4px' }}>
+                        <div style={{ fontSize: '18px', fontWeight: 700, color: '#5A6862', marginBottom: '4px' }}>
                           {detectedPreview.isWaitlist ? '대기 시작' : '시작 시간'}
                         </div>
                         <div
                           style={{
-                            color: detectedPreview.isWaitlist ? '#b45309' : '#059669',
+                            color: detectedPreview.isWaitlist ? '#9A5412' : '#143B2E',
                             letterSpacing: '-0.8px',
                             lineHeight: 1.05,
                             fontVariantNumeric: 'tabular-nums',
@@ -2610,9 +2615,9 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                       borderRadius: '999px',
                       fontSize: '28px',
                       fontWeight: 800,
-                      background: '#f5f5f7',
-                      color: '#1d1d1f',
-                      border: '1.5px solid #d1d5db',
+                      background: '#F5F3EC',
+                      color: '#0F241D',
+                      border: '1.5px solid #CCC6B6',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
@@ -2656,15 +2661,15 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             display: 'flex', 
             justifyContent: 'space-between', 
             alignItems: 'center',
-            border: '1.5px solid #e2e8f0',
-            background: '#f8fafc',
+            border: '1.5px solid #DDD8CA',
+            background: '#F5F3EC',
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <span style={{ fontSize: '21px', fontWeight: 900, color: '#111827', letterSpacing: '-0.4px' }}>
+            <span style={{ fontSize: '21px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.4px' }}>
               아직 등록된 회원이 아니신가요?
             </span>
-            <p style={{ fontSize: '16px', color: '#64748b', fontWeight: 700, margin: 0 }}>
+            <p style={{ fontSize: '16px', color: '#5A6862', fontWeight: 700, margin: 0 }}>
               현장에서 30초 만에 간편 가입하고 즉시 이용하실 수 있습니다.
             </p>
           </div>
@@ -2677,15 +2682,19 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               fontWeight: 800, 
               padding: '0 28px', 
               borderRadius: '999px',
-              background: '#064e3b',
-              color: '#ffffff',
-              border: 'none',
-              boxShadow: '0 6px 16px rgba(6, 78, 59, 0.22)',
+              background: '#143B2E',
+              color: '#FAF8F2',
+              border: '1px solid #B38E52',
+              boxShadow: '0 6px 16px rgba(15, 36, 29, 0.22)',
               cursor: 'pointer',
               flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
             }}
           >
-            30초 신규 회원가입 →
+            <span>30초 신규 회원가입</span>
+            <ArrowRight size={20} strokeWidth={2.6} style={{ color: '#DFC086' }} />
           </button>
         </div>
       )}

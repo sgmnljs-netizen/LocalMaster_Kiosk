@@ -18,14 +18,14 @@ export const KIOSK_TIME_PERIOD_TONES: Record<
   Record<KioskDisplayTimeParts['periodTone'], KioskTimePeriodToneStyle>
 > = {
   light: {
-    am: { bg: '#e0f2fe', color: '#0369a1', border: '#bae6fd' },
-    pm: { bg: '#ffedd5', color: '#c2410c', border: '#fed7aa' },
-    dawn: { bg: '#e0e7ff', color: '#4338ca', border: '#c7d2fe' },
+    am: { bg: '#E6F0F5', color: '#1D4E6B', border: '#BDD4E0' },
+    pm: { bg: '#FAF0E4', color: '#B4691E', border: '#E8C9A1' },
+    dawn: { bg: '#ECEAF5', color: '#453C7A', border: '#CBC6E3' },
   },
   dark: {
-    am: { bg: 'rgba(56, 189, 248, 0.22)', color: '#7dd3fc', border: 'rgba(125, 211, 252, 0.42)' },
-    pm: { bg: 'rgba(251, 146, 60, 0.24)', color: '#fdba74', border: 'rgba(253, 186, 116, 0.42)' },
-    dawn: { bg: 'rgba(129, 140, 248, 0.26)', color: '#c7d2fe', border: 'rgba(199, 210, 254, 0.44)' },
+    am: { bg: 'rgba(130, 179, 206, 0.20)', color: '#BBDDF0', border: 'rgba(130, 179, 206, 0.38)' },
+    pm: { bg: 'rgba(201, 169, 110, 0.20)', color: '#F4DCB0', border: 'rgba(223, 192, 134, 0.38)' },
+    dawn: { bg: 'rgba(167, 158, 214, 0.22)', color: '#DCD7F5', border: 'rgba(167, 158, 214, 0.40)' },
   },
 };
 

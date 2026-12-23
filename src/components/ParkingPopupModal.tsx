@@ -234,8 +234,8 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
           margin: auto;
           border: none;
           border-radius: 26px;
-          background: #0f172a;
-          color: #f8fafc;
+          background: #0F241D;
+          color: #F5F3EC;
           box-shadow: 0 28px 70px rgba(2, 6, 23, 0.72);
           overflow: hidden;
         }
@@ -278,7 +278,7 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '0 20px',
-            background: 'linear-gradient(90deg, #0f172a 0%, #1e293b 100%)',
+            background: 'linear-gradient(90deg, #0F241D 0%, #1e293b 100%)',
             borderBottom: '2px solid rgba(16, 185, 129, 0.45)',
           }}
         >
@@ -321,7 +321,7 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
                   borderRadius: '999px',
                   background: 'rgba(16, 185, 129, 0.18)',
                   border: '1px solid rgba(52, 211, 153, 0.4)',
-                  color: '#6ee7b7',
+                  color: '#8FC4AA',
                   fontSize: '13.5px',
                   fontWeight: 800,
                   whiteSpace: 'nowrap',
@@ -347,7 +347,7 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
                   borderRadius: '12px',
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   background: 'rgba(255, 255, 255, 0.08)',
-                  color: '#e2e8f0',
+                  color: '#DDD8CA',
                   fontSize: '14px',
                   fontWeight: 800,
                   display: 'inline-flex',
@@ -370,7 +370,7 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
                 padding: '0 22px',
                 borderRadius: '12px',
                 border: 'none',
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                background: 'linear-gradient(135deg, #10b981 0%, #143B2E 100%)',
                 color: '#ffffff',
                 fontSize: '16px',
                 fontWeight: 900,
@@ -390,7 +390,7 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
         {/* 본문: Electron 전용 백드롭 상태 카드 또는 브라우저 iframe 폴백 */}
         {isElectronMode ? (
           <div style={{ padding: '28px 26px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <p style={{ fontSize: '17px', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+            <p style={{ fontSize: '17px', fontWeight: 800, color: '#F5F3EC', margin: 0 }}>
               {electronError ? '주차할인 창 실행 오류' : '주차 할인 등록 창이 화면 위에 열렸습니다.'}
             </p>
             <p style={{ fontSize: '14px', fontWeight: 600, color: electronError ? '#fda4af' : '#94a3b8', margin: 0, lineHeight: 1.5 }}>
@@ -415,14 +415,14 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
             <div
               style={{
                 padding: '8px 16px',
-                background: '#f1f5f9',
-                borderTop: '1px solid #e2e8f0',
+                background: '#EAE6DA',
+                borderTop: '1px solid #DDD8CA',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '10px',
                 fontSize: '12px',
-                color: '#475569',
+                color: '#4D5A54',
                 fontWeight: 700,
               }}
             >

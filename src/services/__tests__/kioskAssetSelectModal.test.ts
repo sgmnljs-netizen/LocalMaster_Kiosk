@@ -198,7 +198,7 @@ describe('🏛️ 키오스크 타석 배정 퍼널 시인성·어포던스 & �
     );
     const html = rawHtml.replace(/<!--.*?-->/g, '');
 
-    expect(html).toContain('3px solid #059669');
+    expect(html).toContain('3px solid #143B2E');
     expect(html).toContain('선택됨');
     expect(html).not.toContain('asset-card-pulse-hint');
     expect(html).toContain('asset-cta-ready');

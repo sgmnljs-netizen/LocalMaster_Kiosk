@@ -66,11 +66,11 @@ describe('키오스크 고객 화면 오전/오후/새벽(12시간제 컴팩트)
     const pmHtml = renderToStaticMarkup(React.createElement(KioskTimeDisplay, { value: '18:45', lang: 'KO' }));
     const dawnHtml = renderToStaticMarkup(React.createElement(KioskTimeDisplay, { value: '00:30', lang: 'KO' }));
     expect(amHtml).toContain('data-period-tone="am"');
-    expect(amHtml).toContain('#0369a1');
+    expect(amHtml).toContain('#1D4E6B');
     expect(pmHtml).toContain('data-period-tone="pm"');
-    expect(pmHtml).toContain('#c2410c');
+    expect(pmHtml).toContain('#B4691E');
     expect(dawnHtml).toContain('data-period-tone="dawn"');
-    expect(dawnHtml).toContain('#4338ca');
+    expect(dawnHtml).toContain('#453C7A');
 
     const crossHtml = renderToStaticMarkup(
       React.createElement(KioskTimeRangeDisplay, {

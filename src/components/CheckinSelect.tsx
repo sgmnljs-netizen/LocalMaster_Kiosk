@@ -183,10 +183,10 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         style={{
           width: '100%',
           maxWidth: '940px',
-          background: '#ffffff',
+          background: '#FFFFFF',
           borderRadius: '36px',
-          border: '1px solid rgba(0, 0, 0, 0.08)',
-          boxShadow: '0 28px 70px rgba(0, 0, 0, 0.14), 0 4px 16px rgba(0, 0, 0, 0.04)',
+          border: '1px solid #DDD8CA',
+          boxShadow: '0 28px 70px rgba(15, 36, 29, 0.16), 0 4px 16px rgba(15, 36, 29, 0.05)',
           padding: '44px 48px',
           boxSizing: 'border-box',
           display: 'flex',
@@ -203,22 +203,22 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 width: '56px',
                 height: '56px',
                 borderRadius: '50%',
-                background: '#1d1d1f',
-                color: '#ffffff',
+                background: '#143B2E',
+                color: '#FAF8F2',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 6px 16px rgba(0, 0, 0, 0.14)',
+                boxShadow: '0 6px 16px rgba(15, 36, 29, 0.20)',
                 flexShrink: 0
               }}
             >
               <QrCode size={28} />
             </div>
             <div>
-              <h2 style={{ fontSize: '30px', fontWeight: 900, margin: 0, color: '#1d1d1f', letterSpacing: '-0.6px' }}>
+              <h2 style={{ fontSize: '30px', fontWeight: 900, margin: 0, color: '#0F241D', letterSpacing: '-0.6px' }}>
                 {lang === 'KO' ? '사전 예약 타석 체크인' : 'Reservation Check-in'}
               </h2>
-              <p style={{ fontSize: '16px', color: '#86868b', fontWeight: 600, marginTop: '4px', margin: 0 }}>
+              <p style={{ fontSize: '16px', color: '#5A6862', fontWeight: 600, marginTop: '4px', margin: 0 }}>
                 {memberName ? `${maskDisplayName(memberName)} 님의 당일 예약 목록입니다.` : '당일 예약 내역을 확인하고 체크인을 진행해 주세요.'}
               </p>
             </div>
@@ -233,9 +233,9 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                   height: '48px',
                   padding: '0 20px',
                   borderRadius: '999px',
-                  background: '#ffffff',
-                  border: '1.5px solid #cbd5e1',
-                  color: '#334155',
+                  background: '#FFFFFF',
+                  border: '1.5px solid #CCC6B6',
+                  color: '#0F241D',
                   cursor: 'pointer',
                   fontSize: '15px',
                   fontWeight: 800,
@@ -253,9 +253,9 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 height: '48px',
                 padding: '0 22px',
                 borderRadius: '999px',
-                background: '#f5f5f7',
-                border: '1px solid #d2d2d7',
-                color: '#1d1d1f',
+                background: '#F5F3EC',
+                border: '1px solid #DDD8CA',
+                color: '#143B2E',
                 cursor: loading ? 'not-allowed' : 'pointer',
                 opacity: loading ? 0.6 : 1,
                 display: 'flex',
@@ -301,13 +301,13 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 alignItems: 'center',
                 minHeight: '300px',
                 gap: '16px',
-                background: '#f5f5f7',
+                background: '#F5F3EC',
                 borderRadius: '28px',
-                border: '1px solid #e5e5ea'
+                border: '1px solid #DDD8CA'
               }}
             >
-              <RefreshCw size={42} color="#1d1d1f" style={{ animation: 'spin 1s linear infinite' }} />
-              <span style={{ fontSize: '18px', color: '#86868b', fontWeight: 700 }}>
+              <RefreshCw size={42} color="#143B2E" style={{ animation: 'spin 1s linear infinite' }} />
+              <span style={{ fontSize: '18px', color: '#5A6862', fontWeight: 700 }}>
                 {lang === 'KO' ? '예약 내역을 조회 중입니다...' : 'Loading reservations...'}
               </span>
             </div>
@@ -319,9 +319,9 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 flexDirection: 'column',
                 justifyContent: 'center',
                 alignItems: 'center',
-                background: '#f5f5f7',
+                background: '#F5F3EC',
                 borderRadius: '28px',
-                border: '1px solid #e5e5ea',
+                border: '1px solid #DDD8CA',
                 padding: '48px 36px',
                 textAlign: 'center'
               }}
@@ -331,20 +331,20 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                   width: '72px',
                   height: '72px',
                   borderRadius: '50%',
-                  background: '#ffffff',
-                  border: '1px solid #e5e5ea',
+                  background: '#FFFFFF',
+                  border: '1px solid #DDD8CA',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   marginBottom: '18px'
                 }}
               >
-                <Calendar size={34} color="#1d1d1f" />
+                <Calendar size={34} color="#143B2E" />
               </div>
-              <h3 style={{ fontSize: '24px', fontWeight: 900, margin: '0 0 8px 0', color: '#1d1d1f', letterSpacing: '-0.5px' }}>
+              <h3 style={{ fontSize: '24px', fontWeight: 900, margin: '0 0 8px 0', color: '#0F241D', letterSpacing: '-0.5px' }}>
                 {lang === 'KO' ? '당일 체크인 가능한 예약 내역이 없습니다.' : 'No check-in reservations found today.'}
               </h3>
-              <p style={{ fontSize: '16px', color: '#86868b', fontWeight: 600, margin: '0 0 28px 0' }}>
+              <p style={{ fontSize: '16px', color: '#5A6862', fontWeight: 600, margin: '0 0 28px 0' }}>
                 {lang === 'KO'
                   ? '현장 타석을 이용하시려면 [타석 배정] 메뉴에서 즉시 배정을 진행해 주세요.'
                   : 'Please use [Practice Bay] menu to allocate an available bay immediately.'}
@@ -356,13 +356,13 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                   height: '58px',
                   padding: '0 36px',
                   borderRadius: '999px',
-                  background: '#1d1d1f',
-                  color: '#ffffff',
+                  background: '#143B2E',
+                  color: '#FAF8F2',
                   fontSize: '17px',
                   fontWeight: 800,
                   border: 'none',
                   cursor: 'pointer',
-                  boxShadow: '0 8px 20px rgba(0, 0, 0, 0.16)'
+                  boxShadow: '0 8px 20px rgba(15, 36, 29, 0.22)'
                 }}
               >
                 {lang === 'KO' ? '메인 화면으로 돌아가기' : 'Return to Main'}
@@ -407,15 +407,15 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                   <div
                     key={res.res_id}
                     style={{
-                      background: isReadyToEnter ? 'linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%)' : '#f5f5f7',
+                      background: isReadyToEnter ? 'linear-gradient(180deg, #F0F7F3 0%, #FAF8F2 100%)' : '#F5F3EC',
                       borderRadius: '26px',
-                      border: isReadyToEnter ? '2px solid #60a5fa' : isTicketPrintState ? '1.5px solid #cbd5e1' : '1.5px solid #e2e8f0',
+                      border: isReadyToEnter ? '2px solid #8FC4AA' : isTicketPrintState ? '1.5px solid #CCC6B6' : '1.5px solid #DDD8CA',
                       padding: '26px',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                       gap: '18px',
-                      boxShadow: isReadyToEnter ? '0 10px 26px rgba(0, 113, 227, 0.12)' : '0 8px 24px rgba(0, 0, 0, 0.04)'
+                      boxShadow: isReadyToEnter ? '0 10px 26px rgba(20, 59, 46, 0.10)' : '0 8px 24px rgba(15, 36, 29, 0.04)'
                     }}
                   >
                     <div>
@@ -424,7 +424,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                           style={{
                             fontSize: '30px',
                             fontWeight: 900,
-                            color: '#1d1d1f',
+                            color: '#0F241D',
                             letterSpacing: '-0.7px'
                           }}
                         >
@@ -434,17 +434,17 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                           style={{
                             fontSize: '13px',
                             fontWeight: 800,
-                            color: isTicketPrintState ? '#047857' : isReadyToEnter ? '#0071e3' : '#b45309',
+                            color: isTicketPrintState ? '#143B2E' : isReadyToEnter ? '#143B2E' : '#9A5412',
                             background: isTicketPrintState
-                              ? 'rgba(5, 150, 105, 0.1)'
+                              ? '#E3F2EA'
                               : isReadyToEnter
-                                ? 'rgba(0, 113, 227, 0.1)'
-                                : '#fef3c7',
+                                ? '#E3F2EA'
+                                : '#FAF0E4',
                             border: isTicketPrintState
-                              ? '1px solid rgba(5, 150, 105, 0.25)'
+                              ? '1px solid #8FC4AA'
                               : isReadyToEnter
-                                ? '1px solid rgba(0, 113, 227, 0.25)'
-                                : '1px solid #fcd34d',
+                                ? '1px solid #143B2E'
+                                : '1px solid #DEC08F',
                             padding: '5px 12px',
                             borderRadius: '999px',
                             whiteSpace: 'nowrap',
@@ -457,27 +457,27 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
 
                       <div
                         style={{
-                          background: '#ffffff',
+                          background: '#FFFFFF',
                           borderRadius: '20px',
                           border: isReadyToEnter
-                            ? '1.5px solid #93c5fd'
+                            ? '1.5px solid #9CCAB3'
                             : isTicketPrintState
-                              ? '1.5px solid #d1fae5'
-                              : '1.5px solid #e2e8f0',
+                              ? '1.5px solid #C5E0D2'
+                              : '1.5px solid #DDD8CA',
                           padding: '18px 20px',
                           display: 'flex',
                           flexDirection: 'column',
                           gap: '10px',
-                          boxShadow: '0 4px 12px rgba(15, 23, 42, 0.03)',
+                          boxShadow: '0 4px 12px rgba(15, 36, 29, 0.03)',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 800, color: '#64748b' }}>
-                            <Clock size={15} color="#475569" />
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 800, color: '#5A6862' }}>
+                            <Clock size={15} color="#143B2E" />
                             {lang === 'KO' ? '예약 이용 시간' : 'Reserved Time'}
                           </span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 700, color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>
-                            <Calendar size={14} color="#94a3b8" />
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 700, color: '#5A6862', fontVariantNumeric: 'tabular-nums' }}>
+                            <Calendar size={14} color="#8A6B38" />
                             {res.res_date}
                           </span>
                         </div>
@@ -489,14 +489,15 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                             digitFontSize={24}
                             crossPeriodDigitFontSize={19}
                             badgeFontSize={12.5}
-                            color={isReadyToEnter ? '#0071e3' : isTicketPrintState ? '#047857' : '#1d1d1f'}
+                            color={isReadyToEnter ? '#143B2E' : isTicketPrintState ? '#1A7A55' : '#0F241D'}
                           />
                           <span
                             style={{
                               fontSize: '14px',
                               fontWeight: 800,
-                              color: '#1d1d1f',
-                              background: '#f1f5f9',
+                              color: '#0F241D',
+                              background: '#F5F3EC',
+                              border: '1px solid #DDD8CA',
                               padding: '4px 11px',
                               borderRadius: '999px',
                               fontVariantNumeric: 'tabular-nums',
@@ -517,7 +518,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                         disabled={isProcessing}
                         className={
                           isActionTactile
-                            ? `decision-tactile-btn kiosk-action-tactile-btn ${isReadyToEnter ? 'decision-btn-blue' : 'decision-btn-emerald'}`
+                            ? `decision-tactile-btn kiosk-action-tactile-btn ${isReadyToEnter ? 'decision-btn-emerald' : 'decision-btn-blue'}`
                             : undefined
                         }
                         style={
@@ -533,11 +534,11 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                                 width: '100%',
                                 height: '66px',
                                 borderRadius: '999px',
-                                background: isProcessing ? '#e5e7eb' : '#ffffff',
-                                color: isProcessing ? '#64748b' : '#1d1d1f',
+                                background: isProcessing ? '#E7E3D9' : '#FFFFFF',
+                                color: isProcessing ? '#78847E' : '#0F241D',
                                 fontSize: '18px',
                                 fontWeight: 800,
-                                border: isProcessing ? 'none' : '1.5px solid #cbd5e1',
+                                border: isProcessing ? 'none' : '1.5px solid #CCC6B6',
                                 cursor: isProcessing ? 'wait' : 'pointer',
                                 display: 'flex',
                                 justifyContent: 'center',
@@ -545,7 +546,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                                 gap: '10px',
                                 boxShadow: isProcessing
                                   ? 'none'
-                                  : 'inset 0 -3px 0 rgba(15, 23, 42, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05)',
+                                  : 'inset 0 -3px 0 rgba(15, 36, 29, 0.06), 0 4px 12px rgba(15, 36, 29, 0.05)',
                               }
                         }
                       >
@@ -556,7 +557,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                           </>
                         ) : isTicketPrintState ? (
                           <>
-                            <Printer size={20} color="#1d1d1f" />
+                            <Printer size={20} color="#143B2E" />
                             {buttonLabel}
                           </>
                         ) : (

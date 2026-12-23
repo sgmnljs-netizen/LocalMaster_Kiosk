@@ -1,0 +1,110 @@
+/* ==========================================================================
+   GOLFOS Kiosk v2 — Concept A: Warm Architectural Luxury Design Tokens
+   - Matte Obsidian Black Standby (16:9 Ad Cinema Frame)
+   - Warm Alabaster Canvas + Pure White Surfaces + Matte Heritage Forest
+   - Restrained Champagne Bronze Accents (Zero Rainbow / Zero Neon Clutter)
+   - Offline-Safe Local Pretendard Variable Font Bundle
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/PretendardVariable.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/PretendardVariable.woff2') format('woff2-variations');
+}
+
+:root {
+  /* Concept A Core Surfaces */
+  --kiosk-canvas: #F5F3EC;
+  --kiosk-surface: #FFFFFF;
+  --kiosk-surface-soft: #F7F5EF;
+  --kiosk-recessed: #E7E3D9;
+  --kiosk-recessed-deep: #DDD8CB;
+
+  /* Standby Matte Black Cinema Palette */
+  --kiosk-obsidian: #0A0B0D;
+  --kiosk-obsidian-mid: #0E1012;
+  --kiosk-obsidian-deep: #111316;
+  --kiosk-obsidian-glass: rgba(255, 255, 255, 0.048);
+
+  /* Typography Ink Hierarchy */
+  --kiosk-ink: #0F241D;
+  --kiosk-ink-sub: #525E59;
+  --kiosk-ink-muted: #76807B;
+  --kiosk-ink-inverse: #F5F3EC;
+
+  /* Brand Heritage Forest */
+  --kiosk-forest: #143B2E;
+  --kiosk-forest-hi: #1B4B3B;
+  --kiosk-forest-lo: #102F25;
+  --kiosk-forest-deep: #0D261E;
+
+  /* Vacant / Available Sage */
+  --kiosk-vacant: #1A7A55;
+  --kiosk-vacant-ink: #135B3F;
+  --kiosk-sage-bg: #E3F2EA;
+  --kiosk-sage-border: #8FC4AA;
+  --kiosk-sage-border-soft: #BBD8C9;
+
+  /* Champagne Bronze Micro Accent */
+  --kiosk-bronze: #B38E52;
+  --kiosk-bronze-hi: #DFC086;
+  --kiosk-bronze-mid: #C9A96E;
+  --kiosk-bronze-bg: #F5EEE1;
+  --kiosk-bronze-ink: #7D5D2B;
+  --kiosk-bronze-border: rgba(179, 142, 82, 0.48);
+
+  /* Semantic Status (Warm & Restrained) */
+  --kiosk-amber: #B4691E;
+  --kiosk-amber-hi: #D9852B;
+  --kiosk-amber-bg: #FAF0E4;
+  --kiosk-amber-border: #E8C59B;
+  --kiosk-danger: #B91C1C;
+  --kiosk-danger-bg: #FEF2F2;
+  --kiosk-danger-border: #F5C2C2;
+  --kiosk-receipt-blue: #1D4E6B;
+  --kiosk-receipt-blue-hi: #286487;
+  --kiosk-receipt-blue-lo: #153B52;
+
+  /* Borders, Backdrops & Shadows */
+  --kiosk-hairline: rgba(14, 36, 28, 0.10);
+  --kiosk-hairline-soft: rgba(14, 36, 28, 0.06);
+  --kiosk-hairline-strong: rgba(14, 36, 28, 0.16);
+  --kiosk-backdrop-crystal: rgba(15, 36, 29, 0.42);
+  --kiosk-shadow-card: 0 10px 26px rgba(14, 36, 28, 0.06);
+  --kiosk-shadow-hero: 0 18px 40px rgba(14, 36, 28, 0.19);
+  --kiosk-shadow-modal: 0 28px 70px rgba(10, 22, 18, 0.24);
+
+  /* Radii */
+  --kiosk-radius-card: 28px;
+  --kiosk-radius-sub: 24px;
+  --kiosk-radius-tile: 22px;
+  --kiosk-radius-pill: 999px;
+
+  /* Font Family */
+  --kiosk-font: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Future Barrier-Free (KS X 9211) High Contrast Hook */
+html[data-bf-contrast='high'] {
+  --kiosk-canvas: #000000;
+  --kiosk-surface: #0A0A0A;
+  --kiosk-recessed: #1A1A1A;
+  --kiosk-ink: #FFFFFF;
+  --kiosk-ink-sub: #F2F2F2;
+  --kiosk-ink-muted: #E0E0E0;
+  --kiosk-forest: #FFD400;
+  --kiosk-ink-inverse: #000000;
+  --kiosk-sage-bg: #112611;
+  --kiosk-sage-border: #FFD400;
+  --kiosk-hairline: rgba(255, 255, 255, 0.45);
+}

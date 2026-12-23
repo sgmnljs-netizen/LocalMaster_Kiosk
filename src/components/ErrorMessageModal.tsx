@@ -74,9 +74,9 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.85)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
+        backgroundColor: 'rgba(15, 36, 29, 0.65)',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
         zIndex: 99999,
         display: 'flex',
         alignItems: 'center',
@@ -92,15 +92,15 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
           maxWidth: '92vw',
           background: 'rgba(255, 255, 255, 0.98)',
           borderRadius: '36px',
-          border: '1px solid #e5e5ea',
-          boxShadow: '0 32px 80px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.04)',
+          border: '1px solid #DDD8CA',
+          boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
           padding: '44px 40px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           textAlign: 'center',
           position: 'relative',
-          color: '#1d1d1f',
+          color: '#0F241D',
         }}
       >
         {/* 닫기 버튼 */}
@@ -219,10 +219,10 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
         >
           <span style={{ fontWeight: 600 }}>
             {isHw
-              ? '💡 배정은 등록되었으나 기기가 시작되지 않았습니다. 카운터에 문의해 주세요.'
-              : '💡 직원의 안내를 받으시거나 다시 시도해 주세요.'}
+              ? '배정은 등록되었으나 기기가 시작되지 않았습니다. 카운터에 문의해 주세요.'
+              : '직원의 안내를 받으시거나 다시 시도해 주세요.'}
           </span>
-          <span style={{ fontWeight: 800, color: '#1d1d1f', minWidth: '75px', textAlign: 'right' }}>
+          <span style={{ fontWeight: 800, color: '#0F241D', minWidth: '75px', textAlign: 'right' }}>
             {countdown}초 후 닫힘
           </span>
         </div>
@@ -237,9 +237,9 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
                 flex: 1,
                 height: '64px',
                 borderRadius: '999px',
-                border: '1px solid #d2d2d7',
-                background: '#f5f5f7',
-                color: '#1d1d1f',
+                border: '1px solid #CCC6B6',
+                background: '#F5F3EC',
+                color: '#0F241D',
                 fontSize: '19px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -261,12 +261,12 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
               height: '64px',
               borderRadius: '999px',
               border: 'none',
-              background: '#1d1d1f',
-              color: '#ffffff',
+              background: '#143B2E',
+              color: '#FAF8F2',
               fontSize: '20px',
               fontWeight: 900,
               cursor: 'pointer',
-              boxShadow: '0 10px 24px rgba(0, 0, 0, 0.18)',
+              boxShadow: '0 10px 24px rgba(15, 36, 29, 0.22)',
             }}
           >
             확 인

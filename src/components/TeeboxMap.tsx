@@ -521,11 +521,11 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
-        background: '#ffffff',
+        background: '#FFFFFF',
         borderRadius: '26px',
-        border: '1px solid rgba(0,0,0,0.08)',
-        boxShadow: '0 24px 60px rgba(0,0,0,0.1)',
-        color: '#1d1d1f',
+        border: '1px solid #DDD8CA',
+        boxShadow: '0 24px 60px rgba(15, 36, 29, 0.12)',
+        color: '#0F241D',
         boxSizing: 'border-box',
         overflow: 'hidden',
       }}
@@ -538,21 +538,21 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               width: '58px',
               height: '58px',
               borderRadius: '20px',
-              background: '#0071e3',
+              background: '#143B2E',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(0, 113, 227, 0.35)'
+              boxShadow: '0 4px 14px rgba(15, 36, 29, 0.25)'
             }}
           >
             {isMoveMode ? (
-              <ArrowLeftRight size={30} style={{ color: '#ffffff' }} strokeWidth={2.5} />
+              <ArrowLeftRight size={30} style={{ color: '#DFC086' }} strokeWidth={2.5} />
             ) : (
-              <Compass size={30} style={{ color: '#ffffff' }} strokeWidth={2.5} />
+              <Compass size={30} style={{ color: '#DFC086' }} strokeWidth={2.5} />
             )}
           </div>
           <div>
-            <h2 style={{ fontSize: '36px', fontWeight: 800, color: '#1d1d1f', margin: 0, letterSpacing: '-0.8px' }}>
+            <h2 style={{ fontSize: '36px', fontWeight: 800, color: '#0F241D', margin: 0, letterSpacing: '-0.8px' }}>
               {isMoveMode ? (lang === 'KO' ? '타석 이동' : 'Move Teebox') : (lang === 'KO' ? '이용하실 타석 선택' : 'Select Practice Teebox')}
             </h2>
             {memberName && (
@@ -569,9 +569,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                       height: '38px',
                       padding: '0 14px',
                       borderRadius: '999px',
-                      background: '#f8fafc',
-                      border: '1.5px solid #cbd5e1',
-                      color: '#334155',
+                      background: '#F5F3EC',
+                      border: '1.5px solid #CCC6B6',
+                      color: '#2E3A35',
                       fontSize: '14px',
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -591,9 +591,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           <button
             onClick={onCancel}
             style={{
-              background: '#f5f5f7',
+              background: '#F5F3EC',
               border: 'none',
-              color: '#1d1d1f',
+              color: '#0F241D',
               padding: '14px 28px',
               borderRadius: '20px',
               cursor: 'pointer',
@@ -603,7 +603,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
             }}
             onMouseOver={(e) => e.currentTarget.style.background = '#e8e8ed'}
-            onMouseOut={(e) => e.currentTarget.style.background = '#f5f5f7'}
+            onMouseOut={(e) => e.currentTarget.style.background = '#F5F3EC'}
           >
             {lang === 'KO' ? '이전으로 돌아가기' : 'Go Back'}
           </button>
@@ -613,10 +613,10 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               display: 'flex',
               padding: '6px',
               borderRadius: '20px',
-              background: '#f1f5f9',
-              border: '1.5px solid #e2e8f0',
+              background: '#E6E2D6',
+              border: '1.5px solid #DDD8CA',
               gap: '8px',
-              boxShadow: 'inset 0 2px 4px rgba(15, 23, 42, 0.04)',
+              boxShadow: 'inset 0 2px 4px rgba(15, 36, 29, 0.05)',
             }}
           >
             {floorTabs.map(f => {
@@ -634,15 +634,15 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                     fontSize: '22px',
                     fontWeight: 900,
                     borderRadius: '14px',
-                    border: isFloorActive ? '2px solid #0f172a' : '1.5px solid #cbd5e1',
+                    border: isFloorActive ? '2px solid #143B2E' : '1.5px solid transparent',
                     cursor: 'pointer',
-                    color: isFloorActive ? '#ffffff' : '#334155',
+                    color: isFloorActive ? '#FAF8F2' : '#4D5A54',
                     background: isFloorActive
-                      ? 'linear-gradient(145deg, #0f172a 0%, #1e293b 100%)'
-                      : '#ffffff',
+                      ? 'linear-gradient(145deg, #1E5442 0%, #143B2E 100%)'
+                      : 'transparent',
                     boxShadow: isFloorActive
-                      ? '0 8px 20px rgba(15, 23, 42, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18)'
-                      : '0 2px 6px rgba(15, 23, 42, 0.05)',
+                      ? '0 8px 20px rgba(15, 36, 29, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
+                      : 'none',
                     transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -658,8 +658,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                         width: '10px',
                         height: '10px',
                         borderRadius: '50%',
-                        backgroundColor: '#10b981',
-                        boxShadow: '0 0 10px #10b981',
+                        backgroundColor: '#DFC086',
+                        boxShadow: '0 0 8px rgba(223, 192, 134, 0.7)',
                         flexShrink: 0,
                       }}
                     />
@@ -677,8 +677,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
         <div style={{
           padding: '64px 40px',
           borderRadius: '24px',
-          background: '#fbfbfd',
-          border: '1px solid #e5e5ea',
+          background: '#FAF8F2',
+          border: '1px solid #DDD8CA',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -709,14 +709,14 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               {lang === 'KO' ? (
                 <>
                   <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName, '고객')}</strong> 회원님 명의로 점유 중인 타석을 찾을 수 없습니다.<br/>
-                  무인 키오스크의 <strong style={{ color: '#0071e3' }}>[타석 이동]</strong>은 현재 연습 중인 타석의 위치를 변경하는 메뉴입니다.<br/>
-                  새로운 타석을 배정받으시려면 <strong style={{ color: '#059669', textDecoration: 'underline' }}>[타석 배정]</strong> 메뉴를 이용해 주세요.
+                  무인 키오스크의 <strong style={{ color: '#143B2E' }}>[타석 이동]</strong>은 현재 연습 중인 타석의 위치를 변경하는 메뉴입니다.<br/>
+                  새로운 타석을 배정받으시려면 <strong style={{ color: '#143B2E', textDecoration: 'underline' }}>[타석 배정]</strong> 메뉴를 이용해 주세요.
                 </>
               ) : (
                 <>
                   <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName, 'Customer')}</strong> does not have an active teebox at this store.<br/>
-                  <strong style={{ color: '#0071e3' }}>[Move Teebox]</strong> is only for changing your currently occupied practice spot.<br/>
-                  To get a new teebox, please use the <strong style={{ color: '#059669', textDecoration: 'underline' }}>[Practice Teebox]</strong> menu.
+                  <strong style={{ color: '#143B2E' }}>[Move Teebox]</strong> is only for changing your currently occupied practice spot.<br/>
+                  To get a new teebox, please use the <strong style={{ color: '#143B2E', textDecoration: 'underline' }}>[Practice Teebox]</strong> menu.
                 </>
               )}
             </p>
@@ -727,7 +727,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               <button
                 onClick={onGoPractice}
                 style={{
-                  background: '#059669',
+                  background: '#143B2E',
                   color: '#ffffff',
                   border: 'none',
                   padding: '20px 44px',
@@ -751,7 +751,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
             <button
               onClick={onCancel}
               style={{
-                background: '#1d1d1f',
+                background: '#0F241D',
                 color: '#ffffff',
                 border: 'none',
                 padding: '20px 44px',
@@ -807,7 +807,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 style={{
                   padding: '12px 22px',
                   borderRadius: '999px',
-                  background: '#1d1d1f',
+                  background: '#0F241D',
                   color: '#ffffff',
                   border: 'none',
                   fontWeight: 800,
@@ -866,8 +866,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               ) : (
                 <div
                   style={{
-                    background: '#f5f5f7',
-                    border: '1.5px solid #e5e5ea',
+                    background: '#F5F3EC',
+                    border: '1.5px solid #DDD8CA',
                     borderRadius: '24px',
                     padding: '24px 28px',
                     display: 'flex',
@@ -884,14 +884,14 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                         width: '64px',
                         height: '64px',
                         borderRadius: '20px',
-                        border: '1.5px solid #e5e5ea',
+                        border: '1.5px solid #DDD8CA',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         boxShadow: '0 4px 12px rgba(0,0,0,0.05)'
                       }}
                     >
-                      <ArrowLeftRight size={32} style={{ color: '#059669' }} />
+                      <ArrowLeftRight size={32} style={{ color: '#143B2E' }} />
                     </div>
                     <div style={{ minWidth: 0, flexShrink: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
@@ -899,8 +899,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                           style={{
                             fontSize: '14px',
                             fontWeight: 800,
-                            background: isReservedNotStarted ? '#fef3c7' : '#d1fae5',
-                            color: isReservedNotStarted ? '#92400e' : '#065f46',
+                            background: isReservedNotStarted ? '#FAF0E4' : '#E3F2EA',
+                            color: isReservedNotStarted ? '#824610' : '#143B2E',
                             padding: '4px 12px',
                             borderRadius: '999px',
                             whiteSpace: 'nowrap',
@@ -909,17 +909,17 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                         >
                           {isReservedNotStarted ? '사전체크인/예약 대기 중' : '현재 이용 중'}
                         </span>
-                        <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#1d1d1f', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                           {currentBay?.bay_no}번 타석
                         </h3>
                         {selectedBayNo !== null && (
                           <>
-                            <span style={{ fontSize: '22px', color: '#86868b', fontWeight: 900, flexShrink: 0 }}>➔</span>
+                            <span style={{ fontSize: '22px', color: '#6A7570', fontWeight: 900, flexShrink: 0 }}>➔</span>
                             <span
                               style={{
                                 fontSize: '14px',
                                 fontWeight: 800,
-                                background: '#1d1d1f',
+                                background: '#0F241D',
                                 color: '#ffffff',
                                 padding: '4px 12px',
                                 borderRadius: '999px',
@@ -929,7 +929,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                             >
                               이동 대상
                             </span>
-                            <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#059669', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                            <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#143B2E', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                               {selectedBayNo}번 타석
                             </h3>
                           </>
@@ -937,13 +937,13 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                       </div>
                       <p style={{ fontSize: '17px', color: '#374151', margin: '6px 0 0 0', fontWeight: 600, whiteSpace: 'nowrap' }}>
                         회원명: <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> | {isReservedNotStarted ? '예정 이용 시간: ' : '이용 잔여 시간: '}
-                        <strong style={{ color: '#059669', fontWeight: 800 }}>{currentRemMin}분</strong> {currentBay?.end_time ? `(${formatEndTime(currentBay.end_time)} 종료)` : ''}
+                        <strong style={{ color: '#143B2E', fontWeight: 800 }}>{currentRemMin}분</strong> {currentBay?.end_time ? `(${formatEndTime(currentBay.end_time)} 종료)` : ''}
                       </p>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontSize: '17px', color: '#059669', fontWeight: 800 }}>잔여시간 100% 보전 (상품 호환)</div>
-                    <div style={{ fontSize: '16px', color: (preoccupyLoading && lockingBayNo !== null) ? '#059669' : (selectedBayNo !== null ? '#1d1d1f' : '#6b7280'), marginTop: '6px', fontWeight: ((preoccupyLoading && lockingBayNo !== null) || selectedBayNo !== null) ? 700 : 600 }}>
+                    <div style={{ fontSize: '17px', color: '#143B2E', fontWeight: 800 }}>잔여시간 100% 보전 (상품 호환)</div>
+                    <div style={{ fontSize: '16px', color: (preoccupyLoading && lockingBayNo !== null) ? '#143B2E' : (selectedBayNo !== null ? '#0F241D' : '#6b7280'), marginTop: '6px', fontWeight: ((preoccupyLoading && lockingBayNo !== null) || selectedBayNo !== null) ? 700 : 600 }}>
                       {preoccupyLoading && lockingBayNo !== null
                         ? (lang === 'KO'
                           ? `${lockingBayNo}번 타석 선점 상태를 확인하고 있습니다...`
@@ -962,29 +962,29 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       {feedbackCountdown !== undefined && feedbackCountdown !== null && (
         <div style={{
           width: '100%',
-          background: '#ecfdf5',
+          background: '#E3F2EA',
           borderRadius: '18px',
           padding: '16px 24px',
-          border: '1.5px solid #a7f3d0',
+          border: '1.5px solid #9CCAB3',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          color: '#065f46',
+          color: '#143B2E',
           flexShrink: 0
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span style={{ fontSize: '20px' }}>✨</span>
             <div>
-              <span style={{ fontSize: '17px', fontWeight: 900, color: '#065f46', display: 'block' }}>
+              <span style={{ fontSize: '17px', fontWeight: 900, color: '#143B2E', display: 'block' }}>
                 {lang === 'KO' ? `${justAllocatedBayNo}번 타석 배정이 성공적으로 완료되었습니다!` : `Bay ${justAllocatedBayNo} Allocation Confirmed!`}
               </span>
-              <span style={{ fontSize: '13px', color: '#047857', fontWeight: 600 }}>
+              <span style={{ fontSize: '13px', color: '#143B2E', fontWeight: 600 }}>
                 {lang === 'KO' ? '타석 타일에서 이용 중 상태를 확인하세요.' : 'Check active status on the tile below.'}
               </span>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ fontSize: '16px', fontWeight: 900, color: '#059669' }}>
+            <span style={{ fontSize: '16px', fontWeight: 900, color: '#143B2E' }}>
               ⏱ {feedbackCountdown}초 후 메인으로
             </span>
             <button
@@ -992,7 +992,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               style={{
                 padding: '9px 18px',
                 borderRadius: '999px',
-                background: '#1d1d1f',
+                background: '#0F241D',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 800,
@@ -1031,29 +1031,29 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           display: 'flex', 
           justifyContent: 'space-between', 
           alignItems: 'center',
-          background: '#f5f5f7', 
+          background: '#F5F3EC', 
           padding: '14px 20px', 
           borderRadius: '16px',
-          border: '1px solid #e5e5ea',
+          border: '1px solid #DDD8CA',
           flexShrink: 0
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
             <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1.5px solid rgba(0,0,0,0.15)' }} />
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#1d1d1f' }}>이용 가능</span>
+            <span style={{ fontSize: '14px', fontWeight: 700, color: '#0F241D' }}>이용 가능</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
             <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#f4f4f6', border: '1px solid #d1d5db' }} />
             <span style={{ fontSize: '14px', fontWeight: 700, color: '#515154' }}>이용 중 (잔여시간)</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-            <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#ecfdf5', border: '2px solid #059669' }} />
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#047857' }}>현재 내 타석</span>
+            <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#E3F2EA', border: '2px solid #143B2E' }} />
+            <span style={{ fontSize: '14px', fontWeight: 700, color: '#143B2E' }}>현재 내 타석</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-            <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#047857', border: '2px solid #10b981' }} />
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#064e3b' }}>선택 완료</span>
+            <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#143B2E', border: '2px solid #10b981' }} />
+            <span style={{ fontSize: '14px', fontWeight: 700, color: '#143B2E' }}>선택 완료</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
             <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#fee2e2', border: '1px solid #fecaca' }} />
@@ -1061,9 +1061,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           </div>
         </div>
 
-        <span style={{ fontSize: '13px', color: '#86868b', fontWeight: 600 }}>
+        <span style={{ fontSize: '13px', color: '#6A7570', fontWeight: 600 }}>
           ⛳ 층별 장비 스펙:{' '}
-          <strong style={{ color: '#1d1d1f', fontWeight: 800 }}>
+          <strong style={{ color: '#0F241D', fontWeight: 800 }}>
             {(() => {
               const floorLabel = formatFloorDisplayLabel(activeFloor);
               if (!floorBays || floorBays.length === 0) return `${floorLabel} 타석 정보 없음`;
@@ -1096,10 +1096,10 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           display: "grid",
           gridTemplateColumns: "repeat(5, 1fr)",
           gap: "10px",
-          background: "#f5f5f7",
+          background: "#EDEAE1",
           padding: "10px",
           borderRadius: "18px",
-          border: "1px solid #e5e5ea",
+          border: "1px solid #DDD8CA",
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
@@ -1141,7 +1141,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           display: 'flex', 
           justifyContent: 'space-between', 
           alignItems: 'center', 
-          borderTop: '1px solid #e5e5ea', 
+          borderTop: '1px solid #DDD8CA', 
           paddingTop: '20px',
           flexShrink: 0
         }}
@@ -1152,7 +1152,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               <div
                 style={{
                   background: '#ffffff',
-                  border: '1.5px solid #86efac',
+                  border: '1.5px solid #8FC4AA',
                   borderRadius: '22px',
                   padding: '14px 26px',
                   display: 'flex',
@@ -1162,20 +1162,20 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 700 }}>이전 타석</span>
-                  <span style={{ fontSize: '28px', fontWeight: 900, color: '#1d1d1f', fontVariantNumeric: 'tabular-nums' }}>{currentBay.bay_no}번</span>
+                  <span style={{ fontSize: '13px', color: '#5A6862', fontWeight: 700 }}>이전 타석</span>
+                  <span style={{ fontSize: '28px', fontWeight: 900, color: '#0F241D', fontVariantNumeric: 'tabular-nums' }}>{currentBay.bay_no}번</span>
                 </div>
-                <ArrowLeftRight size={26} style={{ color: '#059669' }} />
+                <ArrowLeftRight size={26} style={{ color: '#143B2E' }} />
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <span style={{ fontSize: '13px', color: '#059669', fontWeight: 800 }}>이동할 타석</span>
-                  <span style={{ fontSize: '28px', fontWeight: 900, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>{selectedBayNo}번</span>
+                  <span style={{ fontSize: '13px', color: '#143B2E', fontWeight: 800 }}>이동할 타석</span>
+                  <span style={{ fontSize: '28px', fontWeight: 900, color: '#143B2E', fontVariantNumeric: 'tabular-nums' }}>{selectedBayNo}번</span>
                 </div>
-                <div style={{ width: '1px', height: '40px', background: '#e2e8f0', margin: '0 4px' }} />
+                <div style={{ width: '1px', height: '40px', background: '#DDD8CA', margin: '0 4px' }} />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ fontSize: '18px', color: '#1d1d1f', fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontSize: '18px', color: '#0F241D', fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>
                     남은 {currentRemMin}분 100% 보전
                   </span>
-                  <span style={{ fontSize: '14px', color: '#475569', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontSize: '14px', color: '#4D5A54', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                     {currentBay.end_time ? `${formatEndTime(currentBay.end_time)} 종료 · ` : ''}선점 락: {countdown}초 남음
                   </span>
                 </div>
@@ -1186,24 +1186,24 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               <div
                 style={{
                   background: '#ffffff',
-                  border: '1.5px solid #86efac',
+                  border: '1.5px solid #8FC4AA',
                   padding: '14px 24px',
                   borderRadius: '18px',
                   fontSize: '19px',
                   fontWeight: 800,
-                  color: '#1d1d1f',
+                  color: '#0F241D',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '10px',
                   boxShadow: '0 6px 18px rgba(5, 150, 105, 0.10)',
                 }}
               >
-                <Check size={22} strokeWidth={3} style={{ color: '#059669' }} />
+                <Check size={22} strokeWidth={3} style={{ color: '#143B2E' }} />
                 <span>
-                  선택된 타석: <strong style={{ color: '#047857', fontSize: '26px', fontVariantNumeric: 'tabular-nums' }}>{selectedBayNo}</strong>번
+                  선택된 타석: <strong style={{ color: '#143B2E', fontSize: '26px', fontVariantNumeric: 'tabular-nums' }}>{selectedBayNo}</strong>번
                 </span>
               </div>
-              <span style={{ fontSize: '15px', color: '#64748b', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontSize: '15px', color: '#5A6862', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                 (배정 대기 시간: {countdown}초 남음)
               </span>
             </div>
@@ -1245,7 +1245,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                         fontWeight: 800,
                         border: 'none',
                         background: '#e5e7eb',
-                        color: '#64748b',
+                        color: '#5A6862',
                         cursor: 'not-allowed',
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -1316,18 +1316,18 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontSize: '15px', fontWeight: 800, color: '#059669' }}>
+                <span style={{ fontSize: '15px', fontWeight: 800, color: '#143B2E' }}>
                   {lang === 'KO' ? '타석 이동 확인' : 'Teebox Move'}
                 </span>
-                <h3 style={{ fontSize: '30px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.6px' }}>
+                <h3 style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.6px' }}>
                   {lang === 'KO' ? '선택하신 타석으로 이동할까요?' : 'Confirm Teebox Move'}
                 </h3>
               </div>
 
               <div
                 style={{
-                  background: '#f8fafc',
-                  border: '1.5px solid #e2e8f0',
+                  background: '#F5F3EC',
+                  border: '1.5px solid #DDD8CA',
                   borderRadius: '24px',
                   padding: '24px 20px',
                   display: 'flex',
@@ -1337,30 +1337,30 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#64748b' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#5A6862' }}>
                     {lang === 'KO' ? '현재 타석' : 'Current'}
                   </span>
-                  <span style={{ fontSize: '38px', fontWeight: 900, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontSize: '38px', fontWeight: 900, color: '#0F241D', fontVariantNumeric: 'tabular-nums' }}>
                     {currentBay.bay_no}번
                   </span>
                 </div>
-                <ArrowLeftRight size={32} strokeWidth={2.6} style={{ color: '#059669' }} />
+                <ArrowLeftRight size={32} strokeWidth={2.6} style={{ color: '#143B2E' }} />
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 800, color: '#059669' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 800, color: '#143B2E' }}>
                     {lang === 'KO' ? '이동 타석' : 'Target'}
                   </span>
-                  <span style={{ fontSize: '38px', fontWeight: 900, color: '#047857', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontSize: '38px', fontWeight: 900, color: '#143B2E', fontVariantNumeric: 'tabular-nums' }}>
                     {selectedBayNo}번
                   </span>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: '#334155' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: '#2E3A35' }}>
                 <span style={{ fontSize: '20px', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                   {lang === 'KO' ? `남은 ${currentRemMin}분 100% 보전` : `${currentRemMin} min remaining preserved`}
                   {currentBay.end_time ? ` (${formatEndTime(currentBay.end_time)} 종료)` : ''}
                 </span>
-                <span style={{ fontSize: '15px', fontWeight: 700, color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontSize: '15px', fontWeight: 700, color: '#5A6862', fontVariantNumeric: 'tabular-nums' }}>
                   {lang === 'KO' ? `선점 유지 ${countdown}초` : `Lock held for ${countdown}s`}
                 </span>
               </div>
@@ -1374,9 +1374,9 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                   style={{
                     height: '72px',
                     borderRadius: '999px',
-                    border: '1.5px solid #cbd5e1',
-                    background: '#f8fafc',
-                    color: '#334155',
+                    border: '1.5px solid #CCC6B6',
+                    background: '#F5F3EC',
+                    color: '#2E3A35',
                     fontSize: '21px',
                     fontWeight: 800,
                     cursor: isConfirming ? 'not-allowed' : 'pointer',
@@ -1394,8 +1394,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                     height: '72px',
                     borderRadius: '999px',
                     border: 'none',
-                    background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                    color: '#ffffff',
+                    background: 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)',
+                    color: '#FAF8F2',
                     fontSize: '22px',
                     fontWeight: 900,
                     cursor: (isConfirming || preoccupyLoading) ? 'not-allowed' : 'pointer',

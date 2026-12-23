@@ -465,7 +465,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
           maxWidth: 'calc(100vw - 48px)',
           overflow: 'hidden',
           borderRadius: '40px',
-          border: '1.5px solid #e2e8f0',
+          border: '1.5px solid #DDD8CA',
           backgroundColor: '#ffffff',
           boxShadow: '0 30px 90px rgba(0, 0, 0, 0.3)',
           animation: 'fadeUp 0.24s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -476,8 +476,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '1.5px solid #e2e8f0',
-            background: '#f8fafc',
+            borderBottom: '1.5px solid #DDD8CA',
+            background: '#F5F3EC',
             padding: '32px 40px',
             gap: '20px',
           }}
@@ -488,11 +488,11 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 display: 'inline-block',
                 padding: '7px 18px',
                 borderRadius: '999px',
-                background: '#d1fae5',
+                background: '#E3F2EA',
                 border: '1.5px solid #34d399',
                 fontSize: '20px',
                 fontWeight: 900,
-                color: '#065f46',
+                color: '#143B2E',
               }}
             >
               결제 전 1단계 · 일일권 임시 안면 촬영
@@ -502,7 +502,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 margin: '12px 0 0 0',
                 fontSize: '36px',
                 fontWeight: 950,
-                color: '#0f172a',
+                color: '#0F241D',
                 letterSpacing: '-0.9px',
                 lineHeight: 1.2,
               }}
@@ -518,9 +518,9 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
               width: '64px',
               height: '64px',
               borderRadius: '50%',
-              border: '2px solid #cbd5e1',
+              border: '2px solid #CCC6B6',
               background: '#ffffff',
-              color: '#334155',
+              color: '#2E3A35',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -549,7 +549,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
               height: '300px',
               borderRadius: '50%',
               border: `6px solid ${status === 'TIMEOUT' ? '#f59e0b' : '#10b981'}`,
-              background: status === 'TIMEOUT' ? '#fffbeb' : '#f0fdf4',
+              background: status === 'TIMEOUT' ? '#FAF3E8' : '#F0F7F3',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -613,7 +613,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 <Camera
                   size={104}
                   strokeWidth={2}
-                  style={{ color: status === 'TIMEOUT' ? '#d97706' : '#059669' }}
+                  style={{ color: status === 'TIMEOUT' ? '#B4691E' : '#143B2E' }}
                 />
                 {status === 'SCANNING' && (
                   <span
@@ -621,7 +621,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                       display: 'inline-block',
                       padding: '8px 22px',
                       borderRadius: '999px',
-                      background: '#059669',
+                      background: '#143B2E',
                       color: '#ffffff',
                       fontSize: '28px',
                       fontWeight: 950,
@@ -657,7 +657,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 margin: 0,
                 fontSize: '40px',
                 fontWeight: 950,
-                color: status === 'TIMEOUT' ? '#b45309' : '#0f172a',
+                color: status === 'TIMEOUT' ? '#9A5412' : '#0F241D',
                 letterSpacing: '-1px',
                 lineHeight: 1.2,
                 wordBreak: 'keep-all',
@@ -680,7 +680,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 margin: 0,
                 fontSize: '24px',
                 fontWeight: 800,
-                color: '#475569',
+                color: '#4D5A54',
                 letterSpacing: '-0.4px',
                 wordBreak: 'keep-all',
               }}
@@ -705,7 +705,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                   gap: '10px',
                   borderRadius: '999px',
                   border: 'none',
-                  background: '#059669',
+                  background: '#143B2E',
                   color: '#ffffff',
                   padding: '14px 32px',
                   fontSize: '22px',
@@ -724,8 +724,8 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
             style={{
               width: '100%',
               borderRadius: '28px',
-              border: '2px solid #86efac',
-              background: '#ecfdf5',
+              border: '2px solid #8FC4AA',
+              background: '#E3F2EA',
               padding: '26px 32px',
               textAlign: 'left',
               boxSizing: 'border-box',
@@ -734,7 +734,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
               gap: '10px',
             }}
           >
-            <p style={{ margin: 0, fontSize: '25px', fontWeight: 950, color: '#065f46', letterSpacing: '-0.5px' }}>
+            <p style={{ margin: 0, fontSize: '25px', fontWeight: 950, color: '#143B2E', letterSpacing: '-0.5px' }}>
               왜 결제 전에 얼굴을 먼저 촬영하나요?
             </p>
             <p
@@ -743,7 +743,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 fontSize: '22px',
                 fontWeight: 800,
                 lineHeight: 1.5,
-                color: '#064e3b',
+                color: '#143B2E',
                 wordBreak: 'keep-all',
               }}
             >
@@ -763,13 +763,13 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 gap: '20px',
                 borderRadius: '26px',
                 border: '2px solid #f59e0b',
-                background: '#fffbeb',
+                background: '#FAF3E8',
                 padding: '22px 28px',
                 boxSizing: 'border-box',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', textAlign: 'left', color: '#92400e' }}>
-                <ShieldAlert size={34} style={{ color: '#d97706', flexShrink: 0 }} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', textAlign: 'left', color: '#824610' }}>
+                <ShieldAlert size={34} style={{ color: '#B4691E', flexShrink: 0 }} />
                 <span style={{ fontSize: '22px', fontWeight: 800, lineHeight: 1.4, wordBreak: 'keep-all' }}>
                   {errorDetail || '카메라 정면에 서서 다시 시도해 주세요.'}
                 </span>
@@ -783,7 +783,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                   gap: '10px',
                   borderRadius: '18px',
                   border: 'none',
-                  background: '#d97706',
+                  background: '#B4691E',
                   padding: '18px 28px',
                   fontSize: '23px',
                   fontWeight: 950,
@@ -809,13 +809,13 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 gap: '16px',
                 borderRadius: '22px',
                 border: '2px dashed #f59e0b',
-                background: '#fffbeb',
+                background: '#FAF3E8',
                 padding: '16px 22px',
                 boxSizing: 'border-box',
               }}
             >
               <div style={{ textAlign: 'left', minWidth: 0 }}>
-                <div style={{ fontSize: '15px', fontWeight: 950, color: '#b45309' }}>
+                <div style={{ fontSize: '15px', fontWeight: 950, color: '#9A5412' }}>
                   TEST 사전세팅 모드 전용 (LIVE 개통 시 자동 비노출)
                 </div>
                 <div style={{ fontSize: '15px', fontWeight: 700, color: '#78350f', marginTop: '2px', wordBreak: 'keep-all' }}>
@@ -838,7 +838,7 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
                 style={{
                   borderRadius: '16px',
                   border: 'none',
-                  background: '#d97706',
+                  background: '#B4691E',
                   color: '#ffffff',
                   padding: '14px 22px',
                   fontSize: '19px',
@@ -859,12 +859,12 @@ export const DispenserDailyFaceCaptureModal: React.FC<DispenserDailyFaceCaptureM
             style={{
               width: '100%',
               borderRadius: '24px',
-              border: '2px solid #cbd5e1',
+              border: '2px solid #CCC6B6',
               background: '#ffffff',
               padding: '24px 28px',
               fontSize: '26px',
               fontWeight: 950,
-              color: '#334155',
+              color: '#2E3A35',
               cursor: 'pointer',
             }}
           >

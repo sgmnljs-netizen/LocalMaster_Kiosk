@@ -560,15 +560,15 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
               transition: 'top 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
             }),
         boxSizing: 'border-box',
-        background: 'rgba(255, 255, 255, 0.98)',
+        background: 'rgba(250, 248, 242, 0.98)',
         backdropFilter: 'blur(30px)',
         WebkitBackdropFilter: 'blur(30px)',
-        border: '1.5px solid #e5e5ea',
+        border: '1.5px solid #DDD8CA',
         borderRadius: compact ? '20px' : '28px',
         padding: compact ? '12px 14px 14px' : '18px 24px 20px',
         boxShadow: compact
-          ? '0 10px 28px rgba(15, 23, 42, 0.12)'
-          : '0 24px 60px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.06)',
+          ? '0 10px 28px rgba(15, 36, 29, 0.12)'
+          : '0 24px 60px rgba(15, 36, 29, 0.22), 0 1px 3px rgba(15, 36, 29, 0.06)',
         zIndex: 99999,
         display: 'flex',
         flexDirection: 'column',
@@ -600,8 +600,8 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             flex: 1,
             minHeight: compact ? '44px' : '52px',
             borderRadius: compact ? '12px' : '16px',
-            background: '#f5f5f7',
-            border: value ? '1.5px solid #059669' : '1px solid rgba(0, 0, 0, 0.08)',
+            background: '#F5F3EC',
+            border: value ? '1.5px solid #143B2E' : '1px solid #DDD8CA',
             padding: compact ? '4px 10px' : '6px 14px',
             display: 'flex',
             alignItems: 'center',
@@ -614,8 +614,8 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             <div style={{
               padding: compact ? '4px 8px' : '5px 10px',
               borderRadius: '10px',
-              background: value ? 'rgba(5, 150, 105, 0.12)' : '#e8e8ed',
-              color: value ? '#047857' : '#515154',
+              background: value ? '#E3F2EA' : '#EAE6DA',
+              color: value ? '#143B2E' : '#4D5A54',
               fontSize: compact ? '12px' : '13px',
               fontWeight: 800,
               display: 'flex',
@@ -631,7 +631,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
                 <span style={{
                   fontSize: compact ? '17px' : '22px',
-                  color: '#1d1d1f',
+                  color: '#0F241D',
                   fontWeight: 900,
                   fontFamily: isHangulMode ? 'inherit' : 'monospace',
                   letterSpacing: masked ? '4px' : '0.4px',
@@ -647,7 +647,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                     display: 'inline-block',
                     width: '2.5px',
                     height: compact ? '18px' : '24px',
-                    background: '#059669',
+                    background: '#143B2E',
                     marginLeft: '3px',
                     borderRadius: '2px',
                     animation: 'vkCursorBlink 1s infinite'
@@ -655,7 +655,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                 />
               </div>
             ) : (
-              <span style={{ fontSize: compact ? '13.5px' : '16px', color: '#86868b', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: compact ? '13.5px' : '16px', color: '#78847E', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {resolvedPlaceholder}
               </span>
             )}
@@ -699,15 +699,15 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
               borderRadius: '999px',
               background:
                 submitTone === 'emerald'
-                  ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                  : '#1d1d1f',
-              color: '#ffffff',
-              border: submitTone === 'emerald' ? '1.5px solid rgba(167, 243, 208, 0.7)' : 'none',
+                  ? 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)'
+                  : '#26302C',
+              color: '#FAF8F2',
+              border: submitTone === 'emerald' ? '1.5px solid #B38E52' : 'none',
               cursor: 'pointer',
               boxShadow:
                 submitTone === 'emerald'
-                  ? '0 8px 20px rgba(5, 150, 105, 0.34)'
-                  : '0 4px 12px rgba(0, 0, 0, 0.14)',
+                  ? '0 8px 20px rgba(15, 36, 29, 0.26)'
+                  : '0 4px 12px rgba(15, 36, 29, 0.14)',
               transition: 'background 0.22s ease, box-shadow 0.22s ease',
               flexShrink: 0
             }}
@@ -873,10 +873,10 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                       borderRadius: compact ? '11px' : '14px',
                       fontSize: `${keyFontPx}px`,
                       fontWeight: 800,
-                      color: isShiftedChar ? '#ffffff' : '#1d1d1f',
-                      background: isShiftedChar ? '#1d1d1f' : '#f5f5f7',
-                      border: isShiftedChar ? '1px solid #1d1d1f' : '1px solid #e5e5ea',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.04)',
+                    color: isShiftedChar ? '#FAF8F2' : '#0F241D',
+                    background: isShiftedChar ? '#143B2E' : '#FFFFFF',
+                    border: isShiftedChar ? '1px solid #143B2E' : '1px solid #DDD8CA',
+                    boxShadow: '0 2px 0 #DDD8CA',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -1010,17 +1010,17 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             borderRadius: '20px',
             border:
               submitTone === 'emerald'
-                ? '2px solid rgba(167, 243, 208, 0.85)'
-                : '1.5px solid rgba(148, 163, 184, 0.32)',
+                ? '1.5px solid #B38E52'
+                : '1.5px solid #CCC6B6',
             background:
               submitTone === 'emerald'
-                ? 'linear-gradient(135deg, #10b981 0%, #059669 52%, #047857 100%)'
-                : 'linear-gradient(135deg, #475569 0%, #334155 100%)',
-            color: '#ffffff',
+                ? 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)'
+                : 'linear-gradient(135deg, #4D5A54 0%, #3A4641 100%)',
+            color: '#FAF8F2',
             boxShadow:
               submitTone === 'emerald'
-                ? '0 14px 30px rgba(5, 150, 105, 0.36), inset 0 2px 0 rgba(255, 255, 255, 0.28)'
-                : '0 6px 16px rgba(15, 23, 42, 0.14)',
+                ? '0 14px 30px rgba(15, 36, 29, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.18)'
+                : '0 6px 16px rgba(15, 36, 29, 0.14)',
             cursor: 'pointer',
             display: 'flex',
             flexDirection: 'column',

@@ -176,11 +176,11 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
     >
       <div
         style={{
-          background: '#ffffff',
+          background: '#FFFFFF',
           borderRadius: 32,
           padding: '36px 36px 32px',
-          border: '1.5px solid #e2e8f0',
-          boxShadow: '0 16px 40px rgba(15, 23, 42, 0.08)',
+          border: '1.5px solid #DDD8CA',
+          boxShadow: '0 16px 40px rgba(15, 36, 29, 0.10)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
@@ -190,18 +190,19 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 width: 64,
                 height: 64,
                 borderRadius: 20,
-                background: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
+                background: '#F3ECE0',
+                border: '1px solid #DEC08F',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#e11d48',
+                color: '#8A6B38',
               }}
             >
               <Gift size={34} />
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#0F241D', letterSpacing: '-0.02em' }}>
                   {lang === 'KO' ? '무료 서비스 시간 연장' : 'Complimentary Time Extension'}
                 </div>
                 {audienceBadgeText && (
@@ -213,9 +214,9 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                       gap: 6,
                       padding: '5px 14px',
                       borderRadius: 999,
-                      background: '#f1f5f9',
+                      background: '#EAE6DA',
                       border: '1px solid #94a3b8',
-                      color: '#0f172a',
+                      color: '#0F241D',
                       fontSize: 15,
                       fontWeight: 800,
                       whiteSpace: 'nowrap',
@@ -226,7 +227,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 18, color: '#64748b', marginTop: 4, fontWeight: 600 }}>
+              <div style={{ fontSize: 18, color: '#5A6862', marginTop: 4, fontWeight: 600 }}>
                 {lang === 'KO'
                   ? `${maskedName} 회원님의 현재 이용 타석을 확인했습니다.`
                   : `Checking active teebox for ${maskedName}.`}
@@ -245,9 +246,9 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                     height: 52,
                     padding: '0 20px',
                     borderRadius: 999,
-                    border: '1.5px solid #cbd5e1',
+                    border: '1.5px solid #CCC6B6',
                     background: '#ffffff',
-                    color: '#334155',
+                    color: '#2E3A35',
                     fontSize: 16,
                     fontWeight: 800,
                     whiteSpace: 'nowrap',
@@ -266,9 +267,9 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                   height: 52,
                   padding: '0 20px',
                   borderRadius: 999,
-                  border: '1.5px solid #cbd5e1',
-                  background: '#f8fafc',
-                  color: '#334155',
+                  border: '1.5px solid #CCC6B6',
+                  background: '#F5F3EC',
+                  color: '#2E3A35',
                   fontSize: 17,
                   fontWeight: 700,
                   display: 'flex',
@@ -285,7 +286,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
         </div>
 
         {loading ? (
-          <div style={{ padding: '72px 0', textAlign: 'center', color: '#475569', fontSize: 22, fontWeight: 700 }}>
+          <div style={{ padding: '72px 0', textAlign: 'center', color: '#4D5A54', fontSize: 22, fontWeight: 700 }}>
             {lang === 'KO' ? '이용 중인 타석과 서비스 시간 한도를 확인하고 있습니다...' : 'Checking eligibility...'}
           </div>
         ) : result?.success ? (
@@ -295,8 +296,8 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 width: 88,
                 height: 88,
                 borderRadius: 999,
-                background: '#ecfdf5',
-                color: '#059669',
+                background: '#E3F2EA',
+                color: '#143B2E',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -305,17 +306,17 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
             >
               <CheckCircle2 size={54} />
             </div>
-            <div style={{ fontSize: 34, fontWeight: 900, color: '#0f172a' }}>
+            <div style={{ fontSize: 34, fontWeight: 900, color: '#0F241D' }}>
               {result.bay_no}번 타석 +{result.extended_minutes}분 연장 완료!
             </div>
-            <div style={{ fontSize: 22, color: '#475569', marginTop: 12, fontWeight: 700 }}>
+            <div style={{ fontSize: 22, color: '#4D5A54', marginTop: 12, fontWeight: 700 }}>
               변경 종료 시각:{' '}
-              <span style={{ color: '#059669', fontSize: 28, fontWeight: 900 }}>
+              <span style={{ color: '#143B2E', fontSize: 28, fontWeight: 900 }}>
                 {result.new_end_hhmm || previewNewEnd}
               </span>
             </div>
             {result.daily_limit_min > 0 && (
-              <div style={{ fontSize: 17, color: '#64748b', marginTop: 10 }}>
+              <div style={{ fontSize: 17, color: '#5A6862', marginTop: 10 }}>
                 오늘 누적 서비스 이용: {result.daily_used_min}분 / {result.daily_limit_min}분
               </div>
             )}
@@ -325,9 +326,9 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                   marginTop: 20,
                   padding: '14px 20px',
                   borderRadius: 16,
-                  background: '#fffbeb',
-                  border: '1px solid #fcd34d',
-                  color: '#92400e',
+                  background: '#FAF3E8',
+                  border: '1px solid #D9B477',
+                  color: '#824610',
                   fontSize: 17,
                   fontWeight: 700,
                 }}
@@ -344,7 +345,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 height: 76,
                 borderRadius: 999,
                 border: 'none',
-                background: '#0f172a',
+                background: '#0F241D',
                 color: '#ffffff',
                 fontSize: 24,
                 fontWeight: 800,
@@ -387,7 +388,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
             >
               <AlertCircle size={46} />
             </div>
-            <div style={{ fontSize: 28, fontWeight: 900, color: '#0f172a' }}>
+            <div style={{ fontSize: 28, fontWeight: 900, color: '#0F241D' }}>
               {lang === 'KO' ? '현재 서비스 시간을 추가할 수 없습니다' : 'Service Extension Unavailable'}
             </div>
             <div
@@ -403,7 +404,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
               {eligibility?.reason_message || '현재 조건에 맞는 무료 서비스 시간 연장 대상이 아닙니다.'}
             </div>
             {eligibility?.bay_no && (
-              <div style={{ marginTop: 16, fontSize: 18, color: '#64748b', fontWeight: 600 }}>
+              <div style={{ marginTop: 16, fontSize: 18, color: '#5A6862', fontWeight: 600 }}>
                 이용 타석: {eligibility.bay_no}번 · 종료 예정 {eligibility.current_end_hhmm || '-'} (잔여{' '}
                 {eligibility.remaining_minutes}분)
               </div>
@@ -418,9 +419,9 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                     marginTop: 20,
                     padding: '16px 20px',
                     borderRadius: 16,
-                    background: '#f8fafc',
-                    border: '1.5px solid #cbd5e1',
-                    color: '#334155',
+                    background: '#F5F3EC',
+                    border: '1.5px solid #CCC6B6',
+                    color: '#2E3A35',
                     textAlign: 'left',
                     display: 'flex',
                     flexDirection: 'column',
@@ -434,19 +435,19 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                       gap: 8,
                       fontSize: 16,
                       fontWeight: 800,
-                      color: '#0f172a',
+                      color: '#0F241D',
                     }}
                   >
                     <Clock size={18} strokeWidth={2.5} aria-hidden="true" />
                     <span>{lang === 'KO' ? '매장 셀프 서비스 운영시간 안내' : 'Self-Service Operating Hours'}</span>
                   </div>
                   {eligibility.today_window_summary && (
-                    <div style={{ fontSize: 17, fontWeight: 800, color: '#0f172a' }}>
+                    <div style={{ fontSize: 17, fontWeight: 800, color: '#0F241D' }}>
                       {eligibility.today_window_summary}
                     </div>
                   )}
                   {eligibility.operating_schedule_summary && (
-                    <div style={{ fontSize: 16, fontWeight: 600, color: '#475569' }}>
+                    <div style={{ fontSize: 16, fontWeight: 600, color: '#4D5A54' }}>
                       {lang === 'KO' ? '전체 운영: ' : 'Schedule: '}
                       {eligibility.operating_schedule_summary}
                     </div>
@@ -480,27 +481,27 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, 1fr)',
                 gap: 16,
-                background: '#f8fafc',
+                background: '#F5F3EC',
                 borderRadius: 22,
                 padding: '22px 24px',
-                border: '1.5px solid #e2e8f0',
+                border: '1.5px solid #DDD8CA',
               }}
             >
               <div>
-                <div style={{ fontSize: 15, color: '#64748b', fontWeight: 700 }}>이용 타석</div>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', marginTop: 4 }}>
+                <div style={{ fontSize: 15, color: '#5A6862', fontWeight: 700 }}>이용 타석</div>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#0F241D', marginTop: 4 }}>
                   {eligibility.bay_no}번
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: 15, color: '#64748b', fontWeight: 700 }}>현재 종료 시각</div>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', marginTop: 4 }}>
+                <div style={{ fontSize: 15, color: '#5A6862', fontWeight: 700 }}>현재 종료 시각</div>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#0F241D', marginTop: 4 }}>
                   {eligibility.current_end_hhmm || '-'}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: 15, color: '#64748b', fontWeight: 700 }}>오늘 남은 서비스 한도</div>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#e11d48', marginTop: 4 }}>
+                <div style={{ fontSize: 15, color: '#5A6862', fontWeight: 700 }}>오늘 남은 서비스 한도</div>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#8A6B38', marginTop: 4 }}>
                   {eligibility.daily_limit_min > 0
                     ? `${eligibility.daily_remaining_min}분`
                     : `최대 ${eligibility.max_extendable_min}분`}
@@ -513,9 +514,9 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 style={{
                   padding: '14px 20px',
                   borderRadius: 16,
-                  background: '#fffbeb',
-                  border: '1px solid #fde68a',
-                  color: '#92400e',
+                  background: '#FAF0E4',
+                  border: '1px solid #DEC08F',
+                  color: '#9A5412',
                   fontSize: 17,
                   fontWeight: 700,
                   display: 'flex',
@@ -530,7 +531,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
 
             {/* 선택 시간 칩 */}
             <div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginBottom: 14 }}>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#0F241D', marginBottom: 14 }}>
                 추가할 무료 서비스 시간을 선택해 주세요
               </div>
               <div
@@ -552,13 +553,13 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                       style={{
                         height: 92,
                         borderRadius: 22,
-                        border: active ? '3px solid #e11d48' : '1.5px solid #cbd5e1',
-                        background: active ? '#fff1f2' : '#ffffff',
-                        color: active ? '#be123c' : '#0f172a',
+                        border: active ? '3px solid #143B2E' : '1.5px solid #DDD8CA',
+                        background: active ? '#E3F2EA' : '#FFFFFF',
+                        color: active ? '#143B2E' : '#0F241D',
                         fontSize: 30,
                         fontWeight: 900,
                         cursor: 'pointer',
-                        boxShadow: active ? '0 8px 20px rgba(225, 29, 72, 0.16)' : 'none',
+                        boxShadow: active ? '0 8px 20px rgba(20, 59, 46, 0.16)' : 'none',
                       }}
                     >
                       +{min}분
@@ -577,16 +578,17 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                   justifyContent: 'space-between',
                   padding: '20px 26px',
                   borderRadius: 20,
-                  background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-                  color: '#ffffff',
+                  background: 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)',
+                  color: '#FAF8F2',
+                  border: '1px solid #B38E52',
                 }}
               >
-                <span style={{ fontSize: 19, fontWeight: 700, color: '#cbd5e1' }}>
+                <span style={{ fontSize: 19, fontWeight: 700, color: 'rgba(250, 248, 242, 0.78)' }}>
                   연장 후 예상 종료 시각
                 </span>
                 <span style={{ fontSize: 30, fontWeight: 900, letterSpacing: '0.02em' }}>
                   {eligibility.current_end_hhmm} →{' '}
-                  <span style={{ color: '#34d399' }}>{previewNewEnd}</span>
+                  <span style={{ color: '#DFC086' }}>{previewNewEnd}</span>
                 </span>
               </div>
             )}

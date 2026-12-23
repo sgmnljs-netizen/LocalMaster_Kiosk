@@ -240,10 +240,10 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
   const dispenserPlcHealthy = dispenserInfo ? dispenserInfo.plcOnline !== false : true;
   const dispenserDotColor =
     dispenserInfo?.plcOnline === null || dispenserInfo?.plcOnline === undefined
-      ? '#78716c'
+      ? '#78847E'
       : dispenserPlcHealthy
-        ? '#16a34a'
-        : '#d97706';
+        ? '#1A7A55'
+        : '#B4691E';
   const dispenserStatusLabel =
     dispenserInfo?.plcOnline === null || dispenserInfo?.plcOnline === undefined
       ? lang === 'KO'
@@ -271,18 +271,18 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
           ? {
               borderRadius: '0 0 42px 42px',
               padding: compact ? '22px 36px 28px 36px' : '28px 42px 38px 42px',
-              borderBottom: '2.5px solid #d97706',
+              borderBottom: '2.5px solid #B38E52',
             }
           : {
               maxWidth: '1040px',
               borderRadius: '32px',
               padding: compact ? '24px 30px 22px 30px' : '32px 38px 30px 38px',
-              border: '2px solid #d97706',
+              border: '2px solid #B38E52',
               animationDelay: '0.05s',
             }),
         background:
-          'radial-gradient(circle at 90% 10%, rgba(217, 119, 6, 0.14) 0%, rgba(251, 191, 36, 0.06) 44%, transparent 72%), linear-gradient(180deg, #fffdf7 0%, #fef7e0 60%, #fdecc2 100%)',
-        boxShadow: '0 18px 40px rgba(180, 83, 9, 0.13), inset 0 -1px 0 rgba(255, 255, 255, 0.72)',
+          'radial-gradient(circle at 90% 10%, rgba(179, 142, 82, 0.16) 0%, rgba(223, 192, 134, 0.06) 44%, transparent 72%), linear-gradient(180deg, #FAF8F2 0%, #F4EFE3 60%, #EDE5D4 100%)',
+        boxShadow: '0 18px 40px rgba(15, 36, 29, 0.10), inset 0 -1px 0 rgba(255, 255, 255, 0.72)',
         cursor: 'pointer',
         display: 'flex',
         flexDirection: 'column',
@@ -301,7 +301,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
             justifyContent: 'space-between',
             gap: '16px',
             paddingBottom: compact ? '14px' : '20px',
-            borderBottom: '1px solid rgba(180, 83, 9, 0.16)',
+            borderBottom: '1px solid rgba(179, 142, 82, 0.24)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
@@ -319,14 +319,14 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                 gap: '8px',
                 padding: '8px 20px',
                 borderRadius: '999px',
-                background: '#ffffff',
-                border: '1px solid rgba(180, 83, 9, 0.22)',
-                boxShadow: '0 2px 8px rgba(180, 83, 9, 0.08)',
+                background: '#FFFFFF',
+                border: '1px solid rgba(179, 142, 82, 0.34)',
+                boxShadow: '0 2px 8px rgba(15, 36, 29, 0.06)',
                 flexShrink: 0,
               }}
             >
-              <MapPin size={17} strokeWidth={2.5} style={{ color: '#059669' }} />
-              <span style={{ fontSize: '18px', fontWeight: 800, color: '#1c1917', letterSpacing: '-0.3px' }}>
+              <MapPin size={17} strokeWidth={2.5} style={{ color: '#143B2E' }} />
+              <span style={{ fontSize: '18px', fontWeight: 800, color: '#0F241D', letterSpacing: '-0.3px' }}>
                 {cleanLabel || 'GOLF CLUB'}
               </span>
             </div>
@@ -335,7 +335,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
               style={{
                 width: '1px',
                 height: '18px',
-                background: 'rgba(180, 83, 9, 0.24)',
+                background: 'rgba(179, 142, 82, 0.28)',
                 flexShrink: 0,
               }}
             />
@@ -357,12 +357,12 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                     gap: '6px',
                     fontSize: '16.5px',
                     fontWeight: 700,
-                    color: '#78350f',
+                    color: '#4D5A54',
                     fontVariantNumeric: 'tabular-nums',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  <Clock size={15} strokeWidth={2.3} style={{ color: '#b45309', flexShrink: 0 }} />
+                  <Clock size={15} strokeWidth={2.3} style={{ color: '#8A6B38', flexShrink: 0 }} />
                   <span>{dispenserHoursLabel}</span>
                 </span>
                 <span
@@ -370,7 +370,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                   style={{
                     width: '1px',
                     height: '14px',
-                    background: 'rgba(180, 83, 9, 0.22)',
+                    background: 'rgba(179, 142, 82, 0.26)',
                     flexShrink: 0,
                   }}
                 />
@@ -381,15 +381,11 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                     gap: '7px',
                     padding: '5px 13px',
                     borderRadius: '999px',
-                    background: dispenserPlcHealthy
-                      ? 'rgba(22, 163, 74, 0.10)'
-                      : 'rgba(217, 119, 6, 0.14)',
-                    border: dispenserPlcHealthy
-                      ? '1px solid rgba(22, 163, 74, 0.28)'
-                      : '1px solid rgba(217, 119, 6, 0.34)',
+                    background: dispenserPlcHealthy ? '#E3F2EA' : '#FAF0E4',
+                    border: dispenserPlcHealthy ? '1px solid #8FC4AA' : '1px solid #D9A066',
                     fontSize: '15.5px',
                     fontWeight: 800,
-                    color: dispenserPlcHealthy ? '#166534' : '#92400e',
+                    color: dispenserPlcHealthy ? '#143B2E' : '#9A5412',
                     whiteSpace: 'nowrap',
                   }}
                 >
@@ -410,7 +406,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                 style={{
                   fontSize: '17.5px',
                   fontWeight: 800,
-                  color: '#92400e',
+                  color: '#8A6B38',
                   letterSpacing: '-0.2px',
                   whiteSpace: 'nowrap',
                 }}
@@ -448,12 +444,12 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                 alignItems: 'center',
                 padding: compact ? '6px 16px' : '8px 20px',
                 borderRadius: '999px',
-                background: '#b45309',
-                color: '#ffffff',
+                background: '#143B2E',
+                color: '#FAF8F2',
                 fontSize: compact ? '16px' : '18px',
                 fontWeight: 900,
                 letterSpacing: '-0.2px',
-                boxShadow: '0 4px 12px rgba(180, 83, 9, 0.24)',
+                boxShadow: '0 4px 12px rgba(20, 59, 46, 0.22)',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -463,7 +459,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
               style={{
                 fontSize: compact ? '17px' : '19px',
                 fontWeight: 800,
-                color: '#92400e',
+                color: '#8A6B38',
                 letterSpacing: '-0.2px',
                 whiteSpace: 'nowrap',
               }}
@@ -476,7 +472,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
             style={{
               fontSize: compact ? '27px' : '34px',
               fontWeight: 800,
-              color: '#44403c',
+              color: '#4D5A54',
               letterSpacing: '-0.9px',
               lineHeight: 1.24,
               wordBreak: 'keep-all',
@@ -489,7 +485,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
             style={{
               fontSize: compact ? '48px' : '58px',
               fontWeight: 900,
-              color: '#1c1917',
+              color: '#0F241D',
               margin: '6px 0 0 0',
               letterSpacing: '-2px',
               lineHeight: 1.12,
@@ -498,12 +494,12 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
           >
             {lang === 'KO' ? (
               <>
-                <span style={{ color: '#b45309' }}>안면인식 등록</span>
+                <span style={{ color: '#8A6B38' }}>안면인식 등록</span>
                 <span>을 진행해 주세요</span>
               </>
             ) : (
               <>
-                <span style={{ color: '#b45309' }}>Register Your Face</span>
+                <span style={{ color: '#8A6B38' }}>Register Your Face</span>
                 <span> First</span>
               </>
             )}
@@ -513,7 +509,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
             style={{
               fontSize: compact ? '18.5px' : '21.5px',
               fontWeight: 600,
-              color: '#57534e',
+              color: '#5A6862',
               margin: compact ? '10px 0 0 0' : '14px 0 0 0',
               letterSpacing: '-0.35px',
               lineHeight: 1.42,
@@ -531,16 +527,16 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
             width: compact ? '84px' : '104px',
             height: compact ? '84px' : '104px',
             borderRadius: '28px',
-            background: '#ffffff',
-            border: '2px solid rgba(217, 119, 6, 0.36)',
-            boxShadow: '0 12px 28px rgba(180, 83, 9, 0.14), inset 0 1px 0 #ffffff',
+            background: '#FFFFFF',
+            border: '2px solid rgba(179, 142, 82, 0.45)',
+            boxShadow: '0 12px 28px rgba(15, 36, 29, 0.10), inset 0 1px 0 #FFFFFF',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
           }}
         >
-          <ScanFace size={compact ? 44 : 56} strokeWidth={2.05} style={{ color: '#b45309' }} />
+          <ScanFace size={compact ? 44 : 56} strokeWidth={2.05} style={{ color: '#143B2E' }} />
         </div>
       </div>
 
@@ -549,7 +545,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
         style={{
           paddingTop: compact ? '14px' : '20px',
           paddingBottom: compact ? '0px' : '4px',
-          borderTop: '1px solid rgba(180, 83, 9, 0.18)',
+          borderTop: '1px solid rgba(179, 142, 82, 0.28)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -574,7 +570,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                 style={{
                   fontSize: compact ? '16px' : '18px',
                   fontWeight: 900,
-                  color: '#b45309',
+                  color: '#8A6B38',
                   fontVariantNumeric: 'tabular-nums',
                   letterSpacing: '0.02em',
                   flexShrink: 0,
@@ -586,7 +582,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                 style={{
                   fontSize: compact ? '17.5px' : '20px',
                   fontWeight: 700,
-                  color: '#292524',
+                  color: '#0F241D',
                   letterSpacing: '-0.35px',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -602,7 +598,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
                 style={{
                   width: '1px',
                   height: '20px',
-                  background: 'rgba(180, 83, 9, 0.22)',
+                  background: 'rgba(179, 142, 82, 0.28)',
                   flexShrink: 0,
                 }}
               />
@@ -611,17 +607,17 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
         ))}
       </div>
 
-      {/* 4단: 딥 옵시디언 차콜 + 샴페인 골드 포인트 풀폭 92px CTA */}
+      {/* 4단: 매트 헤리티지 포레스트 + 샴페인 골드 포인트 풀폭 CTA */}
       <div
         style={{
           width: '100%',
           height: compact ? '76px' : '92px',
           padding: '0 32px',
           borderRadius: '999px',
-          background: 'linear-gradient(180deg, #27272a 0%, #18181b 100%)',
-          color: '#ffffff',
-          border: '1.5px solid #3f3f46',
-          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 26px rgba(28, 25, 23, 0.24)',
+          background: 'linear-gradient(180deg, #1B4B3B 0%, #143B2E 100%)',
+          color: '#FAF8F2',
+          border: '1.5px solid #0F2B21',
+          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 26px rgba(15, 36, 29, 0.22)',
           fontSize: compact ? '24px' : '28px',
           fontWeight: 800,
           letterSpacing: '-0.6px',
@@ -637,7 +633,7 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
           strokeWidth={2.8}
           className="decision-btn-arrow"
           aria-hidden="true"
-          style={{ color: '#fcd34d', flexShrink: 0 }}
+          style={{ color: '#DFC086', flexShrink: 0 }}
         />
       </div>
     </section>
@@ -1054,160 +1050,139 @@ export default function KioskMainDashboard({
     const memberOnlyBadge = {
       BadgeIcon: UserCheck,
       badgeText: lang === 'KO' ? '회원전용' : 'MEMBER ONLY',
-      badgeColor: '#334155',
-      badgeBg: '#f8fafc',
-      badgeBorder: '1px solid #cbd5e1',
+      badgeColor: '#525E59',
+      badgeBg: '#F2EFE7',
+      badgeBorder: '1px solid rgba(14, 36, 28, 0.12)',
+    };
+
+    const neutralActionCta = {
+      ctaBg: '#F4F2EC',
+      ctaBorder: '1.5px solid rgba(14, 36, 28, 0.14)',
+      ctaColor: '#0F241D',
+      ctaShadow: '0 2px 6px rgba(14, 36, 28, 0.05)',
     };
 
     switch (canonicalizeKioskMenuId(menuId)) {
       case 'PAR3':
         return {
-          iconBg: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
-          iconColor: '#ffffff',
-          border: '1px solid rgba(52, 211, 153, 0.45)',
-          wideBg: 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)',
-          wideBorder: '1.5px solid rgba(52, 211, 153, 0.45)',
+          iconBg: '#E3F2EA',
+          iconColor: '#143B2E',
+          border: '1px solid #8FC4AA',
+          wideBg: '#FFFFFF',
+          wideBorder: '1.5px solid rgba(20, 59, 46, 0.28)',
           BadgeIcon: Flag,
-          badgeText: lang === 'KO' ? 'BEST 야외 코스' : 'PAR-3 COURSE',
-          badgeColor: '#ffffff',
-          badgeBg: 'rgba(255, 255, 255, 0.18)',
-          badgeBorder: '1px solid rgba(255, 255, 255, 0.35)',
-          ctaBg: 'linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%)',
-          ctaBorder: '1px solid rgba(167, 243, 208, 0.85)',
-          ctaColor: '#064e3b',
-          ctaShadow:
-            'inset 0 2px 0 rgba(255, 255, 255, 0.95), inset 0 -3.5px 0 rgba(16, 185, 129, 0.28), 0 8px 18px rgba(2, 44, 34, 0.22)',
+          badgeText: lang === 'KO' ? '야외 코스' : 'PAR-3 COURSE',
+          badgeColor: '#135B3F',
+          badgeBg: '#E3F2EA',
+          badgeBorder: '1px solid #8FC4AA',
+          ctaBg: '#143B2E',
+          ctaBorder: '1.5px solid #143B2E',
+          ctaColor: '#FFFFFF',
+          ctaShadow: '0 8px 18px rgba(14, 36, 28, 0.18)',
           actionLabel: lang === 'KO' ? '파3 배정하기' : 'Book Par 3',
         };
       case 'FACE_SELF_ENROLL':
         return {
-          iconBg: 'linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%)',
-          iconColor: '#059669',
-          border: '1px solid rgba(5, 150, 105, 0.3)',
-          wideBg: 'radial-gradient(circle at 92% 24%, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0.02) 45%, transparent 70%), #ffffff',
-          wideBorder: '1.5px solid #a7f3d0',
+          iconBg: '#E3F2EA',
+          iconColor: '#143B2E',
+          border: '1px solid #8FC4AA',
+          wideBg: '#FFFFFF',
+          wideBorder: '1.5px solid #8FC4AA',
           BadgeIcon: ScanFace,
           badgeText: lang === 'KO' ? '최초 1회' : '1ST TIME',
-          badgeColor: '#047857',
-          badgeBg: 'rgba(16, 185, 129, 0.1)',
-          badgeBorder: '1px solid rgba(16, 185, 129, 0.28)',
-          ctaBg: 'linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)',
-          ctaBorder: '1.5px solid #6ee7b7',
-          ctaColor: '#065f46',
-          ctaShadow:
-            'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(5, 150, 105, 0.18), 0 4px 10px rgba(5, 150, 105, 0.08)',
+          badgeColor: '#135B3F',
+          badgeBg: '#E3F2EA',
+          badgeBorder: '1px solid #8FC4AA',
+          ...neutralActionCta,
           actionLabel: lang === 'KO' ? '안면 등록하기' : 'Register Face',
         };
       case 'SELF_SERVICE_EXTEND':
         if (selfServiceBadge.isMutedGray) {
           return {
-            iconBg: 'linear-gradient(145deg, #f1f5f9 0%, #e2e8f0 100%)',
-            iconColor: '#64748b',
-            border: '1px solid #cbd5e1',
-            wideBg: 'linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%)',
-            wideBorder: '1.5px solid #cbd5e1',
+            iconBg: '#EAE7DE',
+            iconColor: '#76807B',
+            border: '1px solid rgba(14, 36, 28, 0.10)',
+            wideBg: '#F6F4EE',
+            wideBorder: '1.5px solid rgba(14, 36, 28, 0.10)',
             BadgeIcon: Clock,
             badgeText: selfServiceBadge.statusPillText,
-            badgeColor: '#475569',
-            badgeBg: '#e2e8f0',
-            badgeBorder: '1px solid #cbd5e1',
-            ctaBg: 'linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%)',
-            ctaBorder: '1.5px solid #cbd5e1',
-            ctaColor: '#475569',
-            ctaShadow:
-              'inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -2px 0 rgba(100, 116, 139, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05)',
+            badgeColor: '#66706B',
+            badgeBg: '#E7E3D9',
+            badgeBorder: '1px solid rgba(14, 36, 28, 0.12)',
+            ctaBg: '#EAE7DE',
+            ctaBorder: '1.5px solid rgba(14, 36, 28, 0.12)',
+            ctaColor: '#66706B',
+            ctaShadow: 'none',
             actionLabel: lang === 'KO' ? '운영시간 확인' : 'Check Hours',
           };
         }
         return {
-          iconBg: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
-          iconColor: '#e11d48',
-          border: '1px solid rgba(225, 29, 72, 0.28)',
-          wideBg: 'radial-gradient(circle at 92% 24%, rgba(244, 63, 94, 0.1) 0%, rgba(244, 63, 94, 0.02) 45%, transparent 70%), #ffffff',
-          wideBorder: '1.5px solid #fecdd3',
+          iconBg: '#F5EEE1',
+          iconColor: '#8C6932',
+          border: '1px solid rgba(179, 142, 82, 0.48)',
+          wideBg: '#FFFFFF',
+          wideBorder: '1.5px solid rgba(179, 142, 82, 0.42)',
           BadgeIcon: selfServiceBadge.status === 'UNKNOWN' ? Gift : Clock,
           badgeText: selfServiceBadge.statusPillText,
-          badgeColor: '#9f1239',
-          badgeBg: '#ffe4e6',
-          badgeBorder: '1px solid #fda4af',
-          ctaBg: 'linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)',
-          ctaBorder: '1.5px solid #fda4af',
-          ctaColor: '#9f1239',
-          ctaShadow:
-            'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(225, 29, 72, 0.18), 0 4px 10px rgba(225, 29, 72, 0.08)',
+          badgeColor: '#7D5D2B',
+          badgeBg: '#F5EEE1',
+          badgeBorder: '1px solid rgba(179, 142, 82, 0.48)',
+          ...neutralActionCta,
           actionLabel: lang === 'KO' ? '서비스 연장하기' : 'Extend Free',
         };
       case 'PURCHASE_PRODUCT':
       case 'PRODUCTS':
       case 'MEMBERSHIP':
         return {
-          iconBg: 'linear-gradient(145deg, #dbeafe 0%, #bfdbfe 100%)',
-          iconColor: '#0071e3',
-          border: '1px solid rgba(0, 113, 227, 0.24)',
-          wideBg: 'radial-gradient(circle at 92% 24%, rgba(0, 113, 227, 0.08) 0%, rgba(0, 113, 227, 0.015) 45%, transparent 70%), #ffffff',
-          wideBorder: '1.5px solid #dbe4f0',
-          // Why: 비회원도 인증 없이 바로 매대에 진입해 음료·용품(RETAIL)을 즉시 결제하고,
-          //      회원권·횟수권·레슨권 등 회원 귀속 상품만 선택 시 1회 인증하므로 '회원전용' 오표기를 제거한다.
+          iconBg: '#F2EFE7',
+          iconColor: '#143B2E',
+          border: '1px solid rgba(14, 36, 28, 0.08)',
+          wideBg: '#FFFFFF',
+          wideBorder: '1.5px solid rgba(14, 36, 28, 0.10)',
           BadgeIcon: ShoppingBag,
           badgeText: lang === 'KO' ? '회원 · 비회원' : 'MEMBER & GUEST',
-          badgeColor: '#0058b9',
-          badgeBg: '#eff6ff',
-          badgeBorder: '1px solid #bfdbfe',
-          ctaBg: 'linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%)',
-          ctaBorder: '1.5px solid #93c5fd',
-          ctaColor: '#0058b9',
-          ctaShadow:
-            'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(0, 113, 227, 0.18), 0 4px 10px rgba(0, 113, 227, 0.08)',
+          badgeColor: '#135B3F',
+          badgeBg: '#E3F2EA',
+          badgeBorder: '1px solid #8FC4AA',
+          ...neutralActionCta,
           actionLabel: lang === 'KO' ? '상품 구매하기' : 'Shop & Passes',
         };
       case 'LOCKER':
         return {
-          iconBg: 'linear-gradient(145deg, #fef3c7 0%, #fde68a 100%)',
-          iconColor: '#d97706',
-          border: '1px solid rgba(217, 119, 6, 0.28)',
-          wideBg: 'radial-gradient(circle at 92% 24%, rgba(217, 119, 6, 0.08) 0%, rgba(217, 119, 6, 0.015) 45%, transparent 70%), #ffffff',
-          wideBorder: '1.5px solid #f1e3c6',
+          iconBg: '#F2EFE7',
+          iconColor: '#143B2E',
+          border: '1px solid rgba(14, 36, 28, 0.08)',
+          wideBg: '#FFFFFF',
+          wideBorder: '1.5px solid rgba(14, 36, 28, 0.10)',
           ...memberOnlyBadge,
-          ctaBg: 'linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%)',
-          ctaBorder: '1.5px solid #fcd34d',
-          ctaColor: '#b45309',
-          ctaShadow:
-            'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(217, 119, 6, 0.18), 0 4px 10px rgba(217, 119, 6, 0.08)',
+          ...neutralActionCta,
           actionLabel: lang === 'KO' ? '라카 연장하기' : 'Extend Locker',
         };
       case 'MOVE_BAY':
       case 'CHANGE_BAY':
         return {
-          iconBg: 'linear-gradient(145deg, #cffafe 0%, #a5f3fc 100%)',
-          iconColor: '#0891b2',
-          border: '1px solid rgba(8, 145, 178, 0.26)',
-          wideBg: 'radial-gradient(circle at 92% 24%, rgba(8, 145, 178, 0.08) 0%, rgba(8, 145, 178, 0.015) 45%, transparent 70%), #ffffff',
-          wideBorder: '1.5px solid #cde8ee',
+          iconBg: '#F2EFE7',
+          iconColor: '#143B2E',
+          border: '1px solid rgba(14, 36, 28, 0.08)',
+          wideBg: '#FFFFFF',
+          wideBorder: '1.5px solid rgba(14, 36, 28, 0.10)',
           ...memberOnlyBadge,
-          ctaBg: 'linear-gradient(180deg, #ecfeff 0%, #cffafe 100%)',
-          ctaBorder: '1.5px solid #67e8f9',
-          ctaColor: '#0e7490',
-          ctaShadow:
-            'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(8, 145, 178, 0.18), 0 4px 10px rgba(8, 145, 178, 0.08)',
+          ...neutralActionCta,
           actionLabel: lang === 'KO' ? '타석 이동하기' : 'Change Teebox',
         };
       default:
         return {
-          iconBg: 'linear-gradient(145deg, #f1f5f9 0%, #e2e8f0 100%)',
-          iconColor: '#334155',
-          border: '1px solid rgba(100, 116, 139, 0.24)',
-          wideBg: 'radial-gradient(circle at 92% 24%, rgba(100, 116, 139, 0.07) 0%, rgba(100, 116, 139, 0.015) 45%, transparent 70%), #ffffff',
-          wideBorder: '1.5px solid #e2e8f0',
+          iconBg: '#F2EFE7',
+          iconColor: '#143B2E',
+          border: '1px solid rgba(14, 36, 28, 0.08)',
+          wideBg: '#FFFFFF',
+          wideBorder: '1.5px solid rgba(14, 36, 28, 0.10)',
           BadgeIcon: Compass,
           badgeText: lang === 'KO' ? '맞춤 서비스' : 'CUSTOM',
-          badgeColor: '#334155',
-          badgeBg: '#f8fafc',
-          badgeBorder: '1px solid #cbd5e1',
-          ctaBg: 'linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%)',
-          ctaBorder: '1.5px solid #cbd5e1',
-          ctaColor: '#1e293b',
-          ctaShadow:
-            'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(71, 85, 105, 0.14), 0 4px 10px rgba(15, 23, 42, 0.06)',
+          badgeColor: '#525E59',
+          badgeBg: '#F2EFE7',
+          badgeBorder: '1px solid rgba(14, 36, 28, 0.12)',
+          ...neutralActionCta,
           actionLabel: lang === 'KO' ? '서비스 이용하기' : 'Select Service',
         };
     }
@@ -1342,7 +1317,7 @@ export default function KioskMainDashboard({
                 letterSpacing: '-0.3px',
               }}
             >
-              <MapPin size={16} strokeWidth={2.6} style={{ color: '#059669', flexShrink: 0 }} />
+              <MapPin size={16} strokeWidth={2.6} style={{ color: '#143B2E', flexShrink: 0 }} />
               <span>{cleanStoreLabel}</span>
             </button>
           ) : (
@@ -1353,24 +1328,24 @@ export default function KioskMainDashboard({
                 gap: '8px',
                 padding: '7px 18px',
                 borderRadius: '999px',
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
-                color: '#0f172a',
+                background: '#FFFFFF',
+                border: '1.5px solid rgba(14, 36, 28, 0.10)',
+                boxShadow: '0 4px 12px rgba(14, 36, 28, 0.05)',
+                color: '#0F241D',
                 fontSize: '16px',
                 fontWeight: 800,
                 letterSpacing: '-0.3px',
               }}
             >
-              <MapPin size={16} strokeWidth={2.6} style={{ color: '#059669', flexShrink: 0 }} />
+              <MapPin size={16} strokeWidth={2.6} style={{ color: '#143B2E', flexShrink: 0 }} />
               <span>{cleanStoreLabel}</span>
             </div>
           )
         )}
-        <h2 style={{ fontSize: '44px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-1.1px', lineHeight: 1.18, wordBreak: 'keep-all' }}>
+        <h2 style={{ fontSize: '46px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-1.1px', lineHeight: 1.18, wordBreak: 'keep-all' }}>
           {t.welcome}
         </h2>
-        <p style={{ fontSize: '21px', color: '#475569', fontWeight: 600, letterSpacing: '-0.3px', margin: 0, wordBreak: 'keep-all' }}>
+        <p style={{ fontSize: '21px', color: '#525E59', fontWeight: 600, letterSpacing: '-0.3px', margin: 0, wordBreak: 'keep-all' }}>
           {subWelcomeText}
         </p>
       </div>
@@ -1399,7 +1374,7 @@ export default function KioskMainDashboard({
               gap: `${layoutMetrics.subGridGapPx}px`,
             }}
           >
-            {/* 📌 좌측: 예약 타석 체크인 (딥 포레스트 에메랄드 글래스 + 크리스탈 화이트 3D CTA) */}
+            {/* 좌측: 예약 타석 체크인 (Concept A 순백 건축 카드 + 딥 포레스트 CTA) */}
             {effectiveOnCheckin && (
               <div
                 onClick={() => handleCardClick('CHECKIN')}
@@ -1408,12 +1383,11 @@ export default function KioskMainDashboard({
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  background:
-                    'radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.24) 0%, rgba(16, 185, 129, 0.04) 44%, transparent 66%), linear-gradient(145deg, #065f46 0%, #022c22 100%)',
+                  background: '#FFFFFF',
                   borderRadius: '30px',
-                  padding: isUltraDenseLayout ? '14px 24px' : '28px 32px',
-                  border: '1.5px solid rgba(52, 211, 153, 0.48)',
-                  boxShadow: '0 18px 38px rgba(2, 44, 34, 0.28), inset 0 1px 1.5px rgba(255, 255, 255, 0.28)',
+                  padding: isUltraDenseLayout ? '16px 26px' : '28px 32px',
+                  border: '1.5px solid rgba(14, 36, 28, 0.11)',
+                  boxShadow: '0 12px 30px rgba(14, 36, 28, 0.06)',
                   cursor: 'pointer',
                   position: 'relative',
                   overflow: 'hidden',
@@ -1421,67 +1395,54 @@ export default function KioskMainDashboard({
                 }}
                 className="apple-card-hover shop-tactile-card"
               >
-                <BookmarkCheck
-                  size={120}
-                  strokeWidth={1.3}
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    right: '26px',
-                    top: '44px',
-                    color: 'rgba(167, 243, 208, 0.08)',
-                    pointerEvents: 'none',
-                  }}
-                />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 1 }}>
                   <span
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '7px',
-                      fontSize: '16px',
+                      fontSize: '17px',
                       fontWeight: 800,
-                      background: 'rgba(16, 185, 129, 0.24)',
-                      color: '#a7f3d0',
-                      padding: '7px 15px',
+                      background: '#F4F2EC',
+                      color: '#525E59',
+                      padding: '8px 16px',
                       borderRadius: '999px',
                       letterSpacing: '-0.2px',
-                      border: '1px solid rgba(52, 211, 153, 0.42)',
+                      border: '1px solid rgba(14, 36, 28, 0.09)',
                     }}
                   >
                     <BookmarkCheck size={16} strokeWidth={2.5} aria-hidden="true" />
-                    <span>{lang === 'KO' ? '모바일 예약 회원' : 'MOBILE BOOKING'}</span>
+                    <span>{lang === 'KO' ? '사전 예약 고객' : 'MOBILE BOOKING'}</span>
                   </span>
-                  <div style={{ width: isUltraDenseLayout ? '40px' : '50px', height: isUltraDenseLayout ? '40px' : '50px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255, 255, 255, 0.14)', borderRadius: '50%', border: '1px solid rgba(255, 255, 255, 0.22)' }}>
-                    <Play size={isUltraDenseLayout ? 18 : 22} fill="#ffffff" strokeWidth={0} style={{ color: '#ffffff', marginLeft: '2px' }} />
+                  <div style={{ width: isUltraDenseLayout ? '44px' : '52px', height: isUltraDenseLayout ? '44px' : '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F4F2EC', borderRadius: '16px', border: '1px solid rgba(14, 36, 28, 0.08)' }}>
+                    <Play size={isUltraDenseLayout ? 18 : 22} fill="#143B2E" strokeWidth={0} style={{ color: '#143B2E', marginLeft: '2px' }} />
                   </div>
                 </div>
 
                 <div style={{ position: 'relative', zIndex: 1 }}>
-                  <h3 style={{ fontSize: isUltraDenseLayout ? '32px' : '40px', fontWeight: 900, color: '#ffffff', margin: isUltraDenseLayout ? '0 0 4px 0' : '0 0 8px 0', letterSpacing: '-0.9px', lineHeight: 1.15 }}>
+                  <h3 style={{ fontSize: isUltraDenseLayout ? '34px' : '42px', fontWeight: 900, color: '#0F241D', margin: isUltraDenseLayout ? '0 0 4px 0' : '0 0 8px 0', letterSpacing: '-0.9px', lineHeight: 1.15 }}>
                     {lang === 'KO' ? '예약 타석 체크인' : 'Reservation Check-in'}
                   </h3>
                   <p
                     style={{
-                      fontSize: isUltraDenseLayout ? '16.5px' : '20px',
-                      color: '#d1fae5',
-                      margin: isUltraDenseLayout ? '0 0 10px 0' : '0 0 22px 0',
-                      lineHeight: isUltraDenseLayout ? 1.35 : 1.4,
-                      fontWeight: 600,
-                      letterSpacing: '-0.4px',
+                      fontSize: isUltraDenseLayout ? '17px' : '21px',
+                      color: '#525E59',
+                      margin: isUltraDenseLayout ? '0 0 12px 0' : '0 0 22px 0',
+                      lineHeight: 1.38,
+                      fontWeight: 500,
+                      letterSpacing: '-0.3px',
                       wordBreak: 'keep-all',
                       ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
                     }}
                   >
-                    {lang === 'KO' ? '회원권으로 모바일 예약하신 분은 체크인이 필요합니다.' : 'Check-in required for mobile app reservations.'}
+                    {lang === 'KO' ? '사전 예약하신 타석에 빠르게 체크인합니다.' : 'Check-in required for mobile app reservations.'}
                   </p>
 
-                  {/* 3D 크리스탈 스노우 필 CTA */}
                   <div
                     className="decision-tactile-btn dashboard-hero-tactile-btn dashboard-hero-snow-btn"
                     style={{
                       '--decision-sheen-delay': '0.8s',
-                      ...(isUltraDenseLayout ? { height: '54px', fontSize: '20px' } : {}),
+                      ...(isUltraDenseLayout ? { height: '54px', fontSize: '21px' } : {}),
                     } as React.CSSProperties}
                   >
                     <span style={{ position: 'relative', zIndex: 2 }}>
@@ -1499,7 +1460,7 @@ export default function KioskMainDashboard({
               </div>
             )}
 
-            {/* 🎯 우측(또는 단독 플래그십): 1순위 메인! 연습타석 배정 (미드나잇 에메랄드 글래스 + 3D 에메랄드 주얼 CTA) */}
+            {/* 우측(또는 단독 플래그십): 1순위 연습타석 배정 (Concept A Matte Heritage Forest + Warm Ivory CTA) */}
             {heroMenu && (
               <div
                 onClick={() => handleCardClick(heroMenu.menu_id, heroMenu.zone_ids || [])}
@@ -1508,12 +1469,11 @@ export default function KioskMainDashboard({
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  background:
-                    'radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.24) 0%, rgba(16, 185, 129, 0.05) 40%, transparent 64%), linear-gradient(145deg, #1e2428 0%, #111417 100%)',
+                  background: 'linear-gradient(155deg, #1B4B3B 0%, #102F25 100%)',
                   borderRadius: '30px',
-                  padding: isUltraDenseLayout ? '14px 24px' : '28px 32px',
-                  border: '1.5px solid rgba(52, 211, 153, 0.26)',
-                  boxShadow: '0 18px 40px rgba(15, 23, 42, 0.24), inset 0 1px 1.5px rgba(255, 255, 255, 0.24)',
+                  padding: isUltraDenseLayout ? '16px 26px' : '28px 32px',
+                  border: '1.5px solid rgba(223, 192, 134, 0.36)',
+                  boxShadow: '0 18px 40px rgba(14, 36, 28, 0.20)',
                   cursor: 'pointer',
                   position: 'relative',
                   overflow: 'hidden',
@@ -1523,13 +1483,13 @@ export default function KioskMainDashboard({
               >
                 <Target
                   size={128}
-                  strokeWidth={1.25}
+                  strokeWidth={1.2}
                   aria-hidden="true"
                   style={{
                     position: 'absolute',
-                    right: '28px',
+                    right: '24px',
                     top: '42px',
-                    color: 'rgba(52, 211, 153, 0.08)',
+                    color: 'rgba(223, 192, 134, 0.08)',
                     pointerEvents: 'none',
                   }}
                 />
@@ -1541,15 +1501,15 @@ export default function KioskMainDashboard({
                       gap: '7px',
                       fontSize: '16px',
                       fontWeight: 800,
-                      background: 'rgba(16, 185, 129, 0.16)',
-                      color: '#a7f3d0',
-                      padding: '7px 15px',
+                      background: 'rgba(223, 192, 134, 0.18)',
+                      color: '#F2DEC0',
+                      padding: '8px 16px',
                       borderRadius: '999px',
                       letterSpacing: '-0.2px',
-                      border: '1px solid rgba(52, 211, 153, 0.36)',
+                      border: '1px solid rgba(223, 192, 134, 0.45)',
                     }}
                   >
-                    <Zap size={15} strokeWidth={2.6} fill="#34d399" style={{ color: '#34d399' }} aria-hidden="true" />
+                    <Zap size={15} strokeWidth={2.6} fill="#DFC086" style={{ color: '#DFC086' }} aria-hidden="true" />
                     <span>{heroBadgeLabel}</span>
                   </span>
                   {practiceBays.length > 0 ? (
@@ -1558,15 +1518,15 @@ export default function KioskMainDashboard({
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '8px',
-                        fontSize: '16px',
+                        fontSize: '17px',
                         fontWeight: 800,
-                        color: liveAvailableCount > 0 ? '#ecfdf5' : '#fef3c7',
-                        background: 'rgba(255, 255, 255, 0.09)',
-                        padding: '7px 16px',
+                        color: liveAvailableCount > 0 ? '#F5F3EC' : '#F4DCB0',
+                        background: 'rgba(255, 255, 255, 0.10)',
+                        padding: '8px 16px',
                         borderRadius: '999px',
                         border: liveAvailableCount > 0
-                          ? '1px solid rgba(52, 211, 153, 0.38)'
-                          : '1px solid rgba(251, 191, 36, 0.38)',
+                          ? '1px solid rgba(111, 224, 179, 0.36)'
+                          : '1px solid rgba(223, 192, 134, 0.42)',
                         fontVariantNumeric: 'tabular-nums',
                         whiteSpace: 'nowrap',
                       }}
@@ -1576,8 +1536,7 @@ export default function KioskMainDashboard({
                           width: '8px',
                           height: '8px',
                           borderRadius: '50%',
-                          background: liveAvailableCount > 0 ? '#10b981' : '#f59e0b',
-                          boxShadow: liveAvailableCount > 0 ? '0 0 8px rgba(16, 185, 129, 0.8)' : 'none',
+                          background: liveAvailableCount > 0 ? '#6FE0B3' : '#DFC086',
                         }}
                       />
                       <span>
@@ -1587,8 +1546,8 @@ export default function KioskMainDashboard({
                       </span>
                     </span>
                   ) : (
-                    <div style={{ width: isUltraDenseLayout ? '40px' : '50px', height: isUltraDenseLayout ? '40px' : '50px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255, 255, 255, 0.12)', borderRadius: '50%', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
-                      <Target size={isUltraDenseLayout ? 22 : 26} strokeWidth={2.4} style={{ color: '#6ee7b7' }} />
+                    <div style={{ width: isUltraDenseLayout ? '44px' : '52px', height: isUltraDenseLayout ? '44px' : '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255, 255, 255, 0.12)', borderRadius: '16px', border: '1px solid rgba(223, 192, 134, 0.28)' }}>
+                      <Target size={isUltraDenseLayout ? 22 : 26} strokeWidth={2.4} style={{ color: '#DFC086' }} />
                     </div>
                   )}
                 </div>
@@ -1596,9 +1555,9 @@ export default function KioskMainDashboard({
                 <div style={{ position: 'relative', zIndex: 1 }}>
                   <h3
                     style={{
-                      fontSize: isUltraDenseLayout ? '32px' : '40px',
+                      fontSize: isUltraDenseLayout ? '34px' : '44px',
                       fontWeight: 900,
-                      color: '#ffffff',
+                      color: '#FFFFFF',
                       margin: isUltraDenseLayout ? '0 0 4px 0' : '0 0 8px 0',
                       letterSpacing: '-0.9px',
                       lineHeight: 1.15,
@@ -1614,7 +1573,7 @@ export default function KioskMainDashboard({
                         style={{
                           fontSize: isUltraDenseLayout ? '22px' : '26px',
                           fontWeight: 800,
-                          color: '#a7f3d0',
+                          color: '#E2C58E',
                           letterSpacing: '-0.5px',
                         }}
                       >
@@ -1624,12 +1583,12 @@ export default function KioskMainDashboard({
                   </h3>
                   <p
                     style={{
-                      fontSize: isUltraDenseLayout ? '16.5px' : '20px',
-                      color: '#cbd5e1',
-                      margin: isUltraDenseLayout ? '0 0 10px 0' : '0 0 22px 0',
-                      lineHeight: isUltraDenseLayout ? 1.35 : 1.4,
-                      fontWeight: 600,
-                      letterSpacing: '-0.4px',
+                      fontSize: isUltraDenseLayout ? '17px' : '21px',
+                      color: 'rgba(240, 245, 242, 0.86)',
+                      margin: isUltraDenseLayout ? '0 0 12px 0' : '0 0 22px 0',
+                      lineHeight: 1.38,
+                      fontWeight: 500,
+                      letterSpacing: '-0.3px',
                       wordBreak: 'keep-all',
                       ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
                     }}
@@ -1637,12 +1596,11 @@ export default function KioskMainDashboard({
                     {heroDescText}
                   </p>
 
-                  {/* 🌟 1순위 시그니처 3D 에메랄드 주얼 택타일 CTA */}
                   <div
                     className="decision-tactile-btn decision-btn-emerald dashboard-hero-tactile-btn"
                     style={{
                       '--decision-sheen-delay': '0s',
-                      ...(isUltraDenseLayout ? { height: '54px', fontSize: '20px' } : {}),
+                      ...(isUltraDenseLayout ? { height: '54px', fontSize: '21px' } : {}),
                     } as React.CSSProperties}
                   >
                     <span style={{ position: 'relative', zIndex: 2 }}>
@@ -1752,16 +1710,10 @@ export default function KioskMainDashboard({
                       justifyContent: 'space-between',
                       gap: isUltraDenseLayout ? '20px' : '28px',
                       padding: isUltraDenseLayout ? '12px 24px' : hasParkingBanner ? '20px 28px' : '26px 32px',
-                      background: isPar3
-                        ? 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)'
-                        : theme.wideBg || '#ffffff',
-                      borderRadius: '28px',
-                      border: isPar3
-                        ? '1.5px solid rgba(52, 211, 153, 0.45)'
-                        : theme.wideBorder || '1.5px solid #e2e8f0',
-                      boxShadow: isPar3
-                        ? '0 14px 32px rgba(6, 78, 59, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.3)'
-                        : '0 12px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff',
+                      background: theme.wideBg || '#FFFFFF',
+                      borderRadius: '26px',
+                      border: theme.wideBorder || '1.5px solid rgba(14, 36, 28, 0.10)',
+                      boxShadow: '0 10px 26px rgba(14, 36, 28, 0.055)',
                       cursor: 'pointer',
                       position: 'relative',
                       overflow: 'hidden',
@@ -1770,33 +1722,29 @@ export default function KioskMainDashboard({
                     className="apple-card-hover shop-tactile-card"
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '24px', minWidth: 0, flex: 1 }}>
-                      {/* 68x68px 대형 3D 스쿼클 아이콘 타일 (UltraDense 시 52x52px 압축) */}
                       <div
                         style={{
-                          width: isUltraDenseLayout ? '52px' : '68px',
-                          height: isUltraDenseLayout ? '52px' : '68px',
+                          width: isUltraDenseLayout ? '56px' : '70px',
+                          height: isUltraDenseLayout ? '56px' : '70px',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          background: isPar3 ? 'rgba(255, 255, 255, 0.18)' : theme.iconBg,
+                          background: theme.iconBg,
                           borderRadius: isUltraDenseLayout ? '16px' : '20px',
-                          border: isPar3 ? '1px solid rgba(255, 255, 255, 0.35)' : theme.border,
-                          boxShadow: isPar3
-                            ? '0 3px 8px rgba(0, 0, 0, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.4)'
-                            : '0 6px 14px rgba(15, 23, 42, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.85)',
+                          border: theme.border,
                           flexShrink: 0,
                         }}
                       >
-                        <IconComp size={isUltraDenseLayout ? 26 : 34} strokeWidth={2.4} style={{ color: isPar3 ? '#ffffff' : theme.iconColor }} />
+                        <IconComp size={isUltraDenseLayout ? 28 : 34} strokeWidth={2.2} style={{ color: theme.iconColor }} />
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: isUltraDenseLayout ? '4px' : '8px', minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                           <h3
                             style={{
-                              fontSize: isUltraDenseLayout ? '27px' : '34px',
+                              fontSize: isUltraDenseLayout ? '28px' : '35px',
                               fontWeight: 900,
-                              color: isPar3 ? '#ffffff' : '#0f172a',
+                              color: '#0F241D',
                               margin: 0,
                               letterSpacing: '-0.8px',
                               lineHeight: 1.18,
@@ -1900,12 +1848,12 @@ export default function KioskMainDashboard({
                         ) : (
                           <p
                             style={{
-                              fontSize: isUltraDenseLayout ? '16px' : '19.5px',
-                              color: isPar3 ? '#d1fae5' : '#475569',
-                              fontWeight: 600,
+                              fontSize: isUltraDenseLayout ? '16.5px' : '20px',
+                              color: '#525E59',
+                              fontWeight: 500,
                               lineHeight: isUltraDenseLayout ? 1.35 : 1.45,
                               margin: 0,
-                              letterSpacing: '-0.3px',
+                              letterSpacing: '-0.25px',
                               wordBreak: 'keep-all',
                               ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
                             }}
@@ -1957,52 +1905,39 @@ export default function KioskMainDashboard({
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                     padding: isUltraDenseLayout ? '11px 18px' : isDenseSubGrid ? '16px 22px' : '28px 30px',
-                    background: isPar3
-                      ? 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)'
-                      : isFaceSelfEnrollCard
-                        ? 'radial-gradient(circle at 92% 18%, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0.015) 48%, transparent 72%), #ffffff'
-                        : isSelfServiceCard && selfServiceBadge.isMutedGray
-                          ? 'linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%)'
-                          : '#ffffff',
-                    borderRadius: '28px',
+                    background: isSelfServiceCard && selfServiceBadge.isMutedGray ? '#F6F4EE' : '#FFFFFF',
+                    borderRadius: '26px',
                     border: isPar3
-                      ? '1.5px solid rgba(52, 211, 153, 0.45)'
+                      ? '1.5px solid rgba(20, 59, 46, 0.28)'
                       : isFaceSelfEnrollCard
-                        ? '1.5px solid #a7f3d0'
+                        ? '1.5px solid #8FC4AA'
                         : isSelfServiceCard
                           ? selfServiceBadge.isMutedGray
-                            ? '1.5px solid #cbd5e1'
-                            : '1.5px solid #fecdd3'
-                          : '1.5px solid #e2e8f0',
-                    boxShadow: isPar3
-                      ? '0 14px 32px rgba(6, 78, 59, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.3)'
-                      : isFaceSelfEnrollCard
-                        ? '0 10px 26px rgba(5, 150, 105, 0.08), inset 0 1px 0 #ffffff'
-                        : '0 10px 26px rgba(15, 23, 42, 0.055), inset 0 1px 0 #ffffff',
+                            ? '1.5px solid rgba(14, 36, 28, 0.10)'
+                            : '1.5px solid rgba(179, 142, 82, 0.45)'
+                          : '1.5px solid rgba(14, 36, 28, 0.10)',
+                    borderBottom: '3.5px solid rgba(14, 36, 28, 0.10)',
+                    boxShadow: '0 10px 24px rgba(14, 36, 28, 0.055)',
                     cursor: 'pointer',
                     transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
                   }}
                   className="apple-card-hover shop-tactile-card"
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    {/* 3D 스쿼클 아이콘 타일 (UltraDense 44px · Dense 52px · 기본 60px) */}
                     <div
                       style={{
-                        width: isUltraDenseLayout ? '44px' : isDenseSubGrid ? '52px' : '60px',
-                        height: isUltraDenseLayout ? '44px' : isDenseSubGrid ? '52px' : '60px',
+                        width: isUltraDenseLayout ? '46px' : isDenseSubGrid ? '54px' : '62px',
+                        height: isUltraDenseLayout ? '46px' : isDenseSubGrid ? '54px' : '62px',
                         flexShrink: 0,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        background: isPar3 ? 'rgba(255, 255, 255, 0.18)' : theme.iconBg,
+                        background: theme.iconBg,
                         borderRadius: isUltraDenseLayout ? '14px' : isDenseSubGrid ? '16px' : '18px',
-                        border: isPar3 ? '1px solid rgba(255, 255, 255, 0.35)' : theme.border,
-                        boxShadow: isPar3
-                          ? '0 3px 8px rgba(0, 0, 0, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.4)'
-                          : '0 4px 10px rgba(15, 23, 42, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
+                        border: theme.border,
                       }}
                     >
-                      <IconComp size={isUltraDenseLayout ? 24 : isDenseSubGrid ? 27 : 30} strokeWidth={2.4} style={{ color: isPar3 ? '#ffffff' : theme.iconColor }} />
+                      <IconComp size={isUltraDenseLayout ? 24 : isDenseSubGrid ? 27 : 30} strokeWidth={2.2} style={{ color: theme.iconColor }} />
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', flexWrap: 'wrap' }}>
@@ -2055,9 +1990,9 @@ export default function KioskMainDashboard({
                   <div style={{ display: 'flex', flexDirection: 'column', flex: 1, marginTop: isUltraDenseLayout ? '6px' : isDenseSubGrid ? '12px' : '16px', minWidth: 0 }}>
                     <h3
                       style={{
-                        fontSize: isUltraDenseLayout ? '26px' : isDenseSubGrid ? '30px' : '34px',
+                        fontSize: isUltraDenseLayout ? '27px' : isDenseSubGrid ? '31px' : '34px',
                         fontWeight: 900,
-                        color: isPar3 ? '#ffffff' : '#0f172a',
+                        color: '#0F241D',
                         margin: isUltraDenseLayout ? '0 0 4px 0' : isDenseSubGrid ? '0 0 6px 0' : '0 0 8px 0',
                         letterSpacing: '-0.7px',
                         lineHeight: 1.18,
@@ -2118,12 +2053,12 @@ export default function KioskMainDashboard({
                     ) : (
                       <p
                         style={{
-                          fontSize: isUltraDenseLayout ? '15.5px' : isDenseSubGrid ? '17.5px' : '19px',
-                          color: isPar3 ? '#d1fae5' : '#475569',
-                          fontWeight: 600,
+                          fontSize: isUltraDenseLayout ? '16px' : isDenseSubGrid ? '18px' : '20px',
+                          color: '#525E59',
+                          fontWeight: 500,
                           lineHeight: isUltraDenseLayout ? 1.35 : 1.45,
-                          margin: isUltraDenseLayout ? '0 0 8px 0' : isDenseSubGrid ? '0 0 14px 0' : '0 0 20px 0',
-                          letterSpacing: '-0.3px',
+                          margin: isUltraDenseLayout ? '0 0 8px 0' : isDenseSubGrid ? '0 0 12px 0' : '0 0 18px 0',
+                          letterSpacing: '-0.25px',
                           wordBreak: 'keep-all',
                           ...(isUltraDenseLayout ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
                         }}
@@ -2320,37 +2255,36 @@ export default function KioskMainDashboard({
                   : isUltraDenseLayout || hasParkingBanner
                     ? '14px 26px'
                     : '18px 30px',
-                background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.58) 0%, #ffffff 36%)',
-                borderRadius: '28px',
-                border: '1.5px solid #dbeafe',
-                boxShadow: '0 10px 26px rgba(15, 23, 42, 0.055), inset 0 1px 0 #ffffff',
+                background: '#FFFFFF',
+                borderRadius: '26px',
+                border: '1.5px solid rgba(179, 142, 82, 0.48)',
+                boxShadow: '0 10px 26px rgba(14, 36, 28, 0.055)',
                 cursor: 'pointer',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: isSplitRow3 ? '12px' : '18px', flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    width: isSplitRow3 ? '52px' : '62px',
-                    height: isSplitRow3 ? '52px' : '62px',
+                    width: isSplitRow3 ? '52px' : '64px',
+                    height: isSplitRow3 ? '52px' : '64px',
                     borderRadius: '18px',
-                    background: 'linear-gradient(145deg, #eff6ff 0%, #dbeafe 100%)',
+                    background: '#F5EEE1',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    border: '1px solid rgba(0, 113, 227, 0.22)',
-                    boxShadow: '0 4px 10px rgba(0, 113, 227, 0.08)',
+                    border: '1px solid rgba(179, 142, 82, 0.45)',
                     flexShrink: 0,
                   }}
                 >
-                  <UserPlus size={isSplitRow3 ? 26 : 30} strokeWidth={2.4} style={{ color: '#0071e3' }} />
+                  <UserPlus size={isSplitRow3 ? 26 : 30} strokeWidth={2.2} style={{ color: '#8C6932' }} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: isSplitRow3 ? 'nowrap' : 'wrap', minWidth: 0 }}>
                     <span
                       style={{
-                        fontSize: isSplitRow3 ? '22px' : '28px',
+                        fontSize: isSplitRow3 ? '23px' : '30px',
                         fontWeight: 900,
-                        color: '#0f172a',
+                        color: '#0F241D',
                         letterSpacing: '-0.6px',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
@@ -2367,23 +2301,23 @@ export default function KioskMainDashboard({
                           gap: '5px',
                           fontSize: '15px',
                           fontWeight: 800,
-                          color: '#0071e3',
-                          background: 'rgba(0, 113, 227, 0.08)',
+                          color: '#7D5D2B',
+                          background: '#F5EEE1',
                           padding: '4px 12px',
                           borderRadius: '999px',
-                          border: '1px solid rgba(0, 113, 227, 0.22)',
+                          border: '1px solid rgba(179, 142, 82, 0.45)',
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        <Zap size={13} strokeWidth={2.6} fill="#0071e3" aria-hidden="true" />
+                        <Zap size={13} strokeWidth={2.6} fill="#B38E52" style={{ color: '#B38E52' }} aria-hidden="true" />
                         <span>{lang === 'KO' ? '30초 간편가입' : 'Quick Join'}</span>
                       </span>
                     )}
                   </div>
                   <p
                     style={{
-                      fontSize: isSplitRow3 ? '15.5px' : '18px',
-                      color: '#475569',
+                      fontSize: isSplitRow3 ? '15.5px' : '19px',
+                      color: '#525E59',
                       fontWeight: 600,
                       margin: 0,
                       wordBreak: 'keep-all',
@@ -2461,33 +2395,32 @@ export default function KioskMainDashboard({
               justifyContent: 'space-between',
               gap: '20px',
               padding: isUltraDenseLayout || isDenseSubGrid ? '12px 26px' : '16px 30px',
-              background: '#ffffff',
-              borderRadius: '28px',
-              border: '1.5px solid #cbd5e1',
-              boxShadow: '0 10px 26px rgba(15, 23, 42, 0.055), inset 0 1px 0 #ffffff',
+              background: '#EAE6DA',
+              borderRadius: '22px',
+              border: '1.5px solid rgba(14, 36, 28, 0.11)',
+              boxShadow: 'none',
               cursor: 'pointer',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '18px', minWidth: 0 }}>
               <div
                 style={{
-                  width: '58px',
-                  height: '58px',
-                  borderRadius: '18px',
-                  background: 'linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%)',
+                  width: '56px',
+                  height: '56px',
+                  borderRadius: '16px',
+                  background: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  border: '1px solid rgba(5, 150, 105, 0.28)',
-                  boxShadow: '0 4px 10px rgba(5, 150, 105, 0.08)',
+                  border: '1px solid rgba(14, 36, 28, 0.08)',
                   flexShrink: 0,
                 }}
               >
-                <CarFront size={28} strokeWidth={2.4} style={{ color: '#059669' }} />
+                <CarFront size={28} strokeWidth={2.2} style={{ color: '#143B2E' }} />
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                  <span style={{ fontSize: '26px', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '3px' }}>
+                  <span style={{ fontSize: '26px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.6px' }}>
                     {lang === 'KO' ? (parkingConfig.buttonLabel || DEFAULT_PARKING_BUTTON_LABEL) : 'Parking Discount'}
                   </span>
                   <span
@@ -2497,17 +2430,17 @@ export default function KioskMainDashboard({
                       gap: '5px',
                       fontSize: '14px',
                       fontWeight: 800,
-                      color: '#047857',
-                      background: 'rgba(16, 185, 129, 0.1)',
+                      color: '#525E59',
+                      background: 'rgba(255, 255, 255, 0.72)',
                       padding: '4px 12px',
                       borderRadius: '999px',
-                      border: '1px solid rgba(16, 185, 129, 0.28)',
+                      border: '1px solid rgba(14, 36, 28, 0.10)',
                     }}
                   >
                     <span>{lang === 'KO' ? '차량번호 할인 등록' : 'Self Registration'}</span>
                   </span>
                 </div>
-                <p style={{ fontSize: '17px', color: '#475569', fontWeight: 600, margin: 0, wordBreak: 'keep-all' }}>
+                <p style={{ fontSize: '17px', color: '#525E59', fontWeight: 600, margin: 0, wordBreak: 'keep-all' }}>
                   {lang === 'KO'
                     ? '별도 로그인 없이 차량번호를 직접 입력해 주차 할인을 적용합니다.'
                     : 'Enter your license plate number directly to apply parking validation.'}
@@ -2518,12 +2451,13 @@ export default function KioskMainDashboard({
             <div
               className="dashboard-sub-cta"
               style={{
-                background: 'linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)',
-                color: '#065f46',
-                border: '1.5px solid #6ee7b7',
-                boxShadow:
-                  'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -3px 0 rgba(5, 150, 105, 0.18), 0 4px 10px rgba(5, 150, 105, 0.08)',
+                width: 'auto',
+                background: '#FFFFFF',
+                color: '#0F241D',
+                border: '1.5px solid rgba(14, 36, 28, 0.16)',
+                boxShadow: '0 2px 6px rgba(14, 36, 28, 0.05)',
                 minWidth: '170px',
+                padding: '0 24px',
                 flexShrink: 0,
               }}
             >

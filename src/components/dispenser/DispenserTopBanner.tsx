@@ -103,10 +103,10 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
       style={{
         width: '100%',
         height: 'auto',
-        backgroundColor: '#141920',
+        backgroundColor: '#0E1210',
         borderRadius: '0 0 36px 36px',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-        boxShadow: '0 14px 32px rgba(15, 23, 42, 0.14)',
+        borderBottom: '2px solid rgba(179, 142, 82, 0.45)',
+        boxShadow: '0 14px 32px rgba(10, 12, 11, 0.24)',
         display: 'flex',
         flexDirection: 'column',
         padding: '26px 36px 24px 36px',

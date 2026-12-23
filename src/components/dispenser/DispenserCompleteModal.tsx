@@ -475,16 +475,16 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 alignItems: 'center',
                 gap: '8px',
                 borderRadius: '999px',
-                background: '#ecfdf5',
-                border: '1px solid #a7f3d0',
+                background: '#E3F2EA',
+                border: '1px solid #9CCAB3',
                 padding: '8px 18px',
                 fontSize: '18px',
                 fontWeight: 800,
-                color: '#047857',
+                color: '#143B2E',
                 letterSpacing: '-0.3px',
               }}
             >
-              <CheckCircle2 size={20} style={{ color: '#059669', flexShrink: 0 }} />
+              <CheckCircle2 size={20} style={{ color: '#143B2E', flexShrink: 0 }} />
               {reused
                 ? '당일 배급권 확인 완료'
                 : isDaily
@@ -502,19 +502,19 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   alignItems: 'center',
                   gap: '8px',
                   borderRadius: '999px',
-                  border: '1.5px solid #e2e8f0',
+                  border: '1.5px solid #DDD8CA',
                   background: '#ffffff',
                   padding: '10px 18px',
                   fontSize: '17px',
                   fontWeight: 800,
-                  color: '#334155',
+                  color: '#2E3A35',
                   cursor: 'pointer',
                   flexShrink: 0,
                   whiteSpace: 'nowrap',
                   boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)',
                 }}
               >
-                <Volume2 size={19} style={{ color: '#059669' }} />
+                <Volume2 size={19} style={{ color: '#143B2E' }} />
                 다시 듣기
               </button>
             )}
@@ -525,7 +525,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               margin: '18px 0 0 0',
               fontSize: '44px',
               fontWeight: 900,
-              color: '#0f172a',
+              color: '#0F241D',
               letterSpacing: '-1.3px',
               lineHeight: 1.18,
               wordBreak: 'keep-all',
@@ -544,12 +544,12 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               gridTemplateColumns: '1.2fr 1px 0.8fr',
               alignItems: 'center',
               borderRadius: '24px',
-              background: '#f8fafc',
-              border: '1.5px solid #e2e8f0',
+              background: '#F5F3EC',
+              border: '1.5px solid #DDD8CA',
             }}
           >
             <div style={{ padding: '22px 28px', minWidth: 0 }}>
-              <div style={{ fontSize: '16px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: '#5A6862', letterSpacing: '-0.2px' }}>
                 이용 상품
               </div>
               <div
@@ -557,7 +557,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   marginTop: '4px',
                   fontSize: '28px',
                   fontWeight: 900,
-                  color: '#0f172a',
+                  color: '#0F241D',
                   letterSpacing: '-0.7px',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -567,16 +567,16 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 {passInfo.prod_nm || '골프 볼 배급권'}
               </div>
               {receiptContext && (
-                <div style={{ marginTop: '6px', fontSize: '15px', fontWeight: 700, color: '#64748b' }}>
+                <div style={{ marginTop: '6px', fontSize: '15px', fontWeight: 700, color: '#5A6862' }}>
                   {receiptContext.amount.toLocaleString()}원 결제 · 승인 {receiptContext.apprNo || '-'}
                 </div>
               )}
             </div>
 
-            <div style={{ width: '1px', height: '64px', background: '#e2e8f0' }} />
+            <div style={{ width: '1px', height: '64px', background: '#DDD8CA' }} />
 
             <div style={{ padding: '22px 28px', textAlign: 'right' }}>
-              <div style={{ fontSize: '16px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: '#5A6862', letterSpacing: '-0.2px' }}>
                 오늘 남은 횟수
               </div>
               {isUnlimitedQuota ? (
@@ -585,7 +585,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                     marginTop: '4px',
                     fontSize: '32px',
                     fontWeight: 950,
-                    color: '#059669',
+                    color: '#143B2E',
                     letterSpacing: '-0.8px',
                   }}
                 >
@@ -604,14 +604,14 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                     style={{
                       fontSize: '42px',
                       fontWeight: 950,
-                      color: '#059669',
+                      color: '#143B2E',
                       letterSpacing: '-1.2px',
                       lineHeight: 1.05,
                     }}
                   >
                     {remainingQuota}
                   </span>
-                  <span style={{ fontSize: '22px', fontWeight: 800, color: '#64748b' }}>
+                  <span style={{ fontSize: '22px', fontWeight: 800, color: '#5A6862' }}>
                     / {safeTotalQuota}회
                   </span>
                 </div>
@@ -626,13 +626,13 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
             style={{
               overflow: 'hidden',
               borderRadius: '24px',
-              border: '1.5px solid #e2e8f0',
+              border: '1.5px solid #DDD8CA',
               background: '#ffffff',
             }}
           >
             <div
               style={{
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                background: 'linear-gradient(135deg, #0F241D 0%, #1e293b 100%)',
                 padding: '20px 26px',
                 display: 'flex',
                 alignItems: 'center',
@@ -696,7 +696,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                         style={{
                           fontSize: '12px',
                           fontWeight: 900,
-                          color: '#059669',
+                          color: '#143B2E',
                           letterSpacing: '0.08em',
                         }}
                       >
@@ -708,12 +708,12 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                           width: '52px',
                           height: '52px',
                           borderRadius: '16px',
-                          background: '#f0fdf4',
+                          background: '#F0F7F3',
                           border: '1px solid #dcfce7',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: '#059669',
+                          color: '#143B2E',
                         }}
                       >
                         <StepIcon size={26} strokeWidth={2.2} />
@@ -723,7 +723,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                           marginTop: '12px',
                           fontSize: '21px',
                           fontWeight: 900,
-                          color: '#0f172a',
+                          color: '#0F241D',
                           letterSpacing: '-0.5px',
                           wordBreak: 'keep-all',
                         }}
@@ -735,7 +735,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                           marginTop: '4px',
                           fontSize: '15px',
                           fontWeight: 600,
-                          color: '#64748b',
+                          color: '#5A6862',
                           letterSpacing: '-0.2px',
                           wordBreak: 'keep-all',
                         }}
@@ -744,7 +744,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                       </div>
                     </div>
                     {idx < guideSteps.length - 1 && (
-                      <ChevronRight size={22} style={{ color: '#cbd5e1', flexShrink: 0 }} />
+                      <ChevronRight size={22} style={{ color: '#CCC6B6', flexShrink: 0 }} />
                     )}
                   </React.Fragment>
                 );
@@ -767,9 +767,9 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 padding: '10px 16px',
                 fontSize: '15.5px',
                 fontWeight: 800,
-                background: hasSlipPrintError ? '#fef2f2' : '#ecfdf5',
-                border: hasSlipPrintError ? '1px solid #fecaca' : '1px solid #a7f3d0',
-                color: hasSlipPrintError ? '#b91c1c' : '#047857',
+                background: hasSlipPrintError ? '#fef2f2' : '#E3F2EA',
+                border: hasSlipPrintError ? '1px solid #fecaca' : '1px solid #9CCAB3',
+                color: hasSlipPrintError ? '#b91c1c' : '#143B2E',
               }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
@@ -815,9 +815,9 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 padding: '10px 16px',
                 fontSize: '16px',
                 fontWeight: 800,
-                background: hasPrintError ? '#fef2f2' : '#ecfdf5',
-                border: hasPrintError ? '1px solid #fecaca' : '1px solid #a7f3d0',
-                color: hasPrintError ? '#b91c1c' : '#047857',
+                background: hasPrintError ? '#fef2f2' : '#E3F2EA',
+                border: hasPrintError ? '1px solid #fecaca' : '1px solid #9CCAB3',
+                color: hasPrintError ? '#b91c1c' : '#143B2E',
               }}
             >
               <Printer size={18} />
@@ -840,15 +840,15 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   gap: '10px',
                   borderRadius: '20px',
                   border: slipPrinted
-                    ? '1.5px solid #a7f3d0'
+                    ? '1.5px solid #9CCAB3'
                     : hasSlipPrintError
                       ? '1.5px solid #fca5a5'
-                      : '1.5px solid #cbd5e1',
-                  background: slipPrinted ? '#ecfdf5' : hasSlipPrintError ? '#fef2f2' : '#f8fafc',
+                      : '1.5px solid #CCC6B6',
+                  background: slipPrinted ? '#E3F2EA' : hasSlipPrintError ? '#fef2f2' : '#F5F3EC',
                   padding: '22px 24px',
                   fontSize: '21px',
                   fontWeight: 900,
-                  color: slipPrinted ? '#047857' : hasSlipPrintError ? '#b91c1c' : '#1e293b',
+                  color: slipPrinted ? '#143B2E' : hasSlipPrintError ? '#b91c1c' : '#1e293b',
                   cursor: isPrintingSlip ? 'wait' : slipPrinted ? 'default' : 'pointer',
                   letterSpacing: '-0.4px',
                   whiteSpace: 'nowrap',
@@ -879,29 +879,29 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                     gap: '10px',
                     borderRadius: '20px',
                     border: isPrintedDone
-                      ? '1.5px solid #a7f3d0'
+                      ? '1.5px solid #9CCAB3'
                       : hasPrintError
                         ? '1.5px solid #fca5a5'
                         : isAskPending
                           ? '2px solid #0055b3'
-                          : '1.5px solid #bfdbfe',
+                          : '1.5px solid #BDD4E0',
                     background: isPrintedDone
-                      ? '#ecfdf5'
+                      ? '#E3F2EA'
                       : hasPrintError
                         ? '#fef2f2'
                         : isAskPending
-                          ? 'linear-gradient(180deg, #0a84ff 0%, #0071e3 52%, #0055b3 100%)'
-                          : '#eff6ff',
+                          ? 'linear-gradient(180deg, #0a84ff 0%, #143B2E 52%, #0055b3 100%)'
+                          : '#F0F5F7',
                     padding: '22px 26px',
                     fontSize: '23px',
                     fontWeight: 900,
                     color: isPrintedDone
-                      ? '#047857'
+                      ? '#143B2E'
                       : hasPrintError
                         ? '#b91c1c'
                         : isAskPending
                           ? '#ffffff'
-                          : '#1d4ed8',
+                          : '#1D4E6B',
                     cursor: isPrinting ? 'wait' : isPrintedDone ? 'default' : 'pointer',
                     letterSpacing: '-0.4px',
                   }}
@@ -929,7 +929,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 gap: '12px',
                 borderRadius: '20px',
                 border: 'none',
-                background: '#0f172a',
+                background: '#0F241D',
                 padding: '22px 32px',
                 fontSize: '24px',
                 fontWeight: 900,
@@ -947,7 +947,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   padding: '4px 12px',
                   fontSize: '18px',
                   fontWeight: 800,
-                  color: '#e2e8f0',
+                  color: '#DDD8CA',
                 }}
               >
                 {countdown}초

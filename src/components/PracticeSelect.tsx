@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { ArrowLeftRight, ArrowRight, Check, Compass, Layers, ShieldAlert, Timer, UserCheck, CreditCard, Users, X } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Check, Compass, Layers, ShieldAlert, Timer, UserCheck, CreditCard, Users, X, Zap } from 'lucide-react';
 import { api, Bay } from '../services/api';
 import { TopTeeboxDashboard } from './TopTeeboxDashboard';
 import { TeeboxTileCard } from './TeeboxTileCard';
@@ -869,7 +869,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           </div>
         ) : null}
 
-        {/* 층 전환 iOS Segmented Control 탭바 & 퀵 필터 칩 바 */}
+        {/* 층 전환 세그먼트 컨트롤 탭바 & 퀵 필터 칩 바 (Concept A Warm Luxury) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '12px' }}>
             <div
@@ -877,12 +877,12 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 display: 'flex',
                 padding: '6px',
                 borderRadius: '20px',
-                background: '#f1f5f9',
-                gap: '8px',
+                background: '#E6E2D6',
+                gap: '6px',
                 flexWrap: 'nowrap',
                 overflowX: 'auto',
-                border: '1.5px solid #e2e8f0',
-                boxShadow: 'inset 0 2px 4px rgba(15, 23, 42, 0.04)',
+                border: '1px solid #DDD8CA',
+                boxShadow: 'inset 0 2px 4px rgba(15, 36, 29, 0.05)',
               }}
             >
               {floorList.map(f => {
@@ -897,7 +897,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       height: '58px',
                       minWidth: '140px',
                       padding: '0 28px',
-                      fontSize: '24px',
+                      fontSize: '23px',
                       fontWeight: 900,
                       borderRadius: '14px',
                       cursor: 'pointer',
@@ -905,15 +905,13 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '10px',
-                      color: isFloorActive ? '#ffffff' : '#334155',
-                      background: isFloorActive
-                        ? 'linear-gradient(145deg, #0f172a 0%, #1e293b 100%)'
-                        : '#ffffff',
-                      border: isFloorActive ? '2px solid #0f172a' : '1.5px solid #cbd5e1',
+                      color: isFloorActive ? '#FAF8F2' : '#4D5A54',
+                      background: isFloorActive ? '#143B2E' : 'transparent',
+                      border: isFloorActive ? '1.5px solid #143B2E' : '1.5px solid transparent',
                       outline: 'none',
                       boxShadow: isFloorActive
-                        ? '0 8px 20px rgba(15, 23, 42, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18)'
-                        : '0 2px 6px rgba(15, 23, 42, 0.05)',
+                        ? '0 8px 18px rgba(15, 36, 29, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
+                        : 'none',
                       transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
                       whiteSpace: 'nowrap',
                       letterSpacing: '-0.3px',
@@ -923,11 +921,11 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     {isFloorActive && (
                       <span
                         style={{
-                          width: '10px',
-                          height: '10px',
+                          width: '9px',
+                          height: '9px',
                           borderRadius: '50%',
-                          backgroundColor: '#10b981',
-                          boxShadow: '0 0 10px #10b981',
+                          backgroundColor: '#DFC086',
+                          boxShadow: '0 0 8px rgba(223, 192, 134, 0.7)',
                           flexShrink: 0,
                         }}
                       />
@@ -945,42 +943,44 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 disabled={preoccupyLoading}
                 style={{
                   height: '58px',
-                  padding: '0 22px',
+                  padding: '0 24px',
                   borderRadius: '16px',
-                  border: '1.5px solid rgba(5, 150, 105, 0.4)',
-                  background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                  color: '#ffffff',
-                  fontSize: '17px',
+                  border: '1.5px solid #143B2E',
+                  background: '#143B2E',
+                  color: '#FAF8F2',
+                  fontSize: '18px',
                   fontWeight: 800,
                   cursor: preoccupyLoading ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 6px 16px rgba(5, 150, 105, 0.25)',
+                  boxShadow: '0 8px 18px rgba(15, 36, 29, 0.20)',
                   whiteSpace: 'nowrap',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  gap: '8px',
                 }}
               >
-                {lang === 'KO' ? '⚡ 빈 타석 자동 선택' : '⚡ Quick Auto-Select'}
+                <Zap size={18} strokeWidth={2.4} style={{ color: '#DFC086', flexShrink: 0 }} />
+                <span>{lang === 'KO' ? '빈 타석 자동 선택' : 'Quick Auto-Select'}</span>
               </button>
             )}
           </div>
 
-          {/* ⚡ 퀵 필터 칩 바 (Apple Pill Chips - 매장 보유 타석 기반 동적 표출) */}
+          {/* 퀵 필터 칩 바 (Concept A Pill Chips - 매장 보유 타석 기반 동적 표출) */}
           <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px' }}>
             {dynamicFilterChips.map((chip) => (
               <button
                 key={chip.id}
                 onClick={() => setFilterChip(chip.id)}
                 style={{
-                  padding: '8px 16px',
-                  borderRadius: '20px',
-                  fontSize: '14px',
+                  padding: '9px 18px',
+                  borderRadius: '999px',
+                  fontSize: '15px',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  border: filterChip === chip.id ? '1px solid #111827' : '1px solid #e5e5ea',
-                  backgroundColor: filterChip === chip.id ? '#111827' : '#ffffff',
-                  color: filterChip === chip.id ? '#ffffff' : '#4b5563',
-                  boxShadow: filterChip === chip.id ? '0 4px 12px rgba(0, 0, 0, 0.15)' : '0 2px 6px rgba(0, 0, 0, 0.02)',
+                  border: filterChip === chip.id ? '1.5px solid #1A7A55' : '1px solid #DDD8CA',
+                  backgroundColor: filterChip === chip.id ? '#E3F2EA' : '#FFFFFF',
+                  color: filterChip === chip.id ? '#0F5C3F' : '#4D5A54',
+                  boxShadow: filterChip === chip.id ? '0 4px 12px rgba(20, 59, 46, 0.08)' : '0 2px 6px rgba(15, 36, 29, 0.03)',
                   transition: 'all 0.2s ease',
                   whiteSpace: 'nowrap',
                 }}
@@ -995,43 +995,43 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         {feedbackCountdown !== undefined && feedbackCountdown !== null && (
           <div style={{
             width: '100%',
-            background: 'linear-gradient(135deg, #064e3b 0%, #022c22 100%)',
-            borderRadius: '16px',
+            background: '#143B2E',
+            borderRadius: '18px',
             padding: '16px 24px',
-            border: '2px solid #10b981',
-            boxShadow: '0 8px 24px rgba(16, 185, 129, 0.3)',
+            border: '1.5px solid #B38E52',
+            boxShadow: '0 10px 26px rgba(15, 36, 29, 0.24)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            color: '#ffffff'
+            color: '#FAF8F2'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ fontSize: '20px' }}>✨</span>
+              <Check size={22} strokeWidth={3} style={{ color: '#DFC086', flexShrink: 0 }} />
               <div>
-                <span style={{ fontSize: '18px', fontWeight: 900, color: '#ffffff', display: 'block' }}>
+                <span style={{ fontSize: '18px', fontWeight: 900, color: '#FAF8F2', display: 'block' }}>
                   {lang === 'KO' ? `${justAllocatedBayNo}번 타석 배정이 성공적으로 완료되었습니다!` : `Bay ${justAllocatedBayNo} Allocation Confirmed!`}
                 </span>
-                <span style={{ fontSize: '13px', color: '#a7f3d0' }}>
+                <span style={{ fontSize: '13px', color: 'rgba(250, 248, 242, 0.78)' }}>
                   {lang === 'KO' ? '타석 타일에서 이용 중 상태를 확인하세요.' : 'Check active status on the tile below.'}
                 </span>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <span style={{ fontSize: '18px', fontWeight: 900, color: '#34d399' }}>
-                ⏱ {feedbackCountdown}초 후 메인으로 <span style={{ fontSize: '14px', fontWeight: 700, color: '#a7f3d0', marginLeft: '6px' }}>(화면 터치 시 화면 유지)</span>
+              <span style={{ fontSize: '18px', fontWeight: 900, color: '#DFC086' }}>
+                {feedbackCountdown}초 후 메인으로 <span style={{ fontSize: '14px', fontWeight: 700, color: 'rgba(250, 248, 242, 0.72)', marginLeft: '6px' }}>(화면 터치 시 유지)</span>
               </span>
               <button
                 onClick={onCancel}
                 style={{
                   padding: '8px 18px',
-                  borderRadius: '12px',
-                  background: '#ffffff',
-                  color: '#064e3b',
+                  borderRadius: '999px',
+                  background: '#FAF8F2',
+                  color: '#143B2E',
                   border: 'none',
                   fontWeight: 900,
                   fontSize: '14px',
                   cursor: 'pointer',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.12)'
                 }}
               >
                 {lang === 'KO' ? '지금 메인으로' : 'Go Home Now'}
@@ -1048,21 +1048,21 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           </div>
         )}
 
-        {/* 실시간 상세 타석 카드 그리드 (Apple Pearl Grid) */}
+        {/* 실시간 상세 타석 카드 그리드 (Concept A Warm Stone Grid) */}
         <div 
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(5, 1fr)',
             gap: '10px',
-            padding: '10px',
-            background: '#f5f5f7',
-            borderRadius: '18px',
-            border: '1px solid #e5e5ea',
+            padding: '12px',
+            background: '#EDEAE1',
+            borderRadius: '20px',
+            border: '1px solid #DDD8CA',
             minHeight: '340px'
           }}
         >
           {filteredBays.length === 0 ? (
-            <div style={{ gridColumn: 'span 5', display: 'flex', justifyContent: 'center', alignItems: 'center', height: '200px', color: '#9ca3af', fontSize: '16px', fontWeight: 700 }}>
+            <div style={{ gridColumn: 'span 5', display: 'flex', justifyContent: 'center', alignItems: 'center', height: '200px', color: '#78847E', fontSize: '17px', fontWeight: 700 }}>
               조건에 일치하는 타석이 없습니다.
             </div>
           ) : (
@@ -1094,7 +1094,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             display: 'flex', 
             justifyContent: 'space-between', 
             alignItems: 'center', 
-            borderTop: '1px solid var(--bg-tertiary)', 
+            borderTop: '1px solid #DDD8CA', 
             paddingTop: '14px',
             marginTop: '2px'
           }}
@@ -1106,21 +1106,21 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '14px',
-                  background: '#ffffff',
-                  border: '1.5px solid #86efac',
+                  background: '#FFFFFF',
+                  border: '1.5px solid #8FC4AA',
                   padding: '10px 18px',
                   borderRadius: '18px',
-                  boxShadow: '0 6px 16px rgba(5, 150, 105, 0.10)',
+                  boxShadow: '0 6px 16px rgba(15, 36, 29, 0.08)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Check size={18} strokeWidth={3} style={{ color: '#059669' }} />
-                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#475569' }}>
+                  <Check size={18} strokeWidth={3} style={{ color: '#143B2E' }} />
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#4D5A54' }}>
                     {lang === 'KO' ? '선택 타석' : 'Selected'}
                   </span>
                   <strong
                     style={{
-                      color: '#047857',
+                      color: '#0F241D',
                       fontSize: '22px',
                       fontWeight: 900,
                       letterSpacing: '-0.4px',
@@ -1130,13 +1130,13 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     {allocMode === 'SINGLE' ? `${selectedBayNo}${lang === 'KO' ? '번' : ''}` : `${selectedBayNos.join(', ')}${lang === 'KO' ? '번' : ''}`}
                   </strong>
                 </div>
-                <div style={{ width: '1px', height: '20px', background: '#e2e8f0' }} />
+                <div style={{ width: '1px', height: '20px', background: '#DDD8CA' }} />
                 <span
                   style={{
                     fontSize: '14px',
-                    color: '#c2410c',
-                    background: '#fff7ed',
-                    border: '1px solid #fed7aa',
+                    color: '#B4691E',
+                    background: '#FAF0E4',
+                    border: '1px solid rgba(180, 105, 30, 0.35)',
                     padding: '4px 10px',
                     borderRadius: '999px',
                     fontWeight: 800,
@@ -1147,7 +1147,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 </span>
               </div>
             ) : (
-              <span style={{ fontSize: '17px', color: '#475569', fontWeight: 700, letterSpacing: '-0.2px' }}>
+              <span style={{ fontSize: '17px', color: '#4D5A54', fontWeight: 700, letterSpacing: '-0.2px' }}>
                 {lang === 'KO'
                   ? '원하시는 빈 타석을 터치하면 즉시 배정됩니다 (사용 중 타석은 대기 예약 가능)'
                   : 'Tap an available teebox to assign immediately, or an occupied one to join the waitlist.'}
@@ -1164,13 +1164,13 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   height: '62px',
                   padding: '0 24px',
                   borderRadius: '999px',
-                  border: '1.5px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#334155',
+                  border: '1.5px solid #CCC6B6',
+                  background: '#FAF8F2',
+                  color: '#0F241D',
                   fontSize: '16px',
                   fontWeight: 800,
                   cursor: preoccupyLoading ? 'not-allowed' : 'pointer',
-                  boxShadow: 'inset 0 -3px 0 rgba(15, 23, 42, 0.05)',
+                  boxShadow: 'inset 0 -3px 0 rgba(15, 36, 29, 0.05)',
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
                 }}
@@ -1225,7 +1225,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         </div>
       </div>
 
-      {/* 4. 회원권 배정 vs 일일권 분기 모달 (크리스탈 라이트 블러 3px 투과 시트) */}
+      {/* 4. 회원권 배정 vs 일일권 분기 모달 (Concept A 크리스탈 라이트 블러 투과 시트) */}
       {showDecisionModal && (
         <div 
           style={{
@@ -1233,9 +1233,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             inset: 0,
             width: '100vw',
             height: '100vh',
-            background: 'rgba(15, 23, 42, 0.38)',
-            backdropFilter: 'blur(3px)',
-            WebkitBackdropFilter: 'blur(3px)',
+            background: 'rgba(15, 36, 29, 0.44)',
+            backdropFilter: 'blur(4px)',
+            WebkitBackdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1259,14 +1259,15 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           <div 
             style={{
               width: '960px',
-              backgroundColor: '#ffffff',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #DDD8CA',
               padding: '44px 44px',
               display: 'flex',
               flexDirection: 'column',
               gap: '26px',
               position: 'relative',
               borderRadius: '40px',
-              boxShadow: '0 30px 90px rgba(0, 0, 0, 0.28)',
+              boxShadow: '0 32px 90px rgba(15, 36, 29, 0.30)',
               animation: 'modalSmoothPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
           >
@@ -1287,14 +1288,14 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 width: '60px',
                 height: '60px',
                 borderRadius: '50%',
-                background: '#f1f5f9',
-                border: '2px solid #cbd5e1',
-                color: '#334155',
+                background: '#F5F3EC',
+                border: '1.5px solid #DDD8CA',
+                color: '#143B2E',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+                boxShadow: '0 4px 12px rgba(15, 36, 29, 0.08)',
                 zIndex: 10,
                 WebkitTapHighlightColor: 'transparent',
                 transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -1303,7 +1304,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
               <X size={30} strokeWidth={2.6} />
             </button>
 
-            {/* Header (이모지 제거 · Apple HIG 초대형 고대비) */}
+            {/* Header (이모지 제거 · Concept A 초대형 고대비) */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '12px' }}>
               <div
                 style={{
@@ -1312,9 +1313,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   gap: '8px',
                   padding: '8px 22px',
                   borderRadius: '999px',
-                  background: !isOccupied ? '#d1fae5' : '#fef3c7',
-                  border: !isOccupied ? '2px solid #10b981' : '2px solid #f59e0b',
-                  color: !isOccupied ? '#065f46' : '#92400e',
+                  background: !isOccupied ? '#E3F2EA' : '#FAF0E4',
+                  border: !isOccupied ? '1.5px solid #8FC4AA' : '1.5px solid #D9A066',
+                  color: !isOccupied ? '#143B2E' : '#9A5412',
                   fontSize: '20px',
                   fontWeight: 900,
                   letterSpacing: '-0.3px',
@@ -1329,14 +1330,14 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                         : 'Waitlist Booking')}
                 </span>
               </div>
-              <h3 style={{ fontSize: '42px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-1.1px', lineHeight: 1.15, margin: 0, wordBreak: 'keep-all' }}>
+              <h3 style={{ fontSize: '42px', fontWeight: 900, color: '#0F241D', letterSpacing: '-1.1px', lineHeight: 1.15, margin: 0, wordBreak: 'keep-all' }}>
                 {lang === 'KO'
                   ? (!isOccupied ? '배정 방식을 선택해 주세요' : '대기 예약 방식을 선택해 주세요')
                   : 'Select Allocation Type'}
               </h3>
             </div>
 
-            {/* Double Check 티켓 (2열 넉넉한 균형 구도 · 1줄 nowrap 보장으로 글씨 꺾임/밀림 0%) */}
+            {/* Double Check 티켓 (2열 균형 구도 · 1줄 nowrap 보장) */}
             {selectedBay && (
               <div 
                 style={{
@@ -1345,34 +1346,34 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   flexDirection: 'column',
                   gap: '14px',
                   borderRadius: '26px',
-                  background: !isOccupied ? '#f0fdf4' : '#fffbeb',
-                  border: !isOccupied ? '1.5px solid #86efac' : '1.5px solid #fcd34d',
-                  boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)',
+                  background: !isOccupied ? '#F0F7F3' : '#FAF3E8',
+                  border: !isOccupied ? '1.5px solid #9CCAB3' : '1.5px solid #DEC08F',
+                  boxShadow: '0 4px 14px rgba(15, 36, 29, 0.04)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px' }}>
                   {/* 좌측: 선택 타석 */}
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', minWidth: 0 }}>
-                    <span style={{ fontSize: '18px', color: '#6e6e73', fontWeight: 700 }}>{lang === 'KO' ? '선택 타석' : 'Selected Bay'}</span>
+                    <span style={{ fontSize: '18px', color: '#5A6862', fontWeight: 700 }}>{lang === 'KO' ? '선택 타석' : 'Selected Bay'}</span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', whiteSpace: 'nowrap' }}>
                       {selectedBay.floor && (
-                        <span style={{ fontSize: '26px', fontWeight: 900, color: !isOccupied ? '#059669' : '#d97706' }}>
+                        <span style={{ fontSize: '26px', fontWeight: 900, color: !isOccupied ? '#1A7A55' : '#B4691E' }}>
                           {String(selectedBay.floor).toUpperCase()} ·
                         </span>
                       )}
-                      <span style={{ fontSize: '46px', fontWeight: 950, color: '#1d1d1f', letterSpacing: '-1.5px', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontSize: '46px', fontWeight: 950, color: '#0F241D', letterSpacing: '-1.5px', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                         {String(selectedBay.bay_no).padStart(2, '0')}번 타석
                       </span>
                     </div>
                   </div>
 
                   {/* 세로 구분선 */}
-                  <div style={{ width: '1.5px', height: '64px', background: !isOccupied ? '#a7f3d0' : '#fcd34d', flexShrink: 0 }} />
+                  <div style={{ width: '1.5px', height: '64px', background: !isOccupied ? '#B3D6C4' : '#E3CAA2', flexShrink: 0 }} />
 
-                  {/* 우측: 이용 시작 시각 (줄바꿈 0% 보장 · 중복 소라벨 제거) */}
+                  {/* 우측: 이용 시작 시각 */}
                   <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', textAlign: 'right', gap: '5px', minWidth: 0 }}>
                     {!isOccupied ? (
-                      <span style={{ fontSize: '36px', fontWeight: 900, color: '#047857', letterSpacing: '-0.8px', whiteSpace: 'nowrap', lineHeight: 1.1 }}>
+                      <span style={{ fontSize: '36px', fontWeight: 900, color: '#143B2E', letterSpacing: '-0.8px', whiteSpace: 'nowrap', lineHeight: 1.1 }}>
                         {lang === 'KO' ? '지금 바로 입장' : 'Start Immediately'}
                       </span>
                     ) : (
@@ -1387,12 +1388,12 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                               digitFontSize={36}
                               badgeFontSize={17}
                               fontWeight={950}
-                              color="#b45309"
+                              color="#9A5412"
                               gap={6}
                             />
                           );
                         })()}
-                        <span style={{ fontSize: '18.5px', fontWeight: 800, color: '#92400e', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ fontSize: '18.5px', fontWeight: 800, color: '#B4691E', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                           {`약 ${chainedInfo?.minutesWait ?? Math.max(1, TimeMaster.getTotalWaitMinutes(selectedBay))}분 뒤 자동 시작`}
                         </span>
                       </>
@@ -1404,10 +1405,10 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   <div
                     style={{
                       paddingTop: '12px',
-                      borderTop: !isOccupied ? '1px solid #bbf7d0' : '1px solid #fde68a',
+                      borderTop: !isOccupied ? '1px solid #C5E0D2' : '1px solid #EBD7B7',
                       fontSize: '17px',
                       fontWeight: 800,
-                      color: '#b45309',
+                      color: '#B4691E',
                       textAlign: 'center',
                       wordBreak: 'keep-all',
                     }}
@@ -1420,7 +1421,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
               </div>
             )}
 
-            {/* Card Buttons (3D 입체 택타일 버튼 · 교차 유리 광택 스윕 & 화살표 넛지) */}
+            {/* Card Buttons (Concept A: Heritage Forest / Bronze / Slate) */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '22px' }}>
               {/* Type 1: 회원권 */}
               <div
@@ -1437,7 +1438,6 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   gap: '18px',
                 }}
               >
-                {/* 대상 뱃지 + 이중 헤일로 아이콘 */}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
                   <span
                     style={{
@@ -1445,8 +1445,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       fontWeight: 800,
                       padding: '5px 14px',
                       borderRadius: '999px',
-                      backgroundColor: !isOccupied ? '#d1fae5' : '#fef3c7',
-                      color: !isOccupied ? '#065f46' : '#92400e',
+                      backgroundColor: !isOccupied ? '#E3F2EA' : '#FAF0E4',
+                      color: !isOccupied ? '#143B2E' : '#9A5412',
                       letterSpacing: '-0.2px',
                     }}
                   >
@@ -1456,7 +1456,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     style={{
                       padding: '9px',
                       borderRadius: '50%',
-                      background: !isOccupied ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.16)',
+                      background: !isOccupied ? 'rgba(20, 59, 46, 0.10)' : 'rgba(180, 105, 30, 0.12)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1465,37 +1465,36 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     <div
                       style={{
                         background: !isOccupied
-                          ? 'linear-gradient(145deg, #10b981 0%, #059669 100%)'
-                          : 'linear-gradient(145deg, #f59e0b 0%, #d97706 100%)',
+                          ? 'linear-gradient(145deg, #1E5442 0%, #143B2E 100%)'
+                          : 'linear-gradient(145deg, #C97D32 0%, #9E5918 100%)',
                         padding: '22px',
                         borderRadius: '50%',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         boxShadow: !isOccupied
-                          ? '0 10px 24px rgba(5, 150, 105, 0.28)'
-                          : '0 10px 24px rgba(217, 119, 6, 0.28)',
+                          ? '0 10px 24px rgba(20, 59, 46, 0.28)'
+                          : '0 10px 24px rgba(158, 89, 24, 0.26)',
                       }}
                     >
-                      <UserCheck size={42} strokeWidth={2.4} style={{ color: '#ffffff' }} />
+                      <UserCheck size={42} strokeWidth={2.4} style={{ color: '#FAF8F2' }} />
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <span style={{ fontSize: '34px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '34px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '보유 회원권으로 배정' : '보유 회원권 대기')
                       : 'Membership Pass'}
                   </span>
-                  <span style={{ fontSize: '19px', color: '#515154', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '19px', color: '#4D5A54', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '기간·횟수권 회원 인증' : '회원권으로 대기 예약')
                       : 'Authenticate with your active pass.'}
                   </span>
                 </div>
 
-                {/* 3D 입체 택타일 풀폭 CTA 버튼 */}
                 <div
                   className={`decision-tactile-btn ${!isOccupied ? 'decision-btn-emerald' : 'decision-btn-amber'}`}
                   style={{ '--decision-sheen-delay': '0s' } as React.CSSProperties}
@@ -1528,7 +1527,6 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   gap: '18px',
                 }}
               >
-                {/* 대상 뱃지 + 이중 헤일로 아이콘 */}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
                   <span
                     style={{
@@ -1536,8 +1534,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       fontWeight: 800,
                       padding: '5px 14px',
                       borderRadius: '999px',
-                      backgroundColor: '#dbeafe',
-                      color: '#0058b9',
+                      backgroundColor: '#F3ECE0',
+                      color: '#7D5F2E',
                       letterSpacing: '-0.2px',
                     }}
                   >
@@ -1547,7 +1545,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     style={{
                       padding: '9px',
                       borderRadius: '50%',
-                      background: 'rgba(0, 113, 227, 0.14)',
+                      background: 'rgba(179, 142, 82, 0.14)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1555,34 +1553,33 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   >
                     <div
                       style={{
-                        background: 'linear-gradient(145deg, #1a8cff 0%, #0071e3 100%)',
+                        background: 'linear-gradient(145deg, #2C3733 0%, #161C1A 100%)',
                         padding: '22px',
                         borderRadius: '50%',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        boxShadow: '0 10px 24px rgba(0, 113, 227, 0.28)',
+                        boxShadow: '0 10px 24px rgba(15, 36, 29, 0.24)',
                       }}
                     >
-                      <CreditCard size={42} strokeWidth={2.4} style={{ color: '#ffffff' }} />
+                      <CreditCard size={42} strokeWidth={2.4} style={{ color: '#DFC086' }} />
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <span style={{ fontSize: '34px', fontWeight: 900, color: '#1d1d1f', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '34px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '일일권 즉시 결제' : '일일권 대기 결제')
                       : 'Daily Pass Payment'}
                   </span>
-                  <span style={{ fontSize: '19px', color: '#515154', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '19px', color: '#4D5A54', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '인증 없이 바로 카드결제' : '인증 없이 대기 카드결제')
                       : 'Purchase a daily pass directly.'}
                   </span>
                 </div>
 
-                {/* 3D 로열 사파이어 블루 입체 풀폭 CTA 버튼 */}
                 <div
                   className="decision-tactile-btn decision-btn-blue"
                   style={{ '--decision-sheen-delay': '1.1s' } as React.CSSProperties}

@@ -108,42 +108,42 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
     const isSelected = selectedBayNo === bay.bay_no || (selectedBayNos && selectedBayNos.includes(bay.bay_no));
 
     if (isSelected) {
-      // 🔵 현재 선택된 타석: 애플 시그니처 딥 블루 & 고광택 더블 링
-      bgCol = '#0071e3';
-      borderCol = '#ffffff';
-      textColor = '#ffffff';
-      glow = '0 0 0 3px #ffffff, 0 0 0 6px #0071e3, 0 6px 20px rgba(0, 113, 227, 0.6)';
+      // 현재 선택된 타석: Concept A 딥 포레스트 + 샴페인 브론즈 더블 링
+      bgCol = '#143B2E';
+      borderCol = '#B38E52';
+      textColor = '#FFFFFF';
+      glow = '0 0 0 3px #FFFFFF, 0 0 0 6px #B38E52, 0 6px 18px rgba(14, 36, 28, 0.35)';
     } else if (bay.is_paused || bay.is_global_paused) {
-      // 🟠 일시정지 / 볼회수: 앰버 오렌지
-      bgCol = 'linear-gradient(145deg, #ea580c 0%, #c2410c 100%)';
-      borderCol = 'rgba(255, 255, 255, 0.2)';
-      textColor = '#ffffff';
-      glow = '0 2px 6px rgba(234, 88, 12, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)';
+      // 일시정지 / 볼회수: 웜 테라코타 앰버
+      bgCol = '#B4691E';
+      borderCol = 'rgba(255, 255, 255, 0.25)';
+      textColor = '#FFFFFF';
+      glow = '0 2px 6px rgba(180, 105, 30, 0.22)';
     } else if (isAvailable) {
-      // 🟢 빈타석: 에메랄드 그린
-      bgCol = 'linear-gradient(145deg, #059669 0%, #047857 60%, #064e3b 100%)';
-      borderCol = 'rgba(255, 255, 255, 0.2)';
-      textColor = '#ffffff';
+      // 빈타석: 웜 세이지 화이트(눈 피로 제거 + 원거리 명암 확보)
+      bgCol = '#E3F2EA';
+      borderCol = '#8FC4AA';
+      textColor = '#0F241D';
       cursorStyle = 'pointer';
-      glow = '0 3px 8px rgba(5, 150, 105, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.35)';
+      glow = 'none';
     } else if (isPreOccupied) {
-      // 🟡 예약/선점중: 앰버 골드
-      bgCol = 'linear-gradient(145deg, #f59e0b 0%, #d97706 100%)';
-      borderCol = 'transparent';
-      textColor = '#ffffff';
-      glow = '0 2px 6px rgba(217, 119, 6, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.4)';
+      // 예약/선점중: 웜 브론즈 앰버
+      bgCol = '#FAF0E4';
+      borderCol = '#B38E52';
+      textColor = '#7D5D2B';
+      glow = '0 2px 6px rgba(179, 142, 82, 0.18)';
     } else if (isOccupied || isPrepare) {
-      // ⚪ 사용중 (준비시간 포함 일원화): 슬레이트 그레이
-      bgCol = '#e5e7eb';
-      borderCol = 'rgba(0, 0, 0, 0.08)';
-      textColor = '#4b5563';
-      glow = 'inset 0 2px 4px rgba(0, 0, 0, 0.06)';
+      // 사용중: 차분한 트래버틴 스톤
+      bgCol = '#E7E3D9';
+      borderCol = 'rgba(14, 36, 28, 0.08)';
+      textColor = '#858D89';
+      glow = 'none';
     } else if (isUnderMaintenance) {
-      // 🔴 점검중: 레드
-      bgCol = 'linear-gradient(145deg, #ef4444 0%, #dc2626 100%)';
-      borderCol = 'transparent';
-      textColor = '#ffffff';
-      glow = '0 2px 6px rgba(0, 0, 0, 0.12)';
+      // 점검중: 절제된 딥 레드
+      bgCol = '#FEF2F2';
+      borderCol = '#DC2626';
+      textColor = '#991B1B';
+      glow = 'none';
     }
 
     return (
@@ -152,30 +152,30 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
         onClick={() => isAvailable && onBayClick(bay.bay_no)}
         style={{
           height: tileHeight,
-          borderRadius: '14px',
+          borderRadius: '11px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           background: bgCol,
-          border: borderCol !== 'transparent' ? `1px solid ${borderCol}` : 'none',
+          border: borderCol !== 'transparent' ? `1.5px solid ${borderCol}` : 'none',
           cursor: cursorStyle,
           boxShadow: glow,
           transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
           position: 'relative',
-          transform: isSelected ? 'scale(1.12)' : 'none',
+          transform: isSelected ? 'scale(1.10)' : 'none',
           zIndex: isSelected ? 20 : 1,
           animation: isSelected
-            ? 'selectedBayHaloPulse 1.6s infinite ease-in-out'
-            : (isPreOccupied ? 'dashboardPulse 1.5s infinite ease-in-out' : 'none')
+            ? 'selectedBayHaloPulse 1.8s infinite ease-in-out'
+            : (isPreOccupied ? 'dashboardPulse 1.8s infinite ease-in-out' : 'none')
         }}
         title={`${bay.bay_no}번 타석: ${isSelected ? '선택됨' : (bay.is_paused || bay.is_global_paused) ? '일시정지' : isAvailable ? '이용가능' : (isOccupied || isPrepare) ? '사용중' : isPreOccupied ? '선점중' : hwState.isBallEmpty ? '공부족' : (hwState.shortLabel || '점검중')}`}
       >
         {/* 타석 번호 (색상으로만 상태 구분, 글씨 라벨 일절 없음) */}
-        <span style={{ fontSize: numFontSize, fontWeight: 800, color: textColor, lineHeight: 1, letterSpacing: '-0.5px' }}>
+        <span style={{ fontSize: numFontSize, fontWeight: 800, color: textColor, lineHeight: 1, letterSpacing: '-0.5px', fontVariantNumeric: 'tabular-nums' }}>
           {bay.bay_no}
         </span>
 
-        {/* 좌타석(Left Teebox)인 경우 L 배지 표시 */}
+        {/* 좌타석(Left Teebox)인 경우 샴페인 브론즈 L 배지 */}
         {bay.type === 'LEFT' && (
           <span 
             style={{ 
@@ -183,13 +183,13 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
               top: '-4px', 
               right: '-4px', 
               fontSize: '11px', 
-              fontWeight: 800, 
-              background: '#0071e3', 
-              color: '#fff', 
+              fontWeight: 900, 
+              background: '#B38E52', 
+              color: '#FFFFFF', 
               padding: '1px 5px', 
               borderRadius: '6px',
-              border: '1px solid rgba(255,255,255,0.8)',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.15)'
+              border: '1px solid #FFFFFF',
+              boxShadow: '0 1px 3px rgba(14, 36, 28, 0.2)'
             }}
           >
             L
@@ -205,46 +205,43 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
         width: '100%',
         height: 'auto',
         background: '#ffffff',
-        borderRadius: compact ? '24px' : '0 0 40px 40px',
+        borderRadius: compact ? '24px' : '0 0 32px 32px',
         display: 'flex',
         flexDirection: 'column',
-        padding: compact ? '18px 24px 20px 24px' : '24px 36px 28px 36px',
+        padding: compact ? '18px 24px 20px 24px' : '22px 36px 24px 36px',
         boxSizing: 'border-box',
         justifyContent: 'space-between',
         position: 'relative',
-        boxShadow: compact ? 'none' : '0 14px 32px rgba(0, 0, 0, 0.04)',
-        borderBottom: compact ? 'none' : '1px solid rgba(0, 0, 0, 0.08)',
+        boxShadow: compact ? 'none' : '0 10px 26px rgba(14, 36, 28, 0.06)',
+        borderBottom: compact ? 'none' : '1.5px solid rgba(14, 36, 28, 0.10)',
         overflow: 'hidden',
         flexShrink: 0,
       }}
     >
-      {/* 헤더 및 통계 요약 (좌측: 타이틀 / 우측: 이용 가능 타석 대형 뱃지 + 우측 상단 Undo2 원형 되돌아가기 버튼) */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 1, marginBottom: compact ? '12px' : '18px', gap: '12px' }}>
+      {/* 헤더 및 통계 요약 */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 1, marginBottom: compact ? '12px' : '16px', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', whiteSpace: 'nowrap', minWidth: 0 }}>
           <span 
             style={{ 
               width: '12px', 
               height: '12px', 
               borderRadius: '50%', 
-              background: '#059669',
-              boxShadow: '0 0 10px rgba(5, 150, 105, 0.65)',
+              background: '#1A7A55',
+              boxShadow: '0 0 0 5px rgba(26, 122, 85, 0.14)',
               flexShrink: 0,
             }} 
-            className="animate-pulse-ring"
           />
-          <h2 style={{ fontSize: compact ? '25px' : '28px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.6px', margin: 0, whiteSpace: 'nowrap' }}>
+          <h2 style={{ fontSize: compact ? '25px' : '26px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.6px', margin: 0, whiteSpace: 'nowrap' }}>
             {lang === 'KO' ? '실시간 타석 종합 현황판' : 'Live Teebox Status'}
           </h2>
-          <span style={{ fontSize: compact ? '14.5px' : '15px', fontWeight: 700, color: '#64748b', marginLeft: '4px', whiteSpace: 'nowrap' }}>
-            {lang === 'KO' ? '· 빈 타석(초록색)을 터치하면 즉시 배정됩니다' : '· Tap a green bay to assign immediately'}
+          <span style={{ fontSize: compact ? '15px' : '16px', fontWeight: 600, color: '#76807B', marginLeft: '2px', whiteSpace: 'nowrap' }}>
+            {lang === 'KO' ? '· 빈 타석 터치 시 즉시 배정' : '· Tap an open bay to assign'}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          {/* 우측 상단 실시간 24시간제 시계 (층별 라벨과 중복되는 '이용 가능 타석' 배지 대체) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0, whiteSpace: 'nowrap' }}>
           <KioskLiveClock lang={lang} variant="header" />
 
-          {/* 우측 상단 [↩ CornerUpLeft 되돌아가기] 볼드 원형 버튼 */}
           {onClose && (
             <button
               type="button"
@@ -253,14 +250,14 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
                 width: compact ? '46px' : '50px',
                 height: compact ? '46px' : '50px',
                 borderRadius: '50%',
-                background: 'linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%)',
-                border: '2px solid #cbd5e1',
-                color: '#0f172a',
+                background: '#143B2E',
+                border: '1.5px solid rgba(179, 142, 82, 0.42)',
+                color: '#F5F3EC',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1)',
+                boxShadow: '0 4px 12px rgba(14, 36, 28, 0.16)',
                 transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
                 WebkitTapHighlightColor: 'transparent',
                 flexShrink: 0,
@@ -271,7 +268,7 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
               onTouchStart={(e) => { e.currentTarget.style.transform = 'scale(0.92)'; }}
               onTouchEnd={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
             >
-              <CornerUpLeft size={compact ? 23 : 26} strokeWidth={2.8} />
+              <CornerUpLeft size={compact ? 22 : 24} strokeWidth={2.8} />
             </button>
           )}
         </div>
@@ -297,21 +294,21 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
           return (
             <div key={floor} style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
               {/* 상단 층수 라벨 배지 및 요약 정보 */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: compact ? '6px' : '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: compact ? '6px' : '7px' }}>
                 <span 
                   style={{ 
                     fontSize: compact ? '15px' : '17px', 
-                    fontWeight: 800, 
-                    color: '#ffffff', 
-                    background: '#111827', 
+                    fontWeight: 900, 
+                    color: '#FFFFFF', 
+                    background: '#143B2E', 
                     padding: compact ? '3px 12px' : '4px 14px', 
-                    borderRadius: '999px',
+                    borderRadius: '9px',
                     letterSpacing: '-0.2px'
                   }}
                 >
                   {floor}
                 </span>
-                <span style={{ fontSize: compact ? '16px' : '18px', color: '#047857', fontWeight: 800 }}>
+                <span style={{ fontSize: compact ? '16px' : '18px', color: '#1A7A55', fontWeight: 800 }}>
                   {lang === 'KO' ? `이용 가능 ${availableCount}석` : `${availableCount} Available`}
                 </span>
               </div>
@@ -341,27 +338,27 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
       <style>{`
         @keyframes dashboardPulse {
           0% {
-            box-shadow: 0 0 0 0px rgba(245, 158, 11, 0.7);
+            box-shadow: 0 0 0 0px rgba(179, 142, 82, 0.55);
           }
           70% {
-            box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
+            box-shadow: 0 0 0 6px rgba(179, 142, 82, 0);
           }
           100% {
-            box-shadow: 0 0 0 0px rgba(245, 158, 11, 0);
+            box-shadow: 0 0 0 0px rgba(179, 142, 82, 0);
           }
         }
         @keyframes selectedBayHaloPulse {
           0% {
-            transform: scale(1.08);
-            box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #0071e3, 0 4px 14px rgba(0, 113, 227, 0.5);
+            transform: scale(1.06);
+            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px #B38E52, 0 4px 14px rgba(14, 36, 28, 0.28);
           }
           50% {
-            transform: scale(1.16);
-            box-shadow: 0 0 0 4px #ffffff, 0 0 0 8px #0071e3, 0 8px 24px rgba(0, 113, 227, 0.75);
+            transform: scale(1.13);
+            box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 7.5px #B38E52, 0 8px 20px rgba(179, 142, 82, 0.45);
           }
           100% {
-            transform: scale(1.08);
-            box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #0071e3, 0 4px 14px rgba(0, 113, 227, 0.5);
+            transform: scale(1.06);
+            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px #B38E52, 0 4px 14px rgba(14, 36, 28, 0.28);
           }
         }
       `}</style>
