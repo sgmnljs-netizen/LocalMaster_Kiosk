@@ -7679,6 +7679,8 @@ export interface KioskSelfServiceEligibility {
   step_minutes: number;
   today_window_summary?: string | null;
   operating_schedule_summary?: string | null;
+  allowed_ticket_types?: string[];
+  target_ticket_label?: string | null;
 }
 
 export interface KioskSelfServiceApplyResult {

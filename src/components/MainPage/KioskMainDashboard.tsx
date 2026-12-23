@@ -1842,6 +1842,28 @@ export default function KioskMainDashboard({
                               <span>{theme.badgeText}</span>
                             </span>
                           )}
+                          {isSelfServiceCard && selfServiceBadge.targetAudienceBadgeText && (
+                            <span
+                              data-testid="kiosk-self-service-audience-badge"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                fontSize: isUltraDenseLayout ? '13.5px' : '15px',
+                                fontWeight: 800,
+                                color: '#0f172a',
+                                background: '#f1f5f9',
+                                padding: isUltraDenseLayout ? '4px 11px' : '5px 14px',
+                                borderRadius: '999px',
+                                letterSpacing: '-0.2px',
+                                border: '1px solid #94a3b8',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              <UserCheck size={13} strokeWidth={2.6} aria-hidden="true" />
+                              <span>{selfServiceBadge.targetAudienceBadgeText}</span>
+                            </span>
+                          )}
                         </div>
                         {isSelfServiceCard ? (
                           <div
@@ -1962,12 +1984,13 @@ export default function KioskMainDashboard({
                   }}
                   className="apple-card-hover shop-tactile-card"
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                     {/* 3D 스쿼클 아이콘 타일 (UltraDense 44px · Dense 52px · 기본 60px) */}
                     <div
                       style={{
                         width: isUltraDenseLayout ? '44px' : isDenseSubGrid ? '52px' : '60px',
                         height: isUltraDenseLayout ? '44px' : isDenseSubGrid ? '52px' : '60px',
+                        flexShrink: 0,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1982,27 +2005,51 @@ export default function KioskMainDashboard({
                       <IconComp size={isUltraDenseLayout ? 24 : isDenseSubGrid ? 27 : 30} strokeWidth={2.4} style={{ color: isPar3 ? '#ffffff' : theme.iconColor }} />
                     </div>
 
-                    {theme.badgeText && (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          fontSize: isUltraDenseLayout ? '13.5px' : '15px',
-                          fontWeight: 800,
-                          color: theme.badgeColor,
-                          background: theme.badgeBg,
-                          padding: isUltraDenseLayout ? '4px 11px' : '6px 14px',
-                          borderRadius: '999px',
-                          letterSpacing: '-0.2px',
-                          border: theme.badgeBorder || (isPar3 ? '1px solid rgba(255, 255, 255, 0.35)' : theme.border),
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        <BadgeIcon size={13} strokeWidth={2.6} aria-hidden="true" />
-                        <span>{theme.badgeText}</span>
-                      </span>
-                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', flexWrap: 'wrap' }}>
+                      {theme.badgeText && (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: isUltraDenseLayout ? '13.5px' : '15px',
+                            fontWeight: 800,
+                            color: theme.badgeColor,
+                            background: theme.badgeBg,
+                            padding: isUltraDenseLayout ? '4px 11px' : '6px 14px',
+                            borderRadius: '999px',
+                            letterSpacing: '-0.2px',
+                            border: theme.badgeBorder || (isPar3 ? '1px solid rgba(255, 255, 255, 0.35)' : theme.border),
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <BadgeIcon size={13} strokeWidth={2.6} aria-hidden="true" />
+                          <span>{theme.badgeText}</span>
+                        </span>
+                      )}
+                      {isSelfServiceCard && selfServiceBadge.targetAudienceBadgeText && (
+                        <span
+                          data-testid="kiosk-self-service-audience-badge"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: isUltraDenseLayout ? '13px' : '14.5px',
+                            fontWeight: 800,
+                            color: '#0f172a',
+                            background: '#f1f5f9',
+                            padding: isUltraDenseLayout ? '4px 10px' : '6px 12px',
+                            borderRadius: '999px',
+                            letterSpacing: '-0.2px',
+                            border: '1px solid #94a3b8',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <UserCheck size={13} strokeWidth={2.6} aria-hidden="true" />
+                          <span>{selfServiceBadge.targetAudienceBadgeText}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', flex: 1, marginTop: isUltraDenseLayout ? '6px' : isDenseSubGrid ? '12px' : '16px', minWidth: 0 }}>

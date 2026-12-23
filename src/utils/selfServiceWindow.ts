@@ -16,6 +16,8 @@ export interface KioskTodaySelfServiceSummary {
   weekday_slots?: SelfServiceTimeSlotMeta[] | null;
   holiday_slots?: SelfServiceTimeSlotMeta[] | null;
   daily_member_max_minutes?: number | null;
+  allowed_ticket_types?: string[] | null;
+  target_ticket_label?: string | null;
   is_store_closed?: boolean;
   is_24h?: boolean;
   is_overnight?: boolean;
@@ -28,6 +30,8 @@ export interface KioskSelfServiceWindowMeta {
   weekdaySlots?: SelfServiceTimeSlotMeta[] | null;
   holidaySlots?: SelfServiceTimeSlotMeta[] | null;
   dailyMemberMaxMinutes?: number | null;
+  allowedTicketTypes?: string[] | null;
+  targetTicketLabel?: string | null;
   is24h?: boolean;
   isOvernight?: boolean;
 }
@@ -48,6 +52,8 @@ export interface KioskSelfServiceBadgeState {
   canShortCircuitBlock: boolean;
   shortCircuitToastMessage: string | null;
   scheduleHintText: string | null;
+  isPeriodOnly: boolean;
+  targetAudienceBadgeText: string | null;
 }
 
 export function parseHhmmToMinutes(raw: string | null | undefined, allow2400 = true): number | null {
@@ -184,6 +190,66 @@ export function getKstYesterdayCompactDate(date: Date = TimeMaster.getSyncedDate
   return getKstCompactDate(new Date(date.getTime() - 24 * 3600 * 1000));
 }
 
+const VALID_SELF_SERVICE_TICKET_TYPES = new Set(['PERIOD', 'COUNT', 'TIME', 'DAILY', 'GUEST']);
+
+const SINGLE_TICKET_AUDIENCE_MAP: Record<string, { ko: string; en: string }> = {
+  PERIOD: { ko: '기간회원 전용', en: 'MEMBERSHIP ONLY' },
+  COUNT: { ko: '쿠폰회원 전용', en: 'COUPON ONLY' },
+  TIME: { ko: '시간권 전용', en: 'TIME PASS ONLY' },
+  DAILY: { ko: '일일권 전용', en: 'DAY PASS ONLY' },
+  GUEST: { ko: '비회원 전용', en: 'GUEST ONLY' },
+};
+
+export function parseAllowedTicketTypes(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const tok = String(item || '').trim().toUpperCase();
+    if (!tok || !VALID_SELF_SERVICE_TICKET_TYPES.has(tok) || seen.has(tok)) continue;
+    seen.add(tok);
+    out.push(tok);
+  }
+  return out.length > 0 ? out : null;
+}
+
+export function resolveSelfServiceAudienceBadge(
+  allowedTicketTypes: ReadonlyArray<string> | null | undefined,
+  serverLabel: string | null | undefined,
+  lang: 'KO' | 'EN' = 'KO'
+): { isPeriodOnly: boolean; targetAudienceBadgeText: string | null } {
+  const normalized = parseAllowedTicketTypes(allowedTicketTypes);
+  if (normalized !== null) {
+    if (normalized.length === 1) {
+      const only = normalized[0];
+      const matched = SINGLE_TICKET_AUDIENCE_MAP[only];
+      return {
+        isPeriodOnly: only === 'PERIOD',
+        targetAudienceBadgeText: matched ? (lang === 'KO' ? matched.ko : matched.en) : null,
+      };
+    }
+    // Why: 다중 허용 유형(length >= 2)일 때는 구 캐시/부분 응답의 stale serverLabel이 누출되지 않도록 즉시 차단한다.
+    return { isPeriodOnly: false, targetAudienceBadgeText: null };
+  }
+
+  const trimmedServerLabel = typeof serverLabel === 'string' && serverLabel.trim() ? serverLabel.trim() : null;
+  if (!trimmedServerLabel) {
+    return { isPeriodOnly: false, targetAudienceBadgeText: null };
+  }
+  for (const [code, labels] of Object.entries(SINGLE_TICKET_AUDIENCE_MAP)) {
+    if (trimmedServerLabel === labels.ko || trimmedServerLabel.toUpperCase() === labels.en) {
+      return {
+        isPeriodOnly: code === 'PERIOD',
+        targetAudienceBadgeText: lang === 'KO' ? labels.ko : labels.en,
+      };
+    }
+  }
+  return {
+    isPeriodOnly: false,
+    targetAudienceBadgeText: lang === 'KO' ? trimmedServerLabel : null,
+  };
+}
+
 export function extractKioskSelfServiceWindowMeta(params: {
   todaySelfService?: KioskTodaySelfServiceSummary | null;
   parsedMeta?: Record<string, unknown> | null;
@@ -216,8 +282,19 @@ export function extractKioskSelfServiceWindowMeta(params: {
   const rawDaily = summary?.daily_member_max_minutes ?? sseCfg?.daily_member_max_minutes;
   const dailyMemberMaxMinutes =
     typeof rawDaily === 'number' && Number.isFinite(rawDaily) && rawDaily >= 0 ? Math.floor(rawDaily) : null;
+  const sseAllowedTicketTypes = parseAllowedTicketTypes(sseCfg?.allowed_ticket_types);
+  const summaryAllowedTicketTypes = parseAllowedTicketTypes(summary?.allowed_ticket_types);
+  // Why: meta.allowedTicketTypes는 hasFreshServerSummary가 false(구일자)일 때 폴백으로 쓰이므로
+  //      최신 sseCfg 설정을 우선 보관하고, 신선한 당일 summary는 evaluate 단계에서 최우선 적용한다.
+  const allowedTicketTypes = sseAllowedTicketTypes ?? summaryAllowedTicketTypes;
+  const targetTicketLabel =
+    !sseAllowedTicketTypes &&
+    typeof summary?.target_ticket_label === 'string' &&
+    summary.target_ticket_label.trim()
+      ? summary.target_ticket_label.trim()
+      : null;
 
-  if (!summary && !weekdaySlots && !holidaySlots) {
+  if (!summary && !weekdaySlots && !holidaySlots && !allowedTicketTypes) {
     return null;
   }
 
@@ -227,6 +304,7 @@ export function extractKioskSelfServiceWindowMeta(params: {
         today_slots: parseSelfServiceSlots(summary.today_slots),
         weekday_slots: parseSelfServiceSlots(summary.weekday_slots),
         holiday_slots: parseSelfServiceSlots(summary.holiday_slots),
+        allowed_ticket_types: parseAllowedTicketTypes(summary.allowed_ticket_types),
       }
     : null;
 
@@ -235,6 +313,8 @@ export function extractKioskSelfServiceWindowMeta(params: {
     weekdaySlots,
     holidaySlots,
     dailyMemberMaxMinutes,
+    allowedTicketTypes,
+    targetTicketLabel,
     is24h: Boolean(normalizedSummary?.is_24h ?? is24h),
     isOvernight: Boolean(
       normalizedSummary?.is_overnight ?? isOvernightStoreHours(openTime, closeTime, is24h, isClosed)
@@ -288,6 +368,15 @@ export function evaluateKioskSelfServiceBadgeState(
   const weekdaySlots = (hasFreshServerSummary ? summary?.weekday_slots : null) ?? meta?.weekdaySlots ?? null;
   const holidaySlots = (hasFreshServerSummary ? summary?.holiday_slots : null) ?? meta?.holidaySlots ?? null;
   const dailyMax = (hasFreshServerSummary ? summary?.daily_member_max_minutes : null) ?? meta?.dailyMemberMaxMinutes ?? null;
+  const allowedTicketTypes =
+    (hasFreshServerSummary ? parseAllowedTicketTypes(summary?.allowed_ticket_types) : null) ??
+    meta?.allowedTicketTypes ??
+    null;
+  const effectiveServerLabel =
+    (hasFreshServerSummary ? summary?.target_ticket_label : null) ??
+    meta?.targetTicketLabel ??
+    null;
+  const audience = resolveSelfServiceAudienceBadge(allowedTicketTypes, effectiveServerLabel, lang);
   const scheduleHintText =
     (lang === 'KO' && summary?.schedule_hint_label ? summary.schedule_hint_label : null) ??
     buildSelfServiceScheduleHint(weekdaySlots, holidaySlots, lang);
@@ -307,6 +396,7 @@ export function evaluateKioskSelfServiceBadgeState(
       canShortCircuitBlock: false,
       shortCircuitToastMessage: null,
       scheduleHintText,
+      ...audience,
     };
   }
 
@@ -329,6 +419,7 @@ export function evaluateKioskSelfServiceBadgeState(
       canShortCircuitBlock: false,
       shortCircuitToastMessage: null,
       scheduleHintText,
+      ...audience,
     };
   }
 
@@ -360,6 +451,7 @@ export function evaluateKioskSelfServiceBadgeState(
       canShortCircuitBlock: canApplyStrictShortCircuit,
       shortCircuitToastMessage: canApplyStrictShortCircuit ? toastMsg : null,
       scheduleHintText,
+      ...audience,
     };
   }
 
@@ -383,6 +475,7 @@ export function evaluateKioskSelfServiceBadgeState(
       canShortCircuitBlock: false,
       shortCircuitToastMessage: null,
       scheduleHintText,
+      ...audience,
     };
   }
 
@@ -414,6 +507,7 @@ export function evaluateKioskSelfServiceBadgeState(
       canShortCircuitBlock: false,
       shortCircuitToastMessage: null,
       scheduleHintText,
+      ...audience,
     };
   }
 
@@ -427,6 +521,7 @@ export function evaluateKioskSelfServiceBadgeState(
       canShortCircuitBlock: false,
       shortCircuitToastMessage: null,
       scheduleHintText,
+      ...audience,
     };
   }
 
@@ -448,5 +543,6 @@ export function evaluateKioskSelfServiceBadgeState(
     canShortCircuitBlock: canBlockEnded,
     shortCircuitToastMessage: canBlockEnded ? endedToastMsg : null,
     scheduleHintText,
+    ...audience,
   };
 }

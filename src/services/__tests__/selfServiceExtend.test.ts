@@ -9,6 +9,8 @@ import { isQrDisallowedForPurpose } from '../../stores/kioskSettings';
 import {
   evaluateKioskSelfServiceBadgeState,
   extractKioskSelfServiceWindowMeta,
+  parseAllowedTicketTypes,
+  resolveSelfServiceAudienceBadge,
   type KioskSelfServiceWindowMeta,
 } from '../../utils/selfServiceWindow';
 import type { KioskMenuConfig } from '../api';
@@ -348,5 +350,197 @@ describe('Kiosk 셀프 서비스 운영시간 뱃지 · 회색 전환 · 확정 
     );
     expect(htmlGray).toContain('오늘 미운영');
     expect(htmlGray).toContain('운영시간 확인');
+  });
+
+  it('allowed_ticket_types=["PERIOD"] 단독 정책일 때 대시보드 카드에 "기간회원 전용" 뱃지를 표시하고 다중 허용 시 숨긴다', () => {
+    const extractedFromOp = extractKioskSelfServiceWindowMeta({
+      todaySelfService: null,
+      parsedMeta: {
+        operation: {
+          self_service_extension: {
+            enabled: true,
+            weekday_slots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+            holiday_slots: [],
+            daily_member_max_minutes: 30,
+            allowed_ticket_types: ['period'],
+          },
+        },
+      },
+      openTime: '05:30',
+      closeTime: '21:00',
+    });
+    expect(extractedFromOp?.allowedTicketTypes).toEqual(['PERIOD']);
+
+    const badgePeriodOnlyKo = evaluateKioskSelfServiceBadgeState(extractedFromOp, {
+      nowDate: makeKstDate('2026-12-23T13:00:00+09:00'),
+      lang: 'KO',
+    });
+    expect(badgePeriodOnlyKo.isPeriodOnly).toBe(true);
+    expect(badgePeriodOnlyKo.targetAudienceBadgeText).toBe('기간회원 전용');
+
+    const badgePeriodOnlyEn = evaluateKioskSelfServiceBadgeState(extractedFromOp, {
+      nowDate: makeKstDate('2026-12-23T13:00:00+09:00'),
+      lang: 'EN',
+    });
+    expect(badgePeriodOnlyEn.isPeriodOnly).toBe(true);
+    expect(badgePeriodOnlyEn.targetAudienceBadgeText).toBe('MEMBERSHIP ONLY');
+
+    const badgeMulti = evaluateKioskSelfServiceBadgeState(
+      {
+        ...baseDaytimeMeta,
+        allowedTicketTypes: ['PERIOD', 'COUNT'],
+      },
+      { nowDate: makeKstDate('2026-12-16T14:00:00+09:00') }
+    );
+    expect(badgeMulti.isPeriodOnly).toBe(false);
+    expect(badgeMulti.targetAudienceBadgeText).toBeNull();
+
+    const noop = vi.fn();
+    const htmlPeriodOnly = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        lang: 'KO',
+        bays: [],
+        storeName: '중원골프연습장',
+        onPracticeTeebox: noop,
+        onPar3Allocation: noop,
+        onPurchaseMembership: noop,
+        onMoveBay: noop,
+        onLockerExtend: noop,
+        onSignUp: noop,
+        selfServiceExtendEnabled: true,
+        onSelfServiceExtend: noop,
+        selfServiceWindowMeta: {
+          todaySummary: {
+            evaluated_date: '20991231',
+            day_type: 'WEEKDAY',
+            today_slots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+            weekday_slots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+            holiday_slots: [],
+            daily_member_max_minutes: 30,
+            allowed_ticket_types: ['PERIOD'],
+            target_ticket_label: '기간회원 전용',
+          },
+          weekdaySlots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+          holidaySlots: [],
+          dailyMemberMaxMinutes: 30,
+          allowedTicketTypes: ['PERIOD'],
+          targetTicketLabel: '기간회원 전용',
+        },
+      })
+    );
+    expect(htmlPeriodOnly).toContain('data-testid="kiosk-self-service-audience-badge"');
+    expect(htmlPeriodOnly).toContain('기간회원 전용');
+
+    const htmlMulti = renderToStaticMarkup(
+      React.createElement(KioskMainDashboard, {
+        lang: 'KO',
+        bays: [],
+        storeName: '테스트매장',
+        onPracticeTeebox: noop,
+        onPar3Allocation: noop,
+        onPurchaseMembership: noop,
+        onMoveBay: noop,
+        onLockerExtend: noop,
+        onSignUp: noop,
+        selfServiceExtendEnabled: true,
+        onSelfServiceExtend: noop,
+        selfServiceWindowMeta: {
+          ...baseDaytimeMeta,
+          allowedTicketTypes: ['PERIOD', 'COUNT'],
+        },
+      })
+    );
+    expect(htmlMulti).not.toContain('data-testid="kiosk-self-service-audience-badge"');
+  });
+
+  it('[Audit Round 1 회귀 K1~K6b] 다중 허용 stale serverLabel 차단 · 빈 배열 폴백 · 5종 화이트리스트 · 구일자 summary 격리', () => {
+    // K1: 다중 허용(['PERIOD', 'COUNT'])이면 stale serverLabel='기간회원 전용'이 있더라도 null 반환
+    expect(resolveSelfServiceAudienceBadge(['PERIOD', 'COUNT'], '기간회원 전용', 'KO')).toEqual({
+      isPeriodOnly: false,
+      targetAudienceBadgeText: null,
+    });
+
+    // K2: 빈 배열([])은 parseAllowedTicketTypes가 null 반환 -> serverLabel 폴백 KO/EN 일관 매핑
+    expect(parseAllowedTicketTypes([])).toBeNull();
+    expect(resolveSelfServiceAudienceBadge([], '기간회원 전용', 'KO')).toEqual({
+      isPeriodOnly: true,
+      targetAudienceBadgeText: '기간회원 전용',
+    });
+    expect(resolveSelfServiceAudienceBadge([], '기간회원 전용', 'EN')).toEqual({
+      isPeriodOnly: true,
+      targetAudienceBadgeText: 'MEMBERSHIP ONLY',
+    });
+    expect(resolveSelfServiceAudienceBadge([], '쿠폰회원 전용', 'EN')).toEqual({
+      isPeriodOnly: false,
+      targetAudienceBadgeText: 'COUPON ONLY',
+    });
+
+    // K3: 미인정 토큰은 5종 화이트리스트에서 필터링되어 ['PERIOD', 'UNKNOWN_FOO'] -> PERIOD 단독 인정
+    expect(parseAllowedTicketTypes(['period', 'UNKNOWN_FOO', 'PERIOD'])).toEqual(['PERIOD']);
+    expect(resolveSelfServiceAudienceBadge(['PERIOD', 'UNKNOWN_FOO'], null, 'EN')).toEqual({
+      isPeriodOnly: true,
+      targetAudienceBadgeText: 'MEMBERSHIP ONLY',
+    });
+
+    // K4b / K6b: summary.allowed_ticket_types=[]여도 sseCfg.allowed_ticket_types=['PERIOD'] 폴백 보존
+    const extractedEmptySummary = extractKioskSelfServiceWindowMeta({
+      todaySelfService: {
+        evaluated_date: '20261223',
+        day_type: 'WEEKDAY',
+        today_slots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+        allowed_ticket_types: [],
+        target_ticket_label: null,
+      },
+      parsedMeta: {
+        operation: {
+          self_service_extension: {
+            enabled: true,
+            weekday_slots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+            holiday_slots: [],
+            allowed_ticket_types: ['PERIOD'],
+          },
+        },
+      },
+    });
+    expect(extractedEmptySummary?.allowedTicketTypes).toEqual(['PERIOD']);
+    const evalEmptySummary = evaluateKioskSelfServiceBadgeState(extractedEmptySummary, {
+      nowDate: makeKstDate('2026-12-23T13:00:00+09:00'),
+      lang: 'KO',
+    });
+    expect(evalEmptySummary.isPeriodOnly).toBe(true);
+    expect(evalEmptySummary.targetAudienceBadgeText).toBe('기간회원 전용');
+
+    // K5b: 구일자 todaySummary(evaluated_date='20261222', PERIOD)가 최신 meta(PERIOD+COUNT)를 덮어쓰지 않음
+    const staleSummaryMeta = extractKioskSelfServiceWindowMeta({
+      todaySelfService: {
+        evaluated_date: '20261222',
+        day_type: 'WEEKDAY',
+        today_slots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+        allowed_ticket_types: ['PERIOD'],
+        target_ticket_label: '기간회원 전용',
+      },
+      parsedMeta: {
+        operation: {
+          self_service_extension: {
+            enabled: true,
+            weekday_slots: [{ start_time: '09:00', end_time: '16:00', max_minutes: 30 }],
+            holiday_slots: [],
+            allowed_ticket_types: ['PERIOD', 'COUNT'],
+          },
+        },
+      },
+    });
+    const evalStale = evaluateKioskSelfServiceBadgeState(staleSummaryMeta, {
+      nowDate: makeKstDate('2026-12-23T13:00:00+09:00'),
+      lang: 'KO',
+    });
+    expect(evalStale.isPeriodOnly).toBe(false);
+    expect(evalStale.targetAudienceBadgeText).toBeNull();
+  });
+
+  it('[Audit Round 1 LOW-6] SelfServiceExtendFlow 헤더가 resolveSelfServiceAudienceBadge SSOT를 공유한다', () => {
+    const flowSrc = fs.readFileSync(path.resolve(__dirname, '../../components/SelfServiceExtendFlow.tsx'), 'utf-8');
+    expect(flowSrc).toContain('resolveSelfServiceAudienceBadge');
+    expect(flowSrc).not.toContain("target_ticket_label === '기간회원 전용'");
   });
 });

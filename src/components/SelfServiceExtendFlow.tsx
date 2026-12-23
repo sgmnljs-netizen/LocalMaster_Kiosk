@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Gift, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Gift, RefreshCw, UserCheck } from 'lucide-react';
 import {
   api,
   type KioskSelfServiceApplyResult,
   type KioskSelfServiceEligibility,
 } from '../services/api';
 import { maskDisplayName } from '../utils/masking';
+import { resolveSelfServiceAudienceBadge } from '../utils/selfServiceWindow';
 
 interface SelfServiceExtendFlowProps {
   memberNo: string;
@@ -151,6 +152,15 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
   };
 
   const maskedName = maskDisplayName(memberName || eligibility?.member_name || '회원');
+  const audienceBadgeText = useMemo(
+    () =>
+      resolveSelfServiceAudienceBadge(
+        eligibility?.allowed_ticket_types,
+        eligibility?.target_ticket_label,
+        lang
+      ).targetAudienceBadgeText,
+    [eligibility?.allowed_ticket_types, eligibility?.target_ticket_label, lang]
+  );
 
   return (
     <div
@@ -190,8 +200,31 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
               <Gift size={34} />
             </div>
             <div>
-              <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em' }}>
-                {lang === 'KO' ? '무료 서비스 시간 연장' : 'Complimentary Time Extension'}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <div style={{ fontSize: 32, fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em' }}>
+                  {lang === 'KO' ? '무료 서비스 시간 연장' : 'Complimentary Time Extension'}
+                </div>
+                {audienceBadgeText && (
+                  <span
+                    data-testid="self-service-flow-audience-badge"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '5px 14px',
+                      borderRadius: 999,
+                      background: '#f1f5f9',
+                      border: '1px solid #94a3b8',
+                      color: '#0f172a',
+                      fontSize: 15,
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <UserCheck size={15} strokeWidth={2.6} aria-hidden="true" />
+                    <span>{audienceBadgeText}</span>
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 18, color: '#64748b', marginTop: 4, fontWeight: 600 }}>
                 {lang === 'KO'
