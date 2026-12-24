@@ -8,7 +8,7 @@
  * - UI 변화 0px / 네트워크·브릿지 미연결 시 완전 무소음 무시 (키오스크 영업 무영향).
  */
 
-import { api } from '../api';
+import { api, isDemoEnvironment } from '../api';
 import { getKioskSettings } from '../../stores/kioskSettings';
 
 const DEFAULT_BRIDGE_ORIGIN = 'http://127.0.0.1:18080';
@@ -43,6 +43,9 @@ export async function runKioskPowerNetworkCheckin(options?: {
   bridgeOrigin?: string;
   force?: boolean;
 }): Promise<boolean> {
+  if (typeof isDemoEnvironment === 'function' && isDemoEnvironment()) {
+    return false;
+  }
   const settings = getKioskSettings();
   const storeCd = (settings.storeCode || api.getStoreCd() || '').trim();
   if (!storeCd) return false;

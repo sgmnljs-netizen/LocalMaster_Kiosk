@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import KioskApp from './KioskApp'
 import './styles/kiosk_v2_tokens.css'
 import './styles/kiosk_design_system.css'
-import { generateDefault50Bays, DEFAULT_50_ZONES, isDemoEnvironment, isJungwonDemoPreset, api } from './services/api'
+import { generateDefault40Bays, DEFAULT_40_ZONES, isDemoEnvironment, isJungwonDemoPreset, api } from './services/api'
 import { applyKioskUiThemeToDom, getKioskSettings, resolveEffectiveKioskUiTheme } from './stores/kioskSettings'
 
 // [Demo Showcase Environment Init — 명시적 데모 모드(isDemoEnvironment)에서만 실행, 실매장 프로덕션 오염 원천 차단]
@@ -22,12 +22,12 @@ function initDemoEnvironment() {
   }
 
   if (!localStorage.getItem('LM_ZONES') || localStorage.getItem('LM_ZONES') === '[]') {
-    localStorage.setItem('LM_ZONES', JSON.stringify(DEFAULT_50_ZONES));
+    localStorage.setItem('LM_ZONES', JSON.stringify(DEFAULT_40_ZONES.filter((z) => z.zone_code !== 'PAR3')));
   }
 
   const bays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]');
   if (!Array.isArray(bays) || bays.length === 0) {
-    localStorage.setItem('LM_BAYS', JSON.stringify(generateDefault50Bays()));
+    localStorage.setItem('LM_BAYS', JSON.stringify(generateDefault40Bays()));
   }
 
   if (!localStorage.getItem('LM_PRODUCTS')) {

@@ -66,6 +66,7 @@ import {
   resolveEnabledAuthModesForPurpose,
   resolveEffectiveParkingConfig,
   normalizeFaceSelfEnrollPlacement,
+  normalizeKioskUiTheme,
   resolveEffectiveKioskUiTheme,
   applyKioskUiThemeToDom,
   DEFAULT_PARKING_CONFIG,
@@ -254,7 +255,9 @@ export interface KioskAppProps {
 export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps = {}) {
   const { settings } = useKioskSettings();
   const [previewUiTheme, setPreviewUiTheme] = useState<KioskUiTheme | null>(null);
-  const effectiveUiTheme: KioskUiTheme = previewUiTheme ?? resolveEffectiveKioskUiTheme(settings.uiTheme);
+  const [demoParentUiTheme, setDemoParentUiTheme] = useState<KioskUiTheme | null>(null);
+  const effectiveUiTheme: KioskUiTheme =
+    previewUiTheme ?? demoParentUiTheme ?? resolveEffectiveKioskUiTheme(settings.uiTheme);
   useEffect(() => {
     applyKioskUiThemeToDom(effectiveUiTheme);
   }, [effectiveUiTheme]);
@@ -273,6 +276,21 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
   };
 
   const isDemoRuntime = checkIsDemoEnvironment();
+  useEffect(() => {
+    if (!isDemoRuntime || typeof window === 'undefined') return;
+    const handleDemoThemeMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const payload = event.data as { type?: unknown; theme?: unknown } | null;
+      if (!payload || typeof payload !== 'object' || payload.type !== 'GOLFOS_DEMO_SET_THEME') {
+        return;
+      }
+      const nextTheme = normalizeKioskUiTheme(payload.theme, 'CLASSIC');
+      setDemoParentUiTheme(nextTheme);
+      applyKioskUiThemeToDom(nextTheme);
+    };
+    window.addEventListener('message', handleDemoThemeMessage);
+    return () => window.removeEventListener('message', handleDemoThemeMessage);
+  }, [isDemoRuntime]);
   const isJungwonDemo = isJungwonDemoPreset();
   const isJungwonDemoParkingForced =
     isJungwonDemo &&
@@ -1167,7 +1185,9 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
         };
         if (isOnlineNow) {
           storeInfoSyncedRef.current = true;
-          void runKioskPowerNetworkCheckin();
+          if (!isDemoRuntime) {
+            void runKioskPowerNetworkCheckin();
+          }
         }
       } catch (err) {
         console.warn('Failed to sync kiosk master and store info:', err);

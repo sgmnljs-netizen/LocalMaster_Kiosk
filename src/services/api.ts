@@ -803,18 +803,18 @@ export interface KioskMasterResponse {
 }
 
 // --------------------------------------------------------------------------
-// 💾 50개 대형 타석 (1F:20, 2F:20, 3F:10) 공통 생성 헬퍼 함수
+// 💾 40개 데모 기본 타석 (1F:20, 2F:20) 공통 생성 헬퍼 함수
 // --------------------------------------------------------------------------
-export const generateDefault50Bays = (): Bay[] => {
-  return Array.from({ length: 50 }, (_, i) => {
+export const generateDefault40Bays = (): Bay[] => {
+  return Array.from({ length: 40 }, (_, i) => {
     const bayNo = i + 1;
-    const floorNo = bayNo <= 20 ? 1 : bayNo <= 40 ? 2 : 3;
+    const floorNo = bayNo <= 20 ? 1 : 2;
     const floorStr = `${floorNo}F`;
-    const zoneCode = floorNo === 1 ? 'BAY' : floorNo === 2 ? 'BAY_2F' : 'BAY_3F';
-    const isLefty = [2, 10, 18, 22, 30, 38, 42].includes(bayNo);
-    const isPrivate = [1, 20, 21, 40, 41, 50].includes(bayNo);
+    const zoneCode = floorNo === 1 ? 'BAY' : 'BAY_2F';
+    const isLefty = [2, 10, 18, 22, 30, 38].includes(bayNo);
+    const isPrivate = [1, 20, 21, 40].includes(bayNo);
     
-    // 데모 시연 가독성: 50타석 전체를 깔끔한 미배정(AVAILABLE) 상태로 시작
+    // 데모 시연 가독성: 1F·2F 40타석 전체를 깔끔한 미배정(AVAILABLE) 상태로 시작
     // (방문자가 직접 타석을 배정한 뒤 즉시 사용중 전환 및 타석 이동까지 깔끔하게 체험 가능)
     let bayTypeName = '(오픈형)';
     if (isPrivate) bayTypeName = '(프라이빗룸)';
@@ -837,12 +837,15 @@ export const generateDefault50Bays = (): Bay[] => {
   });
 };
 
-export const DEFAULT_50_ZONES = [
+export const DEFAULT_40_ZONES = [
   { zone_cd: 'BAY', zone_code: 'BAY', zone_name: '1F 메인 아카데미 (1~20번)', floor_no: 1 },
   { zone_cd: 'BAY_2F', zone_code: 'BAY_2F', zone_name: '2F 프리미엄 스튜디오 (21~40번)', floor_no: 2 },
-  { zone_cd: 'BAY_3F', zone_code: 'BAY_3F', zone_name: '3F 루프탑 VIP 타석 (41~50번)', floor_no: 3 },
   { zone_cd: 'PAR3', zone_code: 'PAR3', zone_name: '천연잔디 PAR3 코스', floor_no: 1 },
 ];
+
+// 하위 호환 별칭 (기존 참조 보호)
+export const generateDefault50Bays = generateDefault40Bays;
+export const DEFAULT_50_ZONES = DEFAULT_40_ZONES;
 
 export const JUNGWON_52_ZONES = [
   { zone_cd: 'bay', zone_code: 'bay', zone_name: '1F 연습타석 (1~26번)', floor_no: 1 },
@@ -1344,7 +1347,7 @@ const initializeEdgeDB = () => {
   }
 
   if (isDemoEnvironment()) {
-    const DEMO_SEED_VER = 'v20261120_clean_v4';
+    const DEMO_SEED_VER = 'v20261224_demo40_v5';
     const targetDemoPreset = isJungwonDemoPreset() ? 'jungwon' : 'default';
     const needsDemoRefresh =
       localStorage.getItem('LM_DEMO_SEED_VER') !== DEMO_SEED_VER ||
@@ -1411,14 +1414,14 @@ const initializeEdgeDB = () => {
       }
     }
 
-    // 2. 데모 전용 구역 정보 (ZONES: 기본 1F~3F / 중원 1F~2F + 미니파3)
+    // 2. 데모 전용 구역 정보 (ZONES: 기본 1F~2F / 중원 1F~2F + 미니파3)
     if (!localStorage.getItem('LM_ZONES') || localStorage.getItem('LM_ZONES') === '[]') {
       localStorage.setItem(
         'LM_ZONES',
         JSON.stringify(
           targetDemoPreset === 'jungwon'
             ? JUNGWON_52_ZONES
-            : DEFAULT_50_ZONES.filter((z) => z.zone_code !== 'PAR3')
+            : DEFAULT_40_ZONES.filter((z) => z.zone_code !== 'PAR3')
         )
       );
     }
@@ -1431,7 +1434,7 @@ const initializeEdgeDB = () => {
         JSON.stringify(
           targetDemoPreset === 'jungwon'
             ? generateJungwon52Bays()
-            : generateDefault50Bays()
+            : generateDefault40Bays()
         )
       );
     }
@@ -2056,12 +2059,12 @@ class HybridAPIClient {
     const cachedBays = safeParseStorageArray<Bay>('LM_BAYS');
     const baysToReturn = cachedBays.length > 0
       ? cachedBays
-      : (isDemoEnvironment() ? (isJungwonDemoPreset() ? generateJungwon52Bays() : generateDefault50Bays()) : []);
+      : (isDemoEnvironment() ? (isJungwonDemoPreset() ? generateJungwon52Bays() : generateDefault40Bays()) : []);
 
     const cachedZones = safeParseStorageArray<KioskZone>('LM_ZONES');
     const zonesToReturn = cachedZones.length > 0
       ? cachedZones
-      : (isDemoEnvironment() ? (isJungwonDemoPreset() ? JUNGWON_52_ZONES : DEFAULT_50_ZONES) : []);
+      : (isDemoEnvironment() ? (isJungwonDemoPreset() ? JUNGWON_52_ZONES : DEFAULT_40_ZONES.filter((z) => z.zone_code !== 'PAR3')) : []);
 
     return {
       store_info: safeParseStorageObject<NonNullable<KioskMasterResponse['store_info']>>('LM_STORE_INFO'),
@@ -3204,7 +3207,7 @@ class HybridAPIClient {
 
     let bays = safeReadLocalJsonArray<Bay>('LM_BAYS');
     if (!Array.isArray(bays) || bays.length === 0) {
-      bays = isDemoEnvironment() ? generateDefault50Bays() : [];
+      bays = isDemoEnvironment() ? generateDefault40Bays() : [];
     }
     const now = new Date();
     

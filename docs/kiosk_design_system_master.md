@@ -122,6 +122,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | v10.7 | 데모 테마 브릿지(Track B) | `isDemoRuntime`+동일 출처 가드 `GOLFOS_DEMO_SET_THEME` `postMessage` 수신 브릿지 추가 (스펙 불변) |
 | 2026-12-24 | v10.6 | CLASSIC 2.0 POS 로열 파인 패밀리룩 적용 | `CLASSIC` 테마에 쿨 화이트(`#F3F6F5`)·좌 순백 체크인/우 로열 파인 타석배정·서브 4종 로열 파인 통일·딥 파인 하단바/대기화면·좌타 `L` 고대비·테마 스와치 적용 (`LUXURY_V2` 비회귀 유지) |
 | 2026-12-24 | v10.5 | 서브 메뉴 표시 순서(`subMenuOrder`) | 5-Tap `메뉴 & 인증` 탭 내 `▲/▼` 순서 변경·`★ 상단 풀폭` 배지·기본값 복원 추가 및 `CLASSIC` `PAR3` 비-와이드 라이트 에메랄드 배지 보호 |
 | 2026-12-24 | v10.4 | CLASSIC 사용중 POS 패밀리룩 적용 | `CLASSIC` 단독 POS 고객 현황판(`#004B3E→#0A2620`·다크 글래스 KPI·샴페인 골드·선택 블루 `#0071E3`) 적용, `LUXURY_V2` 트래버틴 스톤 원복 및 `PracticeSelect`/`TeeboxMap` 쿨 슬레이트 토큰화 |
@@ -132,8 +133,4 @@
 | 2026-12-10 | v9.10 | 공용 회원 본인인증(`MemberAuth`) 4대 탭 UX · 3D 키패드 · 블러 배경 고도화 | `MemberAuth.tsx` 순백 민트 빛무리 쉘 + 1~4종 `0.00px` 슬라이딩 필 탭 바(`isSubModal` 880px 4탭 `nowrap`·단일탭 `88px`/`78px` 스트립) + `PHONE_KEYPAD` 3D 햅틱 키패드(`.kiosk-signup-num-key`)·`4-4` 8도트·조회 중 경합 차단 + `FACE` GPU 에메랄드 스캔 빔(`0ms` BUG-M06 보존) + `SMART_TAG` 2중 BLE 파동·Zero-Emoji + `QR_SCAN` 레이저 빔 + `prefers-reduced-motion` 전수 제어; `KioskApp.tsx` `isPracticeBackdrop`↔`isMainShellBackdrop` 상호 배타 분리 및 시계·레이아웃 중복 차단 (`memberAuthVisualGuards.test.ts` 6건 추가, `124/124` 통과) |
 | 2026-12-10 | v9.9 | 순백 에디토리얼 모달 · 영수증 블루 두근두근 통일 · 순차 바통 터치 규약화 | 모달 전면 다크/원색 헤더 띠 및 암전 배경 금지(순백 카드 + 상단 은은한 민트 빛무리 + 크리스탈 블러 `0.38~0.42`/`3~6px` 투과 의무화), 전 완료 모달(`DispenserCompleteModal` 포함) 영수증 출력 `.kiosk-receipt-ask-pulse-btn` 블루 두근두근 역할 색상 통일, `MemberRegister` 순차 바통 터치(이름 호흡 ➔ 약관 두근두근 ➔ 최종 Shimmer+하트비트 CTA) 및 비범용 앱/타석 홍보문구 배제 원칙 명문화 |
 | 2026-12-07 | v9.8 | 메인 대시보드 1+2 와이드 벤토 & 메인/부가 구분선 | `KioskMainDashboard` 3열 축소 폐기 ➔ 항상 2열 대형(`34px`) + 홀수 1순위 가로 풀폭 와이드(`202px`, 테마별 글로우·우측 `244×66px` 3D CTA), 메인 Hero(`324px`) ↔ 서브 간 상하 여백 및 `회원 · 부가 서비스` 헤어라인 분리, `isDenseSubGrid`(4개+ 서브) 오버플로우 방어 |
-| 2026-11-17 | v9.7 | 메인 대시보드 시각 위계·3D CTA 통일 | `KioskMainDashboard`·`KioskApp` 지점 Eyebrow 중앙 통합(`MapPin`), Hero `.dashboard-hero-tactile-btn`(에메랄드 3D·실시간 가용 N석)·`.dashboard-hero-snow-btn`, 서브 `.dashboard-sub-cta`·`h3` 수평 정렬, 회원가입 `.dashboard-signup-cta` 3순위 시각 분리 및 Zero-Emoji 통일 |
-| 2026-11-16 | v9.6 | 사용중 타석 종료시각(`~HH:mm`) 직관화 | `TeeboxTileCard` 대기 0명(`남은 시간`/`종료 시각 ~HH:mm`)·대기 1명+(`남은 대기`/`종료 예정 ~HH:mm`)·일시정지(`현재 상태: 정지중`) 분리 및 `'~종료'` 방어, `PracticeSelect` 분기모달 `formatNextQueueStartTime` 정렬 |
-| 2026-11-16 | v9.5 | 전 화면 3D 택타일 · Double-Check · 타일 스케일업 통일 | `TeeboxTileCard` `84px` 2단 KPI(`27px`/`23px`)·`10px 8px 9px 8px` 패딩, `.decision-tactile-btn` 3D 베벨·스윕·화살표 넛지 및 `:disabled` 가드 공용화(`PracticeSelect`·`ProductShop`·`PaymentTerminal`·`TeeboxMap`·`CheckinSelect`·`Par3Allocation`·`MemberAuth`·`CompanionSetupModal`·`LockerExtend`), Double-Check 타석/시간 요약·Zero-Emoji 일괄 동기화 |
-| 2026-11-15 | v9.4 | SSOT 표준화 | 크리스탈 라이트 블러(`3px`) 공간 맥락 보존 및 Top-Y 앵커 무변위(`0.0000px`) 오터치 방어 근거(`Why`) 보강, 링크·컴포넌트 참조 전수 검증 |
-| 2026-10~11 | v6.0~v9.3 | 월간 요약 | 애플 미니멀 표준 제정, 크리스탈 블러·27인치 FHD 스케일업·앱 스마트 체크인 및 배정 퍼널 1.6:1 카드/2단 시선 릴레이 CTA 마감 (상세: Git) |
+| 2026-10~11 | v6.0~v9.7 | 월간 요약 | 애플 미니멀 표준·크리스탈 블러·27인치 스케일업·3D 택타일·종료시각 직관화·메인 대시보드 3D CTA 통일 및 SSOT 표준화 (상세: Git) |

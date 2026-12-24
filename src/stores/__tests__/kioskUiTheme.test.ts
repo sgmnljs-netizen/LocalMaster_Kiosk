@@ -9,6 +9,7 @@ import {
   resolveEffectiveKioskUiTheme,
   saveKioskSettings,
 } from '../kioskSettings';
+import { DEFAULT_40_ZONES, generateDefault40Bays } from '../../services/api';
 
 describe('Kiosk dual UI theme (CLASSIC <-> LUXURY_V2)', () => {
   const storage = new Map<string, string>();
@@ -153,5 +154,29 @@ describe('Kiosk dual UI theme (CLASSIC <-> LUXURY_V2)', () => {
     expect(subMenuBlock).not.toContain('#ffe4e6');
     expect(subMenuBlock).not.toContain('#dbeafe');
     expect(subMenuBlock).not.toContain('#fef3c7');
+  });
+
+  it('guards demo parent postMessage theme bridge by isDemoRuntime and same-origin', () => {
+    const appSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../KioskApp.tsx'),
+      'utf-8'
+    );
+    expect(appSrc).toContain('const [demoParentUiTheme, setDemoParentUiTheme] = useState<KioskUiTheme | null>(null);');
+    expect(appSrc).toContain('previewUiTheme ?? demoParentUiTheme ?? resolveEffectiveKioskUiTheme(settings.uiTheme)');
+    expect(appSrc).toContain("if (!isDemoRuntime || typeof window === 'undefined') return;");
+    expect(appSrc).toContain('if (event.origin !== window.location.origin) return;');
+    expect(appSrc).toContain("payload.type !== 'GOLFOS_DEMO_SET_THEME'");
+    expect(appSrc).toContain("normalizeKioskUiTheme(payload.theme, 'CLASSIC')");
+  });
+
+  it('seeds clean 1F/2F 40-bay demo layout with no 3F zone', () => {
+    const bays = generateDefault40Bays();
+    expect(bays).toHaveLength(40);
+    expect(bays.filter((b) => b.floor === '1F')).toHaveLength(20);
+    expect(bays.filter((b) => b.floor === '2F')).toHaveLength(20);
+    expect(bays.filter((b) => b.floor === '3F')).toHaveLength(0);
+    expect(bays.filter((b) => b.type === 'LEFT').map((b) => b.bay_no)).toEqual([2, 10, 18, 22, 30, 38]);
+    expect(DEFAULT_40_ZONES.some((z) => z.zone_code === 'BAY_3F')).toBe(false);
+    expect(DEFAULT_40_ZONES.filter((z) => z.zone_code !== 'PAR3')).toHaveLength(2);
   });
 });

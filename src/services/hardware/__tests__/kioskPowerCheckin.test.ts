@@ -3,6 +3,7 @@ import {
   runKioskPowerNetworkCheckin,
   resetKioskPowerCheckinState,
 } from '../kioskPowerCheckin';
+import { isDemoEnvironment } from '../../api';
 
 vi.mock('../../../stores/kioskSettings', () => ({
   getKioskSettings: vi.fn(() => ({
@@ -13,6 +14,7 @@ vi.mock('../../../stores/kioskSettings', () => ({
 }));
 
 vi.mock('../../api', () => ({
+  isDemoEnvironment: vi.fn(() => false),
   api: {
     getStoreCd: vi.fn(() => 'S0531'),
     getBaseUrl: vi.fn(() => 'http://192.168.0.89:8000/api'),
@@ -157,5 +159,15 @@ describe('kioskPowerCheckin', () => {
     const ok = await runKioskPowerNetworkCheckin();
     expect(ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips all network probes when running in demo environment', async () => {
+    vi.mocked(isDemoEnvironment).mockReturnValueOnce(true);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const ok = await runKioskPowerNetworkCheckin();
+    expect(ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
