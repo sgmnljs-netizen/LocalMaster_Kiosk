@@ -188,8 +188,10 @@ describe('파3 줄서기(ShortgameWalkinKiosk) 무터치 자동 안면인식 & 2
     // Par3Allocation 전달 계약
     expect(par3Src).toContain('onSimulateDemoAutoFace={onSimulateDemoAutoFace}');
 
-    // KioskApp: PRODUCT_SHOP·PAR3_ALLOCATION 중원 데모 격리 및 1.5초 시뮬레이션
+    // KioskApp: PRODUCT_SHOP·PAR3_ALLOCATION 중원 데모 격리 및 1.5초 시뮬레이션 (+ 4ee57cd FACE/배리어프리 대칭 게이트 보존)
     expect(appSrc).toContain('if (!isDemoRuntime || !isJungwonDemo || !effectiveFaceTerminalEnabled) return;');
-    expect(appSrc).toContain('enabled: effectiveFaceTerminalEnabled && (!isDemoRuntime || isJungwonDemo),');
+    expect(appSrc).toContain('(!isDemoRuntime || isJungwonDemo) &&');
+    expect(appSrc).toContain("settings.authMethods?.FACE !== false &&");
+    expect(appSrc).toContain('!isBarrierFreeActive,');
   });
 });
