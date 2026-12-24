@@ -108,11 +108,11 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
     const isSelected = selectedBayNo === bay.bay_no || (selectedBayNos && selectedBayNos.includes(bay.bay_no));
 
     if (isSelected) {
-      // 현재 선택된 타석: Concept A 딥 포레스트 + 샴페인 브론즈 더블 링
-      bgCol = 'var(--kiosk-primary, #143B2E)';
-      borderCol = 'var(--kiosk-accent, #B38E52)';
+      // 현재 선택된 타석: 2안 블루/골드 충돌 분리 더블 링
+      bgCol = 'var(--kiosk-bay-selected-bg, #1D4E6B)';
+      borderCol = 'var(--kiosk-bay-selected-border, #DFC086)';
       textColor = '#FFFFFF';
-      glow = '0 0 0 3px #FFFFFF, 0 0 0 6px var(--kiosk-accent, #B38E52), 0 6px 18px rgba(14, 36, 28, 0.35)';
+      glow = '0 0 0 3px #FFFFFF, 0 0 0 6px var(--kiosk-bay-selected-border, #DFC086), 0 6px 18px rgba(15, 23, 42, 0.35)';
     } else if (bay.is_paused || bay.is_global_paused) {
       // 일시정지 / 볼회수: 웜 테라코타 앰버
       bgCol = 'var(--kiosk-amber, #B4691E)';
@@ -133,9 +133,9 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
       textColor = 'var(--kiosk-accent-ink, #7D5D2B)';
       glow = '0 2px 6px rgba(179, 142, 82, 0.18)';
     } else if (isOccupied || isPrepare) {
-      // 사용중(1안): 고대비 딥 슬레이트 차콜 채움 + 밝은 번호
-      bgCol = 'var(--kiosk-bay-occupied-chip-bg, #35413D)';
-      borderCol = 'var(--kiosk-bay-occupied-chip-border, #26302D)';
+      // 사용중(2안): 고대비 딥 포레스트 그린 채움 + 밝은 번호
+      bgCol = 'var(--kiosk-bay-occupied-chip-bg, #1B4B3B)';
+      borderCol = 'var(--kiosk-bay-occupied-chip-border, #102F25)';
       textColor = 'var(--kiosk-bay-occupied-chip-text, #FAF8F2)';
       glow = 'none';
     } else if (isUnderMaintenance) {
@@ -350,15 +350,15 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
         @keyframes selectedBayHaloPulse {
           0% {
             transform: scale(1.06);
-            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-accent, #B38E52), 0 4px 14px rgba(14, 36, 28, 0.28);
+            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-bay-selected-border, #DFC086), 0 4px 14px rgba(15, 23, 42, 0.28);
           }
           50% {
             transform: scale(1.13);
-            box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 7.5px var(--kiosk-accent, #B38E52), 0 8px 20px rgba(179, 142, 82, 0.45);
+            box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 7.5px var(--kiosk-bay-selected-border, #DFC086), 0 8px 20px var(--kiosk-bay-selected-ring, rgba(223, 192, 134, 0.36));
           }
           100% {
             transform: scale(1.06);
-            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-accent, #B38E52), 0 4px 14px rgba(14, 36, 28, 0.28);
+            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-bay-selected-border, #DFC086), 0 4px 14px rgba(15, 23, 42, 0.28);
           }
         }
       `}</style>

@@ -75,39 +75,39 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
         transform: isJustAllocated ? 'scale(1.04) translateY(-3px)' : (isSelected || isLocking) ? 'scale(1.02) translateY(-3px)' : 'scale(1)',
         boxSizing: 'border-box',
         
-        // 1안: 순백 빈 타석 · 딥 포레스트/에메랄드 선택 · 딥 슬레이트 차콜 사용중 고대비
+        // 2안: 순백 빈 타석 · 블루/골드 선택 · 딥 포레스트 그린 사용중 고대비
         backgroundColor: isJustAllocated
-          ? 'var(--kiosk-primary, #143B2E)'
+          ? 'var(--kiosk-bay-selected-bg, #1D4E6B)'
           : isSelected
-          ? 'var(--kiosk-primary, #143B2E)'
+          ? 'var(--kiosk-bay-selected-bg, #1D4E6B)'
           : (isCurrentMyBay || isLocking)
           ? 'var(--kiosk-sage-bg, #E3F2EA)'
           : isAvailable
           ? '#FFFFFF'
           : (isOccupied || isPrepare)
-          ? 'var(--kiosk-bay-occupied-bg, #26302D)'
+          ? 'var(--kiosk-bay-occupied-bg, #143B2E)'
           : isPreOccupied
           ? 'var(--kiosk-amber-bg, #FAF0E4)'
           : '#FEF2F2',
         
         border: isJustAllocated
-          ? '3px solid var(--kiosk-accent, #B38E52)'
+          ? '3px solid var(--kiosk-bay-selected-border, #DFC086)'
           : isSelected
-          ? '3px solid var(--kiosk-accent, #B38E52)'
+          ? '3px solid var(--kiosk-bay-selected-border, #DFC086)'
           : (isCurrentMyBay || isLocking)
           ? '2.5px solid var(--kiosk-vacant, #1A7A55)'
           : isAvailable
           ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)'
           : (isOccupied || isPrepare)
-          ? '1.5px solid var(--kiosk-bay-occupied-border, #1A2220)'
+          ? '1.5px solid var(--kiosk-bay-occupied-border, #0D261E)'
           : isPreOccupied
           ? '1.5px dashed var(--kiosk-accent, #B38E52)'
           : '1.5px solid #F5C2C2',
         
         boxShadow: isJustAllocated
-          ? '0 0 0 4px rgba(179, 142, 82, 0.28), 0 16px 32px rgba(14, 36, 28, 0.30)'
+          ? '0 0 0 4px var(--kiosk-bay-selected-ring, rgba(223, 192, 134, 0.36)), 0 16px 32px rgba(15, 23, 42, 0.30)'
           : isSelected
-          ? '0 12px 26px rgba(14, 36, 28, 0.26), 0 0 0 3px rgba(179, 142, 82, 0.22)'
+          ? '0 12px 26px rgba(15, 23, 42, 0.26), 0 0 0 3px var(--kiosk-bay-selected-ring, rgba(223, 192, 134, 0.36))'
           : (isCurrentMyBay || isLocking)
           ? '0 6px 18px rgba(26, 122, 85, 0.14)'
           : isAvailable
@@ -354,7 +354,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  color: isSelected ? '#F2DEC0' : 'var(--kiosk-vacant, #1A7A55)',
+                  color: isSelected ? '#FFFFFF' : 'var(--kiosk-vacant, #1A7A55)',
                   fontSize: '15px',
                   fontWeight: 800,
                   letterSpacing: '-0.3px',
@@ -367,7 +367,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    backgroundColor: isSelected ? 'var(--kiosk-accent-hi, #DFC086)' : 'var(--kiosk-vacant, #1A7A55)',
+                    backgroundColor: isSelected ? 'var(--kiosk-bay-selected-border, #DFC086)' : 'var(--kiosk-vacant, #1A7A55)',
                     flexShrink: 0,
                   }}
                 />
@@ -509,12 +509,12 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
             style={{
               height: '50px',
               borderRadius: '13px',
-              backgroundColor: isSelected ? 'rgba(242, 222, 192, 0.18)' : 'var(--kiosk-sage-bg, #E3F2EA)',
-              border: isSelected ? '1px solid rgba(242, 222, 192, 0.45)' : '1.5px solid #BBD8C9',
+              backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.18)' : 'var(--kiosk-sage-bg, #E3F2EA)',
+              border: isSelected ? '1px solid rgba(255, 255, 255, 0.45)' : '1.5px solid #BBD8C9',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isSelected ? '#F6E6C9' : 'var(--kiosk-vacant-ink, #135B3F)',
+              color: isSelected ? '#FFFFFF' : 'var(--kiosk-vacant-ink, #135B3F)',
               fontSize: '17px',
               fontWeight: 900,
               letterSpacing: '-0.3px',
