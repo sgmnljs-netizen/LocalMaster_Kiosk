@@ -9,7 +9,7 @@ import {
   resolveEffectiveAuthMode,
   isKioskMenuEnabled,
 } from '../stores/kioskSettings';
-import { TimeMaster } from '../utils/timeMaster';
+import { TimeMaster, type KioskBreakTimeSlot } from '../utils/timeMaster';
 import { KioskTimeDisplay } from './common/KioskTimeDisplay';
 import { schedulePhone8AutoSubmit } from '../utils/kioskFlowPolicy';
 import { maskDisplayName, maskName } from '../utils/masking';
@@ -232,6 +232,7 @@ interface MemberAuthProps {
   storeCloseTime?: string | null;
   storeOpenTime?: string | null;
   isStore24h?: boolean;
+  storeBreakTimes?: KioskBreakTimeSlot[] | null;
   now?: Date;
   onAuthSuccess: (member: Member) => void;
   onCancel: () => void;
@@ -287,6 +288,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
   storeCloseTime,
   storeOpenTime,
   isStore24h,
+  storeBreakTimes,
   now,
   onAuthSuccess, 
   onCancel, 
@@ -1211,6 +1213,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
     storeCloseTime,
     storeOpenTime,
     isStore24h,
+    storeBreakTimes,
     now,
   });
 
@@ -2461,6 +2464,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             storeCloseTime,
             storeOpenTime,
             isStore24h,
+            storeBreakTimes,
             now,
           });
 

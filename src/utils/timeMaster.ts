@@ -859,6 +859,166 @@ export interface BayAllocationPreviewProbe extends BayStatusProbe {
   next_limit_res_start_time?: string | null;
 }
 
+export interface KioskBreakTimeSlot {
+  start: string;
+  end: string;
+}
+
+const MINUTES_PER_HOUR = 60;
+const MS_PER_HOUR = 3600000;
+const MS_PER_DAY = 86400000;
+const KIOSK_KST_OFFSET_MS = 9 * MS_PER_HOUR;
+
+const parseKioskHhmmToMin = (raw?: string | null): number | null => {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  const m = s.match(/^([01]\d|2[0-3]):?([0-5]\d)$/);
+  if (!m) return null;
+  return parseInt(m[1], 10) * MINUTES_PER_HOUR + parseInt(m[2], 10);
+};
+
+const formatKioskMinToHhmm = (totalMin: number): string => {
+  const norm = ((totalMin % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(norm / 60)).padStart(2, '0');
+  const mm = String(norm % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+};
+
+/**
+ * [P1-3 SSOT] Backend/POS와 동일한 break_times[] 정규화 규약:
+ * - rawBreakTimes가 배열(빈 배열 [] 포함)로 명시 전달되면 레거시 break_start/break_end 폴백을 차단한다.
+ * - rawBreakTimes가 미전달(undefined/null)일 때만 레거시 break_start/break_end 단일 구간으로 폴백한다.
+ */
+export const normalizeKioskBreakTimes = (
+  rawBreakTimes: unknown,
+  legacyBreakStart?: string | null,
+  legacyBreakEnd?: string | null
+): KioskBreakTimeSlot[] => {
+  const source: Array<{ start?: string | null; end?: string | null }> = [];
+  if (Array.isArray(rawBreakTimes)) {
+    for (const item of rawBreakTimes) {
+      if (item && typeof item === 'object') {
+        const rec = item as { start?: unknown; end?: unknown };
+        source.push({
+          start: typeof rec.start === 'string' ? rec.start : null,
+          end: typeof rec.end === 'string' ? rec.end : null,
+        });
+      }
+    }
+  } else if (legacyBreakStart && legacyBreakEnd) {
+    source.push({ start: legacyBreakStart, end: legacyBreakEnd });
+  }
+
+  const parsed: Array<{ stMin: number; edMin: number; slot: KioskBreakTimeSlot }> = [];
+  for (const item of source) {
+    const stMin = parseKioskHhmmToMin(item.start);
+    const edMin = parseKioskHhmmToMin(item.end);
+    if (stMin === null || edMin === null || stMin === edMin) continue;
+    parsed.push({
+      stMin,
+      edMin,
+      slot: { start: formatKioskMinToHhmm(stMin), end: formatKioskMinToHhmm(edMin) },
+    });
+  }
+  const sortedParsed = [...parsed].sort((a, b) => a.stMin - b.stMin || a.edMin - b.edMin);
+  return sortedParsed.map((p) => p.slot);
+};
+
+const expandKioskBreakWindowEpochs = (
+  anchorEpochMs: number,
+  breakTimes?: KioskBreakTimeSlot[] | null
+): Array<[number, number]> => {
+  if (!Array.isArray(breakTimes) || breakTimes.length === 0) return [];
+  const pairs: Array<[number, number]> = [];
+  for (const slot of breakTimes) {
+    if (!slot) continue;
+    const stMin = parseKioskHhmmToMin(slot.start);
+    const edMin = parseKioskHhmmToMin(slot.end);
+    if (stMin === null || edMin === null || stMin === edMin) continue;
+    pairs.push([stMin, edMin]);
+  }
+  if (!pairs.length) return [];
+
+  const kstDate = new Date(anchorEpochMs + KIOSK_KST_OFFSET_MS);
+  const baseDayUtcMs =
+    Date.UTC(kstDate.getUTCFullYear(), kstDate.getUTCMonth(), kstDate.getUTCDate(), 0, 0, 0, 0) -
+    KIOSK_KST_OFFSET_MS;
+
+  const raw: Array<[number, number]> = [];
+  for (const dayOffset of [-1, 0, 1]) {
+    const dayStartMs = baseDayUtcMs + dayOffset * MS_PER_DAY;
+    for (const [stMin, edMin] of pairs) {
+      const wSt = dayStartMs + stMin * 60 * 1000;
+      const wEd = dayStartMs + (edMin > stMin ? edMin : edMin + 1440) * 60 * 1000;
+      raw.push([wSt, wEd]);
+    }
+  }
+  const sortedRaw = [...raw].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [wSt, wEd] of sortedRaw) {
+    if (merged.length > 0 && wSt <= merged[merged.length - 1][1]) {
+      merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], wEd);
+    } else {
+      merged.push([wSt, wEd]);
+    }
+  }
+  return merged;
+};
+
+/**
+ * [P1-3 SSOT] 구간 [startEpochMs, boundEpochMs) 내부에서 실제 겹치는 모든 정기 볼회수 시간의 총합(분, 올림 보정)을 반환합니다.
+ */
+export const calcKioskBreakOverlapMinutes = (
+  startEpochMs: number,
+  boundEpochMs: number,
+  breakTimes?: KioskBreakTimeSlot[] | null
+): number => {
+  if (!Number.isFinite(startEpochMs) || !Number.isFinite(boundEpochMs) || boundEpochMs <= startEpochMs) {
+    return 0;
+  }
+  const windows = expandKioskBreakWindowEpochs(startEpochMs, breakTimes);
+  if (!windows.length) return 0;
+  let overlapMs = 0;
+  for (const [wSt, wEd] of windows) {
+    if (wEd <= startEpochMs) continue;
+    if (wSt >= boundEpochMs) break;
+    const ovSt = Math.max(startEpochMs, wSt);
+    const ovEd = Math.min(boundEpochMs, wEd);
+    if (ovEd > ovSt) {
+      overlapMs += ovEd - ovSt;
+    }
+  }
+  return overlapMs > 0 ? Math.ceil(overlapMs / 60000) : 0;
+};
+
+/**
+ * [P1-3 SSOT] 다회차 정기 볼회수 연쇄 자동 연장을 반영한 종료 에포크(ms)와 총 볼회수 연장(분)을 산출합니다.
+ */
+export const calcKioskMultiBreakAdjustedEndEpochMs = (
+  playStartEpochMs: number,
+  durationMin: number,
+  breakTimes?: KioskBreakTimeSlot[] | null
+): { endEpochMs: number; breakExtensionMin: number } => {
+  const safeDur = Math.max(1, Math.floor(durationMin));
+  const baseEndMs = playStartEpochMs + safeDur * 60 * 1000;
+  let endMs = baseEndMs;
+  if (Array.isArray(breakTimes) && breakTimes.length > 0) {
+    const windows = expandKioskBreakWindowEpochs(playStartEpochMs, breakTimes);
+    for (const [wSt, wEd] of windows) {
+      if (wEd <= playStartEpochMs) continue;
+      if (wSt >= endMs) break;
+      if (wSt <= playStartEpochMs && playStartEpochMs < wEd) {
+        endMs += wEd - playStartEpochMs;
+      } else {
+        endMs += wEd - wSt;
+      }
+    }
+  }
+  const breakExtensionMin = Math.max(0, Math.round((endMs - baseEndMs) / 60000));
+  return { endEpochMs: endMs, breakExtensionMin };
+};
+
 export interface BayAllocationPreviewOptions {
   bay?: BayAllocationPreviewProbe | null;
   bays?: BayAllocationPreviewProbe[];
@@ -869,6 +1029,7 @@ export interface BayAllocationPreviewOptions {
   storeCloseTime?: string | null;
   storeOpenTime?: string | null;
   isStore24h?: boolean;
+  storeBreakTimes?: KioskBreakTimeSlot[] | null;
   lang?: 'KO' | 'EN';
   now?: Date;
 }
@@ -1057,6 +1218,20 @@ export const buildBayAllocationPreview = (
     ? String(resolvedBay.next_limit_res_start_time)
     : null;
 
+  const isTargetTimeSlotOrNonBay = Boolean(
+    resolvedBay && (
+      ['TIME_SLOT', 'WALK_IN_TICKET'].includes(
+        String((resolvedBay as { booking_mode?: string | null }).booking_mode || '').toUpperCase()
+      ) ||
+      (
+        Boolean((resolvedBay as { facility_type?: string | null }).facility_type) &&
+        String((resolvedBay as { facility_type?: string | null }).facility_type).toUpperCase() !== 'BAY'
+      )
+    )
+  );
+  const activeBreakTimes =
+    !isTargetTimeSlotOrNonBay && Array.isArray(options.storeBreakTimes) ? options.storeBreakTimes : [];
+
   if (effectiveDurationMin !== null) {
     if (bayMaxMin !== null && bayMaxMin < effectiveDurationMin) {
       effectiveDurationMin = bayMaxMin;
@@ -1069,7 +1244,13 @@ export const buildBayAllocationPreview = (
         new Date(startEpochMs),
         { is24h: options.isStore24h, storeOpenTime: options.storeOpenTime }
       );
-      const closeAvailMin = Math.max(0, minsUntilClose - safePrepareMin);
+      const closeBoundEpochMs = startEpochMs + minsUntilClose * 60 * 1000;
+      const playStartEpochMs = startEpochMs + safePrepareMin * 60 * 1000;
+      const breakOverlapMin =
+        activeBreakTimes.length > 0 && closeBoundEpochMs > playStartEpochMs
+          ? calcKioskBreakOverlapMinutes(playStartEpochMs, closeBoundEpochMs, activeBreakTimes)
+          : 0;
+      const closeAvailMin = Math.max(0, minsUntilClose - safePrepareMin - breakOverlapMin);
       if (closeAvailMin >= 0 && closeAvailMin < effectiveDurationMin) {
         effectiveDurationMin = closeAvailMin;
         isTruncated = true;
@@ -1080,7 +1261,12 @@ export const buildBayAllocationPreview = (
 
   let endHhmm: string | null = null;
   if (effectiveDurationMin !== null && effectiveDurationMin > 0) {
-    const endEpochMs = startEpochMs + (effectiveDurationMin + safePrepareMin) * 60 * 1000;
+    const playStartEpochMs = startEpochMs + safePrepareMin * 60 * 1000;
+    const { endEpochMs } = calcKioskMultiBreakAdjustedEndEpochMs(
+      playStartEpochMs,
+      effectiveDurationMin,
+      activeBreakTimes
+    );
     const endParts = TimeMaster.getKstParts(new Date(endEpochMs));
     endHhmm = `${endParts.hours}:${endParts.minutes}`;
   }
