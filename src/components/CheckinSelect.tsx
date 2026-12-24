@@ -377,6 +377,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
             <button
               type="button"
               disabled={loading}
+              aria-disabled={loading || Boolean(processingResId)}
               onClick={() => {
                 if (verifyingRef.current) return;
                 void loadReservations();

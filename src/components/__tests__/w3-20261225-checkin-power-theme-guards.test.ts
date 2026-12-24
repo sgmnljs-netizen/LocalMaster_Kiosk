@@ -43,6 +43,7 @@ describe('W3-20261225 Kiosk Checkin, PowerCheckin & Demo Theme Guards', () => {
     expect(src).toContain('mountedRef');
     expect(src).toContain('shouldCommitCheckinAsyncResult');
     expect(src).toContain('if (verifyingRef.current) return;');
+    expect(src).toContain('aria-disabled={loading || Boolean(processingResId)}');
     // Line 513 render path must trim status_cd identically to partitionCheckinReservations
     expect(src).toContain("String(res.status_cd || '').toUpperCase().trim()");
   });
