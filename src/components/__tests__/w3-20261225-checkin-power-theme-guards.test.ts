@@ -39,8 +39,12 @@ describe('W3-20261225 Kiosk Checkin, PowerCheckin & Demo Theme Guards', () => {
 
     const src = readFileSync(resolve(__dirname, '../CheckinSelect.tsx'), 'utf-8');
     expect(src).toContain('loadSeqRef');
+    expect(src).toContain('memberEpochRef');
     expect(src).toContain('mountedRef');
     expect(src).toContain('shouldCommitCheckinAsyncResult');
+    expect(src).toContain('if (verifyingRef.current) return;');
+    // Line 513 render path must trim status_cd identically to partitionCheckinReservations
+    expect(src).toContain("String(res.status_cd || '').toUpperCase().trim()");
   });
 
   it('parseDemoParentThemeMessage: accepts only explicit CLASSIC/LUXURY_V2 and ignores malformed payloads', () => {
@@ -55,7 +59,7 @@ describe('W3-20261225 Kiosk Checkin, PowerCheckin & Demo Theme Guards', () => {
     expect(appSrc).toContain('parseDemoParentThemeMessage');
   });
 
-  it('kioskPowerCheckin: blocks concurrent force=true overlapping calls and cancels pending retry timer on reset', async () => {
+  it('kioskPowerCheckin: blocks concurrent force=true overlapping calls, cancels pending 3s retry on reset, and cancels superseded retry on new force call', async () => {
     vi.useFakeTimers();
 
     const storageMap = new Map<string, string>();
@@ -85,16 +89,26 @@ describe('W3-20261225 Kiosk Checkin, PowerCheckin & Demo Theme Guards', () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({ success: true, power_control_key: '' }),
+      })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          status: 'ONLINE',
+          network: { mac_address: 'AA:BB:CC:DD:EE:FF', lan_ip: '192.168.0.50' },
+          power_key_configured: true,
+          success: true,
+          power_control_key: '',
+        }),
       });
     vi.stubGlobal('fetch', fetchMock);
 
-    // 1) In-flight call active -> concurrent force=true MUST be rejected instead of overlapping
-    const firstPromise = runKioskPowerNetworkCheckin({ force: true });
+    // 1) Non-force call in-flight -> concurrent force=true MUST be rejected instead of overlapping
+    const firstPromise = runKioskPowerNetworkCheckin();
     const concurrentForceResult = await runKioskPowerNetworkCheckin({ force: true });
     expect(concurrentForceResult).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Finish first call with empty MAC/LAN IP so 3s warmup retry timer is scheduled
+    // Finish first (non-force) call with empty MAC/LAN IP so 3s warmup retry timer IS ACTUALLY scheduled
     resolveHealth({
       ok: true,
       json: async () => ({
@@ -105,10 +119,38 @@ describe('W3-20261225 Kiosk Checkin, PowerCheckin & Demo Theme Guards', () => {
     });
     await firstPromise;
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(1);
 
-    // 2) Resetting state MUST cancel pending 3s retry timer so no stray fetch fires
+    // 2) Resetting state MUST cancel the genuinely scheduled 3s retry timer so no stray fetch fires
     resetKioskPowerCheckinState();
+    expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(4000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // 3) Starting a new manual force=true checkin while a 3s retry timer is pending MUST cancel the superseded timer
+    const fetchMock2 = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          status: 'ONLINE',
+          network: { mac_address: '', lan_ip: '' },
+          power_key_configured: true,
+        }),
+      })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          status: 'ONLINE',
+          network: { mac_address: 'AA:BB:CC:DD:EE:FF', lan_ip: '192.168.0.50' },
+          power_key_configured: true,
+          success: true,
+          power_control_key: '',
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock2);
+    await runKioskPowerNetworkCheckin();
+    expect(vi.getTimerCount()).toBe(1);
+    await runKioskPowerNetworkCheckin({ force: true });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

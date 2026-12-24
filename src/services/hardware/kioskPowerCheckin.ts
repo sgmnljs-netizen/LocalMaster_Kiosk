@@ -64,6 +64,11 @@ export async function runKioskPowerNetworkCheckin(options?: {
   }
 
   const bridgeOrigin = (options?.bridgeOrigin || DEFAULT_BRIDGE_ORIGIN).replace(/\/+$/, '');
+  // 새로 진입한 체크인이 직전 워밍업 3초 재시도 타이머를 대체하므로 중복 재시도를 취소한다.
+  if (retryTimerId !== null) {
+    clearTimeout(retryTimerId);
+    retryTimerId = null;
+  }
   inFlightCheckin = true;
 
   try {

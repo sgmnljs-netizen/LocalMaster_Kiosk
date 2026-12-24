@@ -86,6 +86,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   // [BUG-C09] 동기식 터치 잠금 (React 비동기 setState 이전 연타 방어)
   const verifyingRef = useRef<string | null>(null);
   const loadSeqRef = useRef<number>(0);
+  const memberEpochRef = useRef<number>(0);
   const mountedRef = useRef<boolean>(true);
 
   useEffect(() => {
@@ -93,6 +94,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
     return () => {
       mountedRef.current = false;
       loadSeqRef.current += 1;
+      memberEpochRef.current += 1;
     };
   }, []);
 
@@ -121,6 +123,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   };
 
   useEffect(() => {
+    memberEpochRef.current += 1;
     verifyingRef.current = null;
     setProcessingResId(null);
     loadReservations();
@@ -156,7 +159,9 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   const handleVerifyCheckin = async (resId: string) => {
     // [BUG-C09] 동기 잠금으로 더블 클릭/연타 완벽 차단
     if (verifyingRef.current) return;
-    const reqSeq = loadSeqRef.current;
+    // Why: loadSeqRef(새로고침)가 아닌 memberEpochRef(회원 전환/언마운트)와 바인딩해야
+    //      체크인 진행 중 목록 새로고침이 발생해도 verifyingRef 잠금이 영구 고착되지 않는다.
+    const verifyEpoch = memberEpochRef.current;
     verifyingRef.current = resId;
     setProcessingResId(resId);
     setErrorMsg('');
@@ -171,7 +176,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
     let didSucceed = false;
     try {
       const res = await api.verifyKioskCheckin(memberNo, resId, authChannel);
-      if (!shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) return;
+      if (!shouldCommitCheckinAsyncResult(verifyEpoch, memberEpochRef.current, mountedRef.current)) return;
       if (res.success) {
         // Why(SF-M04): resourceType이 'BAY'가 아닌 파3/룸(PAR3-1 등) 예약 번호에서 숫자를 강제 추출하면 31번 타석으로 오표시되므로 BAY일 때만 숫자 파싱한다.
         const resourceType = String(targetRes?.resource_type || 'BAY').toUpperCase();
@@ -198,7 +203,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         });
       }
     } catch (err) {
-      if (!shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) return;
+      if (!shouldCommitCheckinAsyncResult(verifyEpoch, memberEpochRef.current, mountedRef.current)) return;
       console.error('Checkin verify error:', err);
       const netErrMsg = lang === 'KO' ? '체크인 처리 중 서버 통신 에러가 발생했습니다.' : 'Server connection error.';
       setErrorMsg(netErrMsg);
@@ -206,7 +211,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         console.warn('[CheckinSelect] Network error log write failed:', logErr);
       });
     } finally {
-      if (!didSucceed && shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) {
+      if (!didSucceed && shouldCommitCheckinAsyncResult(verifyEpoch, memberEpochRef.current, mountedRef.current)) {
         verifyingRef.current = null;
         setProcessingResId(null);
       }
@@ -372,7 +377,10 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
             <button
               type="button"
               disabled={loading}
-              onClick={loadReservations}
+              onClick={() => {
+                if (verifyingRef.current) return;
+                void loadReservations();
+              }}
               style={{
                 height: '48px',
                 padding: '0 22px',
@@ -380,8 +388,8 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 background: 'var(--kiosk-canvas, #F5F3EC)',
                 border: '1px solid var(--kiosk-border, #DDD8CA)',
                 color: 'var(--kiosk-primary, #143B2E)',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: loading ? 0.6 : 1,
+                cursor: loading || Boolean(processingResId) ? 'not-allowed' : 'pointer',
+                opacity: loading || Boolean(processingResId) ? 0.6 : 1,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
@@ -533,7 +541,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 const isFutureTime = startFormatted > nowHhMm;
 
                 // [BUG-C06 & SF-M04] 대소문자 무관 정규화로 4단계 상태 명확 구분
-                const statusUpper = String(res.status_cd || '').toUpperCase();
+                const statusUpper = String(res.status_cd || '').toUpperCase().trim();
                 const isActiveSession = ['PREPARE', 'USE', 'RUN', 'IN_USE'].includes(statusUpper);
                 const isPreCheckedInWait = statusUpper === 'CHK' && isFutureTime;
                 const isReadyToEnter = statusUpper === 'CHK' && !isFutureTime;
