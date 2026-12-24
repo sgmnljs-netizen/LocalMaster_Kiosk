@@ -59,6 +59,8 @@
   - 상단 메인 Hero 2열(`예약 타석 체크인` 순백 카드 · `연습타석 배정` 다크 포레스트 카드)과 하단 서브 메뉴 그룹 사이에 상하 여백(`marginTop: 34px`, 4개+ 서브 시 `14px`) 및 헤어라인 섹션 구분선(`회원 · 부가 서비스`)을 배치합니다. `파3 코스 배정(PAR3)`이 포함된 매장에서는 의미 충돌 방지를 위해 구분선 문구를 자동 숨기고 순수 상하 여백으로 호흡을 분리합니다.
   - 서브 메뉴는 3열 축소를 폐기하고 **항상 2열 대형(`1fr 1fr`, `34px` 타이틀)**을 유지하되, **홀수 개일 때 1순위 카드를 가로 풀폭 와이드(`gridColumn: '1 / -1'`, `minHeight: 202px`)**로 배치하는 **`1 + 2` 벤토 구조**를 적용합니다.
   - **대형 다중 메뉴·주차배너 동시 노출 (`isUltraDenseLayout`)**: 중원(52타석 `1F 1~26`·`2F 27~52` + 5서브 `미니파3·상품구매·라카연장·타석이동·서비스연장` + `신규 회원가입` + `무료 주차 등록`) 규모에서도 `1080×1920` 뷰포트 안에 `0px` 클리핑으로 수납되도록 Hero 아이콘 `44px`·Hero CTA `54px` 초고밀도 축소 가드를 유지합니다 (`Why`: 스크롤 없는 단일 화면 무클리핑 터치 동선 보장 및 단위 가드 `kioskMainDashboardUI.test.ts` 불변식 보존).
+  - **`TOP_BANNER + 5서브 + 무료주차 배너` 최악 조합 `0px` 클리핑 불변식**: `topDashboardHidden && hasTopNoticeBanner` 조건에서도 `isUltraDenseLayout`을 강제하고 `FaceSelfEnrollTopNoticeBoard`에 `compact` 모드를 연동해 `1080×1920` 뷰포트 내 하단 `0px` 클리핑(`1886px / 1920px`, 회귀 가드 `MD-12`)을 보장하며, 서비스 연장 안내 칩은 샴페인 브론즈(`#F5EEE1` / `#7D5D2B`)로 통일합니다.
+  - **단독 풀스크린 플로우(`SelfServiceExtendFlow`·`ShortgameWalkinKiosk`) 세로 중앙 정렬 & 톤 통일**: 상단 쏠림 방지를 위해 `flex: 1; minHeight: 0; justifyContent: 'center'` 래퍼를 적용하고, 숏게임 하단 결제 바(`#1B4B3B → #102F25` + `#DFC086` + 웜 아이보리 필 CTA) 및 서비스 연장 CTA를 헤리티지 포레스트 토큰으로 일원화합니다.
 
 ---
 
@@ -103,6 +105,10 @@
 - **안면 인식 & QR 스캔 다크 스튜디오 뷰파인더 (`0ms` BUG-M06 & `prefers-reduced-motion`)**:
   - `FACE` 뷰포트 높이 `560px` 다크 스튜디오에 우상단 실시간 상태·카운트다운 칩, 4코너 호흡 브래킷(`.auth-face-bracket-active`), GPU `transform` 전용 스캔 빔(`.auth-face-scan-beam`)을 적용하며, 매칭 완료 시 `0ms` 즉시 확정(BUG-M06) 원칙을 절대 보존합니다.
   - `QR_SCAN` 카드에도 4코너 브래킷과 상하 레이저 스캔 빔(`.auth-qr-scan-beam`)을 적용하며, 모든 인증·키패드 애니메이션 클래스는 `@media (prefers-reduced-motion: reduce)`에서 일괄 정지합니다.
+- **`?fit=1` 뷰포트 CSS 변수 기반 11대 모달 정중앙 정렬 불변식 (`main.tsx` `initPreviewViewportFit`)**:
+  - PC 가로 프리뷰(`?fit=1`) 및 실기 `1080×1920` 양쪽에서 모달 오프셋을 제거하기 위해 `documentElement`에 `--kiosk-vw: 1080px`/`--kiosk-vh: 1920px`를 주입하고, 11개 모달 오버레이·높이 계산에 `100vw`/`100vh` 대신 `100%` 및 `var(--kiosk-vw, 100vw)`/`var(--kiosk-vh, 100vh)`를 강제합니다 (`Why`: 가로 모니터 프리뷰에서 `100vw` 기준 정렬 시 모달이 우측으로 이탈하는 현상 방지).
+- **중원(`S2899`) 데모 프리셋(`?demo=true&preset=jungwon`) & 무터치 안면인식 체험 격리**:
+  - 52타석·미니파3·무료연장·주차 배너 토글(기본 OFF, `?parking=1` 활성)·파3/상품매대 1.5초 무터치 안면인식 시뮬레이션 및 `[안면인식 체험]` 버튼(`shortgame-demo-autoface-btn`)은 `isJungwonDemoPreset()` 전용으로 격리해 실매장(`!isDemoRuntime`) 및 일반 데모와 100% 분리합니다.
 
 ---
 
@@ -110,6 +116,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | v10.2 | 레이아웃·프리셋 불변식 동기화 | ?fit=1 11대 모달 중앙정렬·TOP_BANNER 최악 조합 0px 클리핑·파3/연장 세로 중앙정렬·중원 데모 무터치 안면체험 규약 반영 |
 | 2026-12-24 | v10.1 | 본인확인 2차 팝업 금지 SSOT 명문화 | 일반 단일·파3 줄서기·데모(`?demo=true`) 전역 `"본인이 맞으신가요?"` 금지 및 1.7초 중앙 인증 HUD 직행 규약 명문화 |
 | 2026-12-24 | v10.0 | 전면 리뉴얼 (Concept A v2.2) | Warm Architectural Luxury 토큰·매트블랙 16:9 광고 대기화면·로컬 Pretendard·중원 52타석 무클리핑 전 화면 적용 |
 | 2026-12-10 | v9.10 | 공용 회원 본인인증(`MemberAuth`) 4대 탭 UX · 3D 키패드 · 블러 배경 고도화 | `MemberAuth.tsx` 순백 민트 빛무리 쉘 + 1~4종 `0.00px` 슬라이딩 필 탭 바(`isSubModal` 880px 4탭 `nowrap`·단일탭 `88px`/`78px` 스트립) + `PHONE_KEYPAD` 3D 햅틱 키패드(`.kiosk-signup-num-key`)·`4-4` 8도트·조회 중 경합 차단 + `FACE` GPU 에메랄드 스캔 빔(`0ms` BUG-M06 보존) + `SMART_TAG` 2중 BLE 파동·Zero-Emoji + `QR_SCAN` 레이저 빔 + `prefers-reduced-motion` 전수 제어; `KioskApp.tsx` `isPracticeBackdrop`↔`isMainShellBackdrop` 상호 배타 분리 및 시계·레이아웃 중복 차단 (`memberAuthVisualGuards.test.ts` 6건 추가, `124/124` 통과) |
