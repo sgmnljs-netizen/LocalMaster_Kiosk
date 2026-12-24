@@ -1335,6 +1335,30 @@ export default function KioskApp() {
     }
   }, [step]);
 
+  // [중원 데모 프리셋 전용] 실매장 /ws/kiosk `kiosk_face_detected` 무터치 자동인식 흐름을
+  // 파3 줄서기(PAR3_ALLOCATION)·상품 매대(PRODUCT_SHOP) 진입 1.5초 후 1회 시뮬레이션한다.
+  useEffect(() => {
+    if (!isDemoRuntime || !isJungwonDemo || !effectiveFaceTerminalEnabled) return;
+    if (step !== 'PAR3_ALLOCATION' && step !== 'PRODUCT_SHOP') return;
+    if (step === 'PRODUCT_SHOP' && authMemberRef.current) return;
+    const timer = window.setTimeout(() => {
+      const nowMs = Date.now();
+      const demoSignal: KioskWalkinFaceSignal = {
+        memberNo: 'M001',
+        deviceIp: '',
+        role: 'KIOSK',
+        serialNo: nowMs,
+        receivedAtMs: nowMs,
+      };
+      if (stepRef.current === 'PAR3_ALLOCATION') {
+        setKioskWalkinFaceSignal(demoSignal);
+      } else if (stepRef.current === 'PRODUCT_SHOP') {
+        setKioskProductShopFaceSignal(demoSignal);
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [step, isDemoRuntime, isJungwonDemo, effectiveFaceTerminalEnabled]);
+
   const showToast = (message: string, success = true) => {
     setToast({ message, success });
   };
@@ -2166,7 +2190,7 @@ export default function KioskApp() {
     const accepted = shouldAcceptKioskProductShopAutoFace(kioskProductShopFaceSignal, {
       step,
       purpose,
-      enabled: effectiveFaceTerminalEnabled && !isDemoRuntime,
+      enabled: effectiveFaceTerminalEnabled && (!isDemoRuntime || isJungwonDemo),
       hasAuthenticatedMember: Boolean(authMemberRef.current),
       isForegroundBlocked: isProductShopForegroundBlocked,
       isStoreClosed,
@@ -2230,6 +2254,7 @@ export default function KioskApp() {
     authMember,
     effectiveFaceTerminalEnabled,
     isDemoRuntime,
+    isJungwonDemo,
     isProductShopForegroundBlocked,
     isStoreClosed,
   ]);
@@ -5564,7 +5589,7 @@ export default function KioskApp() {
                       memberAssets={authMember?.assets}
                       operationMode={storeOperationMode}
                       isForegroundBlocked={isProductShopForegroundBlocked}
-                      isAutoFaceActive={effectiveFaceTerminalEnabled && !isDemoRuntime && !isStoreClosed}
+                      isAutoFaceActive={effectiveFaceTerminalEnabled && (!isDemoRuntime || isJungwonDemo) && !isStoreClosed}
                       isStoreClosed={isStoreClosed}
                       storeClosedReason={storeClosedReason}
                       storeOpenTime={storeOpenTime}
@@ -5630,7 +5655,7 @@ export default function KioskApp() {
                   memberAssets={authMember?.assets}
                   operationMode={storeOperationMode}
                   isForegroundBlocked={isProductShopForegroundBlocked}
-                  isAutoFaceActive={effectiveFaceTerminalEnabled && !isDemoRuntime && !isStoreClosed}
+                  isAutoFaceActive={effectiveFaceTerminalEnabled && (!isDemoRuntime || isJungwonDemo) && !isStoreClosed}
                   isStoreClosed={isStoreClosed}
                   storeClosedReason={storeClosedReason}
                   storeOpenTime={storeOpenTime}
@@ -5718,6 +5743,20 @@ export default function KioskApp() {
                 kioskFaceDetectedSignal={kioskWalkinFaceSignal}
                 onAuthCenterHud={showAuthCenterHud}
                 onClearAuthCenterHud={() => setAuthCenterHud(null)}
+                onSimulateDemoAutoFace={
+                  isDemoRuntime && isJungwonDemo
+                    ? () => {
+                        const nowMs = Date.now();
+                        setKioskWalkinFaceSignal({
+                          memberNo: 'M001',
+                          deviceIp: '',
+                          role: 'KIOSK',
+                          serialNo: nowMs,
+                          receivedAtMs: nowMs,
+                        });
+                      }
+                    : undefined
+                }
                 selectedZoneIds={selectedZoneIds}
                 lang={lang}
                 onVanBusyChange={setVanBusyState}

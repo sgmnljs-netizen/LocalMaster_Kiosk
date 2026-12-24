@@ -172,4 +172,24 @@ describe('파3 줄서기(ShortgameWalkinKiosk) 무터치 자동 안면인식 & 2
     expect(sgSrc).toContain('if (completeCountdown <= 0) {\n      handleCompleteClose();');
     expect(sgSrc).toContain('onClick={handleCompleteClose}');
   });
+
+  it('SW-AF-07: 중원 데모 프리셋(isJungwonDemo)에서만 무터치 안면인식 배너·체험 버튼이 활성화되고 일반 데모는 차단 유지한다', () => {
+    const sgSrc = readSrc('components/ShortgameWalkinKiosk.tsx');
+    const par3Src = readSrc('components/Par3Allocation.tsx');
+    const appSrc = readSrc('KioskApp.tsx');
+
+    // ShortgameWalkinKiosk: 일반 데모 차단 유지 + 중원 데모 허용 + 재체험 버튼 격리
+    expect(sgSrc).toContain('(!isDemoRuntime || isJungwonDemo)');
+    expect(sgSrc).toContain(
+      'isDemoRuntime && isJungwonDemo && !member && isAutoFaceReady && Boolean(onSimulateDemoAutoFace)'
+    );
+    expect(sgSrc).toContain('data-testid="shortgame-demo-autoface-btn"');
+
+    // Par3Allocation 전달 계약
+    expect(par3Src).toContain('onSimulateDemoAutoFace={onSimulateDemoAutoFace}');
+
+    // KioskApp: PRODUCT_SHOP·PAR3_ALLOCATION 중원 데모 격리 및 1.5초 시뮬레이션
+    expect(appSrc).toContain('if (!isDemoRuntime || !isJungwonDemo || !effectiveFaceTerminalEnabled) return;');
+    expect(appSrc).toContain('enabled: effectiveFaceTerminalEnabled && (!isDemoRuntime || isJungwonDemo),');
+  });
 });

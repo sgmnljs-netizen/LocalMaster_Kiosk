@@ -18,6 +18,7 @@ import {
 import {
   api,
   isDemoEnvironment,
+  isJungwonDemoPreset,
   type KioskShortgameCatalog,
   type KioskShortgameCatalogProduct,
   type KioskShortgameConfig,
@@ -72,6 +73,7 @@ export interface ShortgameWalkinKioskProps {
   onClearAuthCenterHud?: () => void;
   lang?: 'KO' | 'EN';
   onVanBusyChange?: (busy: boolean) => void;
+  onSimulateDemoAutoFace?: () => void;
   onCancel: () => void;
 }
 
@@ -93,11 +95,13 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   onAuthCenterHud,
   onClearAuthCenterHud,
   onVanBusyChange,
+  onSimulateDemoAutoFace,
   onCancel,
 }) => {
   const { settings } = useKioskSettings();
   const vanPayment = useKioskVanPayment();
   const isDemoRuntime = isDemoEnvironment();
+  const isJungwonDemo = isJungwonDemoPreset();
   const effectiveRequireConfirmModal = isBarrierFreeActive ? true : requireConfirmModal;
   const effectiveAutoSubmitPhone8 = isDemoRuntime || isBarrierFreeActive ? false : autoSubmitPhone8;
 
@@ -234,7 +238,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   const isAutoFaceReady = Boolean(
     faceTerminalEnabled &&
       settings.authMethods?.FACE !== false &&
-      !isDemoRuntime &&
+      (!isDemoRuntime || isJungwonDemo) &&
       !isBarrierFreeActive &&
       !isClosedZone
   );
@@ -1106,6 +1110,43 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               }}
             >
               회원 변경
+            </button>
+          )}
+          {isDemoRuntime && isJungwonDemo && !member && isAutoFaceReady && Boolean(onSimulateDemoAutoFace) && (
+            <button
+              type="button"
+              data-testid="shortgame-demo-autoface-btn"
+              disabled={isBusy}
+              onClick={() => {
+                if (isBusy) return;
+                suppressAutoFaceUntilRef.current = 0;
+                dismissedFaceMemberRef.current = null;
+                setAutoFaceSuppressedNotice(false);
+                if (suppressNoticeTimerRef.current) {
+                  clearTimeout(suppressNoticeTimerRef.current);
+                  suppressNoticeTimerRef.current = null;
+                }
+                onSimulateDemoAutoFace?.();
+              }}
+              style={{
+                height: '54px',
+                padding: '0 18px',
+                borderRadius: '16px',
+                border: '1.5px solid #8FC4AA',
+                background: '#F0F7F3',
+                color: '#143B2E',
+                fontSize: '17px',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: isBusy ? 'not-allowed' : 'pointer',
+                opacity: isBusy ? 0.55 : 1,
+                flexShrink: 0,
+              }}
+            >
+              <Camera size={20} />
+              안면인식 체험
             </button>
           )}
           <button

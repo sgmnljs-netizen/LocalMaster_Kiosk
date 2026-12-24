@@ -40,6 +40,7 @@ interface Par3AllocationProps {
   lang?: 'KO' | 'EN';
   onVanBusyChange?: (busy: boolean) => void;
   onBookingSelected?: (prod: Product) => void;
+  onSimulateDemoAutoFace?: () => void;
   onCancel: () => void;
 }
 
@@ -129,6 +130,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   selectedZoneIds = [],
   lang = 'KO',
   onVanBusyChange,
+  onSimulateDemoAutoFace,
   onCancel
 }) => {
   const { settings } = useKioskSettings();
@@ -1353,6 +1355,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         onClearAuthCenterHud={onClearAuthCenterHud}
         lang={lang}
         onVanBusyChange={onVanBusyChange}
+        onSimulateDemoAutoFace={onSimulateDemoAutoFace}
         onCancel={onCancel}
       />
     );
