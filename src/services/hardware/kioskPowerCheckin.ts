@@ -33,8 +33,13 @@ interface WolCheckinResponsePayload {
 
 let lastCheckedStoreCd: string | null = null;
 let inFlightCheckin = false;
+let retryTimerId: ReturnType<typeof setTimeout> | null = null;
 
 export function resetKioskPowerCheckinState(): void {
+  if (retryTimerId !== null) {
+    clearTimeout(retryTimerId);
+    retryTimerId = null;
+  }
   lastCheckedStoreCd = null;
   inFlightCheckin = false;
 }
@@ -50,7 +55,11 @@ export async function runKioskPowerNetworkCheckin(options?: {
   const storeCd = (settings.storeCode || api.getStoreCd() || '').trim();
   if (!storeCd) return false;
 
-  if (!options?.force && (inFlightCheckin || lastCheckedStoreCd === storeCd)) {
+  // Why: options.force=true라도 진행 중인 체크인과 동시 중첩 실행되면 inFlightCheckin 해제 레이스 및 중복 등록이 발생한다.
+  if (inFlightCheckin) {
+    return false;
+  }
+  if (!options?.force && lastCheckedStoreCd === storeCd) {
     return false;
   }
 
@@ -111,7 +120,20 @@ export async function runKioskPowerNetworkCheckin(options?: {
 
     // 브릿지 부팅 직후 NIC 백그라운드 워밍업 중(mac/lan_ip 미수집)이었다면 3초 뒤 1회 재시도해 완전 등록 보장
     if (!macAddress && !lanIp && !options?.force) {
-      setTimeout(() => {
+      if (retryTimerId !== null) {
+        clearTimeout(retryTimerId);
+      }
+      const scheduledStoreCd = storeCd;
+      retryTimerId = setTimeout(() => {
+        retryTimerId = null;
+        if (typeof isDemoEnvironment === 'function' && isDemoEnvironment()) {
+          return;
+        }
+        const activeSettings = getKioskSettings();
+        const activeStoreCd = (activeSettings.storeCode || api.getStoreCd() || '').trim();
+        if (activeStoreCd !== scheduledStoreCd) {
+          return;
+        }
         void runKioskPowerNetworkCheckin({ bridgeOrigin, force: true });
       }, 3000);
       return powerKeyRegistered;

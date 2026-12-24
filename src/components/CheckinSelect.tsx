@@ -33,7 +33,7 @@ export function partitionCheckinReservations<T extends { status_cd?: string | nu
   const actionableReservations: T[] = [];
   const activeSessions: T[] = [];
   for (const res of items) {
-    const statusUpper = String(res.status_cd || '').toUpperCase();
+    const statusUpper = String(res.status_cd || '').trim().toUpperCase();
     if ((ACTIVE_IN_USE_CHECKIN_STATUSES as ReadonlyArray<string>).includes(statusUpper)) {
       activeSessions.push(res);
     } else {
@@ -41,6 +41,14 @@ export function partitionCheckinReservations<T extends { status_cd?: string | nu
     }
   }
   return { actionableReservations, activeSessions };
+}
+
+export function shouldCommitCheckinAsyncResult(
+  reqSeq: number,
+  currentSeq: number,
+  mounted: boolean
+): boolean {
+  return mounted && reqSeq === currentSeq;
 }
 
 interface CheckinSelectProps {
@@ -77,12 +85,24 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   const [processingResId, setProcessingResId] = useState<string | null>(null);
   // [BUG-C09] 동기식 터치 잠금 (React 비동기 setState 이전 연타 방어)
   const verifyingRef = useRef<string | null>(null);
+  const loadSeqRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadSeqRef.current += 1;
+    };
+  }, []);
 
   const loadReservations = async () => {
+    const reqSeq = ++loadSeqRef.current;
     setLoading(true);
     setErrorMsg('');
     try {
       const items = await api.getMemberCheckinReservations(memberNo, authChannel);
+      if (!shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) return;
       setReservations(items);
       recordKioskBlackBox('CHECKIN', 'CHECKIN_START', {
         memberNo,
@@ -90,14 +110,19 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         reservationsCount: items.length,
       });
     } catch (err) {
+      if (!shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) return;
       console.error('Failed to load checkin reservations:', err);
       setErrorMsg(lang === 'KO' ? '예약 내역을 불러오는데 실패했습니다.' : 'Failed to load reservations.');
     } finally {
-      setLoading(false);
+      if (shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    verifyingRef.current = null;
+    setProcessingResId(null);
     loadReservations();
   }, [memberNo, authChannel]);
 
@@ -131,6 +156,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   const handleVerifyCheckin = async (resId: string) => {
     // [BUG-C09] 동기 잠금으로 더블 클릭/연타 완벽 차단
     if (verifyingRef.current) return;
+    const reqSeq = loadSeqRef.current;
     verifyingRef.current = resId;
     setProcessingResId(resId);
     setErrorMsg('');
@@ -145,6 +171,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
     let didSucceed = false;
     try {
       const res = await api.verifyKioskCheckin(memberNo, resId, authChannel);
+      if (!shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) return;
       if (res.success) {
         // Why(SF-M04): resourceType이 'BAY'가 아닌 파3/룸(PAR3-1 등) 예약 번호에서 숫자를 강제 추출하면 31번 타석으로 오표시되므로 BAY일 때만 숫자 파싱한다.
         const resourceType = String(targetRes?.resource_type || 'BAY').toUpperCase();
@@ -171,6 +198,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         });
       }
     } catch (err) {
+      if (!shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) return;
       console.error('Checkin verify error:', err);
       const netErrMsg = lang === 'KO' ? '체크인 처리 중 서버 통신 에러가 발생했습니다.' : 'Server connection error.';
       setErrorMsg(netErrMsg);
@@ -178,7 +206,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         console.warn('[CheckinSelect] Network error log write failed:', logErr);
       });
     } finally {
-      if (!didSucceed) {
+      if (!didSucceed && shouldCommitCheckinAsyncResult(reqSeq, loadSeqRef.current, mountedRef.current)) {
         verifyingRef.current = null;
         setProcessingResId(null);
       }

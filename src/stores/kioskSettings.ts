@@ -43,6 +43,22 @@ export function normalizeKioskUiTheme(
   return safeFallback;
 }
 
+/**
+ * 데모 iframe 부모 브릿지(GOLFOS_DEMO_SET_THEME) 전용 엄격 파서.
+ * 알 수 없는/비문자열 theme 페이로드가 활성 LUXURY_V2 테마를 CLASSIC으로 오초기화하지 않도록 null을 반환한다.
+ */
+export function parseDemoParentThemeMessage(raw: unknown): KioskUiTheme | null {
+  if (typeof raw !== 'string') return null;
+  const upper = raw.trim().toUpperCase();
+  if (upper === 'LUXURY' || upper === 'LUXURY_V2' || upper === 'V2' || upper === 'FOREST') {
+    return 'LUXURY_V2';
+  }
+  if (upper === 'CLASSIC' || upper === 'DEFAULT' || upper === 'V1' || upper === 'WHITE') {
+    return 'CLASSIC';
+  }
+  return null;
+}
+
 export function resolveEffectiveKioskUiTheme(savedTheme?: KioskUiTheme): KioskUiTheme {
   if (typeof window !== 'undefined' && window.location) {
     try {

@@ -69,6 +69,7 @@ import {
   resolveEffectiveParkingConfig,
   normalizeFaceSelfEnrollPlacement,
   normalizeKioskUiTheme,
+  parseDemoParentThemeMessage,
   resolveEffectiveKioskUiTheme,
   applyKioskUiThemeToDom,
   DEFAULT_PARKING_CONFIG,
@@ -286,6 +287,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
       if (!payload || typeof payload !== 'object' || payload.type !== 'GOLFOS_DEMO_SET_THEME') {
         return;
       }
+      if (!parseDemoParentThemeMessage(payload.theme)) return;
       const nextTheme = normalizeKioskUiTheme(payload.theme, 'CLASSIC');
       setDemoParentUiTheme(nextTheme);
       applyKioskUiThemeToDom(nextTheme);
