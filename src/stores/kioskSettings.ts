@@ -218,6 +218,8 @@ export interface KioskSettings {
   dispenserSlipPrintMode?: KioskDispenserSlipPrintMode;
   /** 키오스크 화면 디자인 테마: CLASSIC(기존 화이트·에메랄드·차콜 기본) | LUXURY_V2(Warm Architectural Luxury v2.2) */
   uiTheme?: KioskUiTheme;
+  /** 메인 화면 중단 서브 메뉴 사용자 지정 표시 순서 (canonical menu_id 배열, 빈 배열 시 기본 sort_order 유지) */
+  subMenuOrder?: string[];
 }
 
 export const DEFAULT_AUTH_METHODS: KioskAuthMethodsConfig = {
@@ -360,6 +362,46 @@ export function isKioskMenuEnabled(
   return partnerActive;
 }
 
+const FIXED_NON_SUBMENU_IDS = new Set(['ALLOCATE_DAILY', 'CHECKIN', 'SIGNUP']);
+const MAX_SUB_MENU_ORDER_ITEMS = 20;
+
+export function sanitizeKioskSubMenuOrder(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > 64) continue;
+    const canonical = canonicalizeKioskMenuId(trimmed);
+    if (!canonical || FIXED_NON_SUBMENU_IDS.has(canonical) || seen.has(canonical)) continue;
+    seen.add(canonical);
+    result.push(canonical);
+    if (result.length >= MAX_SUB_MENU_ORDER_ITEMS) break;
+  }
+  return result;
+}
+
+export function applyKioskSubMenuOrder<T extends { menu_id: string }>(
+  menus: ReadonlyArray<T>,
+  customOrder?: ReadonlyArray<string>
+): T[] {
+  const sanitized = sanitizeKioskSubMenuOrder(customOrder);
+  if (sanitized.length === 0) {
+    return [...menus];
+  }
+  const rank = new Map<string, number>();
+  sanitized.forEach((id, idx) => rank.set(id, idx));
+  return menus
+    .map((menu, originalIndex) => {
+      const canonical = canonicalizeKioskMenuId(menu.menu_id);
+      const orderRank = rank.has(canonical) ? (rank.get(canonical) as number) : Number.MAX_SAFE_INTEGER;
+      return { menu, originalIndex, orderRank };
+    })
+    .sort((a, b) => (a.orderRank !== b.orderRank ? a.orderRank - b.orderRank : a.originalIndex - b.originalIndex))
+    .map((entry) => entry.menu);
+}
+
 export function resolveEnabledAuthModes(
   authMethods?: Partial<KioskAuthMethodsConfig>,
   faceTerminalEnabled: boolean = true
@@ -461,6 +503,7 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   dispenserVoiceGuideEnabled: true,
   dispenserSlipPrintMode: 'ALL',
   uiTheme: 'CLASSIC',
+  subMenuOrder: [],
 };
 
 const STORAGE_KEY = 'lm-kiosk-settings';
@@ -519,6 +562,7 @@ function cloneDefaultKioskSettings(overrides?: Partial<KioskSettings>): KioskSet
     ...DEFAULT_KIOSK_SETTINGS,
     menuOverrides: {},
     authMethods: { ...DEFAULT_AUTH_METHODS },
+    subMenuOrder: [],
     ...overrides,
   };
 }
@@ -658,6 +702,7 @@ export function getKioskSettings(): KioskSettings {
         parsed.uiTheme ?? parsed.ui_theme,
         DEFAULT_KIOSK_SETTINGS.uiTheme ?? 'CLASSIC'
       ),
+      subMenuOrder: sanitizeKioskSubMenuOrder(parsed.subMenuOrder ?? parsed.sub_menu_order),
     };
   } catch {
     return cloneDefaultKioskSettings();
@@ -1113,6 +1158,7 @@ export async function pushKioskDeviceSettingsToServer(
       dispenser_voice_guide_enabled: settings.dispenserVoiceGuideEnabled !== false,
       dispenser_slip_print_mode: normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'),
       ui_theme: normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC'),
+      sub_menu_order: sanitizeKioskSubMenuOrder(settings.subMenuOrder),
       parking_config: sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG),
     };
     if (newAdminPin && /^\d{4}$/.test(newAdminPin)) {
@@ -1277,6 +1323,10 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     const rawUiTheme = srv.uiTheme ?? srv.ui_theme;
     if (typeof rawUiTheme === 'string' && rawUiTheme.trim()) {
       patch.uiTheme = normalizeKioskUiTheme(rawUiTheme, current.uiTheme ?? 'CLASSIC');
+    }
+    const rawSubMenuOrder = srv.subMenuOrder ?? srv.sub_menu_order;
+    if (Array.isArray(rawSubMenuOrder)) {
+      patch.subMenuOrder = sanitizeKioskSubMenuOrder(rawSubMenuOrder);
     }
 
     // 실제 변경된 필드가 없을 때는 saveKioskSettings(및 kiosk-settings-changed 이벤트) 발화를 생략해 10초 폴링 리렌더 폭주 방지

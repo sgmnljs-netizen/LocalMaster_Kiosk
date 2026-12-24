@@ -4820,13 +4820,19 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           setIsSettingsOpen(false);
         }}
         onPreviewUiTheme={setPreviewUiTheme}
-        kioskMenuConfigs={kioskMenuConfigs}
+        kioskMenuConfigs={effectiveKioskMenuConfigs}
         checkinPolicy={checkinPolicy}
         faceTerminalEnabled={faceTerminalEnabled}
         hasKioskFaceTerminal={hasKioskFaceTerminal}
         hasKioskWebcamAi={hasKioskWebcamAi}
         operationMode={storeOperationMode}
         dispenserLocationLabel={storeDispenserLocationLabel}
+        selfServiceExtendEnabled={
+          selfServiceExtendEnabled && storeOperationMode !== 'BALL_DISPENSER'
+        }
+        shortgameWalkInCategoryName={
+          shortgameConfig?.is_walk_in_mode ? shortgameConfig.category_name : null
+        }
       />
 
       {/* 🚗 공식 외부 주차할인 웹 팝업 모달 (설정 ON 시 메인 버튼으로 호출) */}

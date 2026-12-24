@@ -27,6 +27,7 @@ import {
   isSafeParkingHttpUrl,
   normalizeFaceSelfEnrollPlacement,
   resolveEffectiveKioskUiTheme,
+  applyKioskSubMenuOrder,
   DEFAULT_PARKING_BUTTON_LABEL,
   type KioskFaceSelfEnrollPlacement,
   type KioskMenuVisibilityMap,
@@ -197,6 +198,8 @@ interface KioskMainDashboardProps {
   isBackdropInert?: boolean;
   /** 화면 디자인 테마 (미전달 시 설정 및 URL ?theme= 자동 해석) */
   uiTheme?: KioskUiTheme;
+  /** 메인 화면 중단 서브 메뉴 사용자 지정 순서 (미전달 시 settings.subMenuOrder 사용) */
+  subMenuOrder?: string[];
 }
 
 export interface FaceSelfEnrollDispenserInfo {
@@ -938,6 +941,7 @@ export default function KioskMainDashboard({
   topNoticeDockedInShell = false,
   isBackdropInert = false,
   uiTheme,
+  subMenuOrder,
 }: KioskMainDashboardProps) {
   const t = TRANSLATIONS[lang];
   const { settings } = useKioskSettings();
@@ -1082,14 +1086,18 @@ export default function KioskMainDashboard({
       onSelfServiceExtend &&
       isKioskMenuEnabled('SELF_SERVICE_EXTEND', effectiveOverrides, true)
   );
-  const gridSubMenus = insertSelfServiceExtendIntoSubMenus(
+  const gridSubMenusWithSelfService = insertSelfServiceExtendIntoSubMenus(
     gridSubMenusWithFace,
     showSelfServiceExtend,
     lang
   );
+  const gridSubMenus = applyKioskSubMenuOrder(
+    gridSubMenusWithSelfService,
+    subMenuOrder ?? settings.subMenuOrder
+  );
 
   // 서브 메뉴별 전용 3D 스쿼클 테마 컬러 · 시맨틱 경량 택타일 CTA · 액션 문구 매핑 (Zero-Emoji)
-  const getSubMenuTheme = (menuId: string) => {
+  const getSubMenuTheme = (menuId: string, isWideCard: boolean = false) => {
     const memberOnlyBadge = {
       BadgeIcon: UserCheck,
       badgeText: lang === 'KO' ? '회원전용' : 'MEMBER ONLY',
@@ -1107,7 +1115,7 @@ export default function KioskMainDashboard({
 
     switch (canonicalizeKioskMenuId(menuId)) {
       case 'PAR3':
-        if (isClassicTheme) {
+        if (isClassicTheme && isWideCard) {
           return {
             iconBg: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
             iconColor: '#ffffff',
@@ -1123,6 +1131,25 @@ export default function KioskMainDashboard({
             ctaBorder: '1.5px solid rgba(255, 255, 255, 0.90)',
             ctaColor: '#065f46',
             ctaShadow: '0 8px 18px rgba(2, 44, 34, 0.22)',
+            actionLabel: lang === 'KO' ? '파3 배정하기' : 'Book Par 3',
+          };
+        }
+        if (isClassicTheme && !isWideCard) {
+          return {
+            iconBg: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
+            iconColor: '#ffffff',
+            border: '1px solid rgba(5, 150, 105, 0.30)',
+            wideBg: '#FFFFFF',
+            wideBorder: '1.5px solid #6ee7b7',
+            BadgeIcon: Flag,
+            badgeText: lang === 'KO' ? '야외 코스' : 'PAR-3 COURSE',
+            badgeColor: '#047857',
+            badgeBg: '#ecfdf5',
+            badgeBorder: '1px solid #6ee7b7',
+            ctaBg: 'linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)',
+            ctaBorder: '1.5px solid #6ee7b7',
+            ctaColor: '#065f46',
+            ctaShadow: '0 4px 10px rgba(5, 150, 105, 0.10)',
             actionLabel: lang === 'KO' ? '파3 배정하기' : 'Book Par 3',
           };
         }
@@ -1782,13 +1809,13 @@ export default function KioskMainDashboard({
             >
             {gridSubMenus.map((menu, index: number) => {
               const IconComp = ICON_MAP[menu.icon_type || ''] || Target;
-              const theme = getSubMenuTheme(menu.menu_id);
-              const BadgeIcon = theme.BadgeIcon;
               const isPar3 = canonicalizeKioskMenuId(menu.menu_id) === 'PAR3';
               const isFaceSelfEnrollCard = canonicalizeKioskMenuId(menu.menu_id) === 'FACE_SELF_ENROLL';
               const isSelfServiceCard = canonicalizeKioskMenuId(menu.menu_id) === 'SELF_SERVICE_EXTEND';
               const isWideCard =
                 gridSubMenus.length === 1 || (gridSubMenus.length % 2 === 1 && index === 0);
+              const theme = getSubMenuTheme(menu.menu_id, isWideCard);
+              const BadgeIcon = theme.BadgeIcon;
 
               if (isWideCard) {
                 return (

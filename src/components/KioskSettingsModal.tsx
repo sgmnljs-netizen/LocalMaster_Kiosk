@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2, Printer, Palette, Check } from 'lucide-react';
+import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2, Printer, Palette, Check, ChevronUp, ChevronDown } from 'lucide-react';
 import {
   buildDispenserCompleteSpeechText,
   playDispenserVoiceGuide,
@@ -29,6 +29,8 @@ import {
   type KioskParkingConfig,
   canonicalizeKioskMenuId,
   isKioskMenuEnabled,
+  sanitizeKioskSubMenuOrder,
+  applyKioskSubMenuOrder,
   normalizeVanProviderType,
   resolveDefaultVanPort,
   resolveVanStatusEndpointPath,
@@ -56,6 +58,8 @@ interface KioskSettingsModalProps {
   hasKioskWebcamAi?: boolean;
   operationMode?: 'STANDARD' | 'BALL_DISPENSER';
   dispenserLocationLabel?: string | null;
+  selfServiceExtendEnabled?: boolean;
+  shortgameWalkInCategoryName?: string | null;
   onPreviewUiTheme?: (theme: KioskUiTheme | null) => void;
 }
 
@@ -101,6 +105,8 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   hasKioskWebcamAi = false,
   operationMode = 'STANDARD',
   dispenserLocationLabel = null,
+  selfServiceExtendEnabled = false,
+  shortgameWalkInCategoryName = null,
   onPreviewUiTheme,
 }) => {
   const { settings, updateSettings } = useKioskSettings();
@@ -162,6 +168,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   );
   const [formUiTheme, setFormUiTheme] = useState<KioskUiTheme>(() =>
     normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC')
+  );
+  const [formSubMenuOrder, setFormSubMenuOrder] = useState<string[]>(() =>
+    sanitizeKioskSubMenuOrder(settings.subMenuOrder)
   );
   const cancelTestVoiceRef = useRef<(() => void) | null>(null);
   const [formParkingConfig, setFormParkingConfig] = useState<KioskParkingConfig>(() =>
@@ -320,6 +329,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setFormDispenserSlipPrintMode(normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'));
       setFormDispenserVoiceGuideEnabled(settings.dispenserVoiceGuideEnabled !== false);
       setFormUiTheme(normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC'));
+      setFormSubMenuOrder(sanitizeKioskSubMenuOrder(settings.subMenuOrder));
       setFormParkingConfig(sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG));
       setIsParkingTestOpen(false);
       setParkingSessionMsg(null);
@@ -433,6 +443,86 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   const handleResetMenuOverrides = () => {
     setPolicyGuardMsg(null);
     setFormMenuOverrides({});
+  };
+
+  const orderedActiveSubMenus = useMemo(() => {
+    if (operationMode === 'BALL_DISPENSER') {
+      return [] as Array<{ menu_id: string; label: string; emoji: string }>;
+    }
+    const items: Array<{ menu_id: string; label: string; emoji: string }> = [];
+    for (const m of configurableMenus) {
+      const canonical = canonicalizeKioskMenuId(m.id);
+      if (
+        canonical === 'CHECKIN' ||
+        canonical === 'ALLOCATE_DAILY' ||
+        canonical === 'SIGNUP' ||
+        canonical === 'FACE_SELF_ENROLL' ||
+        canonical === 'SELF_SERVICE_EXTEND'
+      ) {
+        continue;
+      }
+      if (!isKioskMenuEnabled(m.id, formMenuOverrides, getPartnerMenuDefault(m.id))) {
+        continue;
+      }
+      const label =
+        canonical === 'PAR3' && shortgameWalkInCategoryName
+          ? `${shortgameWalkInCategoryName} 발권`
+          : m.label;
+      items.push({ menu_id: canonical, label, emoji: m.emoji });
+    }
+    if (formFaceSelfEnrollEnabled && formFaceSelfEnrollPlacement === 'MAIN_GRID') {
+      const faceItem = { menu_id: 'FACE_SELF_ENROLL', label: '안면 등록', emoji: '🙂' };
+      const purchaseIdx = items.findIndex((it) => it.menu_id === 'PURCHASE_PRODUCT');
+      if (purchaseIdx >= 0) {
+        items.splice(purchaseIdx, 0, faceItem);
+      } else if (items[0]?.menu_id === 'PAR3') {
+        items.splice(1, 0, faceItem);
+      } else {
+        items.unshift(faceItem);
+      }
+    }
+    if (
+      selfServiceExtendEnabled &&
+      isKioskMenuEnabled('SELF_SERVICE_EXTEND', formMenuOverrides, true)
+    ) {
+      const selfItem = { menu_id: 'SELF_SERVICE_EXTEND', label: '서비스 시간 연장', emoji: '🎁' };
+      const moveIdx = items.findIndex((it) => it.menu_id === 'MOVE_BAY');
+      if (moveIdx >= 0) {
+        items.splice(moveIdx + 1, 0, selfItem);
+      } else {
+        items.push(selfItem);
+      }
+    }
+    return applyKioskSubMenuOrder(items, formSubMenuOrder);
+  }, [
+    configurableMenus,
+    formMenuOverrides,
+    formFaceSelfEnrollEnabled,
+    formFaceSelfEnrollPlacement,
+    selfServiceExtendEnabled,
+    shortgameWalkInCategoryName,
+    operationMode,
+    formSubMenuOrder,
+    kioskMenuConfigs,
+    checkinPolicy,
+  ]);
+
+  const handleMoveSubMenuOrder = (menuId: string, delta: -1 | 1) => {
+    setPolicyGuardMsg(null);
+    const currentIds = orderedActiveSubMenus.map((m) => m.menu_id);
+    const idx = currentIds.indexOf(menuId);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= currentIds.length) return;
+    const next = [...currentIds];
+    const tmp = next[idx];
+    next[idx] = next[targetIdx];
+    next[targetIdx] = tmp;
+    setFormSubMenuOrder(sanitizeKioskSubMenuOrder(next));
+  };
+
+  const handleResetSubMenuOrder = () => {
+    setPolicyGuardMsg(null);
+    setFormSubMenuOrder([]);
   };
 
   const handleToggleAuthMethod = (key: KioskAuthModeKey) => {
@@ -676,6 +766,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       dispenserSlipPrintMode: formDispenserSlipPrintMode,
       dispenserVoiceGuideEnabled: formDispenserVoiceGuideEnabled,
       uiTheme: formUiTheme,
+      subMenuOrder: sanitizeKioskSubMenuOrder(formSubMenuOrder),
       parkingConfig: sanitizeKioskParkingConfig(formParkingConfig, DEFAULT_PARKING_CONFIG),
     };
 
@@ -1388,6 +1479,209 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Section 1.5: Sub Menu Display Order */}
+              <div
+                data-testid="settings-submenu-order-section"
+                style={{
+                  background: 'var(--kiosk-canvas, #F5F3EC)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
+                  borderRadius: '16px',
+                  padding: '16px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', gap: '8px' }}>
+                  <div>
+                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', margin: 0 }}>
+                      서브 메뉴 표시 순서
+                    </h4>
+                    <p style={{ fontSize: '11.5px', color: 'var(--kiosk-ink-sub, #5A6862)', margin: '2px 0 0 0', fontWeight: 500 }}>
+                      상단 Hero(체크인·타석배정) 아래 중단 메뉴 순서를 조절합니다. 홀수 개일 때 1번 메뉴는 가로 풀폭 카드로 강조됩니다.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="settings-submenu-order-reset-btn"
+                    onClick={handleResetSubMenuOrder}
+                    disabled={formSubMenuOrder.length === 0}
+                    style={{
+                      padding: '7px 11px',
+                      borderRadius: '10px',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
+                      background: formSubMenuOrder.length > 0 ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-recessed, #EAE6DA)',
+                      border: formSubMenuOrder.length > 0 ? '1px solid var(--kiosk-sage-border, #8FC4AA)' : '1px solid var(--kiosk-border, #DDD8CA)',
+                      color: formSubMenuOrder.length > 0 ? 'var(--kiosk-primary, #143B2E)' : '#94a3b8',
+                      cursor: formSubMenuOrder.length > 0 ? 'pointer' : 'not-allowed',
+                    }}
+                  >
+                    <RotateCcw size={12} />
+                    기본 순서 복원
+                  </button>
+                </div>
+
+                {operationMode === 'BALL_DISPENSER' ? (
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: '12px',
+                      background: '#ffffff',
+                      border: '1px solid var(--kiosk-border, #DDD8CA)',
+                      fontSize: '12px',
+                      color: 'var(--kiosk-ink-sub, #5A6862)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    볼 배급기(BALL_DISPENSER) 모드에서는 서브 메뉴 순서 변경이 적용되지 않습니다.
+                  </div>
+                ) : orderedActiveSubMenus.length < 2 ? (
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: '12px',
+                      background: '#ffffff',
+                      border: '1px solid var(--kiosk-border, #DDD8CA)',
+                      fontSize: '12px',
+                      color: 'var(--kiosk-ink-sub, #5A6862)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    순서를 변경할 활성 서브 메뉴가 2개 이상일 때 조절할 수 있습니다.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    {orderedActiveSubMenus.map((item, idx) => {
+                      const isFirst = idx === 0;
+                      const isLast = idx === orderedActiveSubMenus.length - 1;
+                      const isOddWideHighlight = isFirst && orderedActiveSubMenus.length % 2 === 1;
+                      return (
+                        <div
+                          key={item.menu_id}
+                          data-testid={`settings-submenu-order-row-${item.menu_id}`}
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '12px',
+                            background: '#ffffff',
+                            border: isOddWideHighlight
+                              ? '1.5px solid var(--kiosk-primary, #143B2E)'
+                              : '1px solid var(--kiosk-border, #DDD8CA)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0, flex: 1 }}>
+                            <span
+                              style={{
+                                width: '24px',
+                                height: '24px',
+                                borderRadius: '8px',
+                                background: isOddWideHighlight
+                                  ? 'var(--kiosk-primary, #143B2E)'
+                                  : 'var(--kiosk-recessed, #EAE6DA)',
+                                color: isOddWideHighlight ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
+                                fontSize: '12px',
+                                fontWeight: 900,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {idx + 1}
+                            </span>
+                            <span style={{ fontSize: '14px', flexShrink: 0 }}>{item.emoji}</span>
+                            <span
+                              style={{
+                                fontSize: '13px',
+                                fontWeight: 800,
+                                color: 'var(--kiosk-ink, #0F241D)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {item.label}
+                            </span>
+                            {isOddWideHighlight && (
+                              <span
+                                style={{
+                                  fontSize: '10.5px',
+                                  fontWeight: 800,
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  background: 'var(--kiosk-sage-bg, #E3F2EA)',
+                                  color: 'var(--kiosk-primary, #143B2E)',
+                                  border: '1px solid var(--kiosk-sage-border, #8FC4AA)',
+                                  whiteSpace: 'nowrap',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {orderedActiveSubMenus.length === 1 ? '단독 풀폭' : '★ 상단 풀폭'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              aria-label={`${item.label} 위로 이동`}
+                              data-testid={`settings-submenu-move-up-${item.menu_id}`}
+                              onClick={() => handleMoveSubMenuOrder(item.menu_id, -1)}
+                              disabled={isFirst}
+                              style={{
+                                minWidth: '38px',
+                                height: '34px',
+                                borderRadius: '9px',
+                                border: isFirst
+                                  ? '1px solid var(--kiosk-border, #DDD8CA)'
+                                  : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                                background: isFirst ? 'var(--kiosk-recessed, #EAE6DA)' : '#ffffff',
+                                color: isFirst ? '#cbd5e1' : 'var(--kiosk-ink, #0F241D)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: isFirst ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              <ChevronUp size={18} strokeWidth={2.6} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`${item.label} 아래로 이동`}
+                              data-testid={`settings-submenu-move-down-${item.menu_id}`}
+                              onClick={() => handleMoveSubMenuOrder(item.menu_id, 1)}
+                              disabled={isLast}
+                              style={{
+                                minWidth: '38px',
+                                height: '34px',
+                                borderRadius: '9px',
+                                border: isLast
+                                  ? '1px solid var(--kiosk-border, #DDD8CA)'
+                                  : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                                background: isLast ? 'var(--kiosk-recessed, #EAE6DA)' : '#ffffff',
+                                color: isLast ? '#cbd5e1' : 'var(--kiosk-ink, #0F241D)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: isLast ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              <ChevronDown size={18} strokeWidth={2.6} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Section 2: Member Auth Methods On/Off & Default Tab */}
