@@ -46,6 +46,7 @@
 - **`AllocationCompleteModal`·`PurchaseCompleteModal`·`ReceiptPrinter`**: 3단 서멀 인쇄 및 `ASK` 딥블루 펄스 영수증 출력
 - **`utils/kioskProductSpecSummary.ts` & `kioskPurchaseEligibility.ts` & `kioskBlackBox.ts`**: 상품 스펙·자격 판정, 블랙박스 로거
 - **`utils/masking.ts`**: 공용 화면 PII 마스킹(`maskDisplayName`/`maskHp`, 종이 배정표·API 원본 보존)
+- **`components/KioskStaffCallFab.tsx`**: 우측 하단 플로팅 직원호출 버튼·2-Step 사유 모달 및 비-PII `/availability`·호기 오버라이드
 - **`AdminPinModal` · `KioskSettingsModal` · `ParkingPopupModal`**: PIN·5-Tap 설정(화면 테마 실시간 미리보기/원복·프린터 진단)·주차팝업
 - **`useKioskHardwareHeartbeat` · `useKioskHardwareHealthStore` · `useKioskVanPayment`**: VAN·용지(임박/소진/복구) 하트비트·스캐너 훅
 - **`services/hardware/kioskPowerCheckin.ts`**: 부팅 1회 무소음 `:18080/health` 유선 MAC·LAN IP 자동 수집(`wol-checkin`) 및 안전 종료용 `X-Power-Key` 루프백 등록 (워밍업 미완료 시 3초 뒤 1회 재시도)

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2, Printer, Palette, Check, ChevronUp, ChevronDown } from 'lucide-react';
+import { Settings, X, Monitor, Wifi, Shield, Zap, Loader2, CheckCircle2, AlertTriangle, LayoutGrid, RotateCcw, Star, CarFront, ExternalLink, Trash2, Volume2, Printer, Palette, Check, ChevronUp, ChevronDown, BellRing } from 'lucide-react';
 import {
   buildDispenserCompleteSpeechText,
   playDispenserVoiceGuide,
@@ -19,6 +19,8 @@ import {
   KioskUiTheme,
   normalizeKioskUiTheme,
   applyKioskUiThemeToDom,
+  KioskStaffCallButtonOverride,
+  normalizeStaffCallButtonOverride,
   KioskAuthMethodsConfig,
   KioskMenuVisibilityMap,
   DEFAULT_AUTH_METHODS,
@@ -171,6 +173,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   );
   const [formSubMenuOrder, setFormSubMenuOrder] = useState<string[]>(() =>
     sanitizeKioskSubMenuOrder(settings.subMenuOrder)
+  );
+  const [formStaffCallButtonOverride, setFormStaffCallButtonOverride] = useState<KioskStaffCallButtonOverride>(() =>
+    normalizeStaffCallButtonOverride(settings.staffCallButtonOverride, 'INHERIT')
   );
   const cancelTestVoiceRef = useRef<(() => void) | null>(null);
   const [formParkingConfig, setFormParkingConfig] = useState<KioskParkingConfig>(() =>
@@ -392,6 +397,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setFormDispenserVoiceGuideEnabled(settings.dispenserVoiceGuideEnabled !== false);
       setFormUiTheme(normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC'));
       setFormSubMenuOrder(sanitizeKioskSubMenuOrder(settings.subMenuOrder));
+      setFormStaffCallButtonOverride(
+        normalizeStaffCallButtonOverride(settings.staffCallButtonOverride, 'INHERIT')
+      );
       setFormParkingConfig(sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG));
       setIsParkingTestOpen(false);
       setParkingSessionMsg(null);
@@ -767,6 +775,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       dispenserVoiceGuideEnabled: formDispenserVoiceGuideEnabled,
       uiTheme: formUiTheme,
       subMenuOrder: sanitizeKioskSubMenuOrder(formSubMenuOrder),
+      staffCallButtonOverride: formStaffCallButtonOverride,
       parkingConfig: sanitizeKioskParkingConfig(formParkingConfig, DEFAULT_PARKING_CONFIG),
     };
 
@@ -2684,6 +2693,83 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       {parkingSessionMsg}
                     </span>
                   )}
+                </div>
+              </div>
+
+              {/* 직원호출 플로팅 버튼 (이 호기 전용 오버라이드) */}
+              <div
+                style={{
+                  background: 'var(--kiosk-canvas, #F5F3EC)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
+                  borderRadius: '16px',
+                  padding: '16px 18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <BellRing size={18} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)' }}>
+                      직원호출 플로팅 버튼 (이 호기 전용 오버라이드)
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--kiosk-ink-sub, #5A6862)', marginTop: '2px' }}>
+                      전 매장 ON/OFF는 프런트 POS [설정 &gt; 운영 설정]에서 제어하며, 이 옵션은 현재 호기에서만 강제 숨김할 때 사용합니다.
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <button
+                    type="button"
+                    data-testid="settings-staff-call-inherit-btn"
+                    onClick={() => setFormStaffCallButtonOverride('INHERIT')}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border:
+                        formStaffCallButtonOverride === 'INHERIT'
+                          ? '2px solid var(--kiosk-primary, #143B2E)'
+                          : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                      background:
+                        formStaffCallButtonOverride === 'INHERIT'
+                          ? 'var(--kiosk-sage-bg, #E3F2EA)'
+                          : '#FFFFFF',
+                      color:
+                        formStaffCallButtonOverride === 'INHERIT'
+                          ? 'var(--kiosk-primary, #143B2E)'
+                          : 'var(--kiosk-ink-body, #4D5A54)',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    매장 설정 따름 (기본)
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="settings-staff-call-hide-btn"
+                    onClick={() => setFormStaffCallButtonOverride('FORCE_HIDE')}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border:
+                        formStaffCallButtonOverride === 'FORCE_HIDE'
+                          ? '2px solid #B45309'
+                          : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                      background:
+                        formStaffCallButtonOverride === 'FORCE_HIDE' ? '#FEF3C7' : '#FFFFFF',
+                      color:
+                        formStaffCallButtonOverride === 'FORCE_HIDE'
+                          ? '#92400E'
+                          : 'var(--kiosk-ink-body, #4D5A54)',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    이 호기에서 숨김
+                  </button>
                 </div>
               </div>
             </div>

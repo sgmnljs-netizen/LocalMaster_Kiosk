@@ -54,6 +54,8 @@ import {
   type KioskSelfServiceWindowMeta,
 } from './utils/selfServiceWindow';
 import { KioskBottomBar } from './components/KioskBottomBar';
+import { KioskStaffCallFab, type KioskStaffCallLiveUpdate } from './components/KioskStaffCallFab';
+import type { KioskStaffCallAvailability } from './services/api';
 import {
   useKioskSettings,
   canonicalizeKioskMenuId,
@@ -455,6 +457,8 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
   const [storeDispenserLocationLabel, setStoreDispenserLocationLabel] = useState<string | null>(null);
   const [showDispenserFlow, setShowDispenserFlow] = useState<boolean>(false);
   const [dispenserBannerPlcOnline, setDispenserBannerPlcOnline] = useState<boolean | null>(null);
+  const [staffCallAvailability, setStaffCallAvailability] = useState<KioskStaffCallAvailability | null>(null);
+  const [staffCallLiveUpdate, setStaffCallLiveUpdate] = useState<KioskStaffCallLiveUpdate | null>(null);
   const [checkinPolicy, setCheckinPolicy] = useState<string>('CHECKIN_REQUIRED');
   const tapPolicy = resolveKioskTapReductionPolicy(settings, {
     isDemoEnv: isDemoRuntime,
@@ -1052,14 +1056,18 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
       const seq = ++syncMasterSeqRef.current;
       try {
         const isOnlineNow = await api.checkConnection();
-        const [masterData, info, sgCfg] = await Promise.all([
+        const [masterData, info, sgCfg, staffCallAvail] = await Promise.all([
           api.getKioskMasterData(),
           api.getStoreInfo(),
           isOnlineNow ? api.getShortgameConfig().catch(() => null) : Promise.resolve(null),
+          isOnlineNow ? api.getStaffCallAvailability(settings.deviceId).catch(() => null) : Promise.resolve(null),
         ]);
         if (seq !== syncMasterSeqRef.current) return;
         if (sgCfg !== null) {
           setShortgameConfig(sgCfg);
+        }
+        if (staffCallAvail !== null) {
+          setStaffCallAvailability(staffCallAvail);
         }
         if (Array.isArray(masterData?.zones) && masterData.zones.length > 0) {
           const nextZoneMap: Record<string, string> = {};
@@ -1263,6 +1271,17 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           }
           return;
         }
+        if (data.type === 'kiosk_staff_call_update') {
+          if (!data.pos_only) {
+            setStaffCallLiveUpdate({
+              call_request_id: typeof data.call_request_id === 'string' ? data.call_request_id : undefined,
+              status: typeof data.status === 'string' ? data.status : undefined,
+              message: typeof data.message === 'string' ? data.message : undefined,
+              acked_by: typeof data.acked_by === 'string' ? data.acked_by : undefined,
+            });
+          }
+          return;
+        }
         if (data.type === 'middleware_offline') {
           console.warn('[WS-Kiosk] 미들웨어 오프라인 신호 수신');
         }
@@ -1316,6 +1335,26 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
       window.removeEventListener('online', handleOnlineResync);
     };
   }, [settings.storeCode, settings.apiUrl, settings.terminalId, settings.deviceKey]);
+
+  // 0-0. 기기ID / 오버라이드 변경 시 직원호출 비-PII 가용성 즉시 재조회
+  useEffect(() => {
+    if (isDemoRuntime) {
+      setStaffCallAvailability(null);
+      return;
+    }
+    let cancelled = false;
+    void api
+      .getStaffCallAvailability(settings.deviceId)
+      .then((res) => {
+        if (!cancelled && res !== null) {
+          setStaffCallAvailability(res);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.storeCode, settings.deviceId, settings.staffCallButtonOverride, isDemoRuntime]);
 
   // 0-1. 화면 전환 시 (특히 타석 배치도 진입 시) 최신 타석 데이터 즉시 강제 갱신
   useEffect(() => {
@@ -6383,9 +6422,31 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
             <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   api.writeKioskLog('STAFF_CALL', '미들웨어 점검 장애 화면에서 직원을 호출함');
-                  showToast('안내 데스크로 직원 호출 알림이 전송되었습니다.');
+                  try {
+                    const res = await api.triggerStaffCall({
+                      store_cd: settings.storeCode,
+                      device_id: settings.deviceId || 'DEFAULT',
+                      kiosk_label: settings.deviceName || '키오스크',
+                      reason_code: 'BAY_ERROR',
+                    });
+                    showToast(res.message || '담당 직원에게 호출을 전달했습니다. 잠시만 기다려 주세요.', true);
+                  } catch (err: unknown) {
+                    const errStatus =
+                      err && typeof err === 'object' && 'status' in err
+                        ? Number((err as { status?: unknown }).status)
+                        : 0;
+                    const errMsg =
+                      err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string'
+                        ? (err as { message: string }).message
+                        : '';
+                    if (errStatus === 429 && errMsg) {
+                      showToast(errMsg, false);
+                    } else {
+                      showToast('안내 데스크로 직원 호출 알림이 전송되었습니다.', true);
+                    }
+                  }
                 }}
                 style={{
                   height: '64px',
@@ -6736,11 +6797,9 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
         </Suspense>
       )}
 
-      {/* 🟢 하단 전역 내비게이션 바 (처음으로 / 이전) */}
-      <KioskBottomBar
-        lang={lang}
-        step={step}
-        hidden={
+      {/* 🟢 하단 전역 내비게이션 바 (처음으로 / 이전) + 독립 원형 직원호출 플로팅 버튼 */}
+      {(() => {
+        const isBottomBarHidden =
           isVanBusy ||
           isMemberRegisterLoading ||
           isSelfServiceSubmitting ||
@@ -6749,11 +6808,66 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           Boolean(hwFailAlert) ||
           Boolean(completedAllocationInfo) ||
           Boolean(errorMasterCard) ||
-          (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER')
-        }
-        onGoHome={handleGoHome}
-        onGoBack={handleGoBack}
-      />
+          (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER');
+        const isBottomBarVisible = step !== 'INTRO' && step !== 'MAIN_DASHBOARD' && !isBottomBarHidden;
+        const isStaffCallFabVisible =
+          Boolean(staffCallAvailability?.enabled) &&
+          settings.staffCallButtonOverride !== 'FORCE_HIDE' &&
+          staffCallAvailability?.staff_call_button_override !== 'FORCE_HIDE' &&
+          step !== 'INTRO' &&
+          step !== 'PAYMENT' &&
+          step !== 'FACE_SELF_ENROLL' &&
+          !isVanBusy &&
+          !isSettingsOpen &&
+          !isAdminPinOpen &&
+          !isParkingPopupOpen &&
+          !settings.isMaintenanceMode &&
+          isKioskActive &&
+          !(isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER') &&
+          !isNetworkOffline &&
+          !completedAllocationInfo &&
+          !completedPurchaseInfo &&
+          !customMenuNotice &&
+          inactivityCountdown === null &&
+          !errorMasterCard &&
+          !closingPromptModal?.isVisible &&
+          !hwFailAlert &&
+          !showDispenserFlow &&
+          !errorModal.isVisible;
+
+        return (
+          <>
+            <KioskBottomBar
+              lang={lang}
+              step={step}
+              hidden={
+                isVanBusy ||
+                isMemberRegisterLoading ||
+                isSelfServiceSubmitting ||
+                paymentRetryStatus.active ||
+                Boolean(closingPromptModal?.isVisible) ||
+                Boolean(hwFailAlert) ||
+                Boolean(completedAllocationInfo) ||
+                Boolean(errorMasterCard) ||
+                (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER')
+              }
+              onGoHome={handleGoHome}
+              onGoBack={handleGoBack}
+            />
+            <KioskStaffCallFab
+              lang={lang}
+              storeCode={settings.storeCode}
+              deviceId={settings.deviceId || 'DEFAULT'}
+              kioskLabel={settings.deviceName || '키오스크'}
+              visible={isStaffCallFabVisible}
+              isBottomBarVisible={isBottomBarVisible}
+              isMainDashboard={step === 'MAIN_DASHBOARD'}
+              cooldownSec={staffCallAvailability?.cooldown_sec ?? 60}
+              liveUpdate={staffCallLiveUpdate}
+            />
+          </>
+        );
+      })()}
     </div>
   );
 }

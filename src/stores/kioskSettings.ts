@@ -13,6 +13,19 @@ export type KioskReceiptPrintMode = 'ASK' | 'AUTO' | 'OFF';
 export type KioskDispenserSlipPrintMode = 'ALL' | 'DAILY_ONLY' | 'OFF';
 export type KioskFaceSelfEnrollPlacement = 'TOP_BANNER' | 'MAIN_GRID' | 'BOTTOM_ROW';
 export type KioskUiTheme = 'CLASSIC' | 'LUXURY_V2';
+export type KioskStaffCallButtonOverride = 'INHERIT' | 'FORCE_HIDE';
+
+export function normalizeStaffCallButtonOverride(
+  raw: unknown,
+  fallback: KioskStaffCallButtonOverride = 'INHERIT'
+): KioskStaffCallButtonOverride {
+  const safeFallback: KioskStaffCallButtonOverride = fallback === 'FORCE_HIDE' ? 'FORCE_HIDE' : 'INHERIT';
+  if (typeof raw !== 'string') return safeFallback;
+  const upper = raw.trim().toUpperCase();
+  if (upper === 'FORCE_HIDE' || upper === 'HIDE') return 'FORCE_HIDE';
+  if (upper === 'INHERIT' || upper === 'DEFAULT' || upper === 'SHOW') return 'INHERIT';
+  return safeFallback;
+}
 
 export function normalizeKioskUiTheme(
   raw: unknown,
@@ -220,6 +233,8 @@ export interface KioskSettings {
   uiTheme?: KioskUiTheme;
   /** 메인 화면 중단 서브 메뉴 사용자 지정 표시 순서 (canonical menu_id 배열, 빈 배열 시 기본 sort_order 유지) */
   subMenuOrder?: string[];
+  /** 이 호기 전용 직원호출 플로팅 버튼 노출 오버라이드: INHERIT(매장 설정 따름, 기본) | FORCE_HIDE(이 호기에서만 숨김) */
+  staffCallButtonOverride?: KioskStaffCallButtonOverride;
 }
 
 export const DEFAULT_AUTH_METHODS: KioskAuthMethodsConfig = {
@@ -504,6 +519,7 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   dispenserSlipPrintMode: 'ALL',
   uiTheme: 'CLASSIC',
   subMenuOrder: [],
+  staffCallButtonOverride: 'INHERIT',
 };
 
 const STORAGE_KEY = 'lm-kiosk-settings';
@@ -703,6 +719,10 @@ export function getKioskSettings(): KioskSettings {
         DEFAULT_KIOSK_SETTINGS.uiTheme ?? 'CLASSIC'
       ),
       subMenuOrder: sanitizeKioskSubMenuOrder(parsed.subMenuOrder ?? parsed.sub_menu_order),
+      staffCallButtonOverride: normalizeStaffCallButtonOverride(
+        parsed.staffCallButtonOverride ?? parsed.staff_call_button_override,
+        DEFAULT_KIOSK_SETTINGS.staffCallButtonOverride ?? 'INHERIT'
+      ),
     };
   } catch {
     return cloneDefaultKioskSettings();
@@ -1021,6 +1041,10 @@ export function saveKioskSettings(
       settings.uiTheme ?? current.uiTheme,
       current.uiTheme ?? DEFAULT_KIOSK_SETTINGS.uiTheme ?? 'CLASSIC'
     ),
+    staffCallButtonOverride: normalizeStaffCallButtonOverride(
+      settings.staffCallButtonOverride ?? current.staffCallButtonOverride,
+      current.staffCallButtonOverride ?? DEFAULT_KIOSK_SETTINGS.staffCallButtonOverride ?? 'INHERIT'
+    ),
   };
   if (typeof localStorage !== 'undefined') {
     try {
@@ -1159,6 +1183,10 @@ export async function pushKioskDeviceSettingsToServer(
       dispenser_slip_print_mode: normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'),
       ui_theme: normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC'),
       sub_menu_order: sanitizeKioskSubMenuOrder(settings.subMenuOrder),
+      staff_call_button_override: normalizeStaffCallButtonOverride(
+        settings.staffCallButtonOverride,
+        'INHERIT'
+      ),
       parking_config: sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG),
     };
     if (newAdminPin && /^\d{4}$/.test(newAdminPin)) {
@@ -1327,6 +1355,13 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     const rawSubMenuOrder = srv.subMenuOrder ?? srv.sub_menu_order;
     if (Array.isArray(rawSubMenuOrder)) {
       patch.subMenuOrder = sanitizeKioskSubMenuOrder(rawSubMenuOrder);
+    }
+    const rawStaffCallOverride = srv.staffCallButtonOverride ?? srv.staff_call_button_override;
+    if (typeof rawStaffCallOverride === 'string' && rawStaffCallOverride.trim()) {
+      patch.staffCallButtonOverride = normalizeStaffCallButtonOverride(
+        rawStaffCallOverride,
+        current.staffCallButtonOverride ?? 'INHERIT'
+      );
     }
 
     // 실제 변경된 필드가 없을 때는 saveKioskSettings(및 kiosk-settings-changed 이벤트) 발화를 생략해 10초 폴링 리렌더 폭주 방지

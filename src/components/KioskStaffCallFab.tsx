@@ -1,0 +1,518 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { BellRing, CheckCircle2, CreditCard, HelpCircle, MessageSquare, Wrench, X } from 'lucide-react';
+import { api } from '../services/api';
+
+export type KioskStaffCallReasonCode = 'BAY_ERROR' | 'PAYMENT' | 'GUIDE' | 'OTHER';
+
+export interface KioskStaffCallLiveUpdate {
+  call_request_id?: string;
+  status?: string;
+  message?: string;
+  acked_by?: string;
+}
+
+interface KioskStaffCallFabProps {
+  lang: 'KO' | 'EN';
+  storeCode: string;
+  deviceId: string;
+  kioskLabel: string;
+  visible: boolean;
+  isBottomBarVisible: boolean;
+  isMainDashboard?: boolean;
+  cooldownSec: number;
+  liveUpdate?: KioskStaffCallLiveUpdate | null;
+}
+
+export const STAFF_CALL_REASON_ITEMS: Array<{
+  code: KioskStaffCallReasonCode;
+  labelKo: string;
+  labelEn: string;
+  descKo: string;
+  Icon: React.ElementType;
+}> = [
+  { code: 'BAY_ERROR', labelKo: '타석 오류', labelEn: 'Bay Error', descKo: '장비·센서·전원 문제', Icon: Wrench },
+  { code: 'PAYMENT', labelKo: '결제 문의', labelEn: 'Payment', descKo: '카드·영수증·이용권', Icon: CreditCard },
+  { code: 'GUIDE', labelKo: '이용 안내', labelEn: 'Guide', descKo: '예약·배정·처음 이용', Icon: HelpCircle },
+  { code: 'OTHER', labelKo: '기타 문의', labelEn: 'Other', descKo: '직원 도움이 필요합니다', Icon: MessageSquare },
+];
+
+export function resolveStaffCallFabBottomPx(
+  isBottomBarVisible: boolean,
+  isMainDashboard: boolean = false
+): number {
+  if (isBottomBarVisible) return 122;
+  if (isMainDashboard) return 168;
+  return 28;
+}
+
+export function resolveStaffCallLiveConfirmedText(
+  liveUpdate: KioskStaffCallLiveUpdate | null | undefined,
+  activeCallId: string | null,
+  lang: 'KO' | 'EN'
+): string | null {
+  if (!liveUpdate || !activeCallId) return null;
+  if (liveUpdate.call_request_id && liveUpdate.call_request_id !== activeCallId) return null;
+  const st = String(liveUpdate.status || '').toUpperCase();
+  if (st === 'ACKED' || st === 'DTMF_CONFIRMED' || st === 'ANSWERED') {
+    return lang === 'KO'
+      ? '직원이 호출을 확인했습니다. 곧 도와드리겠습니다!'
+      : 'Staff acknowledged your call and will assist you shortly!';
+  }
+  return null;
+}
+
+export function sanitizeKioskStaffCallErrorText(err: unknown, lang: 'KO' | 'EN'): string {
+  const msg =
+    err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string'
+      ? (err as { message: string }).message
+      : '';
+  if (msg && !msg.includes('크레딧') && !msg.includes('포인트')) {
+    return msg;
+  }
+  return lang === 'KO'
+    ? '호출 전송이 지연되고 있습니다. 잠시 후 다시 시도하거나 카운터에 문의해 주세요.'
+    : 'Unable to reach staff right now. Please visit the front desk.';
+}
+
+export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
+  lang,
+  storeCode,
+  deviceId,
+  kioskLabel,
+  visible,
+  isBottomBarVisible,
+  isMainDashboard = false,
+  cooldownSec,
+  liveUpdate,
+}) => {
+  const [isMounted, setIsMounted] = useState(false);
+  const [zoomScale, setZoomScale] = useState<number>(1);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedReason, setSelectedReason] = useState<KioskStaffCallReasonCode>('BAY_ERROR');
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [activeCallId, setActiveCallId] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [confirmedMsg, setConfirmedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [cooldownUntilMs, setCooldownUntilMs] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    setIsMounted(true);
+    const syncZoom = () => {
+      if (typeof document === 'undefined') return;
+      const container = document.querySelector('.kiosk-container') as HTMLElement | null;
+      const inlineZoom = container?.style?.zoom ? parseFloat(container.style.zoom) : NaN;
+      let saved = NaN;
+      try {
+        saved = parseFloat(localStorage.getItem('kiosk_zoom_scale') || '1');
+      } catch {
+        saved = NaN;
+      }
+      const nextZoom =
+        Number.isFinite(inlineZoom) && inlineZoom > 0
+          ? inlineZoom
+          : Number.isFinite(saved) && saved > 0
+            ? saved
+            : 1;
+      setZoomScale(nextZoom);
+    };
+    const syncKeyboard = () => {
+      if (typeof document === 'undefined') return;
+      const kb = document.querySelector('[data-testid="virtual-keyboard"], .virtual-keyboard');
+      setIsKeyboardOpen(Boolean(kb));
+    };
+    syncZoom();
+    syncKeyboard();
+
+    let styleObserver: MutationObserver | null = null;
+    let bodyObserver: MutationObserver | null = null;
+    const container = typeof document !== 'undefined' ? document.querySelector('.kiosk-container') : null;
+    if (container && typeof MutationObserver !== 'undefined') {
+      styleObserver = new MutationObserver(syncZoom);
+      styleObserver.observe(container, { attributes: true, attributeFilter: ['style'] });
+    }
+    if (typeof document !== 'undefined' && document.body && typeof MutationObserver !== 'undefined') {
+      bodyObserver = new MutationObserver(syncKeyboard);
+      bodyObserver.observe(document.body, { childList: true, subtree: true });
+    }
+    window.addEventListener('storage', syncZoom);
+    return () => {
+      styleObserver?.disconnect();
+      bodyObserver?.disconnect();
+      window.removeEventListener('storage', syncZoom);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!visible && isModalOpen) {
+      setIsModalOpen(false);
+      setErrorMsg(null);
+    }
+  }, [visible, isModalOpen]);
+
+  useEffect(() => {
+    if (cooldownUntilMs <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntilMs]);
+
+  useEffect(() => {
+    const confirmedText = resolveStaffCallLiveConfirmedText(liveUpdate, activeCallId, lang);
+    if (confirmedText) {
+      setConfirmedMsg(confirmedText);
+      setStatusMsg(null);
+      setErrorMsg(null);
+    }
+  }, [liveUpdate, activeCallId, lang]);
+
+  const remainingCooldownSec = Math.max(0, Math.ceil((cooldownUntilMs - nowMs) / 1000));
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setErrorMsg(null);
+  };
+
+  const handleSubmit = async () => {
+    if (submittingRef.current || submitting || remainingCooldownSec > 0) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await api.triggerStaffCall({
+        store_cd: storeCode,
+        device_id: deviceId || 'DEFAULT',
+        kiosk_label: kioskLabel || '키오스크',
+        reason_code: selectedReason,
+      });
+      setActiveCallId(res.call_request_id);
+      setConfirmedMsg(null);
+      setStatusMsg(
+        lang === 'KO'
+          ? '담당 직원에게 호출을 전달했습니다. 잠시만 기다려 주세요.'
+          : 'Staff has been notified. Please wait a moment.'
+      );
+      const fallbackCd = Number.isFinite(cooldownSec) && cooldownSec > 0 ? cooldownSec : 0;
+      const rawCd = Number(res.cooldown_sec);
+      const cd = Math.max(30, Number.isFinite(rawCd) && rawCd > 0 ? rawCd : fallbackCd);
+      setCooldownUntilMs(Date.now() + cd * 1000);
+      setNowMs(Date.now());
+    } catch (err: unknown) {
+      setErrorMsg(sanitizeKioskStaffCallErrorText(err, lang));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  if (!isMounted || typeof document === 'undefined') return null;
+
+  const showFab = visible && !isKeyboardOpen;
+  const bottomOffsetPx = resolveStaffCallFabBottomPx(isBottomBarVisible, isMainDashboard);
+
+  const content = (
+    <>
+      {showFab && (
+        <button
+          type="button"
+          data-testid="kiosk-staff-call-fab"
+          aria-label={lang === 'KO' ? '직원 호출' : 'Call Staff'}
+          onClick={() => {
+            if (remainingCooldownSec <= 0) {
+              setStatusMsg(null);
+              setConfirmedMsg(null);
+              setActiveCallId(null);
+            }
+            setErrorMsg(null);
+            setIsModalOpen(true);
+          }}
+          style={{
+            position: 'fixed',
+            right: '28px',
+            bottom: `${bottomOffsetPx}px`,
+            width: '90px',
+            height: '90px',
+            borderRadius: '999px',
+            zoom: zoomScale,
+            zIndex: 99985,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '4px',
+            background: 'linear-gradient(155deg, var(--kiosk-primary-hi, #1B4B3B) 0%, var(--kiosk-primary-lo, #102F25) 100%)',
+            border: '2.5px solid var(--kiosk-accent-hi, #DFC086)',
+            color: '#FAF8F2',
+            boxShadow: '0 12px 28px rgba(10, 26, 20, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.22)',
+            cursor: 'pointer',
+            userSelect: 'none',
+            WebkitTapHighlightColor: 'transparent',
+            transition: 'bottom 0.18s ease, transform 0.12s ease',
+          }}
+        >
+          <BellRing size={28} strokeWidth={2.4} style={{ color: 'var(--kiosk-accent-hi, #DFC086)' }} />
+          <span style={{ fontSize: '14px', fontWeight: 900, letterSpacing: '-0.3px', lineHeight: 1 }}>
+            {lang === 'KO' ? '직원호출' : 'Staff'}
+          </span>
+        </button>
+      )}
+
+      {isModalOpen && (
+        <div
+          data-testid="kiosk-staff-call-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'KO' ? '직원 호출 사유 선택' : 'Call Staff'}
+          onClick={handleCloseModal}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99996,
+            zoom: zoomScale,
+            background: 'rgba(10, 22, 18, 0.56)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '28px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '620px',
+              background: '#FFFFFF',
+              borderRadius: '34px',
+              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              boxShadow: '0 28px 72px rgba(10, 26, 20, 0.34)',
+              padding: '38px 34px 34px',
+              color: 'var(--kiosk-ink, #0F241D)',
+              position: 'relative',
+            }}
+          >
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              aria-label={lang === 'KO' ? '닫기' : 'Close'}
+              style={{
+                position: 'absolute',
+                top: '22px',
+                right: '22px',
+                width: '48px',
+                height: '48px',
+                borderRadius: '999px',
+                border: '1px solid rgba(14, 36, 28, 0.12)',
+                background: 'var(--kiosk-surface-tint, #F4F2EC)',
+                color: 'var(--kiosk-ink, #0F241D)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={24} />
+            </button>
+
+            <div style={{ textAlign: 'center', marginBottom: '26px' }}>
+              <div
+                style={{
+                  width: '68px',
+                  height: '68px',
+                  borderRadius: '999px',
+                  background: 'var(--kiosk-sage-bg, #E3F2EA)',
+                  border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                  color: 'var(--kiosk-primary, #143B2E)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 14px',
+                }}
+              >
+                {confirmedMsg ? <CheckCircle2 size={34} /> : <BellRing size={32} />}
+              </div>
+              <h3 style={{ fontSize: '30px', fontWeight: 900, margin: '0 0 8px', letterSpacing: '-0.6px' }}>
+                {lang === 'KO' ? '직원 호출' : 'Call Staff'}
+              </h3>
+              <p style={{ fontSize: '18px', fontWeight: 600, color: 'var(--kiosk-ink-body, #4D5A54)', margin: 0 }}>
+                {confirmedMsg
+                  ? confirmedMsg
+                  : statusMsg
+                    ? statusMsg
+                    : lang === 'KO'
+                      ? '도움이 필요한 사유를 선택하고 호출하기를 눌러 주세요.'
+                      : 'Select a reason and tap Call Staff.'}
+              </p>
+            </div>
+
+            {!confirmedMsg && !statusMsg && (
+              <>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '14px',
+                    marginBottom: '24px',
+                  }}
+                >
+                  {STAFF_CALL_REASON_ITEMS.map(({ code, labelKo, labelEn, descKo, Icon }) => {
+                    const active = selectedReason === code;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        data-testid={`staff-call-reason-${code.toLowerCase()}`}
+                        onClick={() => setSelectedReason(code)}
+                        style={{
+                          padding: '20px 18px',
+                          borderRadius: '22px',
+                          border: active
+                            ? '2.5px solid var(--kiosk-primary, #143B2E)'
+                            : '1.5px solid rgba(14, 36, 28, 0.14)',
+                          background: active ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#FFFFFF',
+                          color: 'var(--kiosk-ink, #0F241D)',
+                          textAlign: 'left',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '14px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '48px',
+                            height: '48px',
+                            borderRadius: '14px',
+                            background: active ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-surface-tint, #F4F2EC)',
+                            color: active ? '#FAF8F2' : 'var(--kiosk-primary, #143B2E)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Icon size={24} />
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.3px' }}>
+                            {lang === 'KO' ? labelKo : labelEn}
+                          </div>
+                          {lang === 'KO' && (
+                            <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--kiosk-ink-sub-alt, #525E59)', marginTop: '2px' }}>
+                              {descKo}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {errorMsg && (
+                  <div
+                    style={{
+                      marginBottom: '16px',
+                      padding: '12px 16px',
+                      borderRadius: '14px',
+                      background: '#FEF2F2',
+                      border: '1px solid #FECACA',
+                      color: '#991B1B',
+                      fontSize: '15px',
+                      fontWeight: 700,
+                      textAlign: 'center',
+                    }}
+                  >
+                    {errorMsg}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="kiosk-staff-call-submit-btn"
+                  disabled={submitting || remainingCooldownSec > 0}
+                  onClick={() => void handleSubmit()}
+                  style={{
+                    width: '100%',
+                    height: '72px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background:
+                      submitting || remainingCooldownSec > 0
+                        ? '#94A3B8'
+                        : 'linear-gradient(155deg, var(--kiosk-primary-hi, #1B4B3B) 0%, var(--kiosk-primary-lo, #102F25) 100%)',
+                    color: '#FAF8F2',
+                    fontSize: '22px',
+                    fontWeight: 900,
+                    letterSpacing: '-0.3px',
+                    cursor: submitting || remainingCooldownSec > 0 ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 12px 26px rgba(15, 36, 29, 0.24)',
+                  }}
+                >
+                  {submitting
+                    ? lang === 'KO'
+                      ? '호출 전송 중...'
+                      : 'Sending...'
+                    : remainingCooldownSec > 0
+                      ? lang === 'KO'
+                        ? `${remainingCooldownSec}초 후 다시 호출 가능`
+                        : `Retry in ${remainingCooldownSec}s`
+                      : lang === 'KO'
+                        ? '직원 호출하기'
+                        : 'Call Staff Now'}
+                </button>
+              </>
+            )}
+
+            {(confirmedMsg || statusMsg) && (
+              <>
+                {remainingCooldownSec > 0 && (
+                  <div
+                    data-testid="kiosk-staff-call-cooldown-caption"
+                    style={{
+                      marginBottom: '12px',
+                      textAlign: 'center',
+                      fontSize: '15px',
+                      fontWeight: 700,
+                      color: 'var(--kiosk-ink-sub-alt, #525E59)',
+                    }}
+                  >
+                    {lang === 'KO'
+                      ? `${remainingCooldownSec}초 후 재호출 가능`
+                      : `You can call again in ${remainingCooldownSec}s`}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  data-testid="kiosk-staff-call-done-btn"
+                  onClick={handleCloseModal}
+                  style={{
+                    width: '100%',
+                    height: '66px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: 'var(--kiosk-primary, #143B2E)',
+                    color: '#FAF8F2',
+                    fontSize: '21px',
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {lang === 'KO' ? '확인' : 'OK'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  return createPortal(content, document.body);
+};
+
+export default KioskStaffCallFab;

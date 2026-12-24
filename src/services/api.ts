@@ -104,6 +104,25 @@ export function extractFastApiErrorMessage(errData: unknown, fallback: string): 
   return fallback;
 }
 
+export interface KioskStaffCallAvailability {
+  enabled: boolean;
+  call_mode: string;
+  cooldown_sec: number;
+  staff_call_button_override: 'INHERIT' | 'FORCE_HIDE';
+  effective_visible: boolean;
+  reasons: Array<{ code: string; label: string }>;
+}
+
+export interface KioskStaffCallTriggerResponse {
+  ok: boolean;
+  call_request_id: string;
+  call_mode: string;
+  will_dial_phone: boolean;
+  escalate_delay_sec: number;
+  cooldown_sec: number;
+  message: string;
+}
+
 // 기본 백엔드 주소 및 가맹점 코드 (동적 헬퍼 폴백용)
 const BASE_URL = normalizeApiUrl(import.meta.env.VITE_BASE_URL);
 export const STORE_CODE =
@@ -7685,6 +7704,65 @@ class HybridAPIClient {
         hardware_success: false,
       };
     }
+  }
+
+  /**
+   * 키오스크 직원호출 기능 가용성 조회 (비-PII 전용)
+   */
+  async getStaffCallAvailability(deviceId?: string): Promise<KioskStaffCallAvailability | null> {
+    if (isDemoEnvironment()) return null;
+    try {
+      const storeCd = this.getStoreCd();
+      if (!storeCd) return null;
+      const devId = (deviceId || getKioskSettings().deviceId || '').trim();
+      const query = new URLSearchParams({ store_cd: storeCd });
+      if (devId) query.set('device_id', devId);
+      const res = await fetch(
+        `${this.getBaseUrl()}/v1/kiosk/staff-call/availability?${query.toString()}`,
+        {
+          method: 'GET',
+          headers: this.getSecureHeaders(),
+        }
+      );
+      if (!res.ok) return null;
+      return (await res.json()) as KioskStaffCallAvailability;
+    } catch (err) {
+      console.warn('[getStaffCallAvailability] failed:', err);
+      return null;
+    }
+  }
+
+  /**
+   * 키오스크 고객 직원호출 요청 (POS 실시간 알림 + 매장 설정에 따른 자동 TTS 전화 발신)
+   */
+  async triggerStaffCall(params: {
+    store_cd?: string;
+    device_id?: string;
+    kiosk_label?: string;
+    reason_code: 'BAY_ERROR' | 'PAYMENT' | 'GUIDE' | 'OTHER';
+  }): Promise<KioskStaffCallTriggerResponse> {
+    const storeCd = (params.store_cd || this.getStoreCd() || '').trim();
+    const res = await fetch(`${this.getBaseUrl()}/v1/kiosk/staff-call`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getSecureHeaders(),
+      },
+      body: JSON.stringify({
+        store_cd: storeCd,
+        device_id: (params.device_id || getKioskSettings().deviceId || 'DEFAULT').trim(),
+        kiosk_label: (params.kiosk_label || getKioskSettings().deviceName || '키오스크').trim(),
+        reason_code: params.reason_code,
+      }),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      const errMsg = extractFastApiErrorMessage(errData, '호출 전송에 실패했습니다.');
+      const error = new Error(errMsg) as Error & { status?: number };
+      error.status = res.status;
+      throw error;
+    }
+    return (await res.json()) as KioskStaffCallTriggerResponse;
   }
 
   /**
