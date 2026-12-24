@@ -52,7 +52,9 @@ export function resolveStaffCallLiveConfirmedText(
   lang: 'KO' | 'EN'
 ): string | null {
   if (!liveUpdate || !activeCallId) return null;
-  if (liveUpdate.call_request_id && liveUpdate.call_request_id !== activeCallId) return null;
+  const incomingId =
+    typeof liveUpdate.call_request_id === 'string' ? liveUpdate.call_request_id.trim() : '';
+  if (!incomingId || incomingId !== activeCallId) return null;
   const st = String(liveUpdate.status || '').toUpperCase();
   if (st === 'ACKED' || st === 'DTMF_CONFIRMED' || st === 'ANSWERED') {
     return lang === 'KO'
@@ -62,12 +64,15 @@ export function resolveStaffCallLiveConfirmedText(
   return null;
 }
 
+const SENSITIVE_KIOSK_STAFF_CALL_ERR_RE =
+  /크레딧|포인트|잔액|과금|전화번호|휴대폰|\b070-\d|<!doctype|<html/i;
+
 export function sanitizeKioskStaffCallErrorText(err: unknown, lang: 'KO' | 'EN'): string {
   const msg =
     err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string'
-      ? (err as { message: string }).message
+      ? (err as { message: string }).message.trim()
       : '';
-  if (msg && !msg.includes('크레딧') && !msg.includes('포인트')) {
+  if (msg && !SENSITIVE_KIOSK_STAFF_CALL_ERR_RE.test(msg)) {
     return msg;
   }
   return lang === 'KO'
@@ -93,12 +98,30 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
   const [selectedReason, setSelectedReason] = useState<KioskStaffCallReasonCode>('BAY_ERROR');
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmedMsg, setConfirmedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [cooldownUntilMs, setCooldownUntilMs] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // 매장 변경 시 이전 매장의 호출 상태·쿨다운 잔존 차단
+  useEffect(() => {
+    setActiveCallId(null);
+    setStatusMsg(null);
+    setConfirmedMsg(null);
+    setErrorMsg(null);
+    setCooldownUntilMs(0);
+    setIsModalOpen(false);
+  }, [storeCode]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -157,7 +180,11 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
   useEffect(() => {
     if (cooldownUntilMs <= Date.now()) return;
     const timer = window.setInterval(() => {
-      setNowMs(Date.now());
+      const cur = Date.now();
+      setNowMs(cur);
+      if (cur >= cooldownUntilMs) {
+        window.clearInterval(timer);
+      }
     }, 1000);
     return () => window.clearInterval(timer);
   }, [cooldownUntilMs]);
@@ -190,6 +217,7 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
         kiosk_label: kioskLabel || '키오스크',
         reason_code: selectedReason,
       });
+      if (!mountedRef.current) return;
       setActiveCallId(res.call_request_id);
       setConfirmedMsg(null);
       setStatusMsg(
@@ -203,10 +231,13 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
       setCooldownUntilMs(Date.now() + cd * 1000);
       setNowMs(Date.now());
     } catch (err: unknown) {
+      if (!mountedRef.current) return;
       setErrorMsg(sanitizeKioskStaffCallErrorText(err, lang));
     } finally {
       submittingRef.current = false;
-      setSubmitting(false);
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 

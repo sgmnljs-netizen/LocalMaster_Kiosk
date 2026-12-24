@@ -459,6 +459,8 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
   const [dispenserBannerPlcOnline, setDispenserBannerPlcOnline] = useState<boolean | null>(null);
   const [staffCallAvailability, setStaffCallAvailability] = useState<KioskStaffCallAvailability | null>(null);
   const [staffCallLiveUpdate, setStaffCallLiveUpdate] = useState<KioskStaffCallLiveUpdate | null>(null);
+  const prevStaffCallStoreRef = useRef<string>(settings.storeCode);
+  const middlewareStaffCallInFlightRef = useRef<boolean>(false);
   const [checkinPolicy, setCheckinPolicy] = useState<string>('CHECKIN_REQUIRED');
   const tapPolicy = resolveKioskTapReductionPolicy(settings, {
     isDemoEnv: isDemoRuntime,
@@ -1272,6 +1274,11 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           return;
         }
         if (data.type === 'kiosk_staff_call_update') {
+          const payloadStoreCd = typeof data.store_cd === 'string' ? data.store_cd.trim() : '';
+          const activeStoreCd = String(settings.storeCode || '').trim();
+          if (payloadStoreCd && activeStoreCd && payloadStoreCd !== activeStoreCd) {
+            return;
+          }
           if (!data.pos_only) {
             setStaffCallLiveUpdate({
               call_request_id: typeof data.call_request_id === 'string' ? data.call_request_id : undefined,
@@ -1336,8 +1343,13 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
     };
   }, [settings.storeCode, settings.apiUrl, settings.terminalId, settings.deviceKey]);
 
-  // 0-0. 기기ID / 오버라이드 변경 시 직원호출 비-PII 가용성 즉시 재조회
+  // 0-0. 기기ID / 오버라이드 변경 시 직원호출 비-PII 가용성 즉시 재조회 (매장 전환 시 이전 매장 가용성 Fail-Closed 초기화)
   useEffect(() => {
+    if (prevStaffCallStoreRef.current !== settings.storeCode) {
+      prevStaffCallStoreRef.current = settings.storeCode;
+      setStaffCallAvailability(null);
+      setStaffCallLiveUpdate(null);
+    }
     if (isDemoRuntime) {
       setStaffCallAvailability(null);
       return;
@@ -6423,6 +6435,8 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
               <button
                 type="button"
                 onClick={async () => {
+                  if (middlewareStaffCallInFlightRef.current) return;
+                  middlewareStaffCallInFlightRef.current = true;
                   api.writeKioskLog('STAFF_CALL', '미들웨어 점검 장애 화면에서 직원을 호출함');
                   try {
                     const res = await api.triggerStaffCall({
@@ -6446,6 +6460,8 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
                     } else {
                       showToast('안내 데스크로 직원 호출 알림이 전송되었습니다.', true);
                     }
+                  } finally {
+                    middlewareStaffCallInFlightRef.current = false;
                   }
                 }}
                 style={{

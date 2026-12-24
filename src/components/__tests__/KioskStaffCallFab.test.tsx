@@ -58,10 +58,24 @@ describe('KioskStaffCallFab & staffCallButtonOverride', () => {
         )
       ).toContain('직원이 호출을 확인했습니다');
     }
-    // 타 호출 ID 및 내부 과금/환급 상태는 절대 노출하지 않음
+    // 타 호출 ID, 빈/누락 ID 및 내부 과금/환급 상태는 절대 노출하지 않음 (Fail-Closed)
     expect(
       resolveStaffCallLiveConfirmedText(
         { call_request_id: 'sc-other', status: 'ACKED' },
+        'sc-1',
+        'KO'
+      )
+    ).toBeNull();
+    expect(
+      resolveStaffCallLiveConfirmedText(
+        { status: 'ACKED' },
+        'sc-1',
+        'KO'
+      )
+    ).toBeNull();
+    expect(
+      resolveStaffCallLiveConfirmedText(
+        { call_request_id: '   ', status: 'ACKED' },
         'sc-1',
         'KO'
       )
@@ -84,6 +98,12 @@ describe('KioskStaffCallFab & staffCallButtonOverride', () => {
     expect(
       sanitizeKioskStaffCallErrorText(new Error('포인트 잔액 부족'), 'KO')
     ).not.toContain('포인트');
+    expect(
+      sanitizeKioskStaffCallErrorText(new Error('발신번호 070-1234-5678 과금 실패'), 'KO')
+    ).not.toContain('070-');
+    expect(
+      sanitizeKioskStaffCallErrorText(new Error('<!DOCTYPE html><html>502</html>'), 'EN')
+    ).toContain('front desk');
     expect(
       sanitizeKioskStaffCallErrorText(new Error('45초 후 다시 시도해 주세요.'), 'KO')
     ).toBe('45초 후 다시 시도해 주세요.');
@@ -176,5 +196,10 @@ describe('KioskStaffCallFab & staffCallButtonOverride', () => {
     expect(kioskAppSrc).toContain('!completedPurchaseInfo &&');
     expect(kioskAppSrc).toContain('!customMenuNotice &&');
     expect(kioskAppSrc).toContain('inactivityCountdown === null &&');
+    // W1-2 회귀 가드: 쿨다운 타이머 자동 종료, KioskApp WS store_cd 테넌트 격리, 미들웨어 장애 화면 호출 연타 락
+    expect(fabSrc).toContain('if (cur >= cooldownUntilMs)');
+    expect(fabSrc).toContain('mountedRef.current');
+    expect(kioskAppSrc).toContain('payloadStoreCd && activeStoreCd && payloadStoreCd !== activeStoreCd');
+    expect(kioskAppSrc).toContain('middlewareStaffCallInFlightRef.current');
   });
 });
