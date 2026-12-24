@@ -295,6 +295,68 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
     return true;
   };
 
+  const orderedActiveSubMenus = useMemo(() => {
+    if (operationMode === 'BALL_DISPENSER') {
+      return [] as Array<{ menu_id: string; label: string; emoji: string }>;
+    }
+    const items: Array<{ menu_id: string; label: string; emoji: string }> = [];
+    for (const m of configurableMenus) {
+      const canonical = canonicalizeKioskMenuId(m.id);
+      if (
+        canonical === 'CHECKIN' ||
+        canonical === 'ALLOCATE_DAILY' ||
+        canonical === 'SIGNUP' ||
+        canonical === 'FACE_SELF_ENROLL' ||
+        canonical === 'SELF_SERVICE_EXTEND'
+      ) {
+        continue;
+      }
+      if (!isKioskMenuEnabled(m.id, formMenuOverrides, getPartnerMenuDefault(m.id))) {
+        continue;
+      }
+      const label =
+        canonical === 'PAR3' && shortgameWalkInCategoryName
+          ? `${shortgameWalkInCategoryName} 발권`
+          : m.label;
+      items.push({ menu_id: canonical, label, emoji: m.emoji });
+    }
+    if (formFaceSelfEnrollEnabled && formFaceSelfEnrollPlacement === 'MAIN_GRID') {
+      const faceItem = { menu_id: 'FACE_SELF_ENROLL', label: '안면 등록', emoji: '🙂' };
+      const purchaseIdx = items.findIndex((it) => it.menu_id === 'PURCHASE_PRODUCT');
+      if (purchaseIdx >= 0) {
+        items.splice(purchaseIdx, 0, faceItem);
+      } else if (items[0]?.menu_id === 'PAR3') {
+        items.splice(1, 0, faceItem);
+      } else {
+        items.unshift(faceItem);
+      }
+    }
+    if (
+      selfServiceExtendEnabled &&
+      isKioskMenuEnabled('SELF_SERVICE_EXTEND', formMenuOverrides, true)
+    ) {
+      const selfItem = { menu_id: 'SELF_SERVICE_EXTEND', label: '서비스 시간 연장', emoji: '🎁' };
+      const moveIdx = items.findIndex((it) => it.menu_id === 'MOVE_BAY');
+      if (moveIdx >= 0) {
+        items.splice(moveIdx + 1, 0, selfItem);
+      } else {
+        items.push(selfItem);
+      }
+    }
+    return applyKioskSubMenuOrder(items, formSubMenuOrder);
+  }, [
+    configurableMenus,
+    formMenuOverrides,
+    formFaceSelfEnrollEnabled,
+    formFaceSelfEnrollPlacement,
+    selfServiceExtendEnabled,
+    shortgameWalkInCategoryName,
+    operationMode,
+    formSubMenuOrder,
+    kioskMenuConfigs,
+    checkinPolicy,
+  ]);
+
   // 모달이 닫힘 -> 열림(false -> true) 전환될 때만 폼을 초기화하여,
   // 10초 주기 백그라운드 설정 폴링이나 자동 불러오기 저장 시 입력 중인 값·가상키보드·안내문구가 초기화되지 않도록 보호
   useEffect(() => {
@@ -444,68 +506,6 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
     setPolicyGuardMsg(null);
     setFormMenuOverrides({});
   };
-
-  const orderedActiveSubMenus = useMemo(() => {
-    if (operationMode === 'BALL_DISPENSER') {
-      return [] as Array<{ menu_id: string; label: string; emoji: string }>;
-    }
-    const items: Array<{ menu_id: string; label: string; emoji: string }> = [];
-    for (const m of configurableMenus) {
-      const canonical = canonicalizeKioskMenuId(m.id);
-      if (
-        canonical === 'CHECKIN' ||
-        canonical === 'ALLOCATE_DAILY' ||
-        canonical === 'SIGNUP' ||
-        canonical === 'FACE_SELF_ENROLL' ||
-        canonical === 'SELF_SERVICE_EXTEND'
-      ) {
-        continue;
-      }
-      if (!isKioskMenuEnabled(m.id, formMenuOverrides, getPartnerMenuDefault(m.id))) {
-        continue;
-      }
-      const label =
-        canonical === 'PAR3' && shortgameWalkInCategoryName
-          ? `${shortgameWalkInCategoryName} 발권`
-          : m.label;
-      items.push({ menu_id: canonical, label, emoji: m.emoji });
-    }
-    if (formFaceSelfEnrollEnabled && formFaceSelfEnrollPlacement === 'MAIN_GRID') {
-      const faceItem = { menu_id: 'FACE_SELF_ENROLL', label: '안면 등록', emoji: '🙂' };
-      const purchaseIdx = items.findIndex((it) => it.menu_id === 'PURCHASE_PRODUCT');
-      if (purchaseIdx >= 0) {
-        items.splice(purchaseIdx, 0, faceItem);
-      } else if (items[0]?.menu_id === 'PAR3') {
-        items.splice(1, 0, faceItem);
-      } else {
-        items.unshift(faceItem);
-      }
-    }
-    if (
-      selfServiceExtendEnabled &&
-      isKioskMenuEnabled('SELF_SERVICE_EXTEND', formMenuOverrides, true)
-    ) {
-      const selfItem = { menu_id: 'SELF_SERVICE_EXTEND', label: '서비스 시간 연장', emoji: '🎁' };
-      const moveIdx = items.findIndex((it) => it.menu_id === 'MOVE_BAY');
-      if (moveIdx >= 0) {
-        items.splice(moveIdx + 1, 0, selfItem);
-      } else {
-        items.push(selfItem);
-      }
-    }
-    return applyKioskSubMenuOrder(items, formSubMenuOrder);
-  }, [
-    configurableMenus,
-    formMenuOverrides,
-    formFaceSelfEnrollEnabled,
-    formFaceSelfEnrollPlacement,
-    selfServiceExtendEnabled,
-    shortgameWalkInCategoryName,
-    operationMode,
-    formSubMenuOrder,
-    kioskMenuConfigs,
-    checkinPolicy,
-  ]);
 
   const handleMoveSubMenuOrder = (menuId: string, delta: -1 | 1) => {
     setPolicyGuardMsg(null);
