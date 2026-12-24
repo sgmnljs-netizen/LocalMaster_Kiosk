@@ -4,6 +4,7 @@ import KioskApp from './KioskApp'
 import './styles/kiosk_v2_tokens.css'
 import './styles/kiosk_design_system.css'
 import { generateDefault50Bays, DEFAULT_50_ZONES, isDemoEnvironment, isJungwonDemoPreset, api } from './services/api'
+import { applyKioskUiThemeToDom, getKioskSettings, resolveEffectiveKioskUiTheme } from './stores/kioskSettings'
 
 // [Demo Showcase Environment Init — 명시적 데모 모드(isDemoEnvironment)에서만 실행, 실매장 프로덕션 오염 원천 차단]
 function initDemoEnvironment() {
@@ -50,6 +51,7 @@ function initDemoEnvironment() {
 }
 
 initDemoEnvironment();
+applyKioskUiThemeToDom(resolveEffectiveKioskUiTheme(getKioskSettings().uiTheme));
 
 // [브라우저 미리보기 배율 자동 맞춤 — ?fit=1 명시 시에만 활성 (실기기/Electron/E2E 무영향)]
 function initPreviewViewportFit() {

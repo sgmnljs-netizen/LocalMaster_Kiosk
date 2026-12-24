@@ -12,6 +12,49 @@ export type KioskIntroScreenMode = 'BANNER' | 'SKIP';
 export type KioskReceiptPrintMode = 'ASK' | 'AUTO' | 'OFF';
 export type KioskDispenserSlipPrintMode = 'ALL' | 'DAILY_ONLY' | 'OFF';
 export type KioskFaceSelfEnrollPlacement = 'TOP_BANNER' | 'MAIN_GRID' | 'BOTTOM_ROW';
+export type KioskUiTheme = 'CLASSIC' | 'LUXURY_V2';
+
+export function normalizeKioskUiTheme(
+  raw: unknown,
+  fallback: KioskUiTheme = 'CLASSIC'
+): KioskUiTheme {
+  const safeFallback: KioskUiTheme = fallback === 'LUXURY_V2' ? 'LUXURY_V2' : 'CLASSIC';
+  if (typeof raw !== 'string') return safeFallback;
+  const upper = raw.trim().toUpperCase();
+  if (upper === 'LUXURY' || upper === 'LUXURY_V2' || upper === 'V2' || upper === 'FOREST') {
+    return 'LUXURY_V2';
+  }
+  if (upper === 'CLASSIC' || upper === 'DEFAULT' || upper === 'V1' || upper === 'WHITE') {
+    return 'CLASSIC';
+  }
+  return safeFallback;
+}
+
+export function resolveEffectiveKioskUiTheme(savedTheme?: KioskUiTheme): KioskUiTheme {
+  if (typeof window !== 'undefined' && window.location) {
+    try {
+      const themeParam = new URLSearchParams(window.location.search).get('theme');
+      if (themeParam) {
+        const upper = themeParam.trim().toUpperCase();
+        if (upper === 'LUXURY' || upper === 'LUXURY_V2' || upper === 'V2' || upper === 'FOREST') {
+          return 'LUXURY_V2';
+        }
+        if (upper === 'CLASSIC' || upper === 'DEFAULT' || upper === 'V1' || upper === 'WHITE') {
+          return 'CLASSIC';
+        }
+      }
+    } catch {
+      // ignore invalid URL search string
+    }
+  }
+  return normalizeKioskUiTheme(savedTheme, 'CLASSIC');
+}
+
+export function applyKioskUiThemeToDom(theme: KioskUiTheme): void {
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.dataset.kioskTheme = normalizeKioskUiTheme(theme, 'CLASSIC');
+  }
+}
 
 export interface KioskAuthMethodsConfig {
   SMART_TAG: boolean;
@@ -173,6 +216,8 @@ export interface KioskSettings {
   dispenserVoiceGuideEnabled?: boolean;
   /** 볼 배급기(BALL_DISPENSER) 입실 확인표(4.6~5.0cm 에코) 출력 방식: ALL(회원·일일권 모두 자동, 기본) | DAILY_ONLY(일일권만 자동·회원은 선택 출력) | OFF(미출력) */
   dispenserSlipPrintMode?: KioskDispenserSlipPrintMode;
+  /** 키오스크 화면 디자인 테마: CLASSIC(기존 화이트·에메랄드·차콜 기본) | LUXURY_V2(Warm Architectural Luxury v2.2) */
+  uiTheme?: KioskUiTheme;
 }
 
 export const DEFAULT_AUTH_METHODS: KioskAuthMethodsConfig = {
@@ -415,6 +460,7 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   receiptPrintMode: 'ASK',
   dispenserVoiceGuideEnabled: true,
   dispenserSlipPrintMode: 'ALL',
+  uiTheme: 'CLASSIC',
 };
 
 const STORAGE_KEY = 'lm-kiosk-settings';
@@ -607,6 +653,10 @@ export function getKioskSettings(): KioskSettings {
       dispenserSlipPrintMode: normalizeDispenserSlipPrintMode(
         parsed.dispenserSlipPrintMode ?? parsed.dispenser_slip_print_mode,
         DEFAULT_KIOSK_SETTINGS.dispenserSlipPrintMode ?? 'ALL'
+      ),
+      uiTheme: normalizeKioskUiTheme(
+        parsed.uiTheme ?? parsed.ui_theme,
+        DEFAULT_KIOSK_SETTINGS.uiTheme ?? 'CLASSIC'
       ),
     };
   } catch {
@@ -922,6 +972,10 @@ export function saveKioskSettings(
       settings.dispenserSlipPrintMode ?? current.dispenserSlipPrintMode,
       current.dispenserSlipPrintMode ?? DEFAULT_KIOSK_SETTINGS.dispenserSlipPrintMode ?? 'ALL'
     ),
+    uiTheme: normalizeKioskUiTheme(
+      settings.uiTheme ?? current.uiTheme,
+      current.uiTheme ?? DEFAULT_KIOSK_SETTINGS.uiTheme ?? 'CLASSIC'
+    ),
   };
   if (typeof localStorage !== 'undefined') {
     try {
@@ -1058,6 +1112,7 @@ export async function pushKioskDeviceSettingsToServer(
       receipt_print_mode: normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'),
       dispenser_voice_guide_enabled: settings.dispenserVoiceGuideEnabled !== false,
       dispenser_slip_print_mode: normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'),
+      ui_theme: normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC'),
       parking_config: sanitizeKioskParkingConfig(settings.parkingConfig, DEFAULT_PARKING_CONFIG),
     };
     if (newAdminPin && /^\d{4}$/.test(newAdminPin)) {
@@ -1218,6 +1273,10 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
         rawDispenserSlipMode,
         current.dispenserSlipPrintMode
       );
+    }
+    const rawUiTheme = srv.uiTheme ?? srv.ui_theme;
+    if (typeof rawUiTheme === 'string' && rawUiTheme.trim()) {
+      patch.uiTheme = normalizeKioskUiTheme(rawUiTheme, current.uiTheme ?? 'CLASSIC');
     }
 
     // 실제 변경된 필드가 없을 때는 saveKioskSettings(및 kiosk-settings-changed 이벤트) 발화를 생략해 10초 폴링 리렌더 폭주 방지

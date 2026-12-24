@@ -81,9 +81,9 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
         alignItems: 'center',
         justifyContent: 'center',
         padding: '16px 28px 18px 28px',
-        background: '#143B2E',
-        borderTop: '1.5px solid rgba(223, 192, 134, 0.34)',
-        boxShadow: '0 -10px 28px rgba(10, 22, 18, 0.18)',
+        background: 'var(--kiosk-bottom-bar-bg, #143B2E)',
+        borderTop: 'var(--kiosk-bottom-bar-border, 1.5px solid rgba(223, 192, 134, 0.34))',
+        boxShadow: 'var(--kiosk-bottom-bar-shadow, 0 -10px 28px rgba(10, 22, 18, 0.18))',
         boxSizing: 'border-box',
         animation: 'kioskBottomBarSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
         pointerEvents: 'auto',
@@ -128,10 +128,10 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
             style={{
               flex: 1.15,
               height: '66px',
-              borderRadius: '999px',
-              background: 'linear-gradient(180deg, #FAF8F2 0%, #EDE9DF 100%)',
-              border: '1.5px solid rgba(223, 192, 134, 0.65)',
-              color: '#0F241D',
+              borderRadius: 'var(--kiosk-bottom-back-radius, 999px)',
+              background: 'var(--kiosk-bottom-back-bg, linear-gradient(180deg, var(--kiosk-surface-soft, #FAF8F2) 0%, var(--kiosk-surface-ivory, #EDE9DF) 100%))',
+              border: 'var(--kiosk-bottom-back-border, 1.5px solid rgba(223, 192, 134, 0.65))',
+              color: 'var(--kiosk-bottom-back-color, #0F241D)',
               fontSize: '22px',
               fontWeight: 900,
               letterSpacing: '-0.35px',
@@ -146,7 +146,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
             }}
             className="kiosk-nav-btn"
           >
-            <ChevronLeft size={25} strokeWidth={2.8} style={{ color: '#0F241D', marginLeft: '-4px' }} />
+            <ChevronLeft size={25} strokeWidth={2.8} style={{ color: 'var(--kiosk-bottom-back-color, #0F241D)', marginLeft: '-4px' }} />
             <span>{lang === 'KO' ? '이전 단계' : 'Back'}</span>
           </button>
         )}
@@ -159,10 +159,10 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
           style={{
             flex: 1,
             height: '66px',
-            borderRadius: '999px',
+            borderRadius: 'var(--kiosk-bottom-back-radius, 999px)',
             background: 'rgba(255, 255, 255, 0.11)',
             border: '1.5px solid rgba(255, 255, 255, 0.22)',
-            color: '#F5F3EC',
+            color: 'var(--kiosk-ink-inverse, #F5F3EC)',
             fontSize: '22px',
             fontWeight: 800,
             letterSpacing: '-0.35px',
@@ -176,7 +176,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
           }}
           className="kiosk-nav-btn"
         >
-          <Home size={22} strokeWidth={2.4} style={{ color: '#DFC086' }} />
+          <Home size={22} strokeWidth={2.4} style={{ color: 'var(--kiosk-bottom-home-icon, #DFC086)' }} />
           <span>{lang === 'KO' ? '처음으로' : 'Home'}</span>
         </button>
       </div>

@@ -109,32 +109,32 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
 
     if (isSelected) {
       // 현재 선택된 타석: Concept A 딥 포레스트 + 샴페인 브론즈 더블 링
-      bgCol = '#143B2E';
-      borderCol = '#B38E52';
+      bgCol = 'var(--kiosk-primary, #143B2E)';
+      borderCol = 'var(--kiosk-accent, #B38E52)';
       textColor = '#FFFFFF';
-      glow = '0 0 0 3px #FFFFFF, 0 0 0 6px #B38E52, 0 6px 18px rgba(14, 36, 28, 0.35)';
+      glow = '0 0 0 3px #FFFFFF, 0 0 0 6px var(--kiosk-accent, #B38E52), 0 6px 18px rgba(14, 36, 28, 0.35)';
     } else if (bay.is_paused || bay.is_global_paused) {
       // 일시정지 / 볼회수: 웜 테라코타 앰버
-      bgCol = '#B4691E';
+      bgCol = 'var(--kiosk-amber, #B4691E)';
       borderCol = 'rgba(255, 255, 255, 0.25)';
       textColor = '#FFFFFF';
       glow = '0 2px 6px rgba(180, 105, 30, 0.22)';
     } else if (isAvailable) {
       // 빈타석: 웜 세이지 화이트(눈 피로 제거 + 원거리 명암 확보)
-      bgCol = '#E3F2EA';
-      borderCol = '#8FC4AA';
-      textColor = '#0F241D';
+      bgCol = 'var(--kiosk-sage-bg, #E3F2EA)';
+      borderCol = 'var(--kiosk-sage-border, #8FC4AA)';
+      textColor = 'var(--kiosk-ink, #0F241D)';
       cursorStyle = 'pointer';
       glow = 'none';
     } else if (isPreOccupied) {
       // 예약/선점중: 웜 브론즈 앰버
-      bgCol = '#FAF0E4';
-      borderCol = '#B38E52';
-      textColor = '#7D5D2B';
+      bgCol = 'var(--kiosk-amber-bg, #FAF0E4)';
+      borderCol = 'var(--kiosk-accent, #B38E52)';
+      textColor = 'var(--kiosk-accent-ink, #7D5D2B)';
       glow = '0 2px 6px rgba(179, 142, 82, 0.18)';
     } else if (isOccupied || isPrepare) {
       // 사용중: 차분한 트래버틴 스톤
-      bgCol = '#E7E3D9';
+      bgCol = 'var(--kiosk-recessed, #E7E3D9)';
       borderCol = 'rgba(14, 36, 28, 0.08)';
       textColor = '#858D89';
       glow = 'none';
@@ -184,7 +184,7 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
               right: '-4px', 
               fontSize: '11px', 
               fontWeight: 900, 
-              background: '#B38E52', 
+              background: 'var(--kiosk-accent, #B38E52)', 
               color: '#FFFFFF', 
               padding: '1px 5px', 
               borderRadius: '6px',
@@ -226,15 +226,15 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
               width: '12px', 
               height: '12px', 
               borderRadius: '50%', 
-              background: '#1A7A55',
+              background: 'var(--kiosk-vacant, #1A7A55)',
               boxShadow: '0 0 0 5px rgba(26, 122, 85, 0.14)',
               flexShrink: 0,
             }} 
           />
-          <h2 style={{ fontSize: compact ? '25px' : '26px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.6px', margin: 0, whiteSpace: 'nowrap' }}>
+          <h2 style={{ fontSize: compact ? '25px' : '26px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-0.6px', margin: 0, whiteSpace: 'nowrap' }}>
             {lang === 'KO' ? '실시간 타석 종합 현황판' : 'Live Teebox Status'}
           </h2>
-          <span style={{ fontSize: compact ? '15px' : '16px', fontWeight: 600, color: '#76807B', marginLeft: '2px', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: compact ? '15px' : '16px', fontWeight: 600, color: 'var(--kiosk-ink-muted-alt, #76807B)', marginLeft: '2px', whiteSpace: 'nowrap' }}>
             {lang === 'KO' ? '· 빈 타석 터치 시 즉시 배정' : '· Tap an open bay to assign'}
           </span>
         </div>
@@ -250,9 +250,9 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
                 width: compact ? '46px' : '50px',
                 height: compact ? '46px' : '50px',
                 borderRadius: '50%',
-                background: '#143B2E',
+                background: 'var(--kiosk-primary, #143B2E)',
                 border: '1.5px solid rgba(179, 142, 82, 0.42)',
-                color: '#F5F3EC',
+                color: 'var(--kiosk-canvas, #F5F3EC)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -300,7 +300,7 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
                     fontSize: compact ? '15px' : '17px', 
                     fontWeight: 900, 
                     color: '#FFFFFF', 
-                    background: '#143B2E', 
+                    background: 'var(--kiosk-primary, #143B2E)', 
                     padding: compact ? '3px 12px' : '4px 14px', 
                     borderRadius: '9px',
                     letterSpacing: '-0.2px'
@@ -308,7 +308,7 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
                 >
                   {floor}
                 </span>
-                <span style={{ fontSize: compact ? '16px' : '18px', color: '#1A7A55', fontWeight: 800 }}>
+                <span style={{ fontSize: compact ? '16px' : '18px', color: 'var(--kiosk-vacant, #1A7A55)', fontWeight: 800 }}>
                   {lang === 'KO' ? `이용 가능 ${availableCount}석` : `${availableCount} Available`}
                 </span>
               </div>
@@ -350,15 +350,15 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
         @keyframes selectedBayHaloPulse {
           0% {
             transform: scale(1.06);
-            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px #B38E52, 0 4px 14px rgba(14, 36, 28, 0.28);
+            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-accent, #B38E52), 0 4px 14px rgba(14, 36, 28, 0.28);
           }
           50% {
             transform: scale(1.13);
-            box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 7.5px #B38E52, 0 8px 20px rgba(179, 142, 82, 0.45);
+            box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 7.5px var(--kiosk-accent, #B38E52), 0 8px 20px rgba(179, 142, 82, 0.45);
           }
           100% {
             transform: scale(1.06);
-            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px #B38E52, 0 4px 14px rgba(14, 36, 28, 0.28);
+            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-accent, #B38E52), 0 4px 14px rgba(14, 36, 28, 0.28);
           }
         }
       `}</style>

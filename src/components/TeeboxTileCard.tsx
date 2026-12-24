@@ -77,31 +77,31 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
         
         // Concept A: 순백 빈 타석 · 딥 포레스트+브론즈 선택 · 웜 트래버틴 사용중
         backgroundColor: isJustAllocated
-          ? '#143B2E'
+          ? 'var(--kiosk-primary, #143B2E)'
           : isSelected
-          ? '#143B2E'
+          ? 'var(--kiosk-primary, #143B2E)'
           : (isCurrentMyBay || isLocking)
-          ? '#E3F2EA'
+          ? 'var(--kiosk-sage-bg, #E3F2EA)'
           : isAvailable
           ? '#FFFFFF'
           : (isOccupied || isPrepare)
-          ? '#E7E3D9'
+          ? 'var(--kiosk-recessed, #E7E3D9)'
           : isPreOccupied
-          ? '#FAF0E4'
+          ? 'var(--kiosk-amber-bg, #FAF0E4)'
           : '#FEF2F2',
         
         border: isJustAllocated
-          ? '3px solid #B38E52'
+          ? '3px solid var(--kiosk-accent, #B38E52)'
           : isSelected
-          ? '3px solid #B38E52'
+          ? '3px solid var(--kiosk-accent, #B38E52)'
           : (isCurrentMyBay || isLocking)
-          ? '2.5px solid #1A7A55'
+          ? '2.5px solid var(--kiosk-vacant, #1A7A55)'
           : isAvailable
-          ? '2px solid #9CCAB3'
+          ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)'
           : (isOccupied || isPrepare)
           ? '1.5px solid rgba(14, 36, 28, 0.08)'
           : isPreOccupied
-          ? '1.5px dashed #B38E52'
+          ? '1.5px dashed var(--kiosk-accent, #B38E52)'
           : '1.5px solid #F5C2C2',
         
         boxShadow: isJustAllocated
@@ -200,8 +200,8 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   ? 'rgba(242, 222, 192, 0.22)'
                   : (isOccupied || isPrepare)
                   ? 'rgba(255, 255, 255, 0.72)'
-                  : '#F5EEE1',
-                color: isSelected ? '#F5E6C8' : '#7D5D2B',
+                  : 'var(--kiosk-accent-bg, #F5EEE1)',
+                color: isSelected ? '#F5E6C8' : 'var(--kiosk-accent-ink, #7D5D2B)',
                 border: isSelected ? '1px solid rgba(242, 222, 192, 0.45)' : '1px solid rgba(179, 142, 82, 0.48)',
                 letterSpacing: '-0.3px',
                 whiteSpace: 'nowrap',
@@ -344,7 +344,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  color: isSelected ? '#F2DEC0' : '#1A7A55',
+                  color: isSelected ? '#F2DEC0' : 'var(--kiosk-vacant, #1A7A55)',
                   fontSize: '15px',
                   fontWeight: 800,
                   letterSpacing: '-0.3px',
@@ -357,7 +357,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    backgroundColor: isSelected ? '#DFC086' : '#1A7A55',
+                    backgroundColor: isSelected ? 'var(--kiosk-accent-hi, #DFC086)' : 'var(--kiosk-vacant, #1A7A55)',
                     flexShrink: 0,
                   }}
                 />
@@ -438,9 +438,9 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
             color: (isJustAllocated || isSelected)
               ? '#FFFFFF'
               : isCurrentMyBay
-              ? '#143B2E'
+              ? 'var(--kiosk-primary, #143B2E)'
               : isAvailable
-              ? '#0F241D'
+              ? 'var(--kiosk-ink, #0F241D)'
               : (isOccupied || isPrepare)
               ? '#46504C'
               : '#858D89',
@@ -499,12 +499,12 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
             style={{
               height: '50px',
               borderRadius: '13px',
-              backgroundColor: isSelected ? 'rgba(242, 222, 192, 0.18)' : '#E3F2EA',
+              backgroundColor: isSelected ? 'rgba(242, 222, 192, 0.18)' : 'var(--kiosk-sage-bg, #E3F2EA)',
               border: isSelected ? '1px solid rgba(242, 222, 192, 0.45)' : '1.5px solid #BBD8C9',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isSelected ? '#F6E6C9' : '#135B3F',
+              color: isSelected ? '#F6E6C9' : 'var(--kiosk-vacant-ink, #135B3F)',
               fontSize: '17px',
               fontWeight: 900,
               letterSpacing: '-0.3px',
@@ -539,9 +539,9 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 gap: '4px',
                 padding: '7px 11px 6px 11px',
                 backgroundColor: bay.is_paused
-                  ? '#FAF0E4'
+                  ? 'var(--kiosk-amber-bg, #FAF0E4)'
                   : totalRemainingMin <= 15
-                  ? '#FAF0E4'
+                  ? 'var(--kiosk-amber-bg, #FAF0E4)'
                   : '#F7F5EF',
               }}
             >
@@ -549,7 +549,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 style={{
                   fontSize: '14px',
                   fontWeight: 800,
-                  color: bay.is_paused ? '#B4691E' : '#66706B',
+                  color: bay.is_paused ? 'var(--kiosk-amber, #B4691E)' : '#66706B',
                   letterSpacing: '-0.4px',
                   lineHeight: 1.1,
                   whiteSpace: 'nowrap',
@@ -565,7 +565,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 style={{
                   fontSize: bay.is_paused ? '16px' : (totalRemainingMin > 0 ? '27px' : '19px'),
                   fontWeight: 900,
-                  color: '#B4691E',
+                  color: 'var(--kiosk-amber, #B4691E)',
                   letterSpacing: '-0.7px',
                   lineHeight: 1,
                   fontVariantNumeric: 'tabular-nums',
@@ -615,7 +615,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   style={{
                     fontSize: '16px',
                     fontWeight: 900,
-                    color: '#B4691E',
+                    color: 'var(--kiosk-amber, #B4691E)',
                     letterSpacing: '-0.6px',
                     lineHeight: 1,
                     whiteSpace: 'nowrap',
@@ -630,7 +630,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   prefix="~"
                   digitFontSize={20}
                   badgeFontSize={11}
-                  color="#0F241D"
+                  color="var(--kiosk-ink, #0F241D)"
                   darkSurface={false}
                   gap={4}
                 />
@@ -639,7 +639,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   style={{
                     fontSize: '18px',
                     fontWeight: 900,
-                    color: '#0F241D',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     letterSpacing: '-0.5px',
                     lineHeight: 1,
                     fontVariantNumeric: 'tabular-nums',
@@ -657,7 +657,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 style={{
                   width: `${progressPercent}%`,
                   height: '100%',
-                  background: '#B4691E',
+                  background: 'var(--kiosk-amber, #B4691E)',
                   transition: 'width 0.4s ease',
                 }}
               />

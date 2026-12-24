@@ -555,7 +555,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           inset: 0,
           width: '100%',
           height: '100%',
-          backgroundColor: '#F5F3EC',
+          backgroundColor: 'var(--kiosk-canvas, #F5F3EC)',
           zIndex: 9000,
           display: 'flex',
           flexDirection: 'column',
@@ -696,9 +696,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               width: '60px',
               height: '60px',
               borderRadius: '50%',
-              background: '#EAE6DA',
-              border: '2px solid #CCC6B6',
-              color: '#2E3A35',
+              background: 'var(--kiosk-recessed, #EAE6DA)',
+              border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
+              color: 'var(--kiosk-ink-mid, #2E3A35)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -725,9 +725,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               width: '60px',
               height: '60px',
               borderRadius: '50%',
-              background: '#EAE6DA',
-              border: '2px solid #CCC6B6',
-              color: '#2E3A35',
+              background: 'var(--kiosk-recessed, #EAE6DA)',
+              border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
+              color: 'var(--kiosk-ink-mid, #2E3A35)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -759,9 +759,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               gap: '8px',
               padding: '8px 22px',
               borderRadius: '999px',
-              background: stage === 'ERROR' ? '#fee2e2' : '#E3F2EA',
+              background: stage === 'ERROR' ? '#fee2e2' : 'var(--kiosk-sage-bg, #E3F2EA)',
               border: stage === 'ERROR' ? '2px solid #ef4444' : '2px solid #10b981',
-              color: stage === 'ERROR' ? '#991b1b' : '#143B2E',
+              color: stage === 'ERROR' ? '#991b1b' : 'var(--kiosk-primary, #143B2E)',
               fontSize: '20px',
               fontWeight: 900,
               letterSpacing: '-0.3px',
@@ -774,7 +774,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
             style={{
               fontSize: '42px',
               fontWeight: 900,
-              color: '#0F241D',
+              color: 'var(--kiosk-ink, #0F241D)',
               letterSpacing: '-1.1px',
               lineHeight: 1.18,
               margin: 0,
@@ -830,8 +830,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                     fontWeight: 800,
                     padding: '6px 16px',
                     borderRadius: '999px',
-                    backgroundColor: '#E3F2EA',
-                    color: '#143B2E',
+                    backgroundColor: 'var(--kiosk-sage-bg, #E3F2EA)',
+                    color: 'var(--kiosk-primary, #143B2E)',
                     letterSpacing: '-0.2px',
                   }}
                 >
@@ -849,7 +849,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                 >
                   <div
                     style={{
-                      background: 'linear-gradient(145deg, #10b981 0%, #143B2E 100%)',
+                      background: 'linear-gradient(145deg, #10b981 0%, var(--kiosk-primary, #143B2E) 100%)',
                       padding: '22px',
                       borderRadius: '50%',
                       display: 'flex',
@@ -868,7 +868,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                   style={{
                     fontSize: '34px',
                     fontWeight: 900,
-                    color: '#0F241D',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     letterSpacing: '-0.9px',
                     lineHeight: 1.2,
                     wordBreak: 'keep-all',
@@ -956,7 +956,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                 >
                   <div
                     style={{
-                      background: 'linear-gradient(145deg, #1a8cff 0%, #143B2E 100%)',
+                      background: 'linear-gradient(145deg, #1a8cff 0%, var(--kiosk-primary, #143B2E) 100%)',
                       padding: '22px',
                       borderRadius: '50%',
                       display: 'flex',
@@ -975,7 +975,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                   style={{
                     fontSize: '34px',
                     fontWeight: 900,
-                    color: '#0F241D',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     letterSpacing: '-0.9px',
                     lineHeight: 1.2,
                     wordBreak: 'keep-all',
@@ -1033,8 +1033,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                   justifyContent: 'space-between',
                   gap: '20px',
                   borderRadius: '26px',
-                  border: '2px solid #CCC6B6',
-                  background: 'linear-gradient(180deg, #ffffff 0%, #F5F3EC 100%)',
+                  border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
+                  background: 'linear-gradient(180deg, #ffffff 0%, var(--kiosk-canvas, #F5F3EC) 100%)',
                   padding: '24px 28px',
                   textAlign: 'left',
                   cursor: 'pointer',
@@ -1047,9 +1047,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                       width: '60px',
                       height: '60px',
                       borderRadius: '18px',
-                      background: '#E3F2EA',
-                      border: '1.5px solid #9CCAB3',
-                      color: '#143B2E',
+                      background: 'var(--kiosk-sage-bg, #E3F2EA)',
+                      border: '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+                      color: 'var(--kiosk-primary, #143B2E)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1067,7 +1067,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                         gap: '10px',
                         fontSize: '26px',
                         fontWeight: 900,
-                        color: '#0F241D',
+                        color: 'var(--kiosk-ink, #0F241D)',
                         letterSpacing: '-0.6px',
                         lineHeight: 1.2,
                       }}
@@ -1096,7 +1096,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                         marginTop: '6px',
                         fontSize: '18px',
                         fontWeight: 700,
-                        color: '#4D5A54',
+                        color: 'var(--kiosk-ink-body, #4D5A54)',
                       }}
                     >
                       {item.pass_type === 'COUNT'
@@ -1110,7 +1110,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                 <span
                   style={{
                     borderRadius: '16px',
-                    background: 'linear-gradient(145deg, #10b981 0%, #143B2E 100%)',
+                    background: 'linear-gradient(145deg, #10b981 0%, var(--kiosk-primary, #143B2E) 100%)',
                     padding: '14px 22px',
                     fontSize: '19px',
                     fontWeight: 900,
@@ -1177,7 +1177,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                         marginTop: '12px',
                         fontSize: '26px',
                         fontWeight: 900,
-                        color: '#0F241D',
+                        color: 'var(--kiosk-ink, #0F241D)',
                         letterSpacing: '-0.6px',
                         lineHeight: 1.25,
                         wordBreak: 'keep-all',
@@ -1199,7 +1199,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                       style={{
                         fontSize: '32px',
                         fontWeight: 950,
-                        color: '#143B2E',
+                        color: 'var(--kiosk-primary, #143B2E)',
                         letterSpacing: '-0.8px',
                         fontVariantNumeric: 'tabular-nums',
                       }}
@@ -1212,7 +1212,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                         alignItems: 'center',
                         gap: '6px',
                         borderRadius: '14px',
-                        background: '#143B2E',
+                        background: 'var(--kiosk-primary, #143B2E)',
                         color: '#ffffff',
                         padding: '10px 18px',
                         fontSize: '17px',
@@ -1232,8 +1232,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               data-testid="dispenser-daily-usage-guide"
               style={{
                 borderRadius: '24px',
-                border: '2px solid #9CCAB3',
-                background: 'linear-gradient(135deg, #E3F2EA 0%, #F0F7F3 100%)',
+                border: '2px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+                background: 'linear-gradient(135deg, var(--kiosk-sage-bg, #E3F2EA) 0%, var(--kiosk-mint-wash, #F0F7F3) 100%)',
                 padding: '20px 24px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1255,8 +1255,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                       height: '34px',
                       borderRadius: '12px',
                       background: '#ffffff',
-                      border: '1.5px solid #8FC4AA',
-                      color: '#143B2E',
+                      border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                      color: 'var(--kiosk-primary, #143B2E)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1266,8 +1266,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                     <Camera size={18} strokeWidth={2.4} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#143B2E' }}>STEP 1</div>
-                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#0F241D', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)' }}>STEP 1</div>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', whiteSpace: 'nowrap' }}>
                       1초 얼굴 촬영
                     </div>
                   </div>
@@ -1280,8 +1280,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                       height: '34px',
                       borderRadius: '12px',
                       background: '#ffffff',
-                      border: '1.5px solid #8FC4AA',
-                      color: '#143B2E',
+                      border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                      color: 'var(--kiosk-primary, #143B2E)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1291,8 +1291,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                     <CreditCard size={18} strokeWidth={2.4} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#143B2E' }}>STEP 2</div>
-                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#0F241D', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)' }}>STEP 2</div>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', whiteSpace: 'nowrap' }}>
                       카드 결제
                     </div>
                   </div>
@@ -1304,7 +1304,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                       width: '34px',
                       height: '34px',
                       borderRadius: '12px',
-                      background: '#143B2E',
+                      background: 'var(--kiosk-primary, #143B2E)',
                       color: '#ffffff',
                       display: 'flex',
                       alignItems: 'center',
@@ -1315,8 +1315,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                     <MapPin size={18} strokeWidth={2.5} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#143B2E' }}>STEP 3 · 볼 수령</div>
-                    <div style={{ fontSize: '16px', fontWeight: 950, color: '#143B2E', wordBreak: 'keep-all', lineHeight: 1.25 }}>
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)' }}>STEP 3 · 볼 수령</div>
+                    <div style={{ fontSize: '16px', fontWeight: 950, color: 'var(--kiosk-primary, #143B2E)', wordBreak: 'keep-all', lineHeight: 1.25 }}>
                       {locationPhrase}에서 얼굴 인증
                     </div>
                   </div>
@@ -1328,7 +1328,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                   paddingTop: '10px',
                   fontSize: '16px',
                   fontWeight: 800,
-                  color: '#143B2E',
+                  color: 'var(--kiosk-primary, #143B2E)',
                   lineHeight: 1.4,
                   wordBreak: 'keep-all',
                 }}
@@ -1355,7 +1355,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
             <Loader2
               size={64}
               strokeWidth={2.5}
-              style={{ color: '#143B2E', animation: 'spin 1s linear infinite' }}
+              style={{ color: 'var(--kiosk-primary, #143B2E)', animation: 'spin 1s linear infinite' }}
             />
             <p
               style={{
@@ -1417,12 +1417,12 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                 style={{
                   flex: 1,
                   borderRadius: '20px',
-                  border: '2px solid #CCC6B6',
+                  border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                   background: '#ffffff',
                   padding: '20px 24px',
                   fontSize: '21px',
                   fontWeight: 900,
-                  color: '#2E3A35',
+                  color: 'var(--kiosk-ink-mid, #2E3A35)',
                   cursor: 'pointer',
                 }}
               >
@@ -1435,7 +1435,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
                   flex: 1.3,
                   borderRadius: '20px',
                   border: 'none',
-                  background: '#0F241D',
+                  background: 'var(--kiosk-ink, #0F241D)',
                   padding: '20px 24px',
                   fontSize: '21px',
                   fontWeight: 900,

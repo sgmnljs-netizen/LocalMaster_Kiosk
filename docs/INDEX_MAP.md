@@ -2,7 +2,7 @@
 
 > **최종 동기화 일자**: 2026-12-24
 > **포트 규약**: `Port 5179` (Vite React + TypeScript + Electron/Windows Hardware Bridge)
-> **역할**: 무인 타석 배정, 볼 배급기 입실·일일권, 예약 체크인, 30초 회원가입, 1회 셀프 안면등록, 상품·라카·타석이동, 다중 VAN 결제 및 서멀 인쇄 (Vitest 156개 스위트 · 8대 골든 패스 E2E)
+> **역할**: 무인 타석 배정, 볼 배급기 입실·일일권, 예약 체크인, 30초 회원가입, 1회 셀프 안면등록, 상품·라카·타석이동, 다중 VAN 결제 및 서멀 인쇄 (Vitest 157개 스위트 · 8대 골든 패스 E2E)
 
 ---
 
@@ -18,14 +18,14 @@
 | 🖨️ **5. 하드웨어 & 관리자 마스터** | [kiosk_hardware_master.md](file:///Users/sgmnljs/workspace/Python/docs/domains/kiosk/kiosk_hardware_master.md) | 내장 시리얼 서멀 프린터(HKP-300 COM5), 영수증/배정표/라카확인증 3단 분리, 5-Tap 관리자 모드, 기기설정 DB 보존, 블랙박스 로깅, 4중 세션 보안 |
 | 🎨 **6. 화면별 UI & 인터랙션 규격** | [kiosk_ui_master.md](file:///Users/sgmnljs/workspace/Python/docs/domains/kiosk/kiosk_ui_master.md) | 27인치 세로형 FHD 레이아웃, 화면 흐름도, 9대 화면별 와이어프레임 및 UI 절대 가드레일 |
 | ♿ **7. 배리어프리 접근성 마스터** | [kiosk_barrier_free_master.md](file:///Users/sgmnljs/workspace/Python/docs/domains/kiosk/kiosk_barrier_free_master.md) | KS X 9211·NIA 인증 1차 타석배정 스코프, `K-270F`/`HKP-200D` 키코드·저자세(`770px`)·TTS 청사진 & Phase 0~5 체크리스트 |
-| 🏛️ **키오스크 표준 디자인 규약** | [kiosk_design_system_master.md](./kiosk_design_system_master.md) | Warm Architectural Luxury (Concept A v2.2: Alabaster·Heritage Forest·Bronze, 로컬 Pretendard, 16:9 광고 대기화면) |
+| 🏛️ **키오스크 표준 디자인 규약** | [kiosk_design_system_master.md](./kiosk_design_system_master.md) | 듀얼 테마(`CLASSIC` 기본 ↔ `LUXURY_V2` v2.2) CSS 변수 토큰·로컬 Pretendard·16:9 광고 대기화면 규약 |
 | ♿ **배리어프리 HW·드라이버 아카이브** | [README.md](file:///Users/sgmnljs/workspace/Python/LocalMaster_Kiosk/docs/hardware/hanasis_barrier_free/README.md) | 하나시스 K-270F 제원, HKP-200D/300D 유틸리티·오디오 드라이버, `F15/F16` 이어폰·키코드 맵 |
 
 ---
 
 ## 2. 🎨 키오스크 화면 및 핵심 모듈 라우팅 맵 (`src/`)
 
-- **`main.tsx` & `styles/kiosk_v2_tokens.css`**: Concept A v2.2 전역 토큰·로컬 Pretendard 및 `?fit=1` 뷰포트 변수(`--kiosk-vw`/`--kiosk-vh`) 주입
+- **`main.tsx` & `styles/kiosk_v2_tokens.css`**: 듀얼 테마(`CLASSIC`↔`LUXURY_V2`) CSS 변수·로컬 Pretendard 및 `?fit=1`·`?theme=` 부팅 주입
 - **`KioskApp.tsx` & `utils/timeMaster.ts` (`resolveCachedStoreOperatingPolicy`)**: 최상위 상태 머신 오케스트레이터(부팅 시 마스터/지점 병렬 동기화 & 초기 `06:00~24:00` 오차단 가드, 세션/네트워크 복구, VAN 2PC 망취소·DLQ)
 - **`components/IntroScreen.tsx`**: 메인 대기 화면 (실시간 층별 타석 현황, 데모 실사 골프 배너 3종 및 터치 진입)
 - **`components/MainPage/KioskMainDashboard.tsx`**: 지점 Eyebrow·Hero 포레스트 3D CTA·1+2 와이드 벤토·`isUltraDenseLayout` 0px 클리핑 방어·회원가입/주차 허브
@@ -46,7 +46,7 @@
 - **`AllocationCompleteModal`·`PurchaseCompleteModal`·`ReceiptPrinter`**: 3단 서멀 인쇄 및 `ASK` 딥블루 펄스 영수증 출력
 - **`utils/kioskProductSpecSummary.ts` & `kioskPurchaseEligibility.ts` & `kioskBlackBox.ts`**: 상품 스펙·자격 판정, 블랙박스 로거
 - **`utils/masking.ts`**: 공용 화면 PII 마스킹(`maskDisplayName`/`maskHp`, 종이 배정표·API 원본 보존)
-- **`AdminPinModal` · `KioskSettingsModal` · `ParkingPopupModal`**: PIN·5-Tap 설정(프린터·용지 진단/테스트인쇄)·주차팝업
+- **`AdminPinModal` · `KioskSettingsModal` · `ParkingPopupModal`**: PIN·5-Tap 설정(화면 테마 실시간 미리보기/원복·프린터 진단)·주차팝업
 - **`useKioskHardwareHeartbeat` · `useKioskHardwareHealthStore` · `useKioskVanPayment`**: VAN·용지(임박/소진/복구) 하트비트·스캐너 훅
 - **`services/hardware/kioskPowerCheckin.ts`**: 부팅 1회 무소음 `:18080/health` 유선 MAC·LAN IP 자동 수집(`wol-checkin`) 및 안전 종료용 `X-Power-Key` 루프백 등록 (워밍업 미완료 시 3초 뒤 1회 재시도)
 - **`services/api.ts`**: API 클라이언트, SSD LevelDB 보호 가드, `isDemoEnvironment()` 및 중원 52타석 데모 프리셋(`?preset=jungwon`, `?parking=1`)

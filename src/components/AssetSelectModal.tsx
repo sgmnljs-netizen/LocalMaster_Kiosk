@@ -386,13 +386,13 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
           overflowY: 'auto',
           background: '#FFFFFF',
           borderRadius: '38px',
-          border: '1px solid #DDD8CA',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
           padding: '34px 36px',
           display: 'flex',
           flexDirection: 'column',
           gap: '18px',
-          color: '#0F241D',
+          color: 'var(--kiosk-ink, #0F241D)',
           position: 'relative',
           boxSizing: 'border-box'
         }}
@@ -405,7 +405,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               style={{
                 fontSize: '46px',
                 fontWeight: 900,
-                color: '#0F241D',
+                color: 'var(--kiosk-ink, #0F241D)',
                 letterSpacing: '-1.2px',
                 lineHeight: 1.12,
                 margin: 0,
@@ -419,17 +419,17 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 style={{
                   padding: '5px 14px',
                   borderRadius: '999px',
-                  background: '#F5F3EC',
-                  border: '1px solid #DDD8CA',
+                  background: 'var(--kiosk-canvas, #F5F3EC)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
                   fontSize: '18px',
                   fontWeight: 800,
-                  color: '#4D5A54',
+                  color: 'var(--kiosk-ink-body, #4D5A54)',
                   whiteSpace: 'nowrap',
                 }}
               >
                 {lang === 'KO' ? '보유 이용권 선택' : 'Pass Selection'}
               </span>
-              <span style={{ fontSize: '26px', fontWeight: 900, color: '#0F241D' }}>
+              <span style={{ fontSize: '26px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)' }}>
                 {maskDisplayName(authMember.member_name)} 님
               </span>
               {onReauthenticate && (
@@ -441,9 +441,9 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                     height: '40px',
                     padding: '0 16px',
                     borderRadius: '999px',
-                    background: '#F5F3EC',
-                    border: '1.5px solid #CCC6B6',
-                    color: '#0F241D',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
+                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     fontSize: '15px',
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -455,8 +455,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               )}
               {selectedBayNo !== null && (
                 <>
-                  <span style={{ fontSize: '24px', color: '#CCC6B6', fontWeight: 700 }}>·</span>
-                  <span style={{ fontSize: '26px', fontWeight: 900, color: '#0F241D', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontSize: '24px', color: 'var(--kiosk-border-strong, #CCC6B6)', fontWeight: 700 }}>·</span>
+                  <span style={{ fontSize: '26px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', fontVariantNumeric: 'tabular-nums' }}>
                     {finalPreview.floorLabel ? `${finalPreview.floorLabel} · ` : ''}{selectedBayNo}번 타석
                   </span>
                   <span
@@ -464,8 +464,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                     style={{
                       padding: '6px 16px',
                       borderRadius: '999px',
-                      background: finalPreview.isWaitlist ? '#B4691E' : '#143B2E',
-                      color: '#FAF8F2',
+                      background: finalPreview.isWaitlist ? 'var(--kiosk-amber, #B4691E)' : 'var(--kiosk-primary, #143B2E)',
+                      color: 'var(--kiosk-surface-soft, #FAF8F2)',
                       fontSize: '20px',
                       fontWeight: 900,
                       letterSpacing: '-0.3px',
@@ -703,10 +703,10 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 const passMeta = (() => {
                   if (isTimeBasedAsset(asset)) return { label: '시간 이용권', accent: '#453C7A' };
                   if (logicType === 'DAILY' || logicType === 'ONE_DAY' || logicType === 'ONEDAY' || logicType === 'SINGLE') {
-                    return { label: '일일 이용권', accent: '#1D4E6B' };
+                    return { label: '일일 이용권', accent: 'var(--kiosk-receipt-blue, #1D4E6B)' };
                   }
                   if (isCountBasedAsset(asset)) return { label: '회수 이용권', accent: '#8A6B38' };
-                  return { label: '정기 회원권', accent: '#143B2E' };
+                  return { label: '정기 회원권', accent: 'var(--kiosk-primary, #143B2E)' };
                 })();
 
                 const remainingText = (() => {
@@ -759,11 +759,11 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                       ...(!shouldPulseHint
                         ? {
                             border: isAssetSelected
-                              ? (finalPreview.isWaitlist ? '3px solid #B4691E' : '3px solid #143B2E')
-                              : '2px solid #DDD8CA',
+                              ? (finalPreview.isWaitlist ? '3px solid var(--kiosk-amber, #B4691E)' : '3px solid var(--kiosk-primary, #143B2E)')
+                              : '2px solid var(--kiosk-border, #DDD8CA)',
                             background: isAssetSelected
-                              ? (finalPreview.isWaitlist ? '#FAF3E8' : '#F0F7F3')
-                              : '#FAF8F2',
+                              ? (finalPreview.isWaitlist ? 'var(--kiosk-amber-soft, #FAF3E8)' : 'var(--kiosk-mint-wash, #F0F7F3)')
+                              : 'var(--kiosk-surface-soft, #FAF8F2)',
                             boxShadow: isAssetSelected
                               ? (finalPreview.isWaitlist
                                   ? '0 0 0 4px rgba(180, 105, 30, 0.18), 0 16px 34px rgba(180, 105, 30, 0.20)'
@@ -1102,11 +1102,11 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
             style={{
               borderRadius: '26px',
               background: finalPreview.isWaitlist
-                ? '#FAF3E8'
-                : (selectedAssetObj ? '#F0F7F3' : '#F5F3EC'),
+                ? 'var(--kiosk-amber-soft, #FAF3E8)'
+                : (selectedAssetObj ? 'var(--kiosk-mint-wash, #F0F7F3)' : 'var(--kiosk-canvas, #F5F3EC)'),
               border: finalPreview.isWaitlist
                 ? '2px solid #C97D32'
-                : (selectedAssetObj ? '2px solid #8FC4AA' : '1.5px solid #DDD8CA'),
+                : (selectedAssetObj ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : '1.5px solid var(--kiosk-border, #DDD8CA)'),
               padding: '20px 26px',
               display: 'flex',
               flexDirection: 'column',
@@ -1203,9 +1203,9 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               flex: 0.58,
               height: '108px',
               borderRadius: '999px',
-              background: '#F5F3EC',
-              color: '#0F241D',
-              border: '1.5px solid #CCC6B6',
+              background: 'var(--kiosk-canvas, #F5F3EC)',
+              color: 'var(--kiosk-ink, #0F241D)',
+              border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
               fontSize: '28px',
               fontWeight: 800,
               cursor: 'pointer',

@@ -130,7 +130,7 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
           boxSizing: 'border-box',
         }}
       >
-        <Clock size={isLarge ? 23 : 19} color={isLarge ? '#DFC086' : '#C9A96E'} strokeWidth={isLarge ? 2.5 : 2.4} />
+        <Clock size={isLarge ? 23 : 19} color={isLarge ? 'var(--kiosk-accent-hi, #DFC086)' : 'var(--kiosk-accent-mid, #C9A96E)'} strokeWidth={isLarge ? 2.5 : 2.4} />
         <span
           style={{
             fontSize: isLarge ? '20px' : '16px',
@@ -183,12 +183,12 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
         flexShrink: 0,
       }}
     >
-      <Clock size={isCompact ? 17 : 18} color="#143B2E" strokeWidth={2.4} />
+      <Clock size={isCompact ? 17 : 18} color="var(--kiosk-primary, #143B2E)" strokeWidth={2.4} />
       <span
         style={{
           fontSize: isCompact ? '15px' : '16px',
           fontWeight: 800,
-          color: '#525E59',
+          color: 'var(--kiosk-ink-sub-alt, #525E59)',
           letterSpacing: '-0.2px',
         }}
       >
@@ -206,7 +206,7 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
         lang={lang}
         digitFontSize={isCompact ? 21 : 24}
         badgeFontSize={isCompact ? 12 : 13}
-        color="#0F241D"
+        color="var(--kiosk-ink, #0F241D)"
         gap={5}
       />
     </div>

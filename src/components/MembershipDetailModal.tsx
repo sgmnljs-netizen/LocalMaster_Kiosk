@@ -77,7 +77,7 @@ function resolvePortalZoomScale(): number {
 
 function resolveHeaderHaloTint(accentColor: string): string {
   switch (accentColor) {
-    case '#1D4E6B':
+    case 'var(--kiosk-receipt-blue, #1D4E6B)':
     case '#0071e3':
       return 'rgba(29, 78, 107, 0.08)';
     case '#8A6B38':
@@ -295,7 +295,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
           maxHeight: '100%',
           borderRadius: '38px',
           background: `radial-gradient(ellipse 88% 26% at 50% 0%, ${haloTint}, transparent 70%), #FFFFFF`,
-          border: '1.5px solid #DDD8CA',
+          border: '1.5px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 32px 84px rgba(15, 36, 29, 0.24), 0 6px 20px rgba(15, 36, 29, 0.06)',
           display: 'flex',
           flexDirection: 'column',

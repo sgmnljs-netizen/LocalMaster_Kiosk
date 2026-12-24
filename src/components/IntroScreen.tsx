@@ -40,14 +40,14 @@ function buildOfflineGolfSlideDataUri(
 const DEFAULT_ADS: KioskIntroSlide[] = [
   {
     type: 'image',
-    url: buildOfflineGolfSlideDataUri('#0F1512', '#17231E', '#C9A96E'),
+    url: buildOfflineGolfSlideDataUri('#0F1512', '#17231E', 'var(--kiosk-accent-mid, #C9A96E)'),
     title: '',
     subtitle: '',
     tag: 'PROMOTION',
   },
   {
     type: 'image',
-    url: buildOfflineGolfSlideDataUri('#111417', '#192620', '#B38E52'),
+    url: buildOfflineGolfSlideDataUri('#111417', '#192620', 'var(--kiosk-accent, #B38E52)'),
     title: '',
     subtitle: '',
     tag: 'PROMOTION',
@@ -275,7 +275,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
           style={{
             width: `${slides.length > 0 ? ((currentAdIdx + 1) / slides.length) * 100 : 100}%`,
             height: '100%',
-            background: 'linear-gradient(90deg, #B38E52 0%, #DFC086 100%)',
+            background: 'var(--kiosk-intro-bar, linear-gradient(90deg, var(--kiosk-accent, #B38E52) 0%, var(--kiosk-accent-hi, #DFC086) 100%))',
             transition: 'width 0.6s ease',
           }}
         />
@@ -292,8 +292,8 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           padding: '38px 48px 28px 48px',
-          background: 'linear-gradient(180deg, #0A0B0D 0%, #0E1012 62%, #111316 100%)',
-          color: '#F5F3EC',
+          background: 'var(--kiosk-intro-bg, linear-gradient(180deg, #0A0B0D 0%, #0E1012 62%, #111316 100%))',
+          color: 'var(--kiosk-ink-inverse, #F5F3EC)',
         }}
       >
         {/* 상단 스트립: 좌측 LIVE 타석 현황 캡슐 / 우측 12시간제 다크 시계 */}
@@ -325,7 +325,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                   padding: '0 26px',
                   borderRadius: '999px',
                   background: 'rgba(255, 255, 255, 0.048)',
-                  border: '1.5px solid rgba(201, 169, 110, 0.30)',
+                  border: '1.5px solid var(--kiosk-intro-live-border, rgba(201, 169, 110, 0.30))',
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                 }}
@@ -336,11 +336,11 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                       width: '12px',
                       height: '12px',
                       borderRadius: '50%',
-                      backgroundColor: totalAvail > 0 ? '#6FE0B3' : '#DFC086',
+                      backgroundColor: totalAvail > 0 ? '#6FE0B3' : 'var(--kiosk-accent-hi, #DFC086)',
                       boxShadow: totalAvail > 0 ? '0 0 0 5px rgba(111, 224, 179, 0.16)' : 'none',
                     }}
                   />
-                  <span style={{ fontSize: '19px', fontWeight: 800, color: '#F5F3EC' }}>LIVE</span>
+                  <span style={{ fontSize: '19px', fontWeight: 800, color: 'var(--kiosk-canvas, #F5F3EC)' }}>LIVE</span>
                 </span>
                 <span style={{ width: '1.5px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
                 {sortedFloorKeys.map((fKey) => (
@@ -353,7 +353,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                   </span>
                 ))}
                 <span style={{ width: '1.5px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
-                <span style={{ fontSize: '20px', fontWeight: 800, color: totalAvail > 0 ? '#6FE0B3' : '#DFC086' }}>
+                <span style={{ fontSize: '20px', fontWeight: 800, color: totalAvail > 0 ? '#6FE0B3' : 'var(--kiosk-accent-hi, #DFC086)' }}>
                   총 <strong style={{ fontSize: '28px', fontWeight: 900 }}>{totalAvail}</strong>석 가능
                 </span>
               </div>
@@ -399,13 +399,13 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                 fontSize: '19px',
                 fontWeight: 800,
                 letterSpacing: '0.16em',
-                color: '#C9A96E',
+                color: 'var(--kiosk-intro-eyebrow-color, #C9A96E)',
                 marginBottom: '18px',
               }}
             >
-              <span style={{ width: '34px', height: '1.5px', background: 'rgba(201, 169, 110, 0.52)' }} />
+              <span style={{ width: '34px', height: '1.5px', background: 'var(--kiosk-intro-eyebrow-line, rgba(201, 169, 110, 0.52))' }} />
               <span>GOLFOS · SELF KIOSK</span>
-              <span style={{ width: '34px', height: '1.5px', background: 'rgba(201, 169, 110, 0.52)' }} />
+              <span style={{ width: '34px', height: '1.5px', background: 'var(--kiosk-intro-eyebrow-line, rgba(201, 169, 110, 0.52))' }} />
             </div>
             <h1
               style={{
@@ -440,7 +440,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
               maxWidth: '940px',
               borderRadius: '40px',
               background: 'rgba(255, 255, 255, 0.038)',
-              border: '1.5px solid rgba(201, 169, 110, 0.34)',
+              border: '1.5px solid var(--kiosk-intro-card-border, rgba(201, 169, 110, 0.34))',
               boxShadow: '0 28px 70px rgba(0, 0, 0, 0.52)',
               padding: '54px 52px 48px',
               display: 'flex',
@@ -459,8 +459,8 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                 width: '122px',
                 height: '122px',
                 borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(201, 169, 110, 0.22) 0%, rgba(201, 169, 110, 0.04) 70%, transparent 100%)',
-                border: '1.5px solid rgba(201, 169, 110, 0.50)',
+                background: 'var(--kiosk-intro-ring-bg, radial-gradient(circle, rgba(201, 169, 110, 0.22) 0%, rgba(201, 169, 110, 0.04) 70%, transparent 100%))',
+                border: '1.5px solid var(--kiosk-intro-ring-border, rgba(201, 169, 110, 0.50))',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -472,11 +472,11 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                   position: 'absolute',
                   inset: '-14px',
                   borderRadius: '50%',
-                  border: '1px solid rgba(201, 169, 110, 0.22)',
+                  border: '1px solid var(--kiosk-intro-ring-outer-border, rgba(201, 169, 110, 0.22))',
                   pointerEvents: 'none',
                 }}
               />
-              <Hand size={54} color="#DFC086" strokeWidth={1.7} className="animate-hand-tap" />
+              <Hand size={54} color="var(--kiosk-accent-hi, #DFC086)" strokeWidth={1.7} className="animate-hand-tap" />
             </div>
 
             <div
@@ -484,8 +484,8 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                 width: '100%',
                 height: '134px',
                 borderRadius: '999px',
-                background: 'linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%)',
-                border: '2px solid #DFC086',
+                background: 'var(--kiosk-intro-cta-bg, linear-gradient(180deg, var(--kiosk-surface-soft, #FAF8F2) 0%, var(--kiosk-surface-warm, #ECE8DE) 100%))',
+                border: '2px solid var(--kiosk-intro-cta-border, #DFC086)',
                 boxShadow: '0 18px 40px rgba(0, 0, 0, 0.42), inset 0 2px 0 #FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
@@ -498,7 +498,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                   fontSize: '42px',
                   fontWeight: 900,
                   letterSpacing: '-0.025em',
-                  color: '#0F241D',
+                  color: 'var(--kiosk-ink, #0F241D)',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -509,8 +509,8 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                   width: '80px',
                   height: '80px',
                   borderRadius: '50%',
-                  background: '#143B2E',
-                  color: '#F5F3EC',
+                  background: 'var(--kiosk-intro-arrow-bg, #143B2E)',
+                  color: 'var(--kiosk-intro-arrow-color, #F5F3EC)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -579,10 +579,10 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                 padding: '11px 24px',
                 borderRadius: '999px',
                 background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(201, 169, 110, 0.30)',
+                border: '1px solid var(--kiosk-intro-live-border, rgba(201, 169, 110, 0.30))',
               }}
             >
-              <span style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '0.06em', color: '#C9A96E' }}>
+              <span style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '0.06em', color: 'var(--kiosk-intro-eyebrow-color, #C9A96E)' }}>
                 GOLFOS SYSTEM
               </span>
               <span style={{ fontSize: '18px', color: 'rgba(255, 255, 255, 0.22)' }}>|</span>
@@ -592,7 +592,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
               <span style={{ fontSize: '12px', color: '#7C8381' }}>ID: {api.getTerminalId()}</span>
-              <span style={{ fontSize: '11px', color: '#DFC086', background: 'rgba(201, 169, 110, 0.14)', border: '1px solid rgba(201, 169, 110, 0.30)', padding: '1px 6px', borderRadius: '4px', fontFamily: 'monospace', fontWeight: 700 }}>
+              <span style={{ fontSize: '11px', color: 'var(--kiosk-accent-hi, #DFC086)', background: 'rgba(201, 169, 110, 0.14)', border: '1px solid var(--kiosk-intro-live-border, rgba(201, 169, 110, 0.30))', padding: '1px 6px', borderRadius: '4px', fontFamily: 'monospace', fontWeight: 700 }}>
                 {__APP_VERSION__}
               </span>
             </div>

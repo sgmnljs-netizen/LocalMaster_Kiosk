@@ -19,7 +19,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: '#F5F3EC',
+        backgroundColor: 'var(--kiosk-canvas, #F5F3EC)',
         zIndex: 99997,
         display: 'flex',
         flexDirection: 'column',
@@ -59,7 +59,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
           width: '100%',
           background: '#FFFFFF',
           borderRadius: '36px',
-          border: '1px solid #DDD8CA',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 24px 60px rgba(15, 36, 29, 0.10)',
           padding: '52px 44px',
           gap: '24px',
@@ -71,7 +71,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
             height: '92px',
             borderRadius: '28px',
             background: '#F3ECE0',
-            border: '1px solid #DEC08F',
+            border: '1px solid var(--kiosk-accent-border, #DEC08F)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -90,9 +90,9 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
                 gap: '6px',
                 padding: '6px 16px',
                 borderRadius: '999px',
-                background: '#F5F3EC',
-                border: '1px solid #DDD8CA',
-                color: '#143B2E',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
+                color: 'var(--kiosk-primary, #143B2E)',
                 fontSize: '12px',
                 fontWeight: 800,
                 letterSpacing: '0.8px',
@@ -103,7 +103,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
               System Maintenance
             </span>
           </div>
-          <h1 style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', margin: '8px 0 0 0', letterSpacing: '-0.6px' }}>
+          <h1 style={{ fontSize: '30px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', margin: '8px 0 0 0', letterSpacing: '-0.6px' }}>
             현재 시스템 점검 중입니다
           </h1>
           {noticeMessage ? (

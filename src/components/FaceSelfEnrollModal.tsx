@@ -802,7 +802,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
         borderRadius: '38px',
         padding: isPhoneInputStage ? '38px 40px 36px 40px' : '44px 48px',
         boxShadow: '0 32px 88px rgba(15, 36, 29, 0.30), inset 0 1px 0 #FFFFFF',
-        border: '1.5px solid #DDD8CA',
+        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
         display: 'flex',
         flexDirection: 'column',
         gap: isPhoneInputStage ? '22px' : '24px',
@@ -817,8 +817,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               width: '60px',
               height: '60px',
               borderRadius: '20px',
-              background: 'linear-gradient(145deg, #1E5442 0%, #143B2E 100%)',
-              border: '1.5px solid #B38E52',
+              background: 'linear-gradient(145deg, var(--kiosk-primary-mid, #1E5442) 0%, var(--kiosk-primary, #143B2E) 100%)',
+              border: '1.5px solid var(--kiosk-accent, #B38E52)',
               boxShadow: '0 8px 20px rgba(15, 36, 29, 0.22)',
               display: 'flex',
               alignItems: 'center',
@@ -826,7 +826,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               flexShrink: 0,
             }}
           >
-            <ScanFace size={31} strokeWidth={2.2} style={{ color: '#DFC086' }} />
+            <ScanFace size={31} strokeWidth={2.2} style={{ color: 'var(--kiosk-accent-hi, #DFC086)' }} />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -834,7 +834,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 style={{
                   fontSize: '32px',
                   fontWeight: 900,
-                  color: '#0F241D',
+                  color: 'var(--kiosk-ink, #0F241D)',
                   margin: 0,
                   letterSpacing: '-0.8px',
                 }}
@@ -847,7 +847,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                   fontWeight: 800,
                   color: '#7D5F2E',
                   background: '#F3ECE0',
-                  border: '1px solid #DEC08F',
+                  border: '1px solid var(--kiosk-accent-border, #DEC08F)',
                   padding: '4px 12px',
                   borderRadius: '999px',
                   whiteSpace: 'nowrap',
@@ -899,8 +899,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             gap: '8px',
             padding: '8px',
             borderRadius: '18px',
-            background: '#F5F3EC',
-            border: '1px solid #DDD8CA',
+            background: 'var(--kiosk-canvas, #F5F3EC)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
           }}
         >
           {(lang === 'EN'
@@ -1103,7 +1103,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               padding: '16px',
               borderRadius: '28px',
               background: '#EDEAE1',
-              border: '1px solid #DDD8CA',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               display: 'grid',
               gridTemplateColumns: 'repeat(3, 1fr)',
               gap: '14px',
@@ -1208,12 +1208,12 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             style={{
               height: '88px',
               borderRadius: '999px',
-              border: isPhoneComplete && !isSearching ? '1px solid #B38E52' : '1px solid #CCC6B6',
+              border: isPhoneComplete && !isSearching ? '1px solid var(--kiosk-accent, #B38E52)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
               background:
                 isPhoneComplete && !isSearching
-                  ? 'linear-gradient(180deg, #1E5442 0%, #143B2E 100%)'
-                  : '#E7E3D9',
-              color: isPhoneComplete && !isSearching ? '#FAF8F2' : '#5A6862',
+                  ? 'linear-gradient(180deg, var(--kiosk-primary-mid, #1E5442) 0%, var(--kiosk-primary, #143B2E) 100%)'
+                  : 'var(--kiosk-recessed, #E7E3D9)',
+              color: isPhoneComplete && !isSearching ? 'var(--kiosk-surface-soft, #FAF8F2)' : 'var(--kiosk-ink-sub, #5A6862)',
               fontSize: isPhoneComplete || isSearching ? '26px' : '21px',
               fontWeight: 800,
               cursor: isPhoneComplete && !isSearching ? 'pointer' : 'not-allowed',
@@ -1832,7 +1832,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                   ? '3px solid #D92D20'
                   : capturePhase === 'ENROLLING'
                     ? '3px solid #22C58B'
-                    : '3px solid #B38E52',
+                    : '3px solid var(--kiosk-accent, #B38E52)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -2080,8 +2080,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               marginTop: '8px',
               borderRadius: '999px',
               border: 'none',
-              background: 'linear-gradient(135deg, #1E5442 0%, #143B2E 100%)',
-              color: '#FAF8F2',
+              background: 'linear-gradient(135deg, var(--kiosk-primary-mid, #1E5442) 0%, var(--kiosk-primary, #143B2E) 100%)',
+              color: 'var(--kiosk-surface-soft, #FAF8F2)',
               fontSize: '25px',
               fontWeight: 900,
               cursor: 'pointer',

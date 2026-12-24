@@ -399,7 +399,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
         WebkitBackdropFilter: 'blur(24px)',
         borderRadius: '32px',
         boxShadow: '0 24px 48px rgba(15, 36, 29, 0.10)',
-        border: '1.5px solid #DDD8CA',
+        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
         fontFamily: '"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
       }}
     >
@@ -407,16 +407,16 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
           <div style={{ 
-            background: '#143B2E', 
+            background: 'var(--kiosk-primary, #143B2E)', 
             borderRadius: '50%', 
             width: '60px', height: '60px', 
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             boxShadow: '0 4px 14px rgba(15, 36, 29, 0.25)'
           }}>
-            <KeyRound size={30} color="#DFC086" strokeWidth={2.5} />
+            <KeyRound size={30} color="var(--kiosk-accent-hi, #DFC086)" strokeWidth={2.5} />
           </div>
           <div>
-            <h2 style={{ fontSize: '36px', fontWeight: 800, color: '#0F241D', margin: 0, letterSpacing: '-0.5px' }}>
+            <h2 style={{ fontSize: '36px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', margin: 0, letterSpacing: '-0.5px' }}>
               {isEn ? 'Locker Extension' : '개인 사물함 연장'}
             </h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
@@ -432,9 +432,9 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                     height: '38px',
                     padding: '0 14px',
                     borderRadius: '999px',
-                    background: '#F5F3EC',
-                    border: '1.5px solid #CCC6B6',
-                    color: '#2E3A35',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
+                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    color: 'var(--kiosk-ink-mid, #2E3A35)',
                     fontSize: '14px',
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -451,9 +451,9 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
         <button 
           onClick={onCancel}
           style={{
-            background: '#F5F3EC',
+            background: 'var(--kiosk-canvas, #F5F3EC)',
             border: 'none',
-            color: '#0F241D',
+            color: 'var(--kiosk-ink, #0F241D)',
             padding: '14px 28px',
             borderRadius: '20px',
             cursor: 'pointer',
@@ -463,7 +463,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
             boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
           }}
           onMouseOver={(e) => e.currentTarget.style.background = '#e8e8ed'}
-          onMouseOut={(e) => e.currentTarget.style.background = '#F5F3EC'}
+          onMouseOut={(e) => e.currentTarget.style.background = 'var(--kiosk-canvas, #F5F3EC)'}
         >
           {isEn ? 'Go Back' : '이전으로 돌아가기'}
         </button>
@@ -471,7 +471,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
 
       {/* 안내 메시지 */}
       <div style={{ 
-        background: '#F0F7F3', 
+        background: 'var(--kiosk-mint-wash, #F0F7F3)', 
         padding: '24px 28px', 
         borderRadius: '18px', 
         border: '1px solid #C5E0D2',
@@ -479,17 +479,17 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
         alignItems: 'center',
         gap: '16px'
       }}>
-        <div style={{ width: '5px', height: '100%', minHeight: '40px', background: '#143B2E', borderRadius: '3px' }}></div>
-        <p style={{ fontSize: '20px', color: '#0F241D', margin: 0, lineHeight: 1.6, fontWeight: 600 }}>
+        <div style={{ width: '5px', height: '100%', minHeight: '40px', background: 'var(--kiosk-primary, #143B2E)', borderRadius: '3px' }}></div>
+        <p style={{ fontSize: '20px', color: 'var(--kiosk-ink, #0F241D)', margin: 0, lineHeight: 1.6, fontWeight: 600 }}>
           {isEn ? (
             <>
-              <strong style={{ color: '#143B2E', fontWeight: 800 }}>Notice: </strong>Only <strong style={{ color: '#143B2E' }}>period extensions</strong> for currently assigned lockers are available at the kiosk. <br/>
-              <span style={{ color: '#4D5A54', fontWeight: 700 }}>(For new locker assignments or relocation, please visit the <strong style={{ color: '#143B2E', textDecoration: 'underline' }}>front desk</strong>.)</span>
+              <strong style={{ color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800 }}>Notice: </strong>Only <strong style={{ color: 'var(--kiosk-primary, #143B2E)' }}>period extensions</strong> for currently assigned lockers are available at the kiosk. <br/>
+              <span style={{ color: 'var(--kiosk-ink-body, #4D5A54)', fontWeight: 700 }}>(For new locker assignments or relocation, please visit the <strong style={{ color: 'var(--kiosk-primary, #143B2E)', textDecoration: 'underline' }}>front desk</strong>.)</span>
             </>
           ) : (
             <>
-              <strong style={{ color: '#143B2E', fontWeight: 800 }}>안내: </strong>키오스크에서는 기존 이용 중인 라카의 <strong style={{ color: '#143B2E' }}>기간 연장</strong>만 가능합니다. <br/>
-              <span style={{ color: '#4D5A54', fontWeight: 700 }}>(신규 라카 배정 및 자리 이동은 <strong style={{ color: '#143B2E', textDecoration: 'underline' }}>안내 데스크</strong>를 이용해 주세요.)</span>
+              <strong style={{ color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800 }}>안내: </strong>키오스크에서는 기존 이용 중인 라카의 <strong style={{ color: 'var(--kiosk-primary, #143B2E)' }}>기간 연장</strong>만 가능합니다. <br/>
+              <span style={{ color: 'var(--kiosk-ink-body, #4D5A54)', fontWeight: 700 }}>(신규 라카 배정 및 자리 이동은 <strong style={{ color: 'var(--kiosk-primary, #143B2E)', textDecoration: 'underline' }}>안내 데스크</strong>를 이용해 주세요.)</span>
             </>
           )}
         </p>
@@ -505,7 +505,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
 
       {/* 로딩 및 메인 콘텐츠 */}
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '360px', fontSize: '19px', color: '#6A7570', fontWeight: 600 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '360px', fontSize: '19px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600 }}>
           {isEn ? 'Loading locker information...' : '라카 정보를 불러오는 중입니다...'}
         </div>
       ) : myLockers.length === 0 ? (
@@ -513,8 +513,8 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
         <div style={{
           padding: '64px 40px',
           borderRadius: '24px',
-          background: '#FAF8F2',
-          border: '1px solid #DDD8CA',
+          background: 'var(--kiosk-surface-soft, #FAF8F2)',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -544,13 +544,13 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
               {isEn ? (
                 <>
                   <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName, 'Member')}</strong> does not have an active locker at this store.<br/>
-                  The kiosk only supports <strong style={{ color: '#143B2E' }}>period extensions</strong> for currently assigned lockers.<br/>
+                  The kiosk only supports <strong style={{ color: 'var(--kiosk-primary, #143B2E)' }}>period extensions</strong> for currently assigned lockers.<br/>
                   To register a new locker or select a spot, please visit the <strong style={{ color: '#ea580c', textDecoration: 'underline' }}>front desk</strong>.
                 </>
               ) : (
                 <>
                   <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> 회원님은 현재 매장에 등록된 개인 라카가 없습니다.<br/>
-                  무인 키오스크에서는 기존 이용 중인 라카의 <strong style={{ color: '#143B2E' }}>기간 연장만</strong> 지원하오니,<br/>
+                  무인 키오스크에서는 기존 이용 중인 라카의 <strong style={{ color: 'var(--kiosk-primary, #143B2E)' }}>기간 연장만</strong> 지원하오니,<br/>
                   신규 라카 배정 및 위치 선택은 <strong style={{ color: '#ea580c', textDecoration: 'underline' }}>안내 데스크(카운터)</strong>를 이용해 주시기 바랍니다.
                 </>
               )}
@@ -561,8 +561,8 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
             <button
               onClick={onCancel}
               style={{
-                background: '#143B2E',
-                color: '#FAF8F2',
+                background: 'var(--kiosk-primary, #143B2E)',
+                color: 'var(--kiosk-surface-soft, #FAF8F2)',
                 border: 'none',
                 padding: '20px 48px',
                 borderRadius: '999px',
@@ -591,14 +591,14 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
           <div style={{ 
             padding: '32px', 
             borderRadius: '24px', 
-            background: '#FAF8F2',
-            border: '1px solid #DDD8CA',
+            background: 'var(--kiosk-surface-soft, #FAF8F2)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)',
             display: 'flex',
             flexDirection: 'column',
             minHeight: '440px'
           }}>
-            <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#0F241D', margin: '0 0 24px 0', letterSpacing: '-0.3px' }}>
+            <h4 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', margin: '0 0 24px 0', letterSpacing: '-0.3px' }}>
               {isEn ? 'My Lockers' : '이용 중인 라카'}
             </h4>
             
@@ -627,7 +627,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                       padding: '22px 24px',
                       borderRadius: '22px',
                       background: '#ffffff',
-                      border: isSelected ? '2.5px solid #143B2E' : '1px solid #DDD8CA',
+                      border: isSelected ? '2.5px solid var(--kiosk-primary, #143B2E)' : '1px solid var(--kiosk-border, #DDD8CA)',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -643,14 +643,14 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                         height: '74px',
                         padding: '0 12px',
                         borderRadius: '20px',
-                        background: isSelected ? '#143B2E' : '#F5F3EC',
+                        background: isSelected ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-canvas, #F5F3EC)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontSize: badgeLabel.length > 3 ? '22px' : '34px',
                         fontWeight: 900,
                         letterSpacing: '-1px',
-                        color: isSelected ? '#ffffff' : '#0F241D',
+                        color: isSelected ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
                         transition: 'all 0.2s ease',
                         boxShadow: isSelected ? '0 6px 16px rgba(0, 113, 227, 0.3)' : 'none'
                       }}>
@@ -665,7 +665,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             <span style={{
                               fontSize: '15px',
                               fontWeight: 700,
-                              color: '#143B2E',
+                              color: 'var(--kiosk-primary, #143B2E)',
                               background: 'rgba(0, 113, 227, 0.08)',
                               padding: '3px 10px',
                               borderRadius: '6px',
@@ -675,7 +675,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: '21px', fontWeight: 900, color: isExpired ? '#ff3b30' : '#0F241D', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: '21px', fontWeight: 900, color: isExpired ? '#ff3b30' : 'var(--kiosk-ink, #0F241D)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formattedEndDt}</span>
                           {isExpired ? (
                             <span style={{ fontSize: '15px', padding: '4px 10px', background: '#fff0f0', color: '#ff3b30', borderRadius: '6px', fontWeight: 800 }}>
@@ -693,7 +693,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             <span style={{
                               fontSize: '15px',
                               padding: '4px 10px',
-                              background: diffDays <= 7 ? '#fff7ed' : '#F0F7F3',
+                              background: diffDays <= 7 ? '#fff7ed' : 'var(--kiosk-mint-wash, #F0F7F3)',
                               color: diffDays <= 7 ? '#ea580c' : '#16a34a',
                               borderRadius: '6px',
                               fontWeight: 700
@@ -705,11 +705,11 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                       </div>
                     </div>
                     {isSelected ? (
-                      <div style={{ background: '#143B2E', borderRadius: '50%', padding: '6px' }}>
+                      <div style={{ background: 'var(--kiosk-primary, #143B2E)', borderRadius: '50%', padding: '6px' }}>
                          <Check size={20} color="#ffffff" strokeWidth={3} />
                       </div>
                     ) : (
-                      <div style={{ width: '30px', height: '30px', borderRadius: '50%', border: '2px solid #DDD8CA' }}></div>
+                      <div style={{ width: '30px', height: '30px', borderRadius: '50%', border: '2px solid var(--kiosk-border, #DDD8CA)' }}></div>
                     )}
                   </div>
                 );
@@ -719,7 +719,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
 
           {/* 우측: 연장 상품 매대 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', minWidth: 0 }}>
-            <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#0F241D', margin: 0, letterSpacing: '-0.3px' }}>
+            <h4 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', margin: 0, letterSpacing: '-0.3px' }}>
               {isEn ? 'Select Extension Plan' : '연장 상품 선택'}
             </h4>
 
@@ -776,7 +776,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                       padding: '22px 24px',
                       borderRadius: '24px',
                       background: '#ffffff',
-                      border: canExtend ? '1.5px solid #dbeafe' : '1.5px solid #DDD8CA',
+                      border: canExtend ? '1.5px solid #dbeafe' : '1.5px solid var(--kiosk-border, #DDD8CA)',
                       cursor: canExtend ? 'pointer' : 'not-allowed',
                       opacity: canExtend ? 1 : 0.65,
                       display: 'flex',
@@ -792,7 +792,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                       if (canExtend) {
                         e.currentTarget.style.transform = 'translateY(-2px)';
                         e.currentTarget.style.boxShadow = '0 12px 24px rgba(0,113,227,0.14)';
-                        e.currentTarget.style.borderColor = '#143B2E';
+                        e.currentTarget.style.borderColor = 'var(--kiosk-primary, #143B2E)';
                       }
                     }}
                     onMouseOut={(e) => {
@@ -804,12 +804,12 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
-                      <div style={{ background: canExtend ? '#F0F5F7' : '#F5F3EC', padding: '12px', borderRadius: '16px', flexShrink: 0 }}>
-                        <CalendarRange size={28} color={canExtend ? '#143B2E' : '#9ca3af'} strokeWidth={2} />
+                      <div style={{ background: canExtend ? '#F0F5F7' : 'var(--kiosk-canvas, #F5F3EC)', padding: '12px', borderRadius: '16px', flexShrink: 0 }}>
+                        <CalendarRange size={28} color={canExtend ? 'var(--kiosk-primary, #143B2E)' : '#9ca3af'} strokeWidth={2} />
                       </div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
-                          <h4 style={{ fontSize: '22px', fontWeight: 800, color: '#0F241D', margin: 0, wordBreak: 'keep-all' }}>
+                          <h4 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', margin: 0, wordBreak: 'keep-all' }}>
                             {prod.display_nm || parseProductJsonSafe(prod.meta_data).display_nm || parseProductJsonSafe(prod.meta_data).short_nm || prod.prod_nm}
                           </h4>
                           {targetGroupBadge && (
@@ -856,7 +856,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             <span>{renewalWindow.badgeText}</span>
                           </p>
                         ) : projected ? (
-                          <p style={{ fontSize: '14.5px', color: '#143B2E', margin: '6px 0 0 0', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          <p style={{ fontSize: '14.5px', color: 'var(--kiosk-primary, #143B2E)', margin: '6px 0 0 0', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                             {isEn ? 'New Expiry: ' : '연장 후 만료예정일: '}
                             <span style={{ whiteSpace: 'nowrap' }}>{projected.currentYmd} → {projected.nextYmd}</span>
                           </p>
@@ -866,15 +866,15 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
 
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px', flexShrink: 0 }}>
                       {hasSaleDiscount && (
-                        <span style={{ fontSize: '14px', color: '#6A7570', textDecoration: 'line-through', fontWeight: 600 }}>
+                        <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', textDecoration: 'line-through', fontWeight: 600 }}>
                           {safeStdPrice.toLocaleString()}{isEn ? ' KRW' : '원'}
                         </span>
                       )}
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px' }}>
-                        <span style={{ fontSize: '36px', fontWeight: 900, color: hasSaleDiscount ? '#143B2E' : '#0F241D', letterSpacing: '-1.5px', fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ fontSize: '36px', fontWeight: 900, color: hasSaleDiscount ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)', letterSpacing: '-1.5px', fontVariantNumeric: 'tabular-nums' }}>
                           {finalPrice.toLocaleString()}
                         </span>
-                        <span style={{ fontSize: '20px', fontWeight: 700, color: '#6A7570', marginLeft: '3px' }}>
+                        <span style={{ fontSize: '20px', fontWeight: 700, color: 'var(--kiosk-ink-muted, #6A7570)', marginLeft: '3px' }}>
                           {isEn ? 'KRW' : '원'}
                         </span>
                       </div>
@@ -891,8 +891,8 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             height: '40px',
                             padding: '0 16px',
                             borderRadius: '999px',
-                            background: '#EAE6DA',
-                            color: '#5A6862',
+                            background: 'var(--kiosk-recessed, #EAE6DA)',
+                            color: 'var(--kiosk-ink-sub, #5A6862)',
                             fontSize: '14px',
                             fontWeight: 800,
                             display: 'inline-flex',
@@ -910,10 +910,10 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                 <div style={{
                   padding: '48px 24px',
                   borderRadius: '24px',
-                  background: '#FAF8F2',
-                  border: '1px dashed #CCC6B6',
+                  background: 'var(--kiosk-surface-soft, #FAF8F2)',
+                  border: '1px dashed var(--kiosk-border-strong, #CCC6B6)',
                   textAlign: 'center',
-                  color: '#6A7570',
+                  color: 'var(--kiosk-ink-muted, #6A7570)',
                   fontSize: '17px',
                   fontWeight: 600
                 }}>

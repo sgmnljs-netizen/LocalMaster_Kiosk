@@ -469,6 +469,7 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
         faceSelfEnrollPlacement: 'MAIN_GRID',
         onOpenFaceSelfEnroll: () => {},
         topDashboardHidden: true,
+        uiTheme: 'LUXURY_V2',
       })
     );
     expect(htmlHidden).toContain('data-layout-mode="spacious-centered"');
@@ -506,6 +507,7 @@ describe('KioskMainDashboard UI 시각 위계 · 가용 집계 · 커스텀 메�
         faceSelfEnrollPlacement: 'TOP_BANNER',
         onOpenFaceSelfEnroll: () => {},
         topDashboardHidden: true,
+        uiTheme: 'LUXURY_V2',
       })
     );
     expect(htmlTopBanner).toContain('data-testid="kiosk-face-self-enroll-btn"');

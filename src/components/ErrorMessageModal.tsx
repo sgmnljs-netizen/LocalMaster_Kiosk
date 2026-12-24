@@ -92,7 +92,7 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
           maxWidth: '92vw',
           background: 'rgba(255, 255, 255, 0.98)',
           borderRadius: '36px',
-          border: '1px solid #DDD8CA',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 32px 80px rgba(15, 36, 29, 0.28)',
           padding: '44px 40px',
           display: 'flex',
@@ -100,7 +100,7 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
           alignItems: 'center',
           textAlign: 'center',
           position: 'relative',
-          color: '#0F241D',
+          color: 'var(--kiosk-ink, #0F241D)',
         }}
       >
         {/* 닫기 버튼 */}
@@ -222,7 +222,7 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
               ? '배정은 등록되었으나 기기가 시작되지 않았습니다. 카운터에 문의해 주세요.'
               : '직원의 안내를 받으시거나 다시 시도해 주세요.'}
           </span>
-          <span style={{ fontWeight: 800, color: '#0F241D', minWidth: '75px', textAlign: 'right' }}>
+          <span style={{ fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', minWidth: '75px', textAlign: 'right' }}>
             {countdown}초 후 닫힘
           </span>
         </div>
@@ -237,9 +237,9 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
                 flex: 1,
                 height: '64px',
                 borderRadius: '999px',
-                border: '1px solid #CCC6B6',
-                background: '#F5F3EC',
-                color: '#0F241D',
+                border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
+                color: 'var(--kiosk-ink, #0F241D)',
                 fontSize: '19px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -261,8 +261,8 @@ export const ErrorMessageModal: React.FC<ErrorMessageModalProps> = ({
               height: '64px',
               borderRadius: '999px',
               border: 'none',
-              background: '#143B2E',
-              color: '#FAF8F2',
+              background: 'var(--kiosk-primary, #143B2E)',
+              color: 'var(--kiosk-surface-soft, #FAF8F2)',
               fontSize: '20px',
               fontWeight: 900,
               cursor: 'pointer',

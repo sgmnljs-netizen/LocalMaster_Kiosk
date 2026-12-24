@@ -18,8 +18,8 @@ export const KIOSK_TIME_PERIOD_TONES: Record<
   Record<KioskDisplayTimeParts['periodTone'], KioskTimePeriodToneStyle>
 > = {
   light: {
-    am: { bg: '#E6F0F5', color: '#1D4E6B', border: '#BDD4E0' },
-    pm: { bg: '#FAF0E4', color: '#B4691E', border: '#E8C9A1' },
+    am: { bg: '#E6F0F5', color: 'var(--kiosk-receipt-blue, #1D4E6B)', border: '#BDD4E0' },
+    pm: { bg: 'var(--kiosk-amber-bg, #FAF0E4)', color: 'var(--kiosk-amber, #B4691E)', border: '#E8C9A1' },
     dawn: { bg: '#ECEAF5', color: '#453C7A', border: '#CBC6E3' },
   },
   dark: {

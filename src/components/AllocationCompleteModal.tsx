@@ -348,10 +348,10 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
   const isPrinterOffline = !isPrinting && hasPrintError;
   const isWaitlist = checkinMode === 'WAITLIST_ASSIGNED';
   const floorLabel = formatBayFloorLabel({ floor });
-  const modeAccent = isWaitlist ? '#B4691E' : '#143B2E';
-  const modeBadgeBg = isWaitlist ? '#FAF0E4' : '#E3F2EA';
-  const modeBadgeBorder = isWaitlist ? '#C97D32' : '#143B2E';
-  const modeBadgeTextColor = isWaitlist ? '#9A5412' : '#143B2E';
+  const modeAccent = isWaitlist ? 'var(--kiosk-amber, #B4691E)' : 'var(--kiosk-primary, #143B2E)';
+  const modeBadgeBg = isWaitlist ? 'var(--kiosk-amber-bg, #FAF0E4)' : 'var(--kiosk-sage-bg, #E3F2EA)';
+  const modeBadgeBorder = isWaitlist ? '#C97D32' : 'var(--kiosk-primary, #143B2E)';
+  const modeBadgeTextColor = isWaitlist ? 'var(--kiosk-amber-ink, #9A5412)' : 'var(--kiosk-primary, #143B2E)';
   const modeBadgeLabel = (() => {
     if (checkinMode === 'MOVE_BAY') return lang === 'KO' ? '타석 이동 완료' : 'Relocated';
     if (checkinMode === 'PRE_CHECKIN') return lang === 'KO' ? '사전 체크인' : 'Pre-Checkin';
@@ -410,14 +410,14 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
           overflowY: 'auto',
           background: '#FFFFFF',
           borderRadius: '38px',
-          border: '1.5px solid #DDD8CA',
+          border: '1.5px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 28px 72px rgba(15, 36, 29, 0.24)',
           padding: '44px 42px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           textAlign: 'center',
-          color: '#0F241D',
+          color: 'var(--kiosk-ink, #0F241D)',
           position: 'relative',
           boxSizing: 'border-box',
         }}
@@ -429,7 +429,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
               width: '92px',
               height: '92px',
               borderRadius: '50%',
-              background: isWaitlist ? '#FAF3E8' : '#E3F2EA',
+              background: isWaitlist ? 'var(--kiosk-amber-soft, #FAF3E8)' : 'var(--kiosk-sage-bg, #E3F2EA)',
               border: `2.5px solid ${modeBadgeBorder}`,
               display: 'flex',
               alignItems: 'center',
@@ -440,9 +440,9 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
             }}
           >
             {isWaitlist ? (
-              <Clock size={46} style={{ color: '#B4691E', strokeWidth: 2.8 }} />
+              <Clock size={46} style={{ color: 'var(--kiosk-amber, #B4691E)', strokeWidth: 2.8 }} />
             ) : (
-              <Check size={48} style={{ color: '#143B2E', strokeWidth: 3 }} />
+              <Check size={48} style={{ color: 'var(--kiosk-primary, #143B2E)', strokeWidth: 3 }} />
             )}
           </div>
 
@@ -468,7 +468,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
           style={{
             fontSize: '46px',
             fontWeight: 900,
-            color: isWaitlist ? '#9A5412' : '#0F241D',
+            color: isWaitlist ? 'var(--kiosk-amber-ink, #9A5412)' : 'var(--kiosk-ink, #0F241D)',
             margin: '0 0 14px 0',
             letterSpacing: '-1.2px',
             lineHeight: 1.15,
@@ -484,18 +484,18 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
               display: 'inline-flex',
               alignItems: 'center',
               gap: '10px',
-              background: isPrinting ? '#F0F5F7' : isPrinterOffline ? '#fef2f2' : '#F5F3EC',
+              background: isPrinting ? '#F0F5F7' : isPrinterOffline ? '#fef2f2' : 'var(--kiosk-canvas, #F5F3EC)',
               border: `1.5px solid ${isPrinting ? '#BDD4E0' : isPrinterOffline ? '#fecdd3' : '#e5e7eb'}`,
               padding: '10px 24px',
               borderRadius: '999px',
-              color: isPrinting ? '#1D4E6B' : isPrinterOffline ? '#dc2626' : '#374151',
+              color: isPrinting ? 'var(--kiosk-receipt-blue, #1D4E6B)' : isPrinterOffline ? '#dc2626' : '#374151',
               fontSize: '21px',
               fontWeight: 800,
               marginBottom: isPrinterOffline ? '18px' : (noticeMessage ? '18px' : '28px'),
               letterSpacing: '-0.3px'
             }}
           >
-            <Printer size={22} style={{ color: isPrinting ? '#143B2E' : isPrinterOffline ? '#dc2626' : '#143B2E' }} />
+            <Printer size={22} style={{ color: isPrinting ? 'var(--kiosk-primary, #143B2E)' : isPrinterOffline ? '#dc2626' : 'var(--kiosk-primary, #143B2E)' }} />
             <span>
               {showAskReceiptButton && !isPrinting && !isPrinterOffline && !cardReceiptPrinted
                 ? (lang === 'KO'
@@ -551,19 +551,19 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
             style={{
               width: '100%',
               background: isWaitlist
-                ? '#FAF3E8'
-                : (checkinMode === 'PRE_CHECKIN' || checkinMode === 'PENDING_WAIT' ? '#F0F5F7' : '#E3F2EA'),
+                ? 'var(--kiosk-amber-soft, #FAF3E8)'
+                : (checkinMode === 'PRE_CHECKIN' || checkinMode === 'PENDING_WAIT' ? '#F0F5F7' : 'var(--kiosk-sage-bg, #E3F2EA)'),
               border: isWaitlist
                 ? '2px solid #f59e0b'
-                : (checkinMode === 'PRE_CHECKIN' || checkinMode === 'PENDING_WAIT' ? '1.5px solid #BDD4E0' : '1.5px solid #9CCAB3'),
+                : (checkinMode === 'PRE_CHECKIN' || checkinMode === 'PENDING_WAIT' ? '1.5px solid #BDD4E0' : '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)'),
               borderRadius: '20px',
               padding: '18px 24px',
               marginBottom: '24px',
               fontSize: '21px',
               fontWeight: 800,
               color: isWaitlist
-                ? '#9A5412'
-                : (checkinMode === 'PRE_CHECKIN' || checkinMode === 'PENDING_WAIT' ? '#1D4E6B' : '#143B2E'),
+                ? 'var(--kiosk-amber-ink, #9A5412)'
+                : (checkinMode === 'PRE_CHECKIN' || checkinMode === 'PENDING_WAIT' ? 'var(--kiosk-receipt-blue, #1D4E6B)' : 'var(--kiosk-primary, #143B2E)'),
               lineHeight: 1.45,
               boxSizing: 'border-box',
               wordBreak: 'keep-all',
@@ -580,9 +580,9 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
               marginBottom: '18px',
               padding: '16px 22px',
               borderRadius: '20px',
-              background: '#E3F2EA',
-              border: '2px solid #8FC4AA',
-              color: '#143B2E',
+              background: 'var(--kiosk-sage-bg, #E3F2EA)',
+              border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
+              color: 'var(--kiosk-primary, #143B2E)',
               fontSize: '20px',
               fontWeight: 800,
               textAlign: 'center',
@@ -596,9 +596,9 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         <div 
           style={{ 
             width: '100%', 
-            background: '#F5F3EC', 
+            background: 'var(--kiosk-canvas, #F5F3EC)', 
             borderRadius: '28px', 
-            border: '1.5px solid #DDD8CA', 
+            border: '1.5px solid var(--kiosk-border, #DDD8CA)', 
             padding: '28px 32px', 
             display: 'flex', 
             flexDirection: 'column', 
@@ -612,7 +612,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
             style={{
               background: '#ffffff',
               borderRadius: '22px',
-              border: '1.5px solid #DDD8CA',
+              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
               padding: '24px 30px',
               display: 'flex',
               justifyContent: 'space-between',
@@ -621,7 +621,7 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
-              <span style={{ fontSize: '22px', color: '#5A6862', fontWeight: 700, letterSpacing: '-0.4px' }}>
+              <span style={{ fontSize: '22px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 700, letterSpacing: '-0.4px' }}>
                 {checkinMode === 'MOVE_BAY' ? (lang === 'KO' ? '이동 타석' : 'Relocated Bay') : (lang === 'KO' ? '배정 위치' : 'Assigned Bay')}
               </span>
               {floorLabel && (
@@ -629,11 +629,11 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
                   style={{
                     padding: '4px 14px',
                     borderRadius: '10px',
-                    background: '#F5F3EC',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
                     border: '1px solid #e5e7eb',
                     fontSize: '22px',
                     fontWeight: 900,
-                    color: '#0F241D',
+                    color: 'var(--kiosk-ink, #0F241D)',
                   }}
                 >
                   {floorLabel}
@@ -644,17 +644,17 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {checkinMode === 'MOVE_BAY' && oldBayNo !== undefined && oldBayNo !== null && (
                 <>
-                  <span style={{ fontSize: '42px', fontWeight: 800, color: '#6A7570', textDecoration: 'line-through', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ fontSize: '42px', fontWeight: 800, color: 'var(--kiosk-ink-muted, #6A7570)', textDecoration: 'line-through', fontVariantNumeric: 'tabular-nums' }}>
                     {!isNaN(Number(oldBayNo)) ? `${String(oldBayNo).padStart(2, '0')}번` : String(oldBayNo)}
                   </span>
-                  <span style={{ fontSize: '34px', fontWeight: 900, color: '#143B2E' }}>➔</span>
+                  <span style={{ fontSize: '34px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)' }}>➔</span>
                 </>
               )}
-              <span style={{ fontSize: !isNaN(Number(bayNo)) ? '84px' : '48px', fontWeight: 950, color: '#0F241D', letterSpacing: '-2.5px', lineHeight: 0.95, fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontSize: !isNaN(Number(bayNo)) ? '84px' : '48px', fontWeight: 950, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-2.5px', lineHeight: 0.95, fontVariantNumeric: 'tabular-nums' }}>
                 {!isNaN(Number(bayNo)) ? String(bayNo).padStart(2, '0') : String(bayNo)}
               </span>
               {!isNaN(Number(bayNo)) && (
-                <span style={{ fontSize: '36px', fontWeight: 800, color: '#0F241D', letterSpacing: '-0.8px' }}>
+                <span style={{ fontSize: '36px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-0.8px' }}>
                   {lang === 'KO' ? '번 타석' : ''}
                 </span>
               )}
@@ -663,17 +663,17 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
 
           {/* 이용 시간 & 이용 시간대 2열 대형 카드 */}
           <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 1.35fr', gap: '18px' }}>
-            <div style={{ background: '#ffffff', padding: '24px 20px', borderRadius: '22px', display: 'flex', flexDirection: 'column', gap: '8px', textAlign: 'center', border: '1.5px solid #DDD8CA' }}>
-              <span style={{ fontSize: '20px', color: '#5A6862', fontWeight: 700 }}>
+            <div style={{ background: '#ffffff', padding: '24px 20px', borderRadius: '22px', display: 'flex', flexDirection: 'column', gap: '8px', textAlign: 'center', border: '1.5px solid var(--kiosk-border, #DDD8CA)' }}>
+              <span style={{ fontSize: '20px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 700 }}>
                 {checkinMode === 'MOVE_BAY' ? (lang === 'KO' ? '보전 잔여 시간' : 'Remaining Time') : (lang === 'KO' ? '이용 시간' : 'Duration')}
               </span>
-              <span style={{ fontSize: '44px', fontWeight: 900, color: '#0F241D', letterSpacing: '-1px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
+              <span style={{ fontSize: '44px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-1px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
                 {durationMin}{lang === 'KO' ? '분' : ' min'}
               </span>
             </div>
 
-            <div style={{ background: '#ffffff', padding: '24px 18px', borderRadius: '22px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', textAlign: 'center', border: '1.5px solid #DDD8CA' }}>
-              <span style={{ fontSize: '20px', color: '#5A6862', fontWeight: 700 }}>
+            <div style={{ background: '#ffffff', padding: '24px 18px', borderRadius: '22px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', textAlign: 'center', border: '1.5px solid var(--kiosk-border, #DDD8CA)' }}>
+              <span style={{ fontSize: '20px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 700 }}>
                 {isWaitlist
                   ? (lang === 'KO' ? '이용 예정 시간대' : 'Expected Time')
                   : (lang === 'KO' ? '이용 시간대' : 'Time Interval')}
@@ -716,9 +716,9 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
                     width: '100%',
                     height: '96px',
                     borderRadius: '999px',
-                    background: cardReceiptPrinted ? '#E3F2EA' : '#ffffff',
-                    color: cardReceiptPrinted ? '#143B2E' : '#0F241D',
-                    border: cardReceiptPrinted ? '2px solid #8FC4AA' : '2px solid #CCC6B6',
+                    background: cardReceiptPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#ffffff',
+                    color: cardReceiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
+                    border: cardReceiptPrinted ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     fontSize: isAskReceiptPending ? '30px' : '27px',
                     fontWeight: 900,
                     letterSpacing: '-0.5px',
@@ -734,12 +734,12 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
                   }}
                 >
                   {cardReceiptPrinted ? (
-                    <Check size={28} strokeWidth={3} style={{ color: '#143B2E' }} />
+                    <Check size={28} strokeWidth={3} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
                   ) : (
                     <Printer
                       size={30}
                       strokeWidth={2.6}
-                      style={{ color: isAskReceiptPending ? '#ffffff' : '#0F241D' }}
+                      style={{ color: isAskReceiptPending ? '#ffffff' : 'var(--kiosk-ink, #0F241D)' }}
                     />
                   )}
                   <span>
@@ -759,10 +759,10 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
                   height: '96px',
                   borderRadius: '999px',
                   background: isAskReceiptPending
-                    ? '#EAE6DA'
-                    : (isWaitlist ? '#B4691E' : '#0F241D'),
+                    ? 'var(--kiosk-recessed, #EAE6DA)'
+                    : (isWaitlist ? 'var(--kiosk-amber, #B4691E)' : 'var(--kiosk-ink, #0F241D)'),
                   color: isAskReceiptPending ? '#1e293b' : '#ffffff',
-                  border: isAskReceiptPending ? '2px solid #CCC6B6' : 'none',
+                  border: isAskReceiptPending ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
                   fontSize: isAskReceiptPending ? '28px' : '32px',
                   fontWeight: 900,
                   letterSpacing: '-0.6px',

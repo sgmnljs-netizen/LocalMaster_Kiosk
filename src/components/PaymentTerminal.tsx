@@ -975,7 +975,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         alignItems: 'center',
         justifyContent: 'flex-start',
         fontFamily: '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        color: '#0F241D',
+        color: 'var(--kiosk-ink, #0F241D)',
         boxSizing: 'border-box',
         overflowY: 'auto',
         position: 'relative',
@@ -993,7 +993,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             margin: 'auto 0',
             background: '#ffffff',
             borderRadius: '40px',
-            border: '1px solid #DDD8CA',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             boxShadow: '0 28px 70px rgba(0, 0, 0, 0.09), 0 4px 18px rgba(0, 0, 0, 0.04)',
             padding: '44px 48px',
             display: 'flex',
@@ -1018,22 +1018,22 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   width: '58px',
                   height: '58px',
                   borderRadius: '50%',
-                  background: '#F5F3EC',
-                  border: '1px solid #DDD8CA',
+                  background: 'var(--kiosk-canvas, #F5F3EC)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0
                 }}
               >
-                <CreditCard size={28} color="#0F241D" />
+                <CreditCard size={28} color="var(--kiosk-ink, #0F241D)" />
               </div>
               <div>
                 <h1
                   style={{
                     fontSize: '34px',
                     fontWeight: 900,
-                    color: '#0F241D',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     margin: 0,
                     letterSpacing: '-0.6px'
                   }}
@@ -1043,7 +1043,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 <p
                   style={{
                     fontSize: '17px',
-                    color: '#6A7570',
+                    color: 'var(--kiosk-ink-muted, #6A7570)',
                     fontWeight: 600,
                     margin: '4px 0 0 0'
                   }}
@@ -1065,9 +1065,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     height: '56px',
                     padding: '0 26px',
                     borderRadius: '999px',
-                    border: '1.5px solid #DDD8CA',
-                    background: '#F5F3EC',
-                    color: '#0F241D',
+                    border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     fontSize: '18px',
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -1088,9 +1088,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     width: '56px',
                     height: '56px',
                     borderRadius: '50%',
-                    border: '1.5px solid #DDD8CA',
-                    background: '#F5F3EC',
-                    color: '#0F241D',
+                    border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease'
                   }}
@@ -1126,7 +1126,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           {paymentBayPreview ? (
             <div
               style={{
-                background: paymentBayPreview.isWaitlist ? '#FAF3E8' : '#F0F7F3',
+                background: paymentBayPreview.isWaitlist ? 'var(--kiosk-amber-soft, #FAF3E8)' : 'var(--kiosk-mint-wash, #F0F7F3)',
                 borderRadius: '26px',
                 border: paymentBayPreview.isWaitlist ? '2px solid #f59e0b' : '2px solid #10b981',
                 padding: '18px 22px',
@@ -1142,7 +1142,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   background: '#ffffff',
                   borderRadius: '18px',
                   padding: '18px 24px',
-                  border: paymentBayPreview.isWaitlist ? '1.5px solid #DEC08F' : '1.5px solid #9CCAB3',
+                  border: paymentBayPreview.isWaitlist ? '1.5px solid var(--kiosk-accent-border, #DEC08F)' : '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -1151,14 +1151,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '15px', fontWeight: 700, color: '#5A6862' }}>배정 타석</span>
+                    <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)' }}>배정 타석</span>
                     <span
                       data-testid="payment-allocation-mode-badge"
                       style={{
                         fontSize: '13.5px',
                         fontWeight: 900,
                         color: '#ffffff',
-                        background: paymentBayPreview.isWaitlist ? '#B4691E' : '#143B2E',
+                        background: paymentBayPreview.isWaitlist ? 'var(--kiosk-amber, #B4691E)' : 'var(--kiosk-primary, #143B2E)',
                         padding: '3px 11px',
                         borderRadius: '999px',
                         whiteSpace: 'nowrap',
@@ -1171,7 +1171,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     style={{
                       fontSize: assignedBayNos && assignedBayNos.length > 1 ? '26px' : '38px',
                       fontWeight: 950,
-                      color: '#0F241D',
+                      color: 'var(--kiosk-ink, #0F241D)',
                       letterSpacing: '-1px',
                       lineHeight: 1.15,
                       fontVariantNumeric: 'tabular-nums',
@@ -1198,14 +1198,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       crossPeriodDigitFontSize={28}
                       badgeFontSize={17}
                       fontWeight={950}
-                      color={paymentBayPreview.isWaitlist ? '#9A5412' : '#143B2E'}
+                      color={paymentBayPreview.isWaitlist ? 'var(--kiosk-amber-ink, #9A5412)' : 'var(--kiosk-primary, #143B2E)'}
                     />
                   ) : (
                     <div
                       style={{
                         fontSize: '34px',
                         fontWeight: 950,
-                        color: paymentBayPreview.isWaitlist ? '#9A5412' : '#143B2E',
+                        color: paymentBayPreview.isWaitlist ? 'var(--kiosk-amber-ink, #9A5412)' : 'var(--kiosk-primary, #143B2E)',
                         letterSpacing: '-0.8px',
                         lineHeight: 1.05,
                         fontVariantNumeric: 'tabular-nums',
@@ -1235,14 +1235,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 }}
               >
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '25px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.5px' }}>
+                  <div style={{ fontSize: '25px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-0.5px' }}>
                     {productName}
                   </div>
                   <div
                     data-testid="payment-product-spec-summary"
                     style={{
                       fontSize: '15.5px',
-                      color: productSpecSummary ? '#2E3A35' : '#5A6862',
+                      color: productSpecSummary ? 'var(--kiosk-ink-mid, #2E3A35)' : 'var(--kiosk-ink-sub, #5A6862)',
                       fontWeight: 700,
                       marginTop: '3px',
                       lineHeight: 1.35,
@@ -1263,10 +1263,10 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 </div>
 
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#5A6862' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)' }}>
                     기준 금액
                   </div>
-                  <div style={{ fontSize: '32px', fontWeight: 950, color: '#0F241D', marginTop: '2px', letterSpacing: '-0.8px', fontVariantNumeric: 'tabular-nums' }}>
+                  <div style={{ fontSize: '32px', fontWeight: 950, color: 'var(--kiosk-ink, #0F241D)', marginTop: '2px', letterSpacing: '-0.8px', fontVariantNumeric: 'tabular-nums' }}>
                     {amount.toLocaleString()} <span style={{ fontSize: '20px', fontWeight: 700 }}>원</span>
                   </div>
                 </div>
@@ -1276,9 +1276,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             <div
               data-testid="payment-order-summary-card"
               style={{
-                background: 'linear-gradient(135deg, #E3F2EA 0%, #ffffff 55%, #F0F7F3 100%)',
+                background: 'linear-gradient(135deg, var(--kiosk-sage-bg, #E3F2EA) 0%, #ffffff 55%, var(--kiosk-mint-wash, #F0F7F3) 100%)',
                 borderRadius: '24px',
-                border: '2px solid #8FC4AA',
+                border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
                 boxShadow: '0 10px 26px rgba(5, 150, 105, 0.10), inset 0 1px 0 #ffffff',
                 padding: '22px 28px',
                 display: 'flex',
@@ -1304,7 +1304,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     <>
                       <span
                         style={{
-                          background: 'linear-gradient(135deg, #143B2E 0%, #143B2E 100%)',
+                          background: 'linear-gradient(135deg, var(--kiosk-primary, #143B2E) 0%, var(--kiosk-primary, #143B2E) 100%)',
                           color: '#ffffff',
                           fontSize: '17px',
                           fontWeight: 900,
@@ -1325,12 +1325,12 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                               : '이용권'}
                       </span>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.6px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: '30px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-0.6px', display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
                           <span>{productName}</span>
                           {!isMultiCart && safeQty > 1 && (
                             <span
                               data-testid="payment-quantity-badge"
-                              style={{ fontSize: '21px', fontWeight: 900, color: '#143B2E', fontVariantNumeric: 'tabular-nums' }}
+                              style={{ fontSize: '21px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', fontVariantNumeric: 'tabular-nums' }}
                             >
                               × {safeQty}개
                             </span>
@@ -1340,7 +1340,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                           data-testid="payment-product-spec-summary"
                           style={{
                             fontSize: '16px',
-                            color: '#2E3A35',
+                            color: 'var(--kiosk-ink-mid, #2E3A35)',
                             fontWeight: 700,
                             marginTop: '4px',
                             lineHeight: 1.4,
@@ -1365,14 +1365,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   textAlign: 'right',
                   flexShrink: 0,
                   paddingLeft: '24px',
-                  borderLeft: '1.5px solid #9CCAB3',
+                  borderLeft: '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                 }}
               >
-                <div style={{ fontSize: '14px', fontWeight: 800, color: '#143B2E' }}>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--kiosk-primary, #143B2E)' }}>
                   주문 금액
                 </div>
-                <div style={{ fontSize: '38px', fontWeight: 950, color: '#143B2E', marginTop: '2px', letterSpacing: '-0.9px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.08 }}>
-                  {amount.toLocaleString()} <span style={{ fontSize: '22px', fontWeight: 800, color: '#143B2E' }}>원</span>
+                <div style={{ fontSize: '38px', fontWeight: 950, color: 'var(--kiosk-primary, #143B2E)', marginTop: '2px', letterSpacing: '-0.9px', fontVariantNumeric: 'tabular-nums', lineHeight: 1.08 }}>
+                  {amount.toLocaleString()} <span style={{ fontSize: '22px', fontWeight: 800, color: 'var(--kiosk-primary, #143B2E)' }}>원</span>
                 </div>
               </div>
             </div>
@@ -1381,9 +1381,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           {/* 회원 인증 & 포인트 (인라인 컴팩트 바) */}
           <div
             style={{
-              background: '#F5F3EC',
+              background: 'var(--kiosk-canvas, #F5F3EC)',
               borderRadius: '24px',
-              border: '1px solid #DDD8CA',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               padding: '22px 26px',
               display: 'flex',
               flexDirection: 'column',
@@ -1400,21 +1400,21 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       height: '50px',
                       borderRadius: '50%',
                       background: '#ffffff',
-                      border: '1px solid #DDD8CA',
+                      border: '1px solid var(--kiosk-border, #DDD8CA)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#0F241D',
+                      color: 'var(--kiosk-ink, #0F241D)',
                       flexShrink: 0
                     }}
                   >
                     <UserCheck size={24} />
                   </div>
                   <div>
-                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#0F241D' }}>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>
                       회원 정보 및 혜택 조회
                     </div>
-                    <div style={{ fontSize: '16px', color: '#6A7570', fontWeight: 600 }}>
+                    <div style={{ fontSize: '16px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600 }}>
                       회원으로 이용하시려면 인증을 진행해 주세요.
                     </div>
                   </div>
@@ -1438,7 +1438,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       height: '56px',
                       padding: '0 28px',
                       borderRadius: '999px',
-                      background: '#0F241D',
+                      background: 'var(--kiosk-ink, #0F241D)',
                       border: 'none',
                       color: '#ffffff',
                       fontSize: '18px',
@@ -1462,16 +1462,16 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '22px', fontWeight: 900, color: '#0F241D' }}>
+                    <span style={{ fontSize: '22px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)' }}>
                       {maskDisplayName(memberName, '회원')} 님
                     </span>
                     <span
                       style={{
                         fontSize: '14px',
                         fontWeight: 800,
-                        color: '#143B2E',
-                        background: '#E3F2EA',
-                        border: '1px solid #9CCAB3',
+                        color: 'var(--kiosk-primary, #143B2E)',
+                        background: 'var(--kiosk-sage-bg, #E3F2EA)',
+                        border: '1px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                         padding: '4px 12px',
                         borderRadius: '999px'
                       }}
@@ -1497,8 +1497,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                           padding: '0 14px',
                           borderRadius: '999px',
                           background: '#ffffff',
-                          border: '1.5px solid #CCC6B6',
-                          color: '#2E3A35',
+                          border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                          color: 'var(--kiosk-ink-mid, #2E3A35)',
                           fontSize: '14px',
                           fontWeight: 800,
                           cursor: isProcessing ? 'not-allowed' : 'pointer',
@@ -1511,7 +1511,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     )}
                   </div>
                   {discountRate > 0 && (
-                    <span style={{ fontSize: '16px', fontWeight: 800, color: '#143B2E' }}>
+                    <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--kiosk-primary, #143B2E)' }}>
                       ✨ 등급할인 {discountRate}% (-{gradeDiscountAmt.toLocaleString()}원)
                     </span>
                   )}
@@ -1522,7 +1522,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   style={{
                     background: '#ffffff',
                     borderRadius: '18px',
-                    border: '1px solid #DDD8CA',
+                    border: '1px solid var(--kiosk-border, #DDD8CA)',
                     padding: '16px 22px',
                     display: 'flex',
                     alignItems: 'center',
@@ -1532,15 +1532,15 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
                     <div>
-                      <span style={{ fontSize: '14px', color: '#6A7570', fontWeight: 700 }}>보유 포인트</span>
-                      <div style={{ fontSize: '22px', fontWeight: 900, color: '#0F241D', marginTop: '2px' }}>
+                      <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 700 }}>보유 포인트</span>
+                      <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', marginTop: '2px' }}>
                         {safeMemberPoint.toLocaleString()} P
                       </div>
                     </div>
-                    <div style={{ width: '1px', height: '30px', background: '#DDD8CA' }} />
+                    <div style={{ width: '1px', height: '30px', background: 'var(--kiosk-border, #DDD8CA)' }} />
                     <div>
-                      <span style={{ fontSize: '14px', color: '#6A7570', fontWeight: 700 }}>사용 포인트 (1,000P 단위)</span>
-                      <div style={{ fontSize: '22px', fontWeight: 900, color: clampedUsedPoints > 0 ? '#143B2E' : '#6A7570', marginTop: '2px' }}>
+                      <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 700 }}>사용 포인트 (1,000P 단위)</span>
+                      <div style={{ fontSize: '22px', fontWeight: 900, color: clampedUsedPoints > 0 ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink-muted, #6A7570)', marginTop: '2px' }}>
                         -{clampedUsedPoints.toLocaleString()} P
                       </div>
                     </div>
@@ -1556,7 +1556,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                           height: '48px',
                           padding: '0 20px',
                           borderRadius: '999px',
-                          background: '#0F241D',
+                          background: 'var(--kiosk-ink, #0F241D)',
                           color: '#ffffff',
                           fontSize: '16px',
                           fontWeight: 800,
@@ -1569,14 +1569,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleAddPoints(1000)}
-                        style={{ height: '48px', padding: '0 14px', borderRadius: '999px', background: '#F5F3EC', border: '1px solid #CCC6B6', fontWeight: 700, fontSize: '15px', cursor: 'pointer' }}
+                        style={{ height: '48px', padding: '0 14px', borderRadius: '999px', background: 'var(--kiosk-canvas, #F5F3EC)', border: '1px solid var(--kiosk-border-strong, #CCC6B6)', fontWeight: 700, fontSize: '15px', cursor: 'pointer' }}
                       >
                         +1천
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAddPoints(5000)}
-                        style={{ height: '48px', padding: '0 14px', borderRadius: '999px', background: '#F5F3EC', border: '1px solid #CCC6B6', fontWeight: 700, fontSize: '15px', cursor: 'pointer' }}
+                        style={{ height: '48px', padding: '0 14px', borderRadius: '999px', background: 'var(--kiosk-canvas, #F5F3EC)', border: '1px solid var(--kiosk-border-strong, #CCC6B6)', fontWeight: 700, fontSize: '15px', cursor: 'pointer' }}
                       >
                         +5천
                       </button>
@@ -1593,9 +1593,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       style={{
                         fontSize: '14px',
                         fontWeight: 700,
-                        color: '#6A7570',
-                        background: '#F5F3EC',
-                        border: '1px solid #DDD8CA',
+                        color: 'var(--kiosk-ink-muted, #6A7570)',
+                        background: 'var(--kiosk-canvas, #F5F3EC)',
+                        border: '1px solid var(--kiosk-border, #DDD8CA)',
                         padding: '6px 14px',
                         borderRadius: '999px'
                       }}
@@ -1622,9 +1622,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             {allowCoupon && (
             <div
               style={{
-                background: '#F5F3EC',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
                 borderRadius: '24px',
-                border: '1px solid #DDD8CA',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 padding: isCompactGuestSmallPayment ? '18px 22px' : '22px 24px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1634,8 +1634,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#0F241D', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Ticket size={22} color="#0F241D" />
+                <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Ticket size={22} color="var(--kiosk-ink, #0F241D)" />
                   <span>할인 쿠폰</span>
                 </div>
                 {memberNo ? (
@@ -1644,9 +1644,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     style={{
                       fontSize: '14px',
                       fontWeight: 800,
-                      color: memberCoupons.length > 0 ? '#143B2E' : '#6A7570',
-                      background: memberCoupons.length > 0 ? '#E3F2EA' : '#ffffff',
-                      border: `1px solid ${memberCoupons.length > 0 ? '#9CCAB3' : '#DDD8CA'}`,
+                      color: memberCoupons.length > 0 ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink-muted, #6A7570)',
+                      background: memberCoupons.length > 0 ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#ffffff',
+                      border: `1px solid ${memberCoupons.length > 0 ? 'var(--kiosk-sage-border-soft, #9CCAB3)' : 'var(--kiosk-border, #DDD8CA)'}`,
                       padding: '4px 12px',
                       borderRadius: '999px'
                     }}
@@ -1660,9 +1660,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                         style={{
                           fontSize: '13.5px',
                           fontWeight: 800,
-                          color: '#2E3A35',
+                          color: 'var(--kiosk-ink-mid, #2E3A35)',
                           background: '#ffffff',
-                          border: '1px solid #CCC6B6',
+                          border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
                           padding: '4px 12px',
                           borderRadius: '999px',
                         }}
@@ -1670,7 +1670,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                         일시불 결제
                       </span>
                     )}
-                    <span style={{ fontSize: '14px', color: '#6A7570', fontWeight: 600 }}>
+                    <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600 }}>
                       바코드 스캔 / 입력
                     </span>
                   </div>
@@ -1686,14 +1686,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     background: '#ffffff',
                     padding: '16px 20px',
                     borderRadius: '16px',
-                    border: '2px solid #143B2E'
+                    border: '2px solid var(--kiosk-primary, #143B2E)'
                   }}
                 >
                   <div style={{ minWidth: 0, flex: 1, paddingRight: '12px' }}>
-                    <div style={{ fontSize: '17px', fontWeight: 800, color: '#0F241D', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: '17px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {appliedCoupon.coupon_nm || appliedCoupon.coupon_name || '할인 쿠폰'}
                     </div>
-                    <div style={{ fontSize: '15px', color: '#143B2E', fontWeight: 800, marginTop: '3px' }}>
+                    <div style={{ fontSize: '15px', color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800, marginTop: '3px' }}>
                       -{couponDiscountAmt.toLocaleString()}원 할인 적용됨
                     </div>
                   </div>
@@ -1702,8 +1702,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     data-testid="remove-coupon-btn"
                     onClick={handleRemoveCoupon}
                     style={{
-                      background: '#F5F3EC',
-                      border: '1px solid #DDD8CA',
+                      background: 'var(--kiosk-canvas, #F5F3EC)',
+                      border: '1px solid var(--kiosk-border, #DDD8CA)',
                       color: '#ff3b30',
                       borderRadius: '999px',
                       height: '44px',
@@ -1754,7 +1754,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                               padding: '12px 16px',
                               borderRadius: '14px',
                               background: '#ffffff',
-                              border: elig.eligible ? '1.5px solid #CCC6B6' : '1px solid #DDD8CA',
+                              border: elig.eligible ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : '1px solid var(--kiosk-border, #DDD8CA)',
                               opacity: elig.eligible ? 1 : 0.55,
                               cursor: elig.eligible ? 'pointer' : 'not-allowed',
                               textAlign: 'left',
@@ -1762,10 +1762,10 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                             }}
                           >
                             <div style={{ minWidth: 0, flex: 1, paddingRight: '10px' }}>
-                              <div style={{ fontSize: '16px', fontWeight: 800, color: '#0F241D', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {cpnName}
                               </div>
-                              <div style={{ fontSize: '14px', fontWeight: 700, color: elig.eligible ? '#143B2E' : '#6A7570', marginTop: '2px' }}>
+                              <div style={{ fontSize: '14px', fontWeight: 700, color: elig.eligible ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink-muted, #6A7570)', marginTop: '2px' }}>
                                 {elig.eligible ? benefitText : `${benefitText} · ${elig.reason}`}
                               </div>
                             </div>
@@ -1774,8 +1774,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                                 height: '36px',
                                 padding: '0 14px',
                                 borderRadius: '999px',
-                                background: elig.eligible ? '#0F241D' : '#DDD8CA',
-                                color: elig.eligible ? '#ffffff' : '#6A7570',
+                                background: elig.eligible ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-border, #DDD8CA)',
+                                color: elig.eligible ? '#ffffff' : 'var(--kiosk-ink-muted, #6A7570)',
                                 fontSize: '14px',
                                 fontWeight: 800,
                                 display: 'inline-flex',
@@ -1835,12 +1835,12 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                           height: '56px',
                           padding: '0 18px',
                           borderRadius: '14px',
-                          border: isCouponKeyboardOpen ? '2px solid #143B2E' : '1px solid #CCC6B6',
+                          border: isCouponKeyboardOpen ? '2px solid var(--kiosk-primary, #143B2E)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
                           fontSize: '17px',
                           fontWeight: 700,
                           outline: 'none',
                           background: '#ffffff',
-                          color: '#0F241D'
+                          color: 'var(--kiosk-ink, #0F241D)'
                         }}
                       />
                       <button
@@ -1855,7 +1855,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                           padding: '0 24px',
                           height: '56px',
                           borderRadius: '14px',
-                          background: couponCode.trim() ? '#0F241D' : '#DDD8CA',
+                          background: couponCode.trim() ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-border, #DDD8CA)',
                           color: couponCode.trim() ? '#ffffff' : '#8e8e93',
                           fontSize: '17px',
                           fontWeight: 800,
@@ -1908,9 +1908,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             <div
               data-testid={canSelectInstallment ? 'installment-selector-panel' : undefined}
               style={{
-                background: '#F5F3EC',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
                 borderRadius: '24px',
-                border: '1px solid #DDD8CA',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 padding: '22px 24px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1920,11 +1920,11 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#0F241D', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <CreditCard size={22} color="#0F241D" />
+                <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <CreditCard size={22} color="var(--kiosk-ink, #0F241D)" />
                   <span>신용카드 할부</span>
                 </div>
-                <span style={{ fontSize: '14px', color: '#6A7570', fontWeight: 600 }}>
+                <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600 }}>
                   5만원 이상 선택 가능
                 </span>
               </div>
@@ -1943,9 +1943,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                         style={{
                           height: '54px',
                           borderRadius: '14px',
-                          border: isSelected ? '2px solid #0F241D' : '1px solid #CCC6B6',
-                          background: isSelected ? '#0F241D' : '#ffffff',
-                          color: isSelected ? '#ffffff' : '#0F241D',
+                          border: isSelected ? '2px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                          background: isSelected ? 'var(--kiosk-ink, #0F241D)' : '#ffffff',
+                          color: isSelected ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
                           fontSize: '17px',
                           fontWeight: 800,
                           cursor: 'pointer',
@@ -1963,17 +1963,17 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     height: '56px',
                     background: '#ffffff',
                     borderRadius: '14px',
-                    border: '1px solid #DDD8CA',
+                    border: '1px solid var(--kiosk-border, #DDD8CA)',
                     padding: '0 18px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between'
                   }}
                 >
-                  <span style={{ fontSize: '17px', fontWeight: 800, color: '#0F241D' }}>
+                  <span style={{ fontSize: '17px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>
                     일시불 결제
                   </span>
-                  <span style={{ fontSize: '15px', color: '#6A7570', fontWeight: 600 }}>
+                  <span style={{ fontSize: '15px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600 }}>
                     (50,000원 이상 시 할부 가능)
                   </span>
                 </div>
@@ -1986,7 +1986,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           {/* 정산 내역 및 최종 결제 독 */}
           <div
             style={{
-              borderTop: '1.5px solid #DDD8CA',
+              borderTop: '1.5px solid var(--kiosk-border, #DDD8CA)',
               paddingTop: '22px',
               display: 'flex',
               flexDirection: 'column',
@@ -2002,32 +2002,32 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                 gap: '12px'
               }}
             >
-              <div style={{ background: '#F5F3EC', borderRadius: '16px', padding: '16px 22px', border: '1px solid #DDD8CA' }}>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#6A7570' }}>정상 금액</div>
-                <div style={{ fontSize: '22px', fontWeight: 900, color: '#0F241D', marginTop: '4px' }}>
+              <div style={{ background: 'var(--kiosk-canvas, #F5F3EC)', borderRadius: '16px', padding: '16px 22px', border: '1px solid var(--kiosk-border, #DDD8CA)' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--kiosk-ink-muted, #6A7570)' }}>정상 금액</div>
+                <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', marginTop: '4px' }}>
                   {amount.toLocaleString()} 원
                 </div>
               </div>
 
               {gradeDiscountAmt > 0 && (
-                <div style={{ background: '#F5F3EC', borderRadius: '16px', padding: '16px 22px', border: '1px solid #DDD8CA' }}>
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: '#6A7570' }}>등급 할인</div>
-                  <div style={{ fontSize: '22px', fontWeight: 900, color: '#143B2E', marginTop: '4px' }}>
+                <div style={{ background: 'var(--kiosk-canvas, #F5F3EC)', borderRadius: '16px', padding: '16px 22px', border: '1px solid var(--kiosk-border, #DDD8CA)' }}>
+                  <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--kiosk-ink-muted, #6A7570)' }}>등급 할인</div>
+                  <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', marginTop: '4px' }}>
                     - {gradeDiscountAmt.toLocaleString()} 원
                   </div>
                 </div>
               )}
 
-              <div style={{ background: '#F5F3EC', borderRadius: '16px', padding: '16px 22px', border: '1px solid #DDD8CA' }}>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#6A7570' }}>쿠폰 할인</div>
-                <div style={{ fontSize: '22px', fontWeight: 900, color: couponDiscountAmt > 0 ? '#143B2E' : '#8e8e93', marginTop: '4px' }}>
+              <div style={{ background: 'var(--kiosk-canvas, #F5F3EC)', borderRadius: '16px', padding: '16px 22px', border: '1px solid var(--kiosk-border, #DDD8CA)' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--kiosk-ink-muted, #6A7570)' }}>쿠폰 할인</div>
+                <div style={{ fontSize: '22px', fontWeight: 900, color: couponDiscountAmt > 0 ? 'var(--kiosk-primary, #143B2E)' : '#8e8e93', marginTop: '4px' }}>
                   - {couponDiscountAmt.toLocaleString()} 원
                 </div>
               </div>
 
-              <div style={{ background: '#F5F3EC', borderRadius: '16px', padding: '16px 22px', border: '1px solid #DDD8CA' }}>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#6A7570' }}>포인트 사용</div>
-                <div style={{ fontSize: '22px', fontWeight: 900, color: clampedUsedPoints > 0 ? '#143B2E' : '#8e8e93', marginTop: '4px' }}>
+              <div style={{ background: 'var(--kiosk-canvas, #F5F3EC)', borderRadius: '16px', padding: '16px 22px', border: '1px solid var(--kiosk-border, #DDD8CA)' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--kiosk-ink-muted, #6A7570)' }}>포인트 사용</div>
+                <div style={{ fontSize: '22px', fontWeight: 900, color: clampedUsedPoints > 0 ? 'var(--kiosk-primary, #143B2E)' : '#8e8e93', marginTop: '4px' }}>
                   - {clampedUsedPoints.toLocaleString()} P
                 </div>
               </div>
@@ -2044,16 +2044,16 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             >
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '17px', fontWeight: 800, color: '#6A7570' }}>
+                  <span style={{ fontSize: '17px', fontWeight: 800, color: 'var(--kiosk-ink-muted, #6A7570)' }}>
                     최종 결제 금액
                   </span>
                   <span
                     style={{
                       fontSize: '15px',
                       fontWeight: 800,
-                      color: '#0F241D',
-                      background: '#F5F3EC',
-                      border: '1px solid #DDD8CA',
+                      color: 'var(--kiosk-ink, #0F241D)',
+                      background: 'var(--kiosk-canvas, #F5F3EC)',
+                      border: '1px solid var(--kiosk-border, #DDD8CA)',
                       padding: '4px 12px',
                       borderRadius: '999px'
                     }}
@@ -2065,7 +2065,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                         : '일시불'}
                   </span>
                 </div>
-                <div style={{ fontSize: '54px', fontWeight: 950, color: '#0F241D', letterSpacing: '-1.5px', lineHeight: 1.1, marginTop: '4px' }}>
+                <div style={{ fontSize: '54px', fontWeight: 950, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-1.5px', lineHeight: 1.1, marginTop: '4px' }}>
                   {finalCardAmt.toLocaleString()} <span style={{ fontSize: '28px', fontWeight: 800 }}>원</span>
                 </div>
               </div>
@@ -2153,7 +2153,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             margin: 'auto 0',
             background: '#ffffff',
             borderRadius: '36px',
-            border: '1px solid #DDD8CA',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             boxShadow: '0 28px 70px rgba(0, 0, 0, 0.09), 0 4px 18px rgba(0, 0, 0, 0.04)',
             padding: '44px 48px',
             display: 'flex',
@@ -2170,20 +2170,20 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   width: '52px',
                   height: '52px',
                   borderRadius: '50%',
-                  background: '#F5F3EC',
-                  border: '1px solid #DDD8CA',
+                  background: 'var(--kiosk-canvas, #F5F3EC)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}
               >
-                <CreditCard size={26} color="#0F241D" />
+                <CreditCard size={26} color="var(--kiosk-ink, #0F241D)" />
               </div>
               <div>
-                <h1 style={{ fontSize: '28px', fontWeight: 900, color: '#0F241D', margin: 0, letterSpacing: '-0.5px' }}>
+                <h1 style={{ fontSize: '28px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', margin: 0, letterSpacing: '-0.5px' }}>
                   신용카드 단말기 결제 대기
                 </h1>
-                <p style={{ fontSize: '15px', color: '#6A7570', fontWeight: 600, margin: '3px 0 0 0' }}>
+                <p style={{ fontSize: '15px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600, margin: '3px 0 0 0' }}>
                   단말기 투입구에 카드를 끝까지 꽂아주세요.
                 </p>
               </div>
@@ -2201,9 +2201,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     height: '50px',
                     padding: '0 22px',
                     borderRadius: '999px',
-                    border: '1px solid #DDD8CA',
-                    background: '#F5F3EC',
-                    color: '#0F241D',
+                    border: '1px solid var(--kiosk-border, #DDD8CA)',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     fontSize: '16px',
                     fontWeight: 800,
                     cursor: 'pointer'
@@ -2222,9 +2222,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     height: '50px',
                     padding: '0 20px',
                     borderRadius: '999px',
-                    border: '1px solid #DDD8CA',
-                    background: '#F5F3EC',
-                    color: '#6A7570',
+                    border: '1px solid var(--kiosk-border, #DDD8CA)',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
+                    color: 'var(--kiosk-ink-muted, #6A7570)',
                     fontSize: '16px',
                     fontWeight: 700,
                     cursor: 'pointer'
@@ -2240,9 +2240,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           {/* 승인 요청 요약 바 */}
           <div
             style={{
-              background: '#F5F3EC',
+              background: 'var(--kiosk-canvas, #F5F3EC)',
               borderRadius: '22px',
-              border: '1px solid #DDD8CA',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               padding: '22px 28px',
               display: 'flex',
               alignItems: 'center',
@@ -2250,10 +2250,10 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             }}
           >
             <div>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: '#6A7570' }}>
+              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--kiosk-ink-muted, #6A7570)' }}>
                 결제 상품
               </span>
-              <div style={{ fontSize: '24px', fontWeight: 900, color: '#0F241D', marginTop: '3px' }}>
+              <div style={{ fontSize: '24px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', marginTop: '3px' }}>
                 {productName}
                 {(assignedBayNos && assignedBayNos.length > 1)
                   ? ` (${assignedBayNos.join(', ')}번 타석 · ${assignedBayNos.length}석)`
@@ -2276,17 +2276,17 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     crossPeriodDigitFontSize={14}
                     badgeFontSize={11}
                     fontWeight={800}
-                    color={paymentBayPreview.isWaitlist ? '#9A5412' : '#143B2E'}
+                    color={paymentBayPreview.isWaitlist ? 'var(--kiosk-amber-ink, #9A5412)' : 'var(--kiosk-primary, #143B2E)'}
                   />
                 </div>
               )}
             </div>
 
             <div style={{ textAlign: 'right' }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: '#6A7570' }}>
+              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--kiosk-ink-muted, #6A7570)' }}>
                 승인 요청 금액 ({effectiveInstallmentMonths > 0 ? `${effectiveInstallmentMonths}개월 할부` : '일시불'})
               </span>
-              <div style={{ fontSize: '32px', fontWeight: 900, color: '#0F241D', marginTop: '2px', letterSpacing: '-0.5px' }}>
+              <div style={{ fontSize: '32px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', marginTop: '2px', letterSpacing: '-0.5px' }}>
                 {finalCardAmt.toLocaleString()} <span style={{ fontSize: '20px', fontWeight: 700 }}>원</span>
               </div>
             </div>
@@ -2296,7 +2296,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           <div
             className="card-terminal-wrap"
             style={{
-              background: '#0F241D',
+              background: 'var(--kiosk-ink, #0F241D)',
               borderRadius: '28px',
               padding: '40px 36px',
               display: 'flex',
@@ -2407,7 +2407,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       padding: '0 24px',
                       borderRadius: '999px',
                       background: '#ffffff',
-                      color: '#0F241D',
+                      color: 'var(--kiosk-ink, #0F241D)',
                       fontSize: '15px',
                       fontWeight: 800,
                       border: 'none',
@@ -2450,7 +2450,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             maxWidth: '620px',
             background: '#ffffff',
             borderRadius: '32px',
-            border: '1px solid #DDD8CA',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             boxShadow: '0 25px 60px rgba(0, 0, 0, 0.08)',
             padding: '48px 40px',
             display: 'flex',
@@ -2464,19 +2464,19 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             style={{
               width: '80px',
               height: '80px',
-              border: '6px solid #DDD8CA',
-              borderTopColor: '#0F241D',
+              border: '6px solid var(--kiosk-border, #DDD8CA)',
+              borderTopColor: 'var(--kiosk-ink, #0F241D)',
               borderRadius: '50%',
               animation: 'spin 1s linear infinite'
             }}
           />
           <div style={{ textAlign: 'center' }}>
-            <h2 style={{ fontSize: '26px', fontWeight: 900, color: '#0F241D', margin: '0 0 8px 0' }}>
+            <h2 style={{ fontSize: '26px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', margin: '0 0 8px 0' }}>
               {webhookRetryStatus.active
                 ? `결제 완료 확인 및 전산 등록 중입니다... (재시도 ${webhookRetryStatus.attempt}/${webhookRetryStatus.maxAttempts})`
                 : '신용카드 결제 승인 확인 및 전산 등록 중입니다'}
             </h2>
-            <p style={{ fontSize: '16px', color: webhookRetryStatus.active ? '#143B2E' : '#ff3b30', fontWeight: 800, margin: 0 }}>
+            <p style={{ fontSize: '16px', color: webhookRetryStatus.active ? 'var(--kiosk-primary, #143B2E)' : '#ff3b30', fontWeight: 800, margin: 0 }}>
               {webhookRetryStatus.active
                 ? '일시적 네트워크 지연으로 서버 재연결을 시도하고 있습니다. 잠시만 기다려 주세요.'
                 : '전산 등록을 진행하고 있습니다. 잠시만 기다려 주세요!'}
@@ -2495,7 +2495,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             maxWidth: '680px',
             background: '#ffffff',
             borderRadius: '32px',
-            border: '1px solid #DDD8CA',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             boxShadow: '0 25px 60px rgba(0, 0, 0, 0.08)',
             padding: '36px 40px',
             display: 'flex',
@@ -2531,22 +2531,22 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   </div>
 
                   {(assignedBayNos && assignedBayNos.length > 0) ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', border: '1px solid #000', padding: '8px', margin: '6px 0', background: '#F5F3EC' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', border: '1px solid #000', padding: '8px', margin: '6px 0', background: 'var(--kiosk-canvas, #F5F3EC)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>배정 타석 목록 ({assignedBayNos.length}석):</span>
-                        <strong style={{ fontSize: '16px', color: '#143B2E' }}>{assignedBayNos.join(', ')}번 타석</strong>
+                        <strong style={{ fontSize: '16px', color: 'var(--kiosk-primary, #143B2E)' }}>{assignedBayNos.join(', ')}번 타석</strong>
                       </div>
-                      <span style={{ fontSize: '11px', color: '#5A6862' }}>* 동반자별 입실 티켓 및 출입 바코드가 아래에 각각 인출됩니다.</span>
+                      <span style={{ fontSize: '11px', color: 'var(--kiosk-ink-sub, #5A6862)' }}>* 동반자별 입실 티켓 및 출입 바코드가 아래에 각각 인출됩니다.</span>
                     </div>
                   ) : (assignedBayNo !== undefined && assignedBayNo !== null && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', border: '1px solid #000', padding: '6px', margin: '6px 0', background: '#F5F3EC' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', border: '1px solid #000', padding: '6px', margin: '6px 0', background: 'var(--kiosk-canvas, #F5F3EC)' }}>
                       <span>배정 타석:</span>
                       <strong style={{ fontSize: '16px' }}>{assignedBayNo}번 타석 (즉시입실)</strong>
                     </div>
                   ))}
 
                   {assignedLockerNo !== undefined && assignedLockerNo !== null && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', border: '1px solid #000', padding: '6px', margin: '6px 0', background: '#F5F3EC' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', border: '1px solid #000', padding: '6px', margin: '6px 0', background: 'var(--kiosk-canvas, #F5F3EC)' }}>
                       <span>대여 라카:</span>
                       <strong style={{ fontSize: '16px' }}>{assignedLockerNo}번 개인 사물함</strong>
                     </div>
@@ -2571,7 +2571,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     );
                   })()}
                   {gradeDiscountAmt > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#143B2E' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--kiosk-primary, #143B2E)' }}>
                       <span>등급할인:</span>
                       <span>-{gradeDiscountAmt.toLocaleString()} 원</span>
                     </div>
@@ -2634,7 +2634,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       borderRadius: '8px',
                       padding: '16px', 
                       margin: '6px 0', 
-                      background: '#F5F3EC',
+                      background: 'var(--kiosk-canvas, #F5F3EC)',
                       textAlign: 'center',
                       display: 'flex',
                       flexDirection: 'column',
@@ -2647,7 +2647,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                         <strong style={{ fontSize: '32px', color: '#000', fontWeight: 900 }}>
                           {assignedBayNo}번 타석
                         </strong>
-                        <span style={{ fontSize: '13px', color: '#143B2E', fontWeight: 800, background: '#e6f4ea', padding: '2px 8px', borderRadius: '12px', alignSelf: 'center', marginTop: '4px' }}>
+                        <span style={{ fontSize: '13px', color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800, background: '#e6f4ea', padding: '2px 8px', borderRadius: '12px', alignSelf: 'center', marginTop: '4px' }}>
                           {selectedDurationMin && selectedDurationMin > 0
                             ? `즉시 입실 (${selectedDurationMin}분 이용)`
                             : '즉시 입실'}
@@ -2733,7 +2733,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               maxWidth: '440px',
               height: '64px',
               borderRadius: '999px',
-              background: '#0F241D',
+              background: 'var(--kiosk-ink, #0F241D)',
               border: 'none',
               color: '#ffffff',
               fontSize: '20px',

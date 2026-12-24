@@ -107,6 +107,9 @@
   - `QR_SCAN` 카드에도 4코너 브래킷과 상하 레이저 스캔 빔(`.auth-qr-scan-beam`)을 적용하며, 모든 인증·키패드 애니메이션 클래스는 `@media (prefers-reduced-motion: reduce)`에서 일괄 정지합니다.
 - **`?fit=1` 뷰포트 CSS 변수 기반 11대 모달 정중앙 정렬 불변식 (`main.tsx` `initPreviewViewportFit`)**:
   - PC 가로 프리뷰(`?fit=1`) 및 실기 `1080×1920` 양쪽에서 모달 오프셋을 제거하기 위해 `documentElement`에 `--kiosk-vw: 1080px`/`--kiosk-vh: 1920px`를 주입하고, 11개 모달 오버레이·높이 계산에 `100vw`/`100vh` 대신 `100%` 및 `var(--kiosk-vw, 100vw)`/`var(--kiosk-vh, 100vh)`를 강제합니다 (`Why`: 가로 모니터 프리뷰에서 `100vw` 기준 정렬 시 모달이 우측으로 이탈하는 현상 방지).
+- **CSS 변수 기반 듀얼 테마 단일 코드베이스 (`CLASSIC` 기본 ↔ `LUXURY_V2`)**:
+  - `src/styles/kiosk_v2_tokens.css`의 `html[data-kiosk-theme='CLASSIC' | 'LUXURY_V2']` 변수 매트릭스와 전 화면 `var(--kiosk-*, #HEX)` 추상화로 런타임 성능 저하 0%·번들 3~5KB 증가 수준에서 두 테마를 즉시 전환합니다(배리어프리 `data-bf-contrast='high'` 최우선).
+  - 기본값은 `CLASSIC`(기존 운영 매장 무충격)이며, 5-Tap 관리자 설정(`KioskSettingsModal`) 신규 **`화면 테마`** 탭에서 실시간 미리보기·저장·1초 원복이 가능하고 QA 시 URL `?theme=classic|luxury` 오버라이드를 지원합니다(저장 시 URL 파라미터 자동 제거).
 - **중원(`S2899`) 데모 프리셋(`?demo=true&preset=jungwon`) & 무터치 안면인식 체험 격리**:
   - 52타석·미니파3·무료연장·주차 배너 토글(기본 OFF, `?parking=1` 활성)·파3/상품매대 1.5초 무터치 안면인식 시뮬레이션 및 `[안면인식 체험]` 버튼(`shortgame-demo-autoface-btn`)은 `isJungwonDemoPreset()` 전용으로 격리해 실매장(`!isDemoRuntime`) 및 일반 데모와 100% 분리합니다.
 
@@ -116,6 +119,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | v10.3 | 듀얼 테마 스위처 구축 | CSS 변수 단일 코드베이스(`CLASSIC` 기본 ↔ `LUXURY_V2`) 전 화면 토큰화 및 5-Tap 설정 `화면 테마` 탭·`?theme=` 지원 |
 | 2026-12-24 | v10.2 | 레이아웃·프리셋 불변식 동기화 | ?fit=1 11대 모달 중앙정렬·TOP_BANNER 최악 조합 0px 클리핑·파3/연장 세로 중앙정렬·중원 데모 무터치 안면체험 규약 반영 |
 | 2026-12-24 | v10.1 | 본인확인 2차 팝업 금지 SSOT 명문화 | 일반 단일·파3 줄서기·데모(`?demo=true`) 전역 `"본인이 맞으신가요?"` 금지 및 1.7초 중앙 인증 HUD 직행 규약 명문화 |
 | 2026-12-24 | v10.0 | 전면 리뉴얼 (Concept A v2.2) | Warm Architectural Luxury 토큰·매트블랙 16:9 광고 대기화면·로컬 Pretendard·중원 52타석 무클리핑 전 화면 적용 |

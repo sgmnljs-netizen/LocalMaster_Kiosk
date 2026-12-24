@@ -881,7 +881,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 gap: '6px',
                 flexWrap: 'nowrap',
                 overflowX: 'auto',
-                border: '1px solid #DDD8CA',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 boxShadow: 'inset 0 2px 4px rgba(15, 36, 29, 0.05)',
               }}
             >
@@ -905,9 +905,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '10px',
-                      color: isFloorActive ? '#FAF8F2' : '#4D5A54',
-                      background: isFloorActive ? '#143B2E' : 'transparent',
-                      border: isFloorActive ? '1.5px solid #143B2E' : '1.5px solid transparent',
+                      color: isFloorActive ? 'var(--kiosk-surface-soft, #FAF8F2)' : 'var(--kiosk-ink-body, #4D5A54)',
+                      background: isFloorActive ? 'var(--kiosk-primary, #143B2E)' : 'transparent',
+                      border: isFloorActive ? '1.5px solid var(--kiosk-primary, #143B2E)' : '1.5px solid transparent',
                       outline: 'none',
                       boxShadow: isFloorActive
                         ? '0 8px 18px rgba(15, 36, 29, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
@@ -924,7 +924,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                           width: '9px',
                           height: '9px',
                           borderRadius: '50%',
-                          backgroundColor: '#DFC086',
+                          backgroundColor: 'var(--kiosk-accent-hi, #DFC086)',
                           boxShadow: '0 0 8px rgba(223, 192, 134, 0.7)',
                           flexShrink: 0,
                         }}
@@ -945,9 +945,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   height: '58px',
                   padding: '0 24px',
                   borderRadius: '16px',
-                  border: '1.5px solid #143B2E',
-                  background: '#143B2E',
-                  color: '#FAF8F2',
+                  border: '1.5px solid var(--kiosk-primary, #143B2E)',
+                  background: 'var(--kiosk-primary, #143B2E)',
+                  color: 'var(--kiosk-surface-soft, #FAF8F2)',
                   fontSize: '18px',
                   fontWeight: 800,
                   cursor: preoccupyLoading ? 'not-allowed' : 'pointer',
@@ -959,7 +959,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   gap: '8px',
                 }}
               >
-                <Zap size={18} strokeWidth={2.4} style={{ color: '#DFC086', flexShrink: 0 }} />
+                <Zap size={18} strokeWidth={2.4} style={{ color: 'var(--kiosk-accent-hi, #DFC086)', flexShrink: 0 }} />
                 <span>{lang === 'KO' ? '빈 타석 자동 선택' : 'Quick Auto-Select'}</span>
               </button>
             )}
@@ -977,9 +977,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   fontSize: '15px',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  border: filterChip === chip.id ? '1.5px solid #1A7A55' : '1px solid #DDD8CA',
-                  backgroundColor: filterChip === chip.id ? '#E3F2EA' : '#FFFFFF',
-                  color: filterChip === chip.id ? '#0F5C3F' : '#4D5A54',
+                  border: filterChip === chip.id ? '1.5px solid var(--kiosk-vacant, #1A7A55)' : '1px solid var(--kiosk-border, #DDD8CA)',
+                  backgroundColor: filterChip === chip.id ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#FFFFFF',
+                  color: filterChip === chip.id ? '#0F5C3F' : 'var(--kiosk-ink-body, #4D5A54)',
                   boxShadow: filterChip === chip.id ? '0 4px 12px rgba(20, 59, 46, 0.08)' : '0 2px 6px rgba(15, 36, 29, 0.03)',
                   transition: 'all 0.2s ease',
                   whiteSpace: 'nowrap',
@@ -995,20 +995,20 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         {feedbackCountdown !== undefined && feedbackCountdown !== null && (
           <div style={{
             width: '100%',
-            background: '#143B2E',
+            background: 'var(--kiosk-primary, #143B2E)',
             borderRadius: '18px',
             padding: '16px 24px',
-            border: '1.5px solid #B38E52',
+            border: '1.5px solid var(--kiosk-accent, #B38E52)',
             boxShadow: '0 10px 26px rgba(15, 36, 29, 0.24)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            color: '#FAF8F2'
+            color: 'var(--kiosk-surface-soft, #FAF8F2)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Check size={22} strokeWidth={3} style={{ color: '#DFC086', flexShrink: 0 }} />
+              <Check size={22} strokeWidth={3} style={{ color: 'var(--kiosk-accent-hi, #DFC086)', flexShrink: 0 }} />
               <div>
-                <span style={{ fontSize: '18px', fontWeight: 900, color: '#FAF8F2', display: 'block' }}>
+                <span style={{ fontSize: '18px', fontWeight: 900, color: 'var(--kiosk-surface-soft, #FAF8F2)', display: 'block' }}>
                   {lang === 'KO' ? `${justAllocatedBayNo}번 타석 배정이 성공적으로 완료되었습니다!` : `Bay ${justAllocatedBayNo} Allocation Confirmed!`}
                 </span>
                 <span style={{ fontSize: '13px', color: 'rgba(250, 248, 242, 0.78)' }}>
@@ -1017,7 +1017,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <span style={{ fontSize: '18px', fontWeight: 900, color: '#DFC086' }}>
+              <span style={{ fontSize: '18px', fontWeight: 900, color: 'var(--kiosk-accent-hi, #DFC086)' }}>
                 {feedbackCountdown}초 후 메인으로 <span style={{ fontSize: '14px', fontWeight: 700, color: 'rgba(250, 248, 242, 0.72)', marginLeft: '6px' }}>(화면 터치 시 유지)</span>
               </span>
               <button
@@ -1025,8 +1025,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 style={{
                   padding: '8px 18px',
                   borderRadius: '999px',
-                  background: '#FAF8F2',
-                  color: '#143B2E',
+                  background: 'var(--kiosk-surface-soft, #FAF8F2)',
+                  color: 'var(--kiosk-primary, #143B2E)',
                   border: 'none',
                   fontWeight: 900,
                   fontSize: '14px',
@@ -1057,7 +1057,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             padding: '12px',
             background: '#EDEAE1',
             borderRadius: '20px',
-            border: '1px solid #DDD8CA',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             minHeight: '340px'
           }}
         >
@@ -1094,7 +1094,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             display: 'flex', 
             justifyContent: 'space-between', 
             alignItems: 'center', 
-            borderTop: '1px solid #DDD8CA', 
+            borderTop: '1px solid var(--kiosk-border, #DDD8CA)', 
             paddingTop: '14px',
             marginTop: '2px'
           }}
@@ -1107,20 +1107,20 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   alignItems: 'center',
                   gap: '14px',
                   background: '#FFFFFF',
-                  border: '1.5px solid #8FC4AA',
+                  border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
                   padding: '10px 18px',
                   borderRadius: '18px',
                   boxShadow: '0 6px 16px rgba(15, 36, 29, 0.08)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Check size={18} strokeWidth={3} style={{ color: '#143B2E' }} />
-                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#4D5A54' }}>
+                  <Check size={18} strokeWidth={3} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--kiosk-ink-body, #4D5A54)' }}>
                     {lang === 'KO' ? '선택 타석' : 'Selected'}
                   </span>
                   <strong
                     style={{
-                      color: '#0F241D',
+                      color: 'var(--kiosk-ink, #0F241D)',
                       fontSize: '22px',
                       fontWeight: 900,
                       letterSpacing: '-0.4px',
@@ -1130,12 +1130,12 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     {allocMode === 'SINGLE' ? `${selectedBayNo}${lang === 'KO' ? '번' : ''}` : `${selectedBayNos.join(', ')}${lang === 'KO' ? '번' : ''}`}
                   </strong>
                 </div>
-                <div style={{ width: '1px', height: '20px', background: '#DDD8CA' }} />
+                <div style={{ width: '1px', height: '20px', background: 'var(--kiosk-border, #DDD8CA)' }} />
                 <span
                   style={{
                     fontSize: '14px',
-                    color: '#B4691E',
-                    background: '#FAF0E4',
+                    color: 'var(--kiosk-amber, #B4691E)',
+                    background: 'var(--kiosk-amber-bg, #FAF0E4)',
                     border: '1px solid rgba(180, 105, 30, 0.35)',
                     padding: '4px 10px',
                     borderRadius: '999px',
@@ -1147,7 +1147,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 </span>
               </div>
             ) : (
-              <span style={{ fontSize: '17px', color: '#4D5A54', fontWeight: 700, letterSpacing: '-0.2px' }}>
+              <span style={{ fontSize: '17px', color: 'var(--kiosk-ink-body, #4D5A54)', fontWeight: 700, letterSpacing: '-0.2px' }}>
                 {lang === 'KO'
                   ? '원하시는 빈 타석을 터치하면 즉시 배정됩니다 (사용 중 타석은 대기 예약 가능)'
                   : 'Tap an available teebox to assign immediately, or an occupied one to join the waitlist.'}
@@ -1164,9 +1164,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   height: '62px',
                   padding: '0 24px',
                   borderRadius: '999px',
-                  border: '1.5px solid #CCC6B6',
-                  background: '#FAF8F2',
-                  color: '#0F241D',
+                  border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                  background: 'var(--kiosk-surface-soft, #FAF8F2)',
+                  color: 'var(--kiosk-ink, #0F241D)',
                   fontSize: '16px',
                   fontWeight: 800,
                   cursor: preoccupyLoading ? 'not-allowed' : 'pointer',
@@ -1260,7 +1260,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             style={{
               width: '960px',
               backgroundColor: '#FFFFFF',
-              border: '1px solid #DDD8CA',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               padding: '44px 44px',
               display: 'flex',
               flexDirection: 'column',
@@ -1288,9 +1288,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 width: '60px',
                 height: '60px',
                 borderRadius: '50%',
-                background: '#F5F3EC',
-                border: '1.5px solid #DDD8CA',
-                color: '#143B2E',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
+                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                color: 'var(--kiosk-primary, #143B2E)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1313,9 +1313,9 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   gap: '8px',
                   padding: '8px 22px',
                   borderRadius: '999px',
-                  background: !isOccupied ? '#E3F2EA' : '#FAF0E4',
-                  border: !isOccupied ? '1.5px solid #8FC4AA' : '1.5px solid #D9A066',
-                  color: !isOccupied ? '#143B2E' : '#9A5412',
+                  background: !isOccupied ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-amber-bg, #FAF0E4)',
+                  border: !isOccupied ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)' : '1.5px solid #D9A066',
+                  color: !isOccupied ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-amber-ink, #9A5412)',
                   fontSize: '20px',
                   fontWeight: 900,
                   letterSpacing: '-0.3px',
@@ -1330,7 +1330,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                         : 'Waitlist Booking')}
                 </span>
               </div>
-              <h3 style={{ fontSize: '42px', fontWeight: 900, color: '#0F241D', letterSpacing: '-1.1px', lineHeight: 1.15, margin: 0, wordBreak: 'keep-all' }}>
+              <h3 style={{ fontSize: '42px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-1.1px', lineHeight: 1.15, margin: 0, wordBreak: 'keep-all' }}>
                 {lang === 'KO'
                   ? (!isOccupied ? '배정 방식을 선택해 주세요' : '대기 예약 방식을 선택해 주세요')
                   : 'Select Allocation Type'}
@@ -1346,22 +1346,22 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   flexDirection: 'column',
                   gap: '14px',
                   borderRadius: '26px',
-                  background: !isOccupied ? '#F0F7F3' : '#FAF3E8',
-                  border: !isOccupied ? '1.5px solid #9CCAB3' : '1.5px solid #DEC08F',
+                  background: !isOccupied ? 'var(--kiosk-mint-wash, #F0F7F3)' : 'var(--kiosk-amber-soft, #FAF3E8)',
+                  border: !isOccupied ? '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)' : '1.5px solid var(--kiosk-accent-border, #DEC08F)',
                   boxShadow: '0 4px 14px rgba(15, 36, 29, 0.04)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px' }}>
                   {/* 좌측: 선택 타석 */}
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', minWidth: 0 }}>
-                    <span style={{ fontSize: '18px', color: '#5A6862', fontWeight: 700 }}>{lang === 'KO' ? '선택 타석' : 'Selected Bay'}</span>
+                    <span style={{ fontSize: '18px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 700 }}>{lang === 'KO' ? '선택 타석' : 'Selected Bay'}</span>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', whiteSpace: 'nowrap' }}>
                       {selectedBay.floor && (
-                        <span style={{ fontSize: '26px', fontWeight: 900, color: !isOccupied ? '#1A7A55' : '#B4691E' }}>
+                        <span style={{ fontSize: '26px', fontWeight: 900, color: !isOccupied ? 'var(--kiosk-vacant, #1A7A55)' : 'var(--kiosk-amber, #B4691E)' }}>
                           {String(selectedBay.floor).toUpperCase()} ·
                         </span>
                       )}
-                      <span style={{ fontSize: '46px', fontWeight: 950, color: '#0F241D', letterSpacing: '-1.5px', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontSize: '46px', fontWeight: 950, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-1.5px', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                         {String(selectedBay.bay_no).padStart(2, '0')}번 타석
                       </span>
                     </div>
@@ -1373,7 +1373,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   {/* 우측: 이용 시작 시각 */}
                   <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', textAlign: 'right', gap: '5px', minWidth: 0 }}>
                     {!isOccupied ? (
-                      <span style={{ fontSize: '36px', fontWeight: 900, color: '#143B2E', letterSpacing: '-0.8px', whiteSpace: 'nowrap', lineHeight: 1.1 }}>
+                      <span style={{ fontSize: '36px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', letterSpacing: '-0.8px', whiteSpace: 'nowrap', lineHeight: 1.1 }}>
                         {lang === 'KO' ? '지금 바로 입장' : 'Start Immediately'}
                       </span>
                     ) : (
@@ -1388,12 +1388,12 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                               digitFontSize={36}
                               badgeFontSize={17}
                               fontWeight={950}
-                              color="#9A5412"
+                              color="var(--kiosk-amber-ink, #9A5412)"
                               gap={6}
                             />
                           );
                         })()}
-                        <span style={{ fontSize: '18.5px', fontWeight: 800, color: '#B4691E', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ fontSize: '18.5px', fontWeight: 800, color: 'var(--kiosk-amber, #B4691E)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                           {`약 ${chainedInfo?.minutesWait ?? Math.max(1, TimeMaster.getTotalWaitMinutes(selectedBay))}분 뒤 자동 시작`}
                         </span>
                       </>
@@ -1408,7 +1408,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       borderTop: !isOccupied ? '1px solid #C5E0D2' : '1px solid #EBD7B7',
                       fontSize: '17px',
                       fontWeight: 800,
-                      color: '#B4691E',
+                      color: 'var(--kiosk-amber, #B4691E)',
                       textAlign: 'center',
                       wordBreak: 'keep-all',
                     }}
@@ -1445,8 +1445,8 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       fontWeight: 800,
                       padding: '5px 14px',
                       borderRadius: '999px',
-                      backgroundColor: !isOccupied ? '#E3F2EA' : '#FAF0E4',
-                      color: !isOccupied ? '#143B2E' : '#9A5412',
+                      backgroundColor: !isOccupied ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-amber-bg, #FAF0E4)',
+                      color: !isOccupied ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-amber-ink, #9A5412)',
                       letterSpacing: '-0.2px',
                     }}
                   >
@@ -1465,7 +1465,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                     <div
                       style={{
                         background: !isOccupied
-                          ? 'linear-gradient(145deg, #1E5442 0%, #143B2E 100%)'
+                          ? 'linear-gradient(145deg, var(--kiosk-primary-mid, #1E5442) 0%, var(--kiosk-primary, #143B2E) 100%)'
                           : 'linear-gradient(145deg, #C97D32 0%, #9E5918 100%)',
                         padding: '22px',
                         borderRadius: '50%',
@@ -1477,18 +1477,18 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                           : '0 10px 24px rgba(158, 89, 24, 0.26)',
                       }}
                     >
-                      <UserCheck size={42} strokeWidth={2.4} style={{ color: '#FAF8F2' }} />
+                      <UserCheck size={42} strokeWidth={2.4} style={{ color: 'var(--kiosk-surface-soft, #FAF8F2)' }} />
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <span style={{ fontSize: '34px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '34px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '보유 회원권으로 배정' : '보유 회원권 대기')
                       : 'Membership Pass'}
                   </span>
-                  <span style={{ fontSize: '19px', color: '#4D5A54', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '19px', color: 'var(--kiosk-ink-body, #4D5A54)', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '기간·횟수권 회원 인증' : '회원권으로 대기 예약')
                       : 'Authenticate with your active pass.'}
@@ -1562,18 +1562,18 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                         boxShadow: '0 10px 24px rgba(15, 36, 29, 0.24)',
                       }}
                     >
-                      <CreditCard size={42} strokeWidth={2.4} style={{ color: '#DFC086' }} />
+                      <CreditCard size={42} strokeWidth={2.4} style={{ color: 'var(--kiosk-accent-hi, #DFC086)' }} />
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <span style={{ fontSize: '34px', fontWeight: 900, color: '#0F241D', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '34px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-0.9px', lineHeight: 1.2, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '일일권 즉시 결제' : '일일권 대기 결제')
                       : 'Daily Pass Payment'}
                   </span>
-                  <span style={{ fontSize: '19px', color: '#4D5A54', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
+                  <span style={{ fontSize: '19px', color: 'var(--kiosk-ink-body, #4D5A54)', fontWeight: 700, lineHeight: 1.4, wordBreak: 'keep-all' }}>
                     {lang === 'KO'
                       ? (!isOccupied ? '인증 없이 바로 카드결제' : '인증 없이 대기 카드결제')
                       : 'Purchase a daily pass directly.'}

@@ -409,7 +409,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>승인번호:</span>
-            <span style={{ fontWeight: 700, color: '#0F241D' }}>{receiptData.apprNo}</span>
+            <span style={{ fontWeight: 700, color: 'var(--kiosk-ink, #0F241D)' }}>{receiptData.apprNo}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>예약번호:</span>
@@ -446,7 +446,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: 900, marginTop: '4px' }}>
             <span>합계 금액:</span>
-            <span style={{ color: '#0F241D' }}>₩{formatAmount(receiptData.totalAmount)}</span>
+            <span style={{ color: 'var(--kiosk-ink, #0F241D)' }}>₩{formatAmount(receiptData.totalAmount)}</span>
           </div>
         </div>
 
@@ -503,12 +503,12 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                   fontWeight: 900,
                   padding: isAskReceiptPending ? '0 44px' : '0 36px',
                   borderRadius: '999px',
-                  background: receiptPrintMode === 'ASK' && cardReceiptPrinted ? '#E3F2EA' : '#F5F3EC',
-                  color: receiptPrintMode === 'ASK' && cardReceiptPrinted ? '#143B2E' : '#0F241D',
+                  background: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-canvas, #F5F3EC)',
+                  color: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
                   border:
                     receiptPrintMode === 'ASK' && cardReceiptPrinted
-                      ? '1.5px solid #8FC4AA'
-                      : '1px solid #CCC6B6',
+                      ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
+                      : '1px solid var(--kiosk-border-strong, #CCC6B6)',
                   boxShadow: '0 14px 32px rgba(0, 0, 0, 0.25)',
                   cursor: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'default' : 'pointer',
                   display: 'flex',
@@ -517,11 +517,11 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                 }}
               >
                 {receiptPrintMode === 'ASK' && cardReceiptPrinted ? (
-                  <Check size={22} style={{ color: '#143B2E' }} />
+                  <Check size={22} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
                 ) : (
                   <Printer
                     size={isAskReceiptPending ? 24 : 22}
-                    style={{ color: isAskReceiptPending ? '#ffffff' : '#143B2E' }}
+                    style={{ color: isAskReceiptPending ? '#ffffff' : 'var(--kiosk-primary, #143B2E)' }}
                   />
                 )}
                 <span>
@@ -558,9 +558,9 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                 fontWeight: 800,
                 padding: '0 36px',
                 borderRadius: '999px',
-                background: '#F5F3EC',
-                color: '#0F241D',
-                border: '1px solid #CCC6B6',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
+                color: 'var(--kiosk-ink, #0F241D)',
+                border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
                 boxShadow: '0 14px 32px rgba(0, 0, 0, 0.25)',
                 cursor: 'pointer',
                 display: 'flex',
@@ -568,7 +568,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                 gap: '10px',
               }}
             >
-              <Printer size={22} style={{ color: '#143B2E' }} />
+              <Printer size={22} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
               <span>배정표 재출력</span>
             </button>
           )}
@@ -583,7 +583,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
               fontWeight: 900,
               padding: '0 52px',
               borderRadius: '999px',
-              background: '#0F241D',
+              background: 'var(--kiosk-ink, #0F241D)',
               color: '#ffffff',
               border: '1px solid rgba(255, 255, 255, 0.2)',
               boxShadow: '0 14px 32px rgba(0, 0, 0, 0.35)',

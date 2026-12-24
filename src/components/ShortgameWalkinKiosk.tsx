@@ -78,8 +78,8 @@ export interface ShortgameWalkinKioskProps {
 }
 
 const CONGESTION_BADGE: Record<string, { label: string; bg: string; color: string }> = {
-  LOW: { label: '여유', bg: '#E3F2EA', color: '#143B2E' },
-  MEDIUM: { label: '보통', bg: '#FAF3E8', color: '#9A5412' },
+  LOW: { label: '여유', bg: 'var(--kiosk-sage-bg, #E3F2EA)', color: 'var(--kiosk-primary, #143B2E)' },
+  MEDIUM: { label: '보통', bg: 'var(--kiosk-amber-soft, #FAF3E8)', color: 'var(--kiosk-amber-ink, #9A5412)' },
   HIGH: { label: '혼잡', bg: '#fef2f2', color: '#b91c1c' },
 };
 
@@ -753,7 +753,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           padding: '44px 48px',
           background: '#ffffff',
           borderRadius: '40px',
-          border: '1.5px solid #DDD8CA',
+          border: '1.5px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 25px 70px rgba(0,0,0,0.16)',
           display: 'flex',
           flexDirection: 'column',
@@ -766,8 +766,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             width: '88px',
             height: '88px',
             borderRadius: '999px',
-            background: '#E3F2EA',
-            color: '#143B2E',
+            background: 'var(--kiosk-sage-bg, #E3F2EA)',
+            color: 'var(--kiosk-primary, #143B2E)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -775,10 +775,10 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         >
           <Check size={48} strokeWidth={3} />
         </div>
-        <h2 style={{ fontSize: '36px', fontWeight: 900, color: '#0F241D', margin: 0 }}>
+        <h2 style={{ fontSize: '36px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', margin: 0 }}>
           {categoryName} 입장권이 발권되었습니다
         </h2>
-        <p style={{ fontSize: '20px', color: '#4D5A54', margin: 0 }}>
+        <p style={{ fontSize: '20px', color: 'var(--kiosk-ink-body, #4D5A54)', margin: 0 }}>
           출력된 입장권을 가지고 {categoryName} 입구로 이동해 주세요. ({completeCountdown}초 후 자동 종료)
         </p>
 
@@ -794,20 +794,20 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             <div
               key={t.usage_id}
               style={{
-                background: '#F5F3EC',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
                 border: '2px solid #10b981',
                 borderRadius: '24px',
                 padding: '24px',
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '56px', fontWeight: 950, color: '#143B2E', letterSpacing: '-1px' }}>
+              <div style={{ fontSize: '56px', fontWeight: 950, color: 'var(--kiosk-primary, #143B2E)', letterSpacing: '-1px' }}>
                 {t.ticket_display}
               </div>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: '#0F241D', marginTop: '6px' }}>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', marginTop: '6px' }}>
                 {t.shortgame_label}
               </div>
-              <div style={{ fontSize: '18px', color: '#5A6862', marginTop: '6px' }}>
+              <div style={{ fontSize: '18px', color: 'var(--kiosk-ink-sub, #5A6862)', marginTop: '6px' }}>
                 발권 {TimeMaster.formatDisplayTime(formatKioskHhMm(t.start_dt), 'KO', formatKioskHhMm(t.start_dt))}
                 {t.expires_at_utc ? ` · 유효 ~${TimeMaster.formatDisplayTime(formatKioskHhMm(t.expires_at_utc), 'KO', formatKioskHhMm(t.expires_at_utc))}` : ''}
               </div>
@@ -824,11 +824,11 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               flex: 1,
               height: '72px',
               borderRadius: '20px',
-              border: '2px solid #CCC6B6',
+              border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
               background: '#ffffff',
               fontSize: '22px',
               fontWeight: 800,
-              color: '#0F241D',
+              color: 'var(--kiosk-ink, #0F241D)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -848,7 +848,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               height: '72px',
               borderRadius: '20px',
               border: 'none',
-              background: '#143B2E',
+              background: 'var(--kiosk-primary, #143B2E)',
               fontSize: '24px',
               fontWeight: 900,
               color: '#ffffff',
@@ -888,7 +888,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         padding: '32px 36px',
         background: '#ffffff',
         borderRadius: '36px',
-        border: '1.5px solid #DDD8CA',
+        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
         boxShadow: '0 24px 64px rgba(0, 0, 0, 0.14)',
         display: 'flex',
         flexDirection: 'column',
@@ -905,7 +905,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               width: '56px',
               height: '56px',
               borderRadius: '18px',
-              background: '#143B2E',
+              background: 'var(--kiosk-primary, #143B2E)',
               color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
@@ -916,7 +916,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <h2 style={{ fontSize: '30px', fontWeight: 900, color: '#0F241D', margin: 0 }}>
+              <h2 style={{ fontSize: '30px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', margin: 0 }}>
                 {categoryName} 입장권 발권
               </h2>
               <span
@@ -932,7 +932,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 혼잡도 {congestion.label} · 최근 2시간 {crowd?.recent_2h_count ?? 0}명
               </span>
             </div>
-            <div style={{ fontSize: '16px', color: '#5A6862', marginTop: '2px' }}>
+            <div style={{ fontSize: '16px', color: 'var(--kiosk-ink-sub, #5A6862)', marginTop: '2px' }}>
               운영시간 {activeConfig?.start_time || '06:00'} ~ {activeConfig?.end_time || '22:00'} · 선착순 현장 입장
             </div>
           </div>
@@ -949,11 +949,11 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               height: '54px',
               padding: '0 18px',
               borderRadius: '16px',
-              border: '1.5px solid #DDD8CA',
-              background: '#F5F3EC',
+              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              background: 'var(--kiosk-canvas, #F5F3EC)',
               fontSize: '17px',
               fontWeight: 700,
-              color: '#2E3A35',
+              color: 'var(--kiosk-ink-mid, #2E3A35)',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
@@ -974,11 +974,11 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               height: '54px',
               padding: '0 20px',
               borderRadius: '16px',
-              border: '1.5px solid #DDD8CA',
+              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
               background: '#ffffff',
               fontSize: '18px',
               fontWeight: 800,
-              color: '#0F241D',
+              color: 'var(--kiosk-ink, #0F241D)',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
@@ -998,12 +998,12 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         style={{
           borderRadius: '22px',
           padding: '18px 24px',
-          background: member ? '#E3F2EA' : isAutoFaceReady && !autoFaceSuppressedNotice ? '#F0F7F3' : '#F5F3EC',
+          background: member ? 'var(--kiosk-sage-bg, #E3F2EA)' : isAutoFaceReady && !autoFaceSuppressedNotice ? 'var(--kiosk-mint-wash, #F0F7F3)' : 'var(--kiosk-canvas, #F5F3EC)',
           border: member
-            ? '2px solid #8FC4AA'
+            ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
             : isAutoFaceReady && !autoFaceSuppressedNotice
-              ? '1.5px solid #8FC4AA'
-              : '1.5px solid #DDD8CA',
+              ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
+              : '1.5px solid var(--kiosk-border, #DDD8CA)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -1012,16 +1012,16 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           {member ? (
-            <UserCheck size={28} color="#143B2E" />
+            <UserCheck size={28} color="var(--kiosk-primary, #143B2E)" />
           ) : isAutoFaceReady && !autoFaceSuppressedNotice ? (
-            <Camera size={28} color="#143B2E" />
+            <Camera size={28} color="var(--kiosk-primary, #143B2E)" />
           ) : (
-            <UserCheck size={28} color="#4D5A54" />
+            <UserCheck size={28} color="var(--kiosk-ink-body, #4D5A54)" />
           )}
           <div>
             {member ? (
               <>
-                <div style={{ fontSize: '21px', fontWeight: 900, color: '#143B2E', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '21px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span>{maskDisplayName(member.member_name)} 회원님 인증 완료</span>
                   {wasAutoFaceAuth && (
                     <span
@@ -1029,9 +1029,9 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                       style={{
                         fontSize: '13px',
                         fontWeight: 800,
-                        color: '#143B2E',
-                        background: '#E3F2EA',
-                        border: '1px solid #8FC4AA',
+                        color: 'var(--kiosk-primary, #143B2E)',
+                        background: 'var(--kiosk-sage-bg, #E3F2EA)',
+                        border: '1px solid var(--kiosk-sage-border, #8FC4AA)',
                         padding: '2px 10px',
                         borderRadius: '999px',
                       }}
@@ -1040,7 +1040,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '16px', fontWeight: 700, color: '#143B2E', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--kiosk-primary, #143B2E)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   {catalog?.has_active_practice_pass ? (
                     <>
                       <Sparkles size={16} />
@@ -1058,22 +1058,22 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               <>
                 <div
                   data-testid="shortgame-auto-face-hint"
-                  style={{ fontSize: '20px', fontWeight: 800, color: '#143B2E' }}
+                  style={{ fontSize: '20px', fontWeight: 800, color: 'var(--kiosk-primary, #143B2E)' }}
                 >
                   카메라를 바라보시면 회원가가 자동 적용됩니다
                 </div>
-                <div style={{ fontSize: '15px', color: '#143B2E', marginTop: '2px' }}>
+                <div style={{ fontSize: '15px', color: 'var(--kiosk-primary, #143B2E)', marginTop: '2px' }}>
                   연습장 회원권·{categoryName} 이용권 보유 시 자동 적용 · 비회원도 바로 결제 가능
                 </div>
               </>
             ) : (
               <>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#0F241D' }}>
+                <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>
                   {autoFaceSuppressedNotice
                     ? '비회원으로 전환되었습니다'
                     : `연습장 회원권·${categoryName} 이용권을 보유 중이신가요?`}
                 </div>
-                <div style={{ fontSize: '15px', color: '#5A6862', marginTop: '2px' }}>
+                <div style={{ fontSize: '15px', color: 'var(--kiosk-ink-sub, #5A6862)', marginTop: '2px' }}>
                   {autoFaceSuppressedNotice
                     ? '회원 우대가·보유 이용권 적용이 필요하시면 [회원 인증하기]를 눌러 주세요.'
                     : '회원 인증 시 보유 이용권 0원 발권 및 연습장 회원 우대가가 자동 적용됩니다. (비회원도 바로 결제 가능)'}
@@ -1100,9 +1100,9 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 height: '54px',
                 padding: '0 18px',
                 borderRadius: '16px',
-                border: '1.5px solid #CCC6B6',
+                border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
                 background: '#ffffff',
-                color: '#0F241D',
+                color: 'var(--kiosk-ink, #0F241D)',
                 fontSize: '17px',
                 fontWeight: 800,
                 cursor: isBusy ? 'not-allowed' : 'pointer',
@@ -1132,9 +1132,9 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 height: '54px',
                 padding: '0 18px',
                 borderRadius: '16px',
-                border: '1.5px solid #8FC4AA',
-                background: '#F0F7F3',
-                color: '#143B2E',
+                border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                background: 'var(--kiosk-mint-wash, #F0F7F3)',
+                color: 'var(--kiosk-primary, #143B2E)',
                 fontSize: '17px',
                 fontWeight: 800,
                 display: 'flex',
@@ -1185,9 +1185,9 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               height: '54px',
               padding: '0 22px',
               borderRadius: '16px',
-              border: member ? '1.5px solid #CCC6B6' : 'none',
-              background: member ? '#ffffff' : '#0F241D',
-              color: member ? '#2E3A35' : '#ffffff',
+              border: member ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
+              background: member ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
+              color: member ? 'var(--kiosk-ink-mid, #2E3A35)' : '#ffffff',
               fontSize: '18px',
               fontWeight: 800,
               cursor: isBusy ? 'not-allowed' : 'pointer',
@@ -1235,7 +1235,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
       )}
 
       {loading ? (
-        <div style={{ padding: '60px 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', color: '#5A6862', fontSize: '20px', fontWeight: 700 }}>
+        <div style={{ padding: '60px 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', color: 'var(--kiosk-ink-sub, #5A6862)', fontSize: '20px', fontWeight: 700 }}>
           <Loader2 size={28} className="animate-spin" />
           발권 가능 상품을 불러오는 중...
         </div>
@@ -1244,7 +1244,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           {/* 섹션 A: 보유 숏게임 기간권·쿠폰권 0원 발권 */}
           {member && (catalog?.member_passes?.length ?? 0) > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ fontSize: '20px', fontWeight: 900, color: '#0F241D' }}>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)' }}>
                 {maskDisplayName(member.member_name)}님 보유 {categoryName} 이용권 (0원 바로 발권)
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '12px' }}>
@@ -1253,8 +1253,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     key={pass.item_id}
                     style={{
                       borderRadius: '20px',
-                      border: '1.5px solid #9CCAB3',
-                      background: '#F0F7F3',
+                      border: '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+                      background: 'var(--kiosk-mint-wash, #F0F7F3)',
                       padding: '18px 20px',
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -1263,10 +1263,10 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '20px', fontWeight: 900, color: '#143B2E' }}>
+                      <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)' }}>
                         {pass.product_nm}
                       </div>
-                      <div style={{ fontSize: '15px', color: '#143B2E', marginTop: '4px' }}>
+                      <div style={{ fontSize: '15px', color: 'var(--kiosk-primary, #143B2E)', marginTop: '4px' }}>
                         {pass.item_type === 'COUNT'
                           ? `잔여 ${pass.rem_count}/${pass.total_count}회`
                           : pass.item_type === 'TIME'
@@ -1286,7 +1286,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         padding: '0 22px',
                         borderRadius: '16px',
                         border: 'none',
-                        background: pass.is_usable ? '#143B2E' : '#CCC6B6',
+                        background: pass.is_usable ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-border-strong, #CCC6B6)',
                         color: '#ffffff',
                         fontSize: '18px',
                         fontWeight: 900,
@@ -1303,12 +1303,12 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
           {/* 섹션 B: 일일 입장권 유료 발권 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ fontSize: '20px', fontWeight: 900, color: '#0F241D' }}>
+            <div style={{ fontSize: '20px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)' }}>
               {categoryName} 일일 입장권 선택
             </div>
 
             {(catalog?.daily_products?.length ?? 0) === 0 ? (
-              <div style={{ padding: '36px', borderRadius: '20px', background: '#F5F3EC', textAlign: 'center', color: '#5A6862', fontSize: '18px', fontWeight: 700 }}>
+              <div style={{ padding: '36px', borderRadius: '20px', background: 'var(--kiosk-canvas, #F5F3EC)', textAlign: 'center', color: 'var(--kiosk-ink-sub, #5A6862)', fontSize: '18px', fontWeight: 700 }}>
                 현재 키오스크에서 발권 가능한 {categoryName} 일일권 상품이 없습니다.
               </div>
             ) : (
@@ -1335,8 +1335,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                           textAlign: 'left',
                           borderRadius: '22px',
                           padding: '20px 22px',
-                          border: isSelected ? '3px solid #143B2E' : '1.5px solid #DDD8CA',
-                          background: isSelected ? '#E3F2EA' : '#ffffff',
+                          border: isSelected ? '3px solid var(--kiosk-primary, #143B2E)' : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                          background: isSelected ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#ffffff',
                           cursor: isBusy ? 'not-allowed' : 'pointer',
                           opacity: isBusy ? 0.65 : 1,
                           display: 'flex',
@@ -1345,15 +1345,15 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '23px', fontWeight: 900, color: '#0F241D' }}>
+                          <span style={{ fontSize: '23px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)' }}>
                             {prod.shortgame_label}
                           </span>
-                          <span style={{ fontSize: '14px', fontWeight: 700, color: '#5A6862' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)' }}>
                             {prod.shortgame_expected_min > 0 ? `권장 ${prod.shortgame_expected_min}분` : '종일 무제한'}
                           </span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '14px', color: '#5A6862' }}>{prod.prod_nm}</span>
+                          <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-sub, #5A6862)' }}>{prod.prod_nm}</span>
                           {tgBadge && (
                             <span
                               style={{
@@ -1376,20 +1376,20 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                               <span style={{ fontSize: '16px', color: '#94a3b8', textDecoration: 'line-through' }}>
                                 {prod.sale_price.toLocaleString()}원
                               </span>
-                              <span style={{ fontSize: '26px', fontWeight: 950, color: '#143B2E' }}>
+                              <span style={{ fontSize: '26px', fontWeight: 950, color: 'var(--kiosk-primary, #143B2E)' }}>
                                 {prod.linked_member_price!.toLocaleString()}원
                               </span>
-                              <span style={{ fontSize: '13px', fontWeight: 800, color: '#143B2E', background: '#E3F2EA', padding: '2px 8px', borderRadius: '8px' }}>
+                              <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--kiosk-primary, #143B2E)', background: 'var(--kiosk-sage-bg, #E3F2EA)', padding: '2px 8px', borderRadius: '8px' }}>
                                 연습장 회원가
                               </span>
                             </>
                           ) : (
                             <>
-                              <span style={{ fontSize: '26px', fontWeight: 950, color: '#0F241D' }}>
+                              <span style={{ fontSize: '26px', fontWeight: 950, color: 'var(--kiosk-ink, #0F241D)' }}>
                                 {prod.sale_price.toLocaleString()}원
                               </span>
                               {prod.linked_member_price !== null && prod.linked_member_price !== undefined && (
-                                <span style={{ fontSize: '13px', fontWeight: 700, color: '#143B2E' }}>
+                                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--kiosk-primary, #143B2E)' }}>
                                   (회원 {prod.linked_member_price.toLocaleString()}원)
                                 </span>
                               )}
@@ -1407,7 +1407,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     style={{
                       marginTop: '8px',
                       borderRadius: '24px',
-                      background: 'linear-gradient(155deg, #1B4B3B 0%, #102F25 100%)',
+                      background: 'linear-gradient(155deg, var(--kiosk-primary-hi, #1B4B3B) 0%, var(--kiosk-primary-lo, #102F25) 100%)',
                       border: '1px solid rgba(223, 192, 134, 0.35)',
                       color: '#ffffff',
                       padding: '22px 28px',
@@ -1419,7 +1419,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <Users size={24} color="#DFC086" />
+                      <Users size={24} color="var(--kiosk-accent-hi, #DFC086)" />
                       <span style={{ fontSize: '19px', fontWeight: 800 }}>발권 인원</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(255, 255, 255, 0.10)', borderRadius: '14px', padding: '6px 10px' }}>
                         <button
@@ -1468,7 +1468,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
                     <div style={{ textAlign: 'right', flex: 1, minWidth: '220px' }}>
                       {pricing.memberBenefitDiscount > 0 && (
-                        <div style={{ fontSize: '14px', color: '#DFC086', fontWeight: 700 }}>
+                        <div style={{ fontSize: '14px', color: 'var(--kiosk-accent-hi, #DFC086)', fontWeight: 700 }}>
                           회원 우대 {pricing.benefitAppliedQty}매 (-{pricing.memberBenefitDiscount.toLocaleString()}원)
                           {pricing.regularQty > 0 ? ` + 동반 일반 ${pricing.regularQty}매` : ''}
                         </div>
@@ -1490,8 +1490,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         background:
                           isIssuing || vanPayment.isProcessing
                             ? '#94a3b8'
-                            : 'linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%)',
-                        color: isIssuing || vanPayment.isProcessing ? '#ffffff' : '#0F241D',
+                            : 'linear-gradient(180deg, var(--kiosk-surface-soft, #FAF8F2) 0%, var(--kiosk-surface-warm, #ECE8DE) 100%)',
+                        color: isIssuing || vanPayment.isProcessing ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
                         fontSize: '22px',
                         fontWeight: 900,
                         display: 'flex',
@@ -1549,7 +1549,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 height: '48px',
                 borderRadius: '999px',
                 border: 'none',
-                background: '#EAE6DA',
+                background: 'var(--kiosk-recessed, #EAE6DA)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

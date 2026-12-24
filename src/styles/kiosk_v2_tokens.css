@@ -1,8 +1,7 @@
 /* ==========================================================================
-   GOLFOS Kiosk v2 — Concept A: Warm Architectural Luxury Design Tokens
-   - Matte Obsidian Black Standby (16:9 Ad Cinema Frame)
-   - Warm Alabaster Canvas + Pure White Surfaces + Matte Heritage Forest
-   - Restrained Champagne Bronze Accents (Zero Rainbow / Zero Neon Clutter)
+   GOLFOS Kiosk Dual-Theme Token Matrix (Zero Runtime Overhead)
+   - LUXURY_V2: Concept A — Warm Architectural Luxury (Alabaster / Heritage Forest / Bronze)
+   - CLASSIC: Legacy Production Theme (Apple White / Emerald / Charcoal)
    - Offline-Safe Local Pretendard Variable Font Bundle
    ========================================================================== */
 
@@ -22,13 +21,26 @@
   src: url('/fonts/PretendardVariable.woff2') format('woff2-variations');
 }
 
-:root {
-  /* Concept A Core Surfaces */
+:root,
+html[data-kiosk-theme='LUXURY_V2'] {
+  /* Core Surfaces */
   --kiosk-canvas: #F5F3EC;
+  --kiosk-canvas-grad: radial-gradient(ellipse 90% 24% at 50% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(245, 243, 236, 0) 70%), #F5F3EC;
   --kiosk-surface: #FFFFFF;
-  --kiosk-surface-soft: #F7F5EF;
-  --kiosk-recessed: #E7E3D9;
+  --kiosk-surface-soft: #FAF8F2;
+  --kiosk-surface-warm: #ECE8DE;
+  --kiosk-surface-ivory: #EDE9DF;
+  --kiosk-surface-tint: #F4F2EC;
+  --kiosk-surface-chip: #F2EFE7;
+  --kiosk-recessed: #EAE6DA;
   --kiosk-recessed-deep: #DDD8CB;
+
+  /* Borders */
+  --kiosk-border: #DDD8CA;
+  --kiosk-border-strong: #CCC6B6;
+  --kiosk-hairline: rgba(14, 36, 28, 0.10);
+  --kiosk-hairline-soft: rgba(14, 36, 28, 0.06);
+  --kiosk-hairline-strong: rgba(14, 36, 28, 0.16);
 
   /* Standby Matte Black Cinema Palette */
   --kiosk-obsidian: #0A0B0D;
@@ -38,47 +50,125 @@
 
   /* Typography Ink Hierarchy */
   --kiosk-ink: #0F241D;
-  --kiosk-ink-sub: #525E59;
-  --kiosk-ink-muted: #76807B;
+  --kiosk-ink-mid: #2E3A35;
+  --kiosk-ink-body: #4D5A54;
+  --kiosk-ink-sub: #5A6862;
+  --kiosk-ink-sub-alt: #525E59;
+  --kiosk-ink-muted: #6A7570;
+  --kiosk-ink-muted-alt: #76807B;
   --kiosk-ink-inverse: #F5F3EC;
 
-  /* Brand Heritage Forest */
+  /* Primary Brand (Heritage Forest) */
   --kiosk-forest: #143B2E;
   --kiosk-forest-hi: #1B4B3B;
   --kiosk-forest-lo: #102F25;
   --kiosk-forest-deep: #0D261E;
+  --kiosk-primary: #143B2E;
+  --kiosk-primary-hi: #1B4B3B;
+  --kiosk-primary-mid: #1E5442;
+  --kiosk-primary-lo: #102F25;
+  --kiosk-primary-deep: #0D261E;
 
   /* Vacant / Available Sage */
   --kiosk-vacant: #1A7A55;
   --kiosk-vacant-ink: #135B3F;
   --kiosk-sage-bg: #E3F2EA;
+  --kiosk-mint-wash: #F0F7F3;
   --kiosk-sage-border: #8FC4AA;
-  --kiosk-sage-border-soft: #BBD8C9;
+  --kiosk-sage-border-soft: #9CCAB3;
+  --kiosk-sage-border-pale: #BBD8C9;
 
-  /* Champagne Bronze Micro Accent */
+  /* Accent (Champagne Bronze) */
   --kiosk-bronze: #B38E52;
   --kiosk-bronze-hi: #DFC086;
   --kiosk-bronze-mid: #C9A96E;
   --kiosk-bronze-bg: #F5EEE1;
   --kiosk-bronze-ink: #7D5D2B;
   --kiosk-bronze-border: rgba(179, 142, 82, 0.48);
+  --kiosk-accent: #B38E52;
+  --kiosk-accent-hi: #DFC086;
+  --kiosk-accent-mid: #C9A96E;
+  --kiosk-accent-border: #DEC08F;
+  --kiosk-accent-bg: #F5EEE1;
+  --kiosk-accent-ink: #7D5D2B;
 
   /* Semantic Status (Warm & Restrained) */
   --kiosk-amber: #B4691E;
   --kiosk-amber-hi: #D9852B;
+  --kiosk-amber-ink: #9A5412;
   --kiosk-amber-bg: #FAF0E4;
+  --kiosk-amber-soft: #FAF3E8;
   --kiosk-amber-border: #E8C59B;
   --kiosk-danger: #B91C1C;
   --kiosk-danger-bg: #FEF2F2;
   --kiosk-danger-border: #F5C2C2;
   --kiosk-receipt-blue: #1D4E6B;
-  --kiosk-receipt-blue-hi: #286487;
+  --kiosk-receipt-blue-hi: #255D7E;
   --kiosk-receipt-blue-lo: #153B52;
 
-  /* Borders, Backdrops & Shadows */
-  --kiosk-hairline: rgba(14, 36, 28, 0.10);
-  --kiosk-hairline-soft: rgba(14, 36, 28, 0.06);
-  --kiosk-hairline-strong: rgba(14, 36, 28, 0.16);
+  /* Special Surfaces: Toast / Center HUD */
+  --kiosk-toast-bg: rgba(15, 36, 29, 0.94);
+  --kiosk-toast-border: rgba(201, 169, 110, 0.38);
+  --kiosk-toast-icon-bg: rgba(201, 169, 110, 0.22);
+  --kiosk-toast-icon-border: rgba(223, 192, 134, 0.45);
+  --kiosk-toast-icon-color: #DFC086;
+
+  --kiosk-hud-bg: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(201, 169, 110, 0.20) 0%, rgba(15, 36, 29, 0) 70%), rgba(15, 36, 29, 0.96);
+  --kiosk-hud-border: rgba(223, 192, 134, 0.48);
+  --kiosk-hud-icon-bg: rgba(201, 169, 110, 0.20);
+  --kiosk-hud-icon-border: rgba(223, 192, 134, 0.56);
+  --kiosk-hud-icon-color: #DFC086;
+
+  /* Special Surfaces: Bottom Bar */
+  --kiosk-bottom-bar-bg: #143B2E;
+  --kiosk-bottom-bar-border: 1.5px solid rgba(223, 192, 134, 0.34);
+  --kiosk-bottom-bar-shadow: 0 -10px 28px rgba(10, 22, 18, 0.18);
+  --kiosk-bottom-back-radius: 999px;
+  --kiosk-bottom-back-bg: linear-gradient(180deg, #FAF8F2 0%, #EDE9DF 100%);
+  --kiosk-bottom-back-border: 1.5px solid rgba(223, 192, 134, 0.65);
+  --kiosk-bottom-back-color: #0F241D;
+  --kiosk-bottom-home-icon: #DFC086;
+
+  /* Special Surfaces: IntroScreen Standby */
+  --kiosk-intro-bar: linear-gradient(90deg, #B38E52 0%, #DFC086 100%);
+  --kiosk-intro-bg: linear-gradient(180deg, #0A0B0D 0%, #0E1012 62%, #111316 100%);
+  --kiosk-intro-card-border: rgba(201, 169, 110, 0.34);
+  --kiosk-intro-ring-bg: radial-gradient(circle, rgba(201, 169, 110, 0.22) 0%, rgba(201, 169, 110, 0.04) 70%, transparent 100%);
+  --kiosk-intro-ring-border: rgba(201, 169, 110, 0.50);
+  --kiosk-intro-ring-outer-border: rgba(201, 169, 110, 0.22);
+  --kiosk-intro-cta-bg: linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%);
+  --kiosk-intro-cta-border: #DFC086;
+  --kiosk-intro-arrow-bg: #143B2E;
+  --kiosk-intro-arrow-color: #F5F3EC;
+  --kiosk-intro-live-border: rgba(201, 169, 110, 0.30);
+  --kiosk-intro-eyebrow-color: #C9A96E;
+  --kiosk-intro-eyebrow-line: rgba(201, 169, 110, 0.52);
+
+  /* Special Surfaces: Asset Daily Switch Bar */
+  --kiosk-daily-switch-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F3EA 100%);
+  --kiosk-daily-switch-hover-bg: linear-gradient(180deg, #FFFFFF 0%, #F3ECE0 100%);
+  --kiosk-daily-switch-border: rgba(179, 142, 82, 0.40);
+  --kiosk-daily-switch-hover-border: #B38E52;
+  --kiosk-daily-switch-icon-bg: #F5EEE1;
+  --kiosk-daily-switch-icon-border: rgba(179, 142, 82, 0.42);
+  --kiosk-daily-switch-icon-color: #7D5D2B;
+  --kiosk-daily-switch-pill-border: #143B2E;
+  --kiosk-daily-switch-pill-color: #143B2E;
+  --kiosk-daily-switch-pill-active-bg: #143B2E;
+  --kiosk-daily-switch-pill-active-color: #F5F3EC;
+
+  /* Special Surfaces: Main Dashboard Hero CTAs */
+  --kiosk-hero-primary-cta-bg: linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%);
+  --kiosk-hero-primary-cta-color: #0F241D;
+  --kiosk-hero-primary-cta-border: 1.5px solid rgba(223, 192, 134, 0.65);
+  --kiosk-hero-primary-cta-shadow: inset 0 1.5px 0 #FFFFFF, inset 0 -3px 0 rgba(14, 36, 28, 0.10), 0 10px 22px rgba(0, 0, 0, 0.18);
+
+  --kiosk-hero-snow-cta-bg: linear-gradient(180deg, #1B4B3B 0%, #143B2E 100%);
+  --kiosk-hero-snow-cta-color: #FFFFFF;
+  --kiosk-hero-snow-cta-border: 1.5px solid rgba(20, 59, 46, 0.90);
+  --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(8, 22, 17, 0.38), 0 10px 22px rgba(14, 36, 28, 0.18);
+
+  /* Backdrops & Shadows */
   --kiosk-backdrop-crystal: rgba(15, 36, 29, 0.42);
   --kiosk-shadow-card: 0 10px 26px rgba(14, 36, 28, 0.06);
   --kiosk-shadow-hero: 0 18px 40px rgba(14, 36, 28, 0.19);
@@ -94,15 +184,173 @@
   --kiosk-font: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
+/* ==========================================================================
+   CLASSIC Theme — Legacy Production Apple White / Emerald / Charcoal
+   ========================================================================== */
+html[data-kiosk-theme='CLASSIC'] {
+  /* Core Surfaces */
+  --kiosk-canvas: #f5f5f7;
+  --kiosk-canvas-grad: #f8f8fa;
+  --kiosk-surface: #FFFFFF;
+  --kiosk-surface-soft: #f8fafc;
+  --kiosk-surface-warm: #f1f5f9;
+  --kiosk-surface-ivory: #f1f5f9;
+  --kiosk-surface-tint: #f8fafc;
+  --kiosk-surface-chip: #f1f5f9;
+  --kiosk-recessed: #f1f5f9;
+  --kiosk-recessed-deep: #e2e8f0;
+
+  /* Borders */
+  --kiosk-border: #e2e8f0;
+  --kiosk-border-strong: #cbd5e1;
+  --kiosk-hairline: rgba(15, 23, 42, 0.10);
+  --kiosk-hairline-soft: rgba(15, 23, 42, 0.06);
+  --kiosk-hairline-strong: rgba(15, 23, 42, 0.16);
+
+  /* Standby Palette */
+  --kiosk-obsidian: #000000;
+  --kiosk-obsidian-mid: #0a0c10;
+  --kiosk-obsidian-deep: #0f172a;
+  --kiosk-obsidian-glass: rgba(255, 255, 255, 0.06);
+
+  /* Typography Ink Hierarchy */
+  --kiosk-ink: #0f172a;
+  --kiosk-ink-mid: #334155;
+  --kiosk-ink-body: #475569;
+  --kiosk-ink-sub: #64748b;
+  --kiosk-ink-sub-alt: #64748b;
+  --kiosk-ink-muted: #94a3b8;
+  --kiosk-ink-muted-alt: #94a3b8;
+  --kiosk-ink-inverse: #f8fafc;
+
+  /* Primary Brand (Classic Emerald) */
+  --kiosk-forest: #059669;
+  --kiosk-forest-hi: #10b981;
+  --kiosk-forest-lo: #047857;
+  --kiosk-forest-deep: #064e3b;
+  --kiosk-primary: #059669;
+  --kiosk-primary-hi: #10b981;
+  --kiosk-primary-mid: #047857;
+  --kiosk-primary-lo: #065f46;
+  --kiosk-primary-deep: #022c22;
+
+  /* Vacant / Available Emerald */
+  --kiosk-vacant: #10b981;
+  --kiosk-vacant-ink: #047857;
+  --kiosk-sage-bg: #ecfdf5;
+  --kiosk-mint-wash: #f0fdf4;
+  --kiosk-sage-border: #6ee7b7;
+  --kiosk-sage-border-soft: #a7f3d0;
+  --kiosk-sage-border-pale: #d1fae5;
+
+  /* Accent (Classic Emerald) */
+  --kiosk-bronze: #10b981;
+  --kiosk-bronze-hi: #34d399;
+  --kiosk-bronze-mid: #10b981;
+  --kiosk-bronze-bg: #ecfdf5;
+  --kiosk-bronze-ink: #047857;
+  --kiosk-bronze-border: rgba(16, 185, 129, 0.42);
+  --kiosk-accent: #10b981;
+  --kiosk-accent-hi: #34d399;
+  --kiosk-accent-mid: #10b981;
+  --kiosk-accent-border: #a7f3d0;
+  --kiosk-accent-bg: #ecfdf5;
+  --kiosk-accent-ink: #047857;
+
+  /* Semantic Status */
+  --kiosk-amber: #d97706;
+  --kiosk-amber-hi: #f59e0b;
+  --kiosk-amber-ink: #b45309;
+  --kiosk-amber-bg: #fffbeb;
+  --kiosk-amber-soft: #fef3c7;
+  --kiosk-amber-border: #fcd34d;
+  --kiosk-danger: #dc2626;
+  --kiosk-danger-bg: #fef2f2;
+  --kiosk-danger-border: #fecaca;
+  --kiosk-receipt-blue: #0071e3;
+  --kiosk-receipt-blue-hi: #2563eb;
+  --kiosk-receipt-blue-lo: #0058b9;
+
+  /* Special Surfaces: Toast / Center HUD */
+  --kiosk-toast-bg: rgba(15, 23, 42, 0.92);
+  --kiosk-toast-border: rgba(255, 255, 255, 0.14);
+  --kiosk-toast-icon-bg: rgba(16, 185, 129, 0.18);
+  --kiosk-toast-icon-border: rgba(52, 211, 153, 0.36);
+  --kiosk-toast-icon-color: #34d399;
+
+  --kiosk-hud-bg: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(16, 185, 129, 0.24) 0%, rgba(15, 23, 42, 0) 70%), rgba(15, 23, 42, 0.94);
+  --kiosk-hud-border: rgba(52, 211, 153, 0.45);
+  --kiosk-hud-icon-bg: rgba(16, 185, 129, 0.20);
+  --kiosk-hud-icon-border: rgba(52, 211, 153, 0.52);
+  --kiosk-hud-icon-color: #34d399;
+
+  /* Special Surfaces: Bottom Bar */
+  --kiosk-bottom-bar-bg: rgba(20, 25, 32, 0.96);
+  --kiosk-bottom-bar-border: 1px solid rgba(255, 255, 255, 0.10);
+  --kiosk-bottom-bar-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --kiosk-bottom-back-radius: 18px;
+  --kiosk-bottom-back-bg: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  --kiosk-bottom-back-border: 1px solid rgba(255, 255, 255, 0.90);
+  --kiosk-bottom-back-color: #0f172a;
+  --kiosk-bottom-home-icon: #34d399;
+
+  /* Special Surfaces: IntroScreen Standby */
+  --kiosk-intro-bar: linear-gradient(90deg, #059669 0%, #34d399 100%);
+  --kiosk-intro-bg: linear-gradient(135deg, #000000 0%, #0a0c10 100%);
+  --kiosk-intro-card-border: rgba(52, 211, 153, 0.30);
+  --kiosk-intro-ring-bg: radial-gradient(circle, rgba(16, 185, 129, 0.24) 0%, rgba(16, 185, 129, 0.05) 70%, transparent 100%);
+  --kiosk-intro-ring-border: rgba(52, 211, 153, 0.50);
+  --kiosk-intro-ring-outer-border: rgba(52, 211, 153, 0.24);
+  --kiosk-intro-cta-bg: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%);
+  --kiosk-intro-cta-border: #10b981;
+  --kiosk-intro-arrow-bg: #059669;
+  --kiosk-intro-arrow-color: #ffffff;
+  --kiosk-intro-live-border: rgba(52, 211, 153, 0.32);
+  --kiosk-intro-eyebrow-color: #34d399;
+  --kiosk-intro-eyebrow-line: rgba(52, 211, 153, 0.48);
+
+  /* Special Surfaces: Asset Daily Switch Bar */
+  --kiosk-daily-switch-bg: linear-gradient(180deg, #fafcff 0%, #f1f7fe 100%);
+  --kiosk-daily-switch-hover-bg: linear-gradient(180deg, #ffffff 0%, #e8f2fe 100%);
+  --kiosk-daily-switch-border: #dbeafe;
+  --kiosk-daily-switch-hover-border: #93c5fd;
+  --kiosk-daily-switch-icon-bg: linear-gradient(180deg, #e0f2fe 0%, #dbeafe 100%);
+  --kiosk-daily-switch-icon-border: rgba(0, 113, 227, 0.16);
+  --kiosk-daily-switch-icon-color: #0071e3;
+  --kiosk-daily-switch-pill-border: #bfdbfe;
+  --kiosk-daily-switch-pill-color: #0058b9;
+  --kiosk-daily-switch-pill-active-bg: #0071e3;
+  --kiosk-daily-switch-pill-active-color: #ffffff;
+
+  /* Special Surfaces: Main Dashboard Hero CTAs */
+  --kiosk-hero-primary-cta-bg: linear-gradient(180deg, #10b981 0%, #059669 55%, #047857 100%);
+  --kiosk-hero-primary-cta-color: #ffffff;
+  --kiosk-hero-primary-cta-border: 1px solid rgba(52, 211, 153, 0.55);
+  --kiosk-hero-primary-cta-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.34), inset 0 -3px 0 rgba(4, 92, 65, 0.48), 0 12px 24px rgba(5, 150, 105, 0.30);
+
+  --kiosk-hero-snow-cta-bg: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+  --kiosk-hero-snow-cta-color: #065f46;
+  --kiosk-hero-snow-cta-border: 1.5px solid rgba(255, 255, 255, 0.90);
+  --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 #ffffff, inset 0 -3px 0 rgba(6, 95, 70, 0.16), 0 10px 22px rgba(2, 44, 34, 0.28);
+
+  /* Backdrops & Shadows */
+  --kiosk-backdrop-crystal: rgba(15, 23, 42, 0.42);
+  --kiosk-shadow-card: 0 10px 26px rgba(15, 23, 42, 0.06);
+  --kiosk-shadow-hero: 0 18px 40px rgba(15, 23, 42, 0.18);
+  --kiosk-shadow-modal: 0 28px 70px rgba(15, 23, 42, 0.24);
+}
+
 /* Future Barrier-Free (KS X 9211) High Contrast Hook */
 html[data-bf-contrast='high'] {
   --kiosk-canvas: #000000;
+  --kiosk-canvas-grad: #000000;
   --kiosk-surface: #0A0A0A;
   --kiosk-recessed: #1A1A1A;
   --kiosk-ink: #FFFFFF;
   --kiosk-ink-sub: #F2F2F2;
   --kiosk-ink-muted: #E0E0E0;
   --kiosk-forest: #FFD400;
+  --kiosk-primary: #FFD400;
   --kiosk-ink-inverse: #000000;
   --kiosk-sage-bg: #112611;
   --kiosk-sage-border: #FFD400;

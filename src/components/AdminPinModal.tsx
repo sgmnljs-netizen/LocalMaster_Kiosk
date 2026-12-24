@@ -399,14 +399,14 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
           maxWidth: '92vw',
           background: '#ffffff',
           borderRadius: '32px',
-          border: '1px solid #DDD8CA',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 24px 60px rgba(15, 23, 42, 0.18), 0 4px 16px rgba(15, 23, 42, 0.06)',
           padding: '36px 32px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           position: 'relative',
-          color: '#0F241D',
+          color: 'var(--kiosk-ink, #0F241D)',
           fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif',
           boxSizing: 'border-box',
         }}
@@ -422,15 +422,15 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             position: 'absolute',
             top: '20px',
             right: '20px',
-            background: '#F5F3EC',
-            border: '1px solid #CCC6B6',
+            background: 'var(--kiosk-canvas, #F5F3EC)',
+            border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
             borderRadius: '50%',
             width: '40px',
             height: '40px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#4D5A54',
+            color: 'var(--kiosk-ink-body, #4D5A54)',
             cursor: 'pointer',
             transition: 'all 0.2s ease',
           }}
@@ -443,10 +443,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
           <div
             style={{
               padding: '10px',
-              background: '#E3F2EA',
-              border: '1px solid #9CCAB3',
+              background: 'var(--kiosk-sage-bg, #E3F2EA)',
+              border: '1px solid var(--kiosk-sage-border-soft, #9CCAB3)',
               borderRadius: '16px',
-              color: '#143B2E',
+              color: 'var(--kiosk-primary, #143B2E)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -454,12 +454,12 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
           >
             <Lock size={24} />
           </div>
-          <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#0F241D', margin: 0, letterSpacing: '-0.5px' }}>
+          <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', margin: 0, letterSpacing: '-0.5px' }}>
             키오스크 관리자 인증
           </h2>
         </div>
 
-        <p style={{ fontSize: '14px', color: '#5A6862', fontWeight: 500, margin: '0 0 28px 0', textAlign: 'center' }}>
+        <p style={{ fontSize: '14px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 500, margin: '0 0 28px 0', textAlign: 'center' }}>
           관리자 마스터 PIN 4자리를 입력하세요
         </p>
 
@@ -472,8 +472,8 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
                 width: '20px',
                 height: '20px',
                 borderRadius: '50%',
-                border: pin.length > idx ? '2px solid #143B2E' : '2px solid #CCC6B6',
-                backgroundColor: pin.length > idx ? '#10b981' : '#EAE6DA',
+                border: pin.length > idx ? '2px solid var(--kiosk-primary, #143B2E)' : '2px solid var(--kiosk-border-strong, #CCC6B6)',
+                backgroundColor: pin.length > idx ? '#10b981' : 'var(--kiosk-recessed, #EAE6DA)',
                 boxShadow: pin.length > idx ? '0 0 12px rgba(16, 185, 129, 0.45)' : 'none',
                 transition: 'all 0.15s ease',
                 transform: pin.length > idx ? 'scale(1.15)' : 'scale(1)',
@@ -511,10 +511,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
               onClick={() => handleNumClick(num)}
               style={{
                 height: '68px',
-                background: '#F5F3EC',
-                border: '1px solid #CCC6B6',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
+                border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
                 borderRadius: '20px',
-                color: '#0F241D',
+                color: 'var(--kiosk-ink, #0F241D)',
                 fontSize: '26px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -532,10 +532,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             onClick={handleClear}
             style={{
               height: '68px',
-              background: '#EAE6DA',
-              border: '1px solid #CCC6B6',
+              background: 'var(--kiosk-recessed, #EAE6DA)',
+              border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
               borderRadius: '20px',
-              color: '#4D5A54',
+              color: 'var(--kiosk-ink-body, #4D5A54)',
               fontSize: '15px',
               fontWeight: 800,
               cursor: 'pointer',
@@ -551,10 +551,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             onClick={() => handleNumClick('0')}
             style={{
               height: '68px',
-              background: '#F5F3EC',
-              border: '1px solid #CCC6B6',
+              background: 'var(--kiosk-canvas, #F5F3EC)',
+              border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
               borderRadius: '20px',
-              color: '#0F241D',
+              color: 'var(--kiosk-ink, #0F241D)',
               fontSize: '26px',
               fontWeight: 800,
               cursor: 'pointer',
@@ -571,10 +571,10 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             onClick={handleDelete}
             style={{
               height: '68px',
-              background: '#EAE6DA',
-              border: '1px solid #CCC6B6',
+              background: 'var(--kiosk-recessed, #EAE6DA)',
+              border: '1px solid var(--kiosk-border-strong, #CCC6B6)',
               borderRadius: '20px',
-              color: '#4D5A54',
+              color: 'var(--kiosk-ink-body, #4D5A54)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',

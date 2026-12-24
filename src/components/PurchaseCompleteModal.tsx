@@ -360,14 +360,14 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
           maxWidth: '680px',
           background: '#FFFFFF',
           borderRadius: '32px',
-          border: '1px solid #DDD8CA',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 25px 60px rgba(15, 36, 29, 0.26)',
           padding: '40px 36px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           textAlign: 'center',
-          color: '#0F241D',
+          color: 'var(--kiosk-ink, #0F241D)',
           position: 'relative',
           overflow: 'hidden'
         }}
@@ -379,20 +379,20 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
               width: '80px',
               height: '80px',
               borderRadius: '50%',
-              background: '#E3F2EA',
-              border: '2px solid #8FC4AA',
+              background: 'var(--kiosk-sage-bg, #E3F2EA)',
+              border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               boxShadow: '0 6px 20px rgba(20, 59, 46, 0.20)'
             }}
           >
-            <CheckCircle2 size={48} style={{ color: '#143B2E', strokeWidth: 2.5 }} />
+            <CheckCircle2 size={48} style={{ color: 'var(--kiosk-primary, #143B2E)', strokeWidth: 2.5 }} />
           </div>
         </div>
 
         {/* 타이틀 헤더 */}
-        <h2 style={{ fontSize: '32px', fontWeight: 900, color: '#0F241D', marginBottom: '8px', letterSpacing: '-1px' }}>
+        <h2 style={{ fontSize: '32px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', marginBottom: '8px', letterSpacing: '-1px' }}>
           {lang === 'KO' ? '결제 및 등록이 완료되었습니다!' : 'Payment & Purchase Completed!'}
         </h2>
 
@@ -402,11 +402,11 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '10px',
-            background: isPrinting ? '#F0F5F7' : isPrinterOffline ? '#fef2f2' : '#F0F7F3',
+            background: isPrinting ? '#F0F5F7' : isPrinterOffline ? '#fef2f2' : 'var(--kiosk-mint-wash, #F0F7F3)',
             border: `1px solid ${isPrinting ? '#BDD4E0' : isPrinterOffline ? '#fecdd3' : '#bbf7d0'}`,
             padding: '10px 20px',
             borderRadius: '20px',
-            color: isPrinting ? '#1D4E6B' : isPrinterOffline ? '#dc2626' : '#15803d',
+            color: isPrinting ? 'var(--kiosk-receipt-blue, #1D4E6B)' : isPrinterOffline ? '#dc2626' : '#15803d',
             fontSize: '15px',
             fontWeight: 700,
             marginBottom: '28px'
@@ -440,9 +440,9 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         <div
           style={{
             width: '100%',
-            background: '#F5F3EC',
+            background: 'var(--kiosk-canvas, #F5F3EC)',
             borderRadius: '24px',
-            border: '1px solid #DDD8CA',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             padding: '24px 28px',
             display: 'flex',
             flexDirection: 'column',
@@ -457,23 +457,23 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              borderBottom: '1px solid #DDD8CA',
+              borderBottom: '1px solid var(--kiosk-border, #DDD8CA)',
               paddingBottom: '14px'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ShoppingBag size={20} style={{ color: '#143B2E' }} />
-              <span style={{ fontSize: '16px', color: '#5A6862', fontWeight: 600 }}>구매 상품</span>
+              <ShoppingBag size={20} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
+              <span style={{ fontSize: '16px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 600 }}>구매 상품</span>
             </div>
-            <span style={{ fontSize: '20px', fontWeight: 900, color: '#0F241D', textAlign: 'right' }}>
+            <span style={{ fontSize: '20px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', textAlign: 'right' }}>
               {purchaseInfo.productName}
               {resolvedDisplayQty > 1 && !(purchaseInfo.cartItems && purchaseInfo.cartItems.length >= 2) && (
-                <span style={{ color: '#143B2E', marginLeft: '6px' }}>
+                <span style={{ color: 'var(--kiosk-primary, #143B2E)', marginLeft: '6px' }}>
                   × {resolvedDisplayQty}개
                 </span>
               )}
               {purchaseInfo.cartItems && purchaseInfo.cartItems.length >= 2 && (
-                <span style={{ color: '#143B2E', marginLeft: '6px', fontSize: '16px' }}>
+                <span style={{ color: 'var(--kiosk-primary, #143B2E)', marginLeft: '6px', fontSize: '16px' }}>
                   (총 {resolvedDisplayQty}개)
                 </span>
               )}
@@ -490,7 +490,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                 padding: '10px 12px',
                 borderRadius: '14px',
                 background: '#ffffff',
-                border: '1px solid #DDD8CA',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 fontSize: '14px',
                 maxHeight: '220px',
                 overflowY: 'auto',
@@ -498,10 +498,10 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
             >
               {purchaseInfo.cartItems.map((line, idx) => (
                 <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: '#2E3A35', fontWeight: 700 }}>
-                    {line.name} <strong style={{ color: '#143B2E' }}>× {line.quantity}</strong>
+                  <span style={{ color: 'var(--kiosk-ink-mid, #2E3A35)', fontWeight: 700 }}>
+                    {line.name} <strong style={{ color: 'var(--kiosk-primary, #143B2E)' }}>× {line.quantity}</strong>
                   </span>
-                  <span style={{ color: '#0F241D', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ color: 'var(--kiosk-ink, #0F241D)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                     {(line.unitPrice * line.quantity).toLocaleString()}원
                   </span>
                 </div>
@@ -512,7 +512,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
           {/* 구매 상세 항목 목록 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '15px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#5A6862' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--kiosk-ink-sub, #5A6862)' }}>
                 <User size={16} />
                 <span>{isGuestBuyer ? '구매 고객' : '구매 회원'}</span>
               </div>
@@ -525,29 +525,29 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
 
             {!isRetailProductPurchase && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#5A6862' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--kiosk-ink-sub, #5A6862)' }}>
                   <Calendar size={16} />
                   <span>유효 기간</span>
                 </div>
-                <span style={{ fontWeight: 800, color: '#143B2E' }}>
+                <span style={{ fontWeight: 800, color: 'var(--kiosk-primary, #143B2E)' }}>
                   {periodDisplayStr}
                 </span>
               </div>
             )}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#5A6862' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--kiosk-ink-sub, #5A6862)' }}>
                 <CreditCard size={16} />
                 <span>결제 수단 / 승인번호</span>
               </div>
-              <span style={{ fontWeight: 700, color: '#2E3A35' }}>
+              <span style={{ fontWeight: 700, color: 'var(--kiosk-ink-mid, #2E3A35)' }}>
                 {purchaseInfo?.cardIssuer || (purchaseInfo?.amount > 0 ? '신용카드 IC' : '포인트/쿠폰 결제')} ({purchaseInfo?.apprNo || '승인완료'})
               </span>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: '#5A6862' }}>결제 일시</span>
-              <span style={{ fontWeight: 600, color: '#5A6862', fontSize: '14px', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ color: 'var(--kiosk-ink-sub, #5A6862)' }}>결제 일시</span>
+              <span style={{ fontWeight: 600, color: 'var(--kiosk-ink-sub, #5A6862)', fontSize: '14px', fontVariantNumeric: 'tabular-nums' }}>
                 {(() => {
                   const raw = String(purchaseInfo.tradeDate || '').trim();
                   const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}:\d{2})/);
@@ -561,13 +561,13 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                borderTop: '1px dashed #CCC6B6',
+                borderTop: '1px dashed var(--kiosk-border-strong, #CCC6B6)',
                 paddingTop: '12px',
                 marginTop: '4px'
               }}
             >
-              <span style={{ fontSize: '17px', fontWeight: 800, color: '#0F241D' }}>총 결제 금액</span>
-              <span style={{ fontSize: '26px', fontWeight: 950, color: '#143B2E' }}>
+              <span style={{ fontSize: '17px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>총 결제 금액</span>
+              <span style={{ fontSize: '26px', fontWeight: 950, color: 'var(--kiosk-primary, #143B2E)' }}>
                 {purchaseInfo.amount.toLocaleString()} <span style={{ fontSize: '18px', fontWeight: 800 }}>원</span>
               </span>
             </div>
@@ -585,9 +585,9 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
               height: '62px',
               marginBottom: '12px',
               borderRadius: '999px',
-              background: '#143B2E',
-              color: '#FAF8F2',
-              border: '1px solid #B38E52',
+              background: 'var(--kiosk-primary, #143B2E)',
+              color: 'var(--kiosk-surface-soft, #FAF8F2)',
+              border: '1px solid var(--kiosk-accent, #B38E52)',
               fontSize: '19px',
               fontWeight: 900,
               letterSpacing: '-0.5px',
@@ -627,12 +627,12 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                     flex: isAskReceiptPending ? '1.45' : '1',
                     height: '76px',
                     borderRadius: '999px',
-                    background: receiptPrintMode === 'ASK' && receiptPrinted ? '#E3F2EA' : '#F5F3EC',
-                    color: receiptPrintMode === 'ASK' && receiptPrinted ? '#143B2E' : '#0F241D',
+                    background: receiptPrintMode === 'ASK' && receiptPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-canvas, #F5F3EC)',
+                    color: receiptPrintMode === 'ASK' && receiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
                     border:
                       receiptPrintMode === 'ASK' && receiptPrinted
-                        ? '1.5px solid #8FC4AA'
-                        : '1.5px solid #CCC6B6',
+                        ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
+                        : '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
                     fontSize: isAskReceiptPending ? '22px' : '18px',
                     fontWeight: 900,
                     letterSpacing: '-0.4px',
@@ -647,12 +647,12 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                   }}
                 >
                   {receiptPrintMode === 'ASK' && receiptPrinted ? (
-                    <Check size={22} strokeWidth={2.8} style={{ color: '#143B2E' }} />
+                    <Check size={22} strokeWidth={2.8} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
                   ) : (
                     <Printer
                       size={isAskReceiptPending ? 24 : 20}
                       strokeWidth={isAskReceiptPending ? 2.6 : 2.2}
-                      style={{ color: isAskReceiptPending ? '#ffffff' : '#0F241D' }}
+                      style={{ color: isAskReceiptPending ? '#ffffff' : 'var(--kiosk-ink, #0F241D)' }}
                     />
                   )}
                   <span>
@@ -683,9 +683,9 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                     flex: '1',
                     height: '76px',
                     borderRadius: '999px',
-                    background: '#F5F3EC',
-                    color: '#0F241D',
-                    border: '1.5px solid #CCC6B6',
+                    background: 'var(--kiosk-canvas, #F5F3EC)',
+                    color: 'var(--kiosk-ink, #0F241D)',
+                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
                     fontSize: '18px',
                     fontWeight: 800,
                     cursor: isPrinting ? 'default' : 'pointer',
@@ -698,7 +698,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  <Printer size={20} style={{ color: '#0F241D' }} />
+                  <Printer size={20} style={{ color: 'var(--kiosk-ink, #0F241D)' }} />
                   <span>{lang === 'KO' ? '라카 확인증 재출력' : 'Reprint Locker Slip'}</span>
                 </button>
               )}
@@ -709,9 +709,9 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                   flex: isAskReceiptPending ? '1' : '2',
                   height: '76px',
                   borderRadius: '999px',
-                  background: isAskReceiptPending ? '#EAE6DA' : '#0F241D',
+                  background: isAskReceiptPending ? 'var(--kiosk-recessed, #EAE6DA)' : 'var(--kiosk-ink, #0F241D)',
                   color: isAskReceiptPending ? '#1e293b' : '#ffffff',
-                  border: isAskReceiptPending ? '1.5px solid #CCC6B6' : 'none',
+                  border: isAskReceiptPending ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
                   fontSize: '20px',
                   fontWeight: 800,
                   letterSpacing: '-0.5px',

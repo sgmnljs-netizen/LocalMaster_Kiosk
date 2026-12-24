@@ -1376,7 +1376,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         flexDirection: 'column',
         gap: '20px',
         background: 'linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%)',
-        color: '#0F241D',
+        color: 'var(--kiosk-ink, #0F241D)',
         overflow: 'hidden', 
         position: 'relative'
       }}
@@ -1385,16 +1385,16 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '80px', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{
-            background: '#F5F3EC',
-            border: '1px solid #DDD8CA',
+            background: 'var(--kiosk-canvas, #F5F3EC)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             padding: '12px',
             borderRadius: '18px'
           }}>
-            <Calendar size={34} style={{ color: '#0F241D' }} />
+            <Calendar size={34} style={{ color: 'var(--kiosk-ink, #0F241D)' }} />
           </div>
           <div>
-            <h2 style={{ fontSize: '30px', fontWeight: 900, letterSpacing: '-1px', color: '#0F241D', margin: 0 }}>파3 미니 라운딩 실시간 배정</h2>
-            <p style={{ fontSize: '15px', color: '#6A7570', fontWeight: 600, marginTop: '4px', margin: 0 }}>
+            <h2 style={{ fontSize: '30px', fontWeight: 900, letterSpacing: '-1px', color: 'var(--kiosk-ink, #0F241D)', margin: 0 }}>파3 미니 라운딩 실시간 배정</h2>
+            <p style={{ fontSize: '15px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600, marginTop: '4px', margin: 0 }}>
               이용하실 코스와 티오프 타임을 선택하고 예약자 정보를 기입해 주십시오.
             </p>
           </div>
@@ -1404,9 +1404,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           disabled={loading || paymentState !== 'IDLE'}
           onClick={onCancel}
           style={{
-            background: '#F5F3EC',
-            border: '1px solid #DDD8CA',
-            color: '#0F241D',
+            background: 'var(--kiosk-canvas, #F5F3EC)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
+            color: 'var(--kiosk-ink, #0F241D)',
             padding: '10px 24px',
             fontSize: '16px',
             fontWeight: 800,
@@ -1457,8 +1457,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         {/* 좌측 Column: 1. 예약 시간대 선택 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', height: '100%', minHeight: '0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '18px', fontWeight: 800, color: '#0F241D', letterSpacing: '0.5px' }}>1. 예약 시간대 선택</span>
-            <span style={{ fontSize: '13px', color: '#6A7570', fontWeight: 700 }}>※ 이동 준비시간(10분) 이내 마감</span>
+            <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '0.5px' }}>1. 예약 시간대 선택</span>
+            <span style={{ fontSize: '13px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 700 }}>※ 이동 준비시간(10분) 이내 마감</span>
           </div>
           <div 
             ref={scrollContainerRef}
@@ -1467,7 +1467,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               flex: 1, 
               minHeight: '0',
               overflowY: 'auto', 
-              border: '1.5px solid #DDD8CA', 
+              border: '1.5px solid var(--kiosk-border, #DDD8CA)', 
               borderRadius: '24px', 
               background: '#ffffff',
               padding: '20px',
@@ -1499,7 +1499,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
               if (displayedSlots.length === 0) {
                 return (
-                  <div style={{ gridColumn: 'span 2', padding: '100px 10px', textAlign: 'center', color: '#6A7570', fontSize: '18px', fontWeight: 600 }}>
+                  <div style={{ gridColumn: 'span 2', padding: '100px 10px', textAlign: 'center', color: 'var(--kiosk-ink-muted, #6A7570)', fontSize: '18px', fontWeight: 600 }}>
                     예약 가능한 시간대가 없습니다.
                   </div>
                 );
@@ -1512,16 +1512,16 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 const isReserved = s.status !== 'AVAILABLE' || isImminentClosed;
                 
                 const btnBg = isSelected 
-                  ? '#0F241D' 
+                  ? 'var(--kiosk-ink, #0F241D)' 
                   : (isReserved 
-                    ? '#F5F3EC' 
+                    ? 'var(--kiosk-canvas, #F5F3EC)' 
                     : '#ffffff');
                 const textCol = isSelected 
                   ? '#ffffff' 
-                  : (isReserved ? '#c8c8cd' : '#0F241D');
+                  : (isReserved ? '#c8c8cd' : 'var(--kiosk-ink, #0F241D)');
                 const borderCol = isSelected
-                  ? '#0F241D'
-                  : (isReserved ? 'transparent' : '#DDD8CA');
+                  ? 'var(--kiosk-ink, #0F241D)'
+                  : (isReserved ? 'transparent' : 'var(--kiosk-border, #DDD8CA)');
 
                 return (
                   <button
@@ -1576,7 +1576,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           
           {/* 2. 코스 선택 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <span style={{ fontSize: '16px', fontWeight: 800, color: '#0F241D', letterSpacing: '0.5px' }}>2. 코스 선택</span>
+            <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '0.5px' }}>2. 코스 선택</span>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
               {zones.map(z => {
                 const isActive = course === z.zone_code;
@@ -1587,9 +1587,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       height: '84px',
                       borderRadius: '16px',
-                      border: `1.5px solid ${isActive ? '#0F241D' : '#DDD8CA'}`,
-                      background: isActive ? '#0F241D' : '#ffffff',
-                      color: isActive ? '#ffffff' : '#0F241D',
+                      border: `1.5px solid ${isActive ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-border, #DDD8CA)'}`,
+                      background: isActive ? 'var(--kiosk-ink, #0F241D)' : '#ffffff',
+                      color: isActive ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
                       fontSize: '18px',
                       fontWeight: 900,
                       cursor: 'pointer',
@@ -1612,10 +1612,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           {/* As-Built 4인 배정 인원 동적 목록 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: '0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '16px', fontWeight: 800, color: '#0F241D', letterSpacing: '0.5px' }}>
+              <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '0.5px' }}>
                 3. 배정 인원 목록 (최대 4인)
               </span>
-              <span style={{ fontSize: '14px', color: '#0F241D', fontWeight: 800 }}>
+              <span style={{ fontSize: '14px', color: 'var(--kiosk-ink, #0F241D)', fontWeight: 800 }}>
                 {players.length} / 4 명
               </span>
             </div>
@@ -1623,7 +1623,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             <div 
               style={{
                 flex: 1,
-                border: '1.5px solid #DDD8CA',
+                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
                 borderRadius: '20px',
                 background: '#ffffff',
                 padding: '16px',
@@ -1637,9 +1637,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             >
               {players.length === 0 ? (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '30px 0' }}>
-                  <HelpCircle size={28} style={{ color: '#6A7570' }} />
-                  <span style={{ fontSize: '15px', color: '#0F241D', fontWeight: 800 }}>배정 목록이 비어 있습니다.</span>
-                  <p style={{ fontSize: '13px', color: '#6A7570', margin: 0, textAlign: 'center', lineHeight: 1.4, fontWeight: 600 }}>
+                  <HelpCircle size={28} style={{ color: 'var(--kiosk-ink-muted, #6A7570)' }} />
+                  <span style={{ fontSize: '15px', color: 'var(--kiosk-ink, #0F241D)', fontWeight: 800 }}>배정 목록이 비어 있습니다.</span>
+                  <p style={{ fontSize: '13px', color: 'var(--kiosk-ink-muted, #6A7570)', margin: 0, textAlign: 'center', lineHeight: 1.4, fontWeight: 600 }}>
                     하단의 단추를 누르면 대표자 및 동반자가 추가됩니다.
                   </p>
                 </div>
@@ -1650,8 +1650,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       padding: '14px 20px',
                       borderRadius: '14px',
-                      border: '1px solid #DDD8CA',
-                      background: idx === 0 ? '#F5F3EC' : '#ffffff',
+                      border: '1px solid var(--kiosk-border, #DDD8CA)',
+                      background: idx === 0 ? 'var(--kiosk-canvas, #F5F3EC)' : '#ffffff',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -1665,16 +1665,16 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                           fontWeight: 900,
                           padding: '2px 8px',
                           borderRadius: '999px',
-                          background: p.is_member ? '#0F241D' : '#DDD8CA',
+                          background: p.is_member ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-border, #DDD8CA)',
                           color: p.is_member ? '#ffffff' : '#515154'
                         }}>
                           {idx === 0 ? '대표' : '동반'} | {p.is_member ? '회원' : '비회원'}
                         </span>
-                        <span style={{ fontSize: '16px', fontWeight: 800, color: '#0F241D' }}>
+                        <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>
                           {maskDisplayName(p.guest_nm, '비회원')}
                         </span>
                         {p.hp_no && (
-                          <span style={{ fontSize: '14px', color: '#6A7570', fontFamily: 'monospace' }}>
+                          <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', fontFamily: 'monospace' }}>
                             ({maskHp(p.hp_no)})
                           </span>
                         )}
@@ -1682,7 +1682,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                       
                       {/* 쿠폰/이용권 사용 배지 */}
                       {p.use_ticket_id && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#143B2E', marginTop: '2px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--kiosk-primary, #143B2E)', marginTop: '2px' }}>
                           <Ticket size={12} />
                           <span style={{ fontSize: '12px', fontWeight: 800 }}>
                             {p.use_ticket_name} 사용 (결제액 면제)
@@ -1701,7 +1701,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
                       {/* 회원 등급 할인 배지 */}
                       {!p.use_ticket_id && !isMatchedCourseTargetGroupExclusive && p.is_member && (p.discount_rate || 0) > 0 && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#143B2E', marginTop: '2px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--kiosk-primary, #143B2E)', marginTop: '2px' }}>
                           <UserCheck size={12} />
                           <span style={{ fontSize: '12px', fontWeight: 800 }}>
                             회원 등급 {p.discount_rate! < 1 ? Math.round(p.discount_rate! * 100) : p.discount_rate}% 할인 적용 (₩{calculatePlayerPrice(p, getCoursePriceLabel()).toLocaleString()})
@@ -1746,7 +1746,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     height: '78px',
                     borderRadius: '20px',
                     border: 'none',
-                    background: 'linear-gradient(180deg, #2c2c2e 0%, #0F241D 100%)',
+                    background: 'linear-gradient(180deg, #2c2c2e 0%, var(--kiosk-ink, #0F241D) 100%)',
                     color: '#ffffff',
                     cursor: 'pointer',
                     display: 'flex',
@@ -1765,7 +1765,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                       {players.length === 0 ? '대표 회원 인증' : '회원 동반자 추가'}
                     </span>
                   </div>
-                  <span style={{ fontSize: '12px', color: '#CCC6B6', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--kiosk-border-strong, #CCC6B6)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                     회원 혜택 · 이용권 사용
                   </span>
                 </button>
@@ -1779,9 +1779,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   style={{
                     height: '78px',
                     borderRadius: '20px',
-                    border: '1.5px solid #CCC6B6',
+                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
                     background: '#ffffff',
-                    color: '#0F241D',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
@@ -1794,12 +1794,12 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <UserPlus size={18} style={{ color: '#0F241D' }} />
-                    <span style={{ fontSize: '17px', fontWeight: 900, letterSpacing: '-0.3px', color: '#0F241D', whiteSpace: 'nowrap' }}>
+                    <UserPlus size={18} style={{ color: 'var(--kiosk-ink, #0F241D)' }} />
+                    <span style={{ fontSize: '17px', fontWeight: 900, letterSpacing: '-0.3px', color: 'var(--kiosk-ink, #0F241D)', whiteSpace: 'nowrap' }}>
                       {players.length === 0 ? '대표 비회원 추가' : '비회원 동반자 추가'}
                     </span>
                   </div>
-                  <span style={{ fontSize: '12px', color: '#5A6862', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 700, whiteSpace: 'nowrap' }}>
                     일일권 · 현장 즉시 결제
                   </span>
                 </button>
@@ -1818,7 +1818,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           flexDirection: 'column',
           gap: '14px',
           background: '#ffffff',
-          border: '1px solid #DDD8CA',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 8px 30px rgba(0,0,0,0.04)',
           minHeight: '130px',
           flexShrink: 0,
@@ -1834,18 +1834,18 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               justifyContent: 'space-between',
               gap: '12px',
               padding: '10px 16px',
-              background: '#F5F3EC',
-              border: '1px solid #DDD8CA',
+              background: 'var(--kiosk-canvas, #F5F3EC)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               borderRadius: '14px',
               flexWrap: 'wrap'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 900, color: '#0F241D', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <CreditCard size={16} color="#0F241D" />
+              <span style={{ fontSize: '14px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <CreditCard size={16} color="var(--kiosk-ink, #0F241D)" />
                 할부 개월 선택
               </span>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#143B2E', background: '#E3F2EA', padding: '2px 8px', borderRadius: '999px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--kiosk-primary, #143B2E)', background: 'var(--kiosk-sage-bg, #E3F2EA)', padding: '2px 8px', borderRadius: '999px' }}>
                 5만원 이상 할부 가능
               </span>
             </div>
@@ -1861,8 +1861,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       padding: '6px 14px',
                       borderRadius: '999px',
-                      border: isSelected ? '1.5px solid #0F241D' : '1px solid #CCC6B6',
-                      background: isSelected ? '#0F241D' : '#ffffff',
+                      border: isSelected ? '1.5px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                      background: isSelected ? 'var(--kiosk-ink, #0F241D)' : '#ffffff',
                       color: isSelected ? '#ffffff' : '#515154',
                       fontSize: '13px',
                       fontWeight: isSelected ? 900 : 700,
@@ -1899,7 +1899,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 <span
                   style={{
                     fontSize: '13px',
-                    color: '#5A6862',
+                    color: 'var(--kiosk-ink-sub, #5A6862)',
                     fontWeight: 800,
                     letterSpacing: '0.2px',
                     whiteSpace: 'nowrap',
@@ -1910,7 +1910,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   최종 선택 내역 ({selectedCourseName})
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '24px', fontWeight: 900, color: '#0F241D', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '24px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                     {selectedSlot ? (
                       <KioskTimeDisplay
                         value={selectedSlot.time}
@@ -1918,15 +1918,15 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                         suffix=" 티오프"
                         digitFontSize={24}
                         badgeFontSize={13}
-                        color="#0F241D"
+                        color="var(--kiosk-ink, #0F241D)"
                         fallback={selectedSlot.time}
                         gap={5}
                       />
                     ) : (
                       '시간대 미선택'
                     )}{' '}
-                    <span style={{ color: '#CCC6B6', margin: '0 6px' }}>|</span>{' '}
-                    <span style={{ color: players.length > 0 ? '#143B2E' : '#5A6862' }}>총 {players.length}명</span>
+                    <span style={{ color: 'var(--kiosk-border-strong, #CCC6B6)', margin: '0 6px' }}>|</span>{' '}
+                    <span style={{ color: players.length > 0 ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink-sub, #5A6862)' }}>총 {players.length}명</span>
                   </span>
                   {selectedSlot && players.length === 0 && (
                     <span style={{ fontSize: '14px', color: '#ff3b30', background: '#fff2f2', padding: '4px 10px', borderRadius: '8px', fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -1938,14 +1938,14 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexShrink: 0 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
-                  <span style={{ fontSize: '14px', color: '#5A6862', fontWeight: 700 }}>
+                  <span style={{ fontSize: '14px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 700 }}>
                     총 결제 금액{calculateTotalGradeDiscount() > 0 ? ` (회원할인 -₩${calculateTotalGradeDiscount().toLocaleString()})` : ''}
                     {currentTotalAmount >= MIN_INSTALLMENT_AMOUNT ? ` · ${installmentMonths === 0 ? '일시불' : `${installmentMonths}개월 할부`}` : ''}
                   </span>
                   <span style={{
                     fontSize: '34px',
                     fontWeight: 900,
-                    color: '#0F241D',
+                    color: 'var(--kiosk-ink, #0F241D)',
                     letterSpacing: '-1px',
                     fontVariantNumeric: 'tabular-nums',
                   }}>
@@ -1972,8 +1972,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                           display: 'flex',
                           alignItems: 'center',
                           gap: '10px',
-                          background: '#DDD8CA',
-                          color: '#6A7570',
+                          background: 'var(--kiosk-border, #DDD8CA)',
+                          color: 'var(--kiosk-ink-muted, #6A7570)',
                           border: 'none',
                           cursor: 'not-allowed',
                           flexShrink: 0,
@@ -2062,7 +2062,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: '24px',
-              color: '#0F241D',
+              color: 'var(--kiosk-ink, #0F241D)',
               boxShadow: '0 24px 80px rgba(0,0,0,0.5)',
               border: '1px solid rgba(255,255,255,0.4)'
             }}
@@ -2077,7 +2077,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.9)'}
                 onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                style={{ background: '#F5F3EC', border: 'none', color: '#6A7570', cursor: 'pointer', width: '36px', height: '36px', borderRadius: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform 0.1s ease' }}
+                style={{ background: 'var(--kiosk-canvas, #F5F3EC)', border: 'none', color: 'var(--kiosk-ink-muted, #6A7570)', cursor: 'pointer', width: '36px', height: '36px', borderRadius: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform 0.1s ease' }}
               >
                 <X size={20} />
               </button>
@@ -2094,15 +2094,15 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             <div 
               style={{
                 height: '76px',
-                background: '#F5F3EC',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
                 borderRadius: '16px',
-                border: '1.5px solid #DDD8CA',
+                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '32px',
                 fontWeight: 900,
-                color: modalPhone ? '#0F241D' : '#d1d1d6',
+                color: modalPhone ? 'var(--kiosk-ink, #0F241D)' : '#d1d1d6',
                 fontFamily: 'monospace',
                 letterSpacing: '2px'
               }}
@@ -2122,7 +2122,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                   style={{ 
                     fontSize: '24px', fontWeight: 700, borderRadius: '16px', background: '#ffffff', 
-                    border: '1.5px solid rgba(0,0,0,0.06)', color: '#0F241D', cursor: 'pointer',
+                    border: '1.5px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
                     boxShadow: '0 4px 10px rgba(0,0,0,0.03)',
                     transition: 'transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)'
                   }}
@@ -2153,7 +2153,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                 style={{ 
                   fontSize: '24px', fontWeight: 700, borderRadius: '16px', background: '#ffffff', 
-                  border: '1.5px solid rgba(0,0,0,0.06)', color: '#0F241D', cursor: 'pointer',
+                  border: '1.5px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
                   boxShadow: '0 4px 10px rgba(0,0,0,0.03)',
                   transition: 'transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
@@ -2168,7 +2168,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                 style={{ 
                   fontSize: '22px', fontWeight: 'bold', borderRadius: '16px', background: 'rgba(0,0,0,0.03)', 
-                  border: '1.5px solid rgba(0,0,0,0.05)', color: '#0F241D', cursor: 'pointer',
+                  border: '1.5px solid rgba(0,0,0,0.05)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
                   transition: 'transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
               >
@@ -2182,8 +2182,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               style={{
                 height: '64px',
                 borderRadius: '999px',
-                background: loading ? '#DDD8CA' : '#0F241D',
-                color: loading ? '#6A7570' : '#ffffff',
+                background: loading ? 'var(--kiosk-border, #DDD8CA)' : 'var(--kiosk-ink, #0F241D)',
+                color: loading ? 'var(--kiosk-ink-muted, #6A7570)' : '#ffffff',
                 border: 'none',
                 fontSize: '19px',
                 fontWeight: 900,
@@ -2226,9 +2226,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: '20px',
-              color: '#0F241D',
+              color: 'var(--kiosk-ink, #0F241D)',
               boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
-              border: '1.5px solid #DDD8CA'
+              border: '1.5px solid var(--kiosk-border, #DDD8CA)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -2236,13 +2236,13 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               <h4 style={{ fontSize: '20px', fontWeight: 900, margin: 0 }}>
                 🎟️ 사용 가능한 이용권 선택
               </h4>
-              <button onClick={closeModal} style={{ background: 'none', border: 'none', color: '#6A7570', cursor: 'pointer' }}>
+              <button onClick={closeModal} style={{ background: 'none', border: 'none', color: 'var(--kiosk-ink-muted, #6A7570)', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
 
-            <p style={{ fontSize: '14px', color: '#6A7570', margin: 0, lineHeight: 1.4 }}>
-              <strong>{maskDisplayName(selectedMemberForTicket.member.member_name)}</strong> 회원이 보유한 이용권(회원권) 목록입니다. 사용하실 이용권을 터치 선택하면 해당 인원의 <strong style={{ color: '#143B2E' }}>결제 예정 요금이 ₩0</strong> 면제 처리됩니다.
+            <p style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', margin: 0, lineHeight: 1.4 }}>
+              <strong>{maskDisplayName(selectedMemberForTicket.member.member_name)}</strong> 회원이 보유한 이용권(회원권) 목록입니다. 사용하실 이용권을 터치 선택하면 해당 인원의 <strong style={{ color: 'var(--kiosk-primary, #143B2E)' }}>결제 예정 요금이 ₩0</strong> 면제 처리됩니다.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '240px', overflowY: 'auto' }} className="kiosk-ultra-scrollbar">
@@ -2260,9 +2260,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       padding: '16px 20px',
                       borderRadius: '16px',
-                      border: '1.5px solid #0F241D',
-                      background: '#F5F3EC',
-                      color: '#0F241D',
+                      border: '1.5px solid var(--kiosk-ink, #0F241D)',
+                      background: 'var(--kiosk-canvas, #F5F3EC)',
+                      color: 'var(--kiosk-ink, #0F241D)',
                       textAlign: 'left',
                       cursor: 'pointer',
                       display: 'flex',
@@ -2273,7 +2273,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <span style={{ fontSize: '16px', fontWeight: 800 }}>{ticket.item_name}</span>
-                      <span style={{ fontSize: '13px', color: '#6A7570' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--kiosk-ink-muted, #6A7570)' }}>
                         {isPeriod
                           ? `유효기간: ${expDate ? `~${expDate}` : '기간권 (일일 무제한)'}`
                           : isTime
@@ -2281,7 +2281,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                             : `잔여 횟수: ${remCount}회`}
                       </span>
                     </div>
-                    <Ticket size={24} style={{ color: '#143B2E' }} />
+                    <Ticket size={24} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
                   </button>
                 );
               })}
@@ -2293,9 +2293,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               style={{
                 height: '56px',
                 borderRadius: '999px',
-                background: '#F5F3EC',
+                background: 'var(--kiosk-canvas, #F5F3EC)',
                 color: '#515154',
-                border: '1px solid #DDD8CA',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 fontSize: '16px',
                 fontWeight: 800,
                 cursor: 'pointer'
@@ -2335,9 +2335,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               flexDirection: 'column',
               alignItems: 'center',
               gap: '24px',
-              color: '#0F241D',
+              color: 'var(--kiosk-ink, #0F241D)',
               boxShadow: '0 30px 80px rgba(0,0,0,0.5)',
-              border: '1.5px solid #DDD8CA',
+              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
               position: 'relative'
             }}
           >
@@ -2352,7 +2352,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 </button>
                 <button
                   onClick={() => handleSimulateFail('칩 인식 실패')}
-                  style={{ fontSize: '11px', background: '#F5F3EC', border: '1px solid #CCC6B6', color: '#0F241D', padding: '4px 8px', borderRadius: '6px', cursor: 'pointer' }}
+                  style={{ fontSize: '11px', background: 'var(--kiosk-canvas, #F5F3EC)', border: '1px solid var(--kiosk-border-strong, #CCC6B6)', color: 'var(--kiosk-ink, #0F241D)', padding: '4px 8px', borderRadius: '6px', cursor: 'pointer' }}
                 >
                   리더기 에러 모의
                 </button>
@@ -2364,16 +2364,16 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               width: '90px',
               height: '90px',
               borderRadius: '50%',
-              background: '#F5F3EC',
+              background: 'var(--kiosk-canvas, #F5F3EC)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              border: '2px solid #DDD8CA'
+              border: '2px solid var(--kiosk-border, #DDD8CA)'
             }}>
               {paymentState === 'INSERT_WAIT' ? (
-                <CardIcon size={42} className="animate-bounce" style={{ color: '#0F241D' }} />
+                <CardIcon size={42} className="animate-bounce" style={{ color: 'var(--kiosk-ink, #0F241D)' }} />
               ) : (
-                <RefreshCw size={42} className="animate-spin" style={{ color: '#0F241D' }} />
+                <RefreshCw size={42} className="animate-spin" style={{ color: 'var(--kiosk-ink, #0F241D)' }} />
               )}
             </div>
 
@@ -2383,7 +2383,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 {paymentState === 'READING' && 'IC 칩 정보를 읽는 중...'}
                 {paymentState === 'DISPATCHING' && '거래 승인을 요청하고 있습니다'}
               </h4>
-              <p style={{ fontSize: '15px', color: '#6A7570', margin: 0, fontWeight: 500 }}>
+              <p style={{ fontSize: '15px', color: 'var(--kiosk-ink-muted, #6A7570)', margin: 0, fontWeight: 500 }}>
                 {paymentState === 'INSERT_WAIT' && '단말기 입구에 카드를 끝까지 밀어 넣어 주세요.'}
                 {paymentState === 'READING' && '카드 승인이 완료될 때까지 카드를 절대 빼지 마세요.'}
                 {paymentState === 'DISPATCHING' && '승인 처리 및 예약 생성 웹훅을 동기화하고 있습니다.'}
@@ -2391,20 +2391,20 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             </div>
 
             {/* 프로그레스 게이지 */}
-            <div style={{ width: '100%', height: '8px', background: '#F5F3EC', borderRadius: '4px', overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: '8px', background: 'var(--kiosk-canvas, #F5F3EC)', borderRadius: '4px', overflow: 'hidden' }}>
               <div 
                 style={{ 
                   width: `${authProgress}%`, 
                   height: '100%', 
-                  background: '#0F241D', 
+                  background: 'var(--kiosk-ink, #0F241D)', 
                   transition: 'width 0.5s ease-in-out',
                   borderRadius: '4px'
                 }} 
               />
             </div>
 
-            <div style={{ fontSize: '14px', color: '#6A7570', fontWeight: 600 }}>
-              결제 요청 금액 : <span style={{ color: '#0F241D', fontWeight: 900 }}>₩{calculateTotalAmount().toLocaleString()}</span>
+            <div style={{ fontSize: '14px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 600 }}>
+              결제 요청 금액 : <span style={{ color: 'var(--kiosk-ink, #0F241D)', fontWeight: 900 }}>₩{calculateTotalAmount().toLocaleString()}</span>
             </div>
 
             {paymentState === 'INSERT_WAIT' && (
@@ -2414,9 +2414,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   width: '100%',
                   padding: '14px 16px',
                   borderRadius: '999px',
-                  border: '1.5px solid #DDD8CA',
-                  background: '#F5F3EC',
-                  color: '#0F241D',
+                  border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                  background: 'var(--kiosk-canvas, #F5F3EC)',
+                  color: 'var(--kiosk-ink, #0F241D)',
                   fontSize: '15px',
                   fontWeight: 800,
                   cursor: 'pointer'
@@ -2443,7 +2443,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           width: 8px;
         }
         .kiosk-ultra-scrollbar::-webkit-scrollbar-track {
-          background: #F5F3EC;
+          background: var(--kiosk-canvas, #F5F3EC);
           border-radius: 10px;
         }
         .kiosk-ultra-scrollbar::-webkit-scrollbar-thumb {
@@ -2452,11 +2452,11 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           border: 2px solid #ffffff;
         }
         .kiosk-ultra-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #6A7570;
+          background: var(--kiosk-ink-muted, #6A7570);
         }
         
         .keypad-btn:active {
-          background: #CCC6B6 !important;
+          background: var(--kiosk-border-strong, #CCC6B6) !important;
           transform: scale(0.95);
         }
         
