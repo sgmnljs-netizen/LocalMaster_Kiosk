@@ -20,6 +20,29 @@ interface CheckinReservationItem {
   guest_nm?: string;
 }
 
+export const ACTIVE_IN_USE_CHECKIN_STATUSES = ['PREPARE', 'USE', 'RUN', 'IN_USE', 'OCCUPIED'] as const;
+
+/**
+ * 체크인 조회 응답에서 실제 체크인 대기 사전 예약과 이미 이용 중인 타석 세션을 분리한다.
+ * Why: 백엔드 API는 TeeboxMap(타석 이동) 및 멱등 재시도 호환을 위해 PREPARE/USE 행을 유지하나,
+ *      체크인 화면에서는 현장 배정 후 이용 중인 타석이 "배정표 재출력" 카드로 떠 혼란·감열지 오출력을 유발하므로 UI 계층에서 분리한다.
+ */
+export function partitionCheckinReservations<T extends { status_cd?: string | null }>(
+  items: ReadonlyArray<T>
+): { actionableReservations: T[]; activeSessions: T[] } {
+  const actionableReservations: T[] = [];
+  const activeSessions: T[] = [];
+  for (const res of items) {
+    const statusUpper = String(res.status_cd || '').toUpperCase();
+    if ((ACTIVE_IN_USE_CHECKIN_STATUSES as ReadonlyArray<string>).includes(statusUpper)) {
+      activeSessions.push(res);
+    } else {
+      actionableReservations.push(res);
+    }
+  }
+  return { actionableReservations, activeSessions };
+}
+
 interface CheckinSelectProps {
   memberNo: string;
   memberName?: string;
@@ -163,6 +186,79 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   };
 
   const nowHhMm = TimeMaster.formatKstDateTime(TimeMaster.getSyncedDate()).slice(11, 16);
+  const { actionableReservations, activeSessions } = partitionCheckinReservations(reservations);
+
+  const renderActiveSessionInfoBanner = (compact = false) => {
+    if (activeSessions.length === 0) return null;
+    return (
+      <div
+        data-testid="checkin-active-session-info"
+        style={{
+          width: '100%',
+          maxWidth: compact ? '100%' : '680px',
+          background: 'var(--kiosk-sage-bg, #ECFDF5)',
+          border: '1.5px solid var(--kiosk-sage-border-soft, #A7F3D0)',
+          borderRadius: compact ? '18px' : '22px',
+          padding: compact ? '14px 20px' : '20px 26px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: compact ? 'flex-start' : 'center',
+          gap: compact ? '6px' : '10px',
+          marginBottom: compact ? '18px' : 0,
+          boxSizing: 'border-box',
+        }}
+      >
+        {activeSessions.map((session) => {
+          const endLabel = session.end_time ? formatResTime(session.end_time) : '';
+          return (
+            <div
+              key={session.res_id}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: compact ? 'flex-start' : 'center',
+                gap: '10px',
+                fontSize: compact ? '19px' : '23px',
+                fontWeight: 900,
+                color: 'var(--kiosk-primary, #004B3E)',
+                fontVariantNumeric: 'tabular-nums',
+                letterSpacing: '-0.4px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '10px',
+                  height: '10px',
+                  borderRadius: '50%',
+                  background: 'var(--kiosk-vacant, #10B981)',
+                  flexShrink: 0,
+                }}
+              />
+              <span>
+                {lang === 'KO'
+                  ? `현재 ${formatResourceTitle(session)} 이용 중${endLabel ? ` · ~${endLabel} 종료` : ''}`
+                  : `Currently using ${formatResourceTitle(session)}${endLabel ? ` · until ~${endLabel}` : ''}`}
+              </span>
+            </div>
+          );
+        })}
+        <span
+          style={{
+            fontSize: compact ? '14.5px' : '15.5px',
+            fontWeight: 600,
+            color: 'var(--kiosk-ink-sub, #64748B)',
+            wordBreak: 'keep-all',
+          }}
+        >
+          {lang === 'KO'
+            ? '배정표 재출력이 필요하시면 카운터 직원에게 문의해 주세요.'
+            : 'Please ask the front desk if you need a reprinted ticket.'}
+        </span>
+      </div>
+    );
+  };
 
   return (
     <div
@@ -311,66 +407,99 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 {lang === 'KO' ? '예약 내역을 조회 중입니다...' : 'Loading reservations...'}
               </span>
             </div>
-          ) : reservations.length === 0 ? (
+          ) : actionableReservations.length === 0 ? (
             <div
+              data-testid="checkin-empty-state"
               style={{
-                minHeight: '320px',
+                minHeight: '420px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'center',
                 alignItems: 'center',
-                background: 'var(--kiosk-canvas, #F5F3EC)',
+                background: 'var(--kiosk-canvas, #F3F6F5)',
                 borderRadius: '28px',
-                border: '1px solid var(--kiosk-border, #DDD8CA)',
-                padding: '48px 36px',
-                textAlign: 'center'
+                border: '1px solid var(--kiosk-border, #DCE5E2)',
+                padding: '56px 40px',
+                gap: '20px',
+                textAlign: 'center',
+                boxSizing: 'border-box',
               }}
             >
               <div
                 style={{
-                  width: '72px',
-                  height: '72px',
+                  width: '92px',
+                  height: '92px',
                   borderRadius: '50%',
                   background: '#FFFFFF',
-                  border: '1px solid var(--kiosk-border, #DDD8CA)',
+                  border: '1.5px solid var(--kiosk-border, #DCE5E2)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginBottom: '18px'
+                  boxShadow: '0 8px 20px rgba(0, 56, 46, 0.06)',
                 }}
               >
-                <Calendar size={34} color="var(--kiosk-primary, #143B2E)" />
+                <Calendar size={44} strokeWidth={2.2} color="var(--kiosk-primary, #004B3E)" />
               </div>
-              <h3 style={{ fontSize: '24px', fontWeight: 900, margin: '0 0 8px 0', color: 'var(--kiosk-ink, #0F241D)', letterSpacing: '-0.5px' }}>
-                {lang === 'KO' ? '당일 체크인 가능한 예약 내역이 없습니다.' : 'No check-in reservations found today.'}
+              <h3
+                data-testid="checkin-empty-headline"
+                style={{
+                  fontSize: '40px',
+                  fontWeight: 900,
+                  margin: 0,
+                  color: 'var(--kiosk-ink, #0F241D)',
+                  letterSpacing: '-1.1px',
+                  lineHeight: 1.24,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {lang === 'KO' ? '체크인할 사전 예약 내역이 없습니다.' : 'No pre-booked reservations to check in.'}
               </h3>
-              <p style={{ fontSize: '16px', color: 'var(--kiosk-ink-sub, #5A6862)', fontWeight: 600, margin: '0 0 28px 0' }}>
-                {lang === 'KO'
-                  ? '현장 타석을 이용하시려면 [타석 배정] 메뉴에서 즉시 배정을 진행해 주세요.'
-                  : 'Please use [Practice Bay] menu to allocate an available bay immediately.'}
+              <p
+                style={{
+                  fontSize: '22px',
+                  color: 'var(--kiosk-ink-body, #4D5A54)',
+                  fontWeight: 600,
+                  margin: 0,
+                  lineHeight: 1.45,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {activeSessions.length > 0
+                  ? (lang === 'KO'
+                      ? '현재 이용 중인 타석이 확인되었습니다. 추가 현장 배정은 [타석 배정] 메뉴를 이용해 주세요.'
+                      : 'An active bay session was found. Use [Practice Bay] for additional assignments.')
+                  : (lang === 'KO'
+                      ? '현장 타석을 이용하시려면 [타석 배정] 메뉴에서 즉시 배정을 진행해 주세요.'
+                      : 'Please use [Practice Bay] menu to allocate an available bay immediately.')}
               </p>
+              {renderActiveSessionInfoBanner(false)}
               <button
                 type="button"
                 onClick={onCancel}
                 style={{
-                  height: '58px',
-                  padding: '0 36px',
+                  height: '74px',
+                  minWidth: '320px',
+                  padding: '0 44px',
+                  marginTop: '6px',
                   borderRadius: '999px',
-                  background: 'var(--kiosk-primary, #143B2E)',
-                  color: 'var(--kiosk-surface-soft, #FAF8F2)',
-                  fontSize: '17px',
-                  fontWeight: 800,
+                  background: 'var(--kiosk-primary, #004B3E)',
+                  color: '#FFFFFF',
+                  fontSize: '22px',
+                  fontWeight: 900,
                   border: 'none',
                   cursor: 'pointer',
-                  boxShadow: '0 8px 20px rgba(15, 36, 29, 0.22)'
+                  boxShadow: '0 10px 24px rgba(0, 56, 46, 0.24)',
+                  letterSpacing: '-0.4px',
                 }}
               >
                 {lang === 'KO' ? '메인 화면으로 돌아가기' : 'Return to Main'}
               </button>
             </div>
           ) : (
+            <>
+            {renderActiveSessionInfoBanner(true)}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '20px' }}>
-              {reservations.map((res) => {
+              {actionableReservations.map((res) => {
                 const isProcessing = processingResId === res.res_id;
                 const startFormatted = formatResTime(res.start_time) || '00:00';
                 const isFutureTime = startFormatted > nowHhMm;
@@ -585,6 +714,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                 );
               })}
             </div>
+            </>
           )}
         </div>
       </div>
