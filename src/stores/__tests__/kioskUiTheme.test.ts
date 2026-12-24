@@ -97,6 +97,8 @@ describe('Kiosk dual UI theme (CLASSIC <-> LUXURY_V2)', () => {
     expect(tokensCss).toContain("html[data-kiosk-theme='LUXURY_V2']");
     expect(tokensCss).toContain("html[data-kiosk-theme='CLASSIC']");
     expect(tokensCss).toContain("html[data-bf-contrast='high']");
+    expect(tokensCss.match(/--kiosk-bay-occupied-bg:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss.match(/--kiosk-bay-occupied-chip-bg:/g)?.length).toBeGreaterThanOrEqual(3);
 
     const settingsModal = fs.readFileSync(
       path.resolve(__dirname, '../../components/KioskSettingsModal.tsx'),

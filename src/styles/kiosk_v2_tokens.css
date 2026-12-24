@@ -168,6 +168,19 @@ html[data-kiosk-theme='LUXURY_V2'] {
   --kiosk-hero-snow-cta-border: 1.5px solid rgba(20, 59, 46, 0.90);
   --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(8, 22, 17, 0.38), 0 10px 22px rgba(14, 36, 28, 0.18);
 
+  /* Occupied Bay High-Contrast Slate Charcoal (Option 1) */
+  --kiosk-bay-occupied-bg: #26302D;
+  --kiosk-bay-occupied-border: #1A2220;
+  --kiosk-bay-occupied-num: #FAF8F2;
+  --kiosk-bay-occupied-label: #CFD6D3;
+  --kiosk-bay-occupied-dot: #DFC086;
+  --kiosk-bay-occupied-handed-bg: rgba(242, 222, 192, 0.16);
+  --kiosk-bay-occupied-handed-color: #F5E6C8;
+  --kiosk-bay-occupied-handed-border: rgba(223, 192, 134, 0.42);
+  --kiosk-bay-occupied-chip-bg: #35413D;
+  --kiosk-bay-occupied-chip-border: #26302D;
+  --kiosk-bay-occupied-chip-text: #FAF8F2;
+
   /* Backdrops & Shadows */
   --kiosk-backdrop-crystal: rgba(15, 36, 29, 0.42);
   --kiosk-shadow-card: 0 10px 26px rgba(14, 36, 28, 0.06);
@@ -333,6 +346,19 @@ html[data-kiosk-theme='CLASSIC'] {
   --kiosk-hero-snow-cta-border: 1.5px solid rgba(255, 255, 255, 0.90);
   --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 #ffffff, inset 0 -3px 0 rgba(6, 95, 70, 0.16), 0 10px 22px rgba(2, 44, 34, 0.28);
 
+  /* Occupied Bay High-Contrast Slate Charcoal (Option 1) */
+  --kiosk-bay-occupied-bg: #2B3647;
+  --kiosk-bay-occupied-border: #1E293B;
+  --kiosk-bay-occupied-num: #F8FAFC;
+  --kiosk-bay-occupied-label: #CBD5E1;
+  --kiosk-bay-occupied-dot: #F59E0B;
+  --kiosk-bay-occupied-handed-bg: rgba(255, 255, 255, 0.14);
+  --kiosk-bay-occupied-handed-color: #FDE68A;
+  --kiosk-bay-occupied-handed-border: rgba(253, 230, 138, 0.40);
+  --kiosk-bay-occupied-chip-bg: #334155;
+  --kiosk-bay-occupied-chip-border: #1E293B;
+  --kiosk-bay-occupied-chip-text: #F8FAFC;
+
   /* Backdrops & Shadows */
   --kiosk-backdrop-crystal: rgba(15, 23, 42, 0.42);
   --kiosk-shadow-card: 0 10px 26px rgba(15, 23, 42, 0.06);
@@ -355,4 +381,12 @@ html[data-bf-contrast='high'] {
   --kiosk-sage-bg: #112611;
   --kiosk-sage-border: #FFD400;
   --kiosk-hairline: rgba(255, 255, 255, 0.45);
+  --kiosk-bay-occupied-bg: #1F2937;
+  --kiosk-bay-occupied-border: #FFFFFF;
+  --kiosk-bay-occupied-num: #FFFFFF;
+  --kiosk-bay-occupied-label: #FACC15;
+  --kiosk-bay-occupied-dot: #FACC15;
+  --kiosk-bay-occupied-chip-bg: #1F2937;
+  --kiosk-bay-occupied-chip-border: #FFFFFF;
+  --kiosk-bay-occupied-chip-text: #FFFFFF;
 }

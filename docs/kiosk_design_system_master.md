@@ -40,6 +40,7 @@
     - 종횡비: **`aspectRatio: '1 / 1.22'`** (상하 높이 15px+ 완충 여백 확보로 바닥 클리핑 원천 차단).
     - 내부 패딩: **`padding: '10px 8px 9px 8px'`** (5열 그리드·Bento 패딩 슬림화로 타일 폭 ~191px 확장).
     - 사용 중 박스(하단 `84px` 2단 풀폭 KPI): 1단(대기 0명 `남은 시간` / 대기 1명+ `남은 대기` / 일시정지 `일시 정지` `14px` + `{N}분` `27px`), 2단(대기 0명 `종료 시각` / 대기 1명+ `종료 예정` `14px` + `~{HH:mm}` `23px` / 일시정지 `현재 상태: 정지중`) 모두 `tabular-nums`·**`whiteSpace: 'nowrap'` 강제**로 2줄 개행을 방어하며, `7px` 일체형 프로그레스 바 적용 (**Why**: 27인치 원거리 시인성 확보 및 앞세션 종료 기준 모바일앱 통일; 입장 `+1분` 텀은 선택 후 모달에서 안내).
+    - 사용중 타석 고대비 토큰(`--kiosk-bay-occupied-*`, `TopTeeboxDashboard`·`TeeboxTileCard` 공통): 빈 타석(순백)과 10:1 이상 명암비 구분 및 초록(`가능`/`선택됨`) 오터치 방지를 위해 딥 슬레이트 차콜 채움(`CLASSIC` `#2B3647` / 칩 `#334155`, `LUXURY_V2` `#26302D` / 칩 `#35413D`) + 밝은 번호 + 순백 하단 KPI 인셋 카드를 적용합니다.
     - 상단 활성 타석 배너: `whiteSpace: 'nowrap'` 및 `28px` UltraBold로 타석 번호 단어 쪼개짐(`타/석`) 완전 방어.
 
 ---
@@ -119,6 +120,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | v10.4 | 사용중 타석 고대비(1안) | 상단 현황판·하단 타석 카드 사용중 상태에 딥 슬레이트 차콜 토큰(`--kiosk-bay-occupied-*`)·밝은 번호 적용 (`CLASSIC`/`LUXURY_V2`/`high`) |
 | 2026-12-24 | v10.3 | 듀얼 테마 스위처 구축 | CSS 변수 단일 코드베이스(`CLASSIC` 기본 ↔ `LUXURY_V2`) 전 화면 토큰화 및 5-Tap 설정 `화면 테마` 탭·`?theme=` 지원 |
 | 2026-12-24 | v10.2 | 레이아웃·프리셋 불변식 동기화 | ?fit=1 11대 모달 중앙정렬·TOP_BANNER 최악 조합 0px 클리핑·파3/연장 세로 중앙정렬·중원 데모 무터치 안면체험 규약 반영 |
 | 2026-12-24 | v10.1 | 본인확인 2차 팝업 금지 SSOT 명문화 | 일반 단일·파3 줄서기·데모(`?demo=true`) 전역 `"본인이 맞으신가요?"` 금지 및 1.7초 중앙 인증 HUD 직행 규약 명문화 |
@@ -131,6 +133,4 @@
 | 2026-11-16 | v9.5 | 전 화면 3D 택타일 · Double-Check · 타일 스케일업 통일 | `TeeboxTileCard` `84px` 2단 KPI(`27px`/`23px`)·`10px 8px 9px 8px` 패딩, `.decision-tactile-btn` 3D 베벨·스윕·화살표 넛지 및 `:disabled` 가드 공용화(`PracticeSelect`·`ProductShop`·`PaymentTerminal`·`TeeboxMap`·`CheckinSelect`·`Par3Allocation`·`MemberAuth`·`CompanionSetupModal`·`LockerExtend`), Double-Check 타석/시간 요약·Zero-Emoji 일괄 동기화 |
 | 2026-11-15 | v9.4 | SSOT 표준화 | 크리스탈 라이트 블러(`3px`) 공간 맥락 보존 및 Top-Y 앵커 무변위(`0.0000px`) 오터치 방어 근거(`Why`) 보강, 링크·컴포넌트 참조 전수 검증 |
 | 2026-11-14 | v9.3 | 배정 퍼널 Apple HIG 1.6:1 직사각형 카드 & 2단 시선 릴레이 CTA 비콘 마감 | `TimeMaster.buildBayAllocationPreview` 전 퍼널 `즉시 배정`(에메랄드 `#059669`) vs `대기 예약`(앰버 `#d97706`) 이원화, AI `Sparkles`·`VIP PASS`/`EMV Chip`·`1단계`·이모지 전면 제거, `PracticeSelect` `960px` 2열 `nowrap` 모달(`Touch :`·중복 경고 제거, `72px` 버튼), `MemberAuth` `920px` 이름 확인(이용권 선택 전 `HH:mm 즉시 시작`/`HH:mm 대기 시작`만 표출, `96px` 버튼), `AssetSelectModal` `1,008px`(1장 보유 포함 전 권종 미선택 시작 · 단일 `480×296`/다중 2열 `458×286` `1.6:1` 카드 · 1단계 `asset-card-pulse-hint` 유리 광택 ➔ 2단계 `.asset-cta-ready` 스프링 팝인·헤일로 펄스·유리 광택 스윕·화살표 넛지 `108px` CTA 비콘 · `LESSON` 제외 및 `DAILY`/`TICKET` 0회 소진 차단), `AllocationCompleteModal` `920px` 대형 배정표(`floor ?? floor_no` + `84px` 타석번호 · `44px`/`40px` 시간 · `[영수증 재출력]` 제거 후 풀와이드 단일 `96px` `[확인]` 버튼) 및 `electron/main.cjs` 모니터 배율 자동 맞춤 완료 |
-| 2026-10-30 | v9.0 | 모바일 앱 스마트 체크인 | `MemberAuth.tsx`, `KioskSettingsModal.tsx` NFC 태그 안내 전면 제거 및 `앱 스마트 체크인` 2-Step 무선 가이드·750px 워크스페이스 일원화 |
-| 2026-10-29 | v8.9 | 크리스탈 라이트 블러 & 펄스 | `TopTeeboxDashboard.tsx`, `PracticeSelect.tsx`, `MemberAuth.tsx` 3px 라이트 블러 투과(딤 38%) · 선택 타석 블루 펄스 · 27인치 FHD 스케일업 및 98px 키패드/Zero Layout Shift 정비 (`v6.2~v8.8` 누적 반영 포함) |
-| 2026-10-28 | v6.0 | 애플 미니멀 표준 제정 | `IntroScreen.tsx`~`AllocationCompleteModal.tsx` 순백색 스노우 화이트(`#ffffff`), `#1d1d1f` 딥 차콜 999px 필 버튼, 5% 인디케이터 닷 및 100% 한글 티켓 표준 확립 |
+| 2026-10 | v6.0~v9.0 | 월간 요약 | 애플 미니멀 표준 제정, 크리스탈 블러·펄스·27인치 FHD 스케일업 및 앱 스마트 체크인 도입 (상세: Git) |

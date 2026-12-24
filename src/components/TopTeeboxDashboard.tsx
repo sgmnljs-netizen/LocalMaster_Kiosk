@@ -133,10 +133,10 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
       textColor = 'var(--kiosk-accent-ink, #7D5D2B)';
       glow = '0 2px 6px rgba(179, 142, 82, 0.18)';
     } else if (isOccupied || isPrepare) {
-      // 사용중: 차분한 트래버틴 스톤
-      bgCol = 'var(--kiosk-recessed, #E7E3D9)';
-      borderCol = 'rgba(14, 36, 28, 0.08)';
-      textColor = '#858D89';
+      // 사용중(1안): 고대비 딥 슬레이트 차콜 채움 + 밝은 번호
+      bgCol = 'var(--kiosk-bay-occupied-chip-bg, #35413D)';
+      borderCol = 'var(--kiosk-bay-occupied-chip-border, #26302D)';
+      textColor = 'var(--kiosk-bay-occupied-chip-text, #FAF8F2)';
       glow = 'none';
     } else if (isUnderMaintenance) {
       // 점검중: 절제된 딥 레드
