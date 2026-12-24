@@ -282,13 +282,13 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
           ? {
               borderRadius: '0 0 42px 42px',
               padding: compact ? '22px 36px 28px 36px' : '28px 42px 38px 42px',
-              borderBottom: isClassicTheme ? '2.5px solid #d97706' : '2.5px solid var(--kiosk-accent, #B38E52)',
+              borderBottom: isClassicTheme ? '2.5px solid var(--kiosk-accent, #C5A880)' : '2.5px solid var(--kiosk-accent, #B38E52)',
             }
           : {
               maxWidth: '1040px',
               borderRadius: '32px',
               padding: compact ? '24px 30px 22px 30px' : '32px 38px 30px 38px',
-              border: isClassicTheme ? '2px solid #d97706' : '2px solid var(--kiosk-accent, #B38E52)',
+              border: isClassicTheme ? '2px solid var(--kiosk-accent, #C5A880)' : '2px solid var(--kiosk-accent, #B38E52)',
               animationDelay: '0.05s',
             }),
         background: isClassicTheme
@@ -627,10 +627,10 @@ export const FaceSelfEnrollTopNoticeBoard: React.FC<FaceSelfEnrollTopNoticeBoard
           padding: '0 32px',
           borderRadius: '999px',
           background: isClassicTheme
-            ? 'linear-gradient(180deg, #27272a 0%, #18181b 100%)'
+            ? 'linear-gradient(180deg, #005C4C 0%, #004B3E 100%)'
             : 'linear-gradient(180deg, var(--kiosk-primary-hi, #1B4B3B) 0%, var(--kiosk-primary, #143B2E) 100%)',
           color: 'var(--kiosk-surface-soft, #FAF8F2)',
-          border: isClassicTheme ? '1.5px solid #18181b' : '1.5px solid #0F2B21',
+          border: isClassicTheme ? '1.5px solid #023B31' : '1.5px solid #0F2B21',
           boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 26px rgba(15, 36, 29, 0.22)',
           fontSize: compact ? '24px' : '28px',
           fontWeight: 800,
@@ -1113,43 +1113,51 @@ export default function KioskMainDashboard({
       ctaShadow: '0 2px 6px rgba(14, 36, 28, 0.05)',
     };
 
+    const classicRoyalPineActionCta = {
+      ctaBg: 'linear-gradient(180deg, #FAFDFC 0%, #EEF4F2 100%)',
+      ctaBorder: '1.5px solid #C5D6D0',
+      ctaColor: '#004B3E',
+      ctaShadow: '0 2px 6px rgba(0, 56, 46, 0.06)',
+    };
+
+    const classicRoyalPineIcon = {
+      iconBg: 'linear-gradient(145deg, #ECFDF5 0%, #D1FAE5 100%)',
+      iconColor: '#004B3E',
+      border: '1px solid rgba(0, 75, 62, 0.16)',
+    };
+
     switch (canonicalizeKioskMenuId(menuId)) {
       case 'PAR3':
         if (isClassicTheme && isWideCard) {
           return {
-            iconBg: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
-            iconColor: '#ffffff',
-            border: '1px solid rgba(5, 150, 105, 0.35)',
-            wideBg: 'linear-gradient(145deg, #059669 0%, #047857 50%, #064e3b 100%)',
-            wideBorder: '1.5px solid rgba(52, 211, 153, 0.45)',
+            iconBg: 'rgba(0, 0, 0, 0.26)',
+            iconColor: '#FDE68A',
+            border: '1px solid rgba(197, 168, 128, 0.40)',
+            wideBg: 'linear-gradient(135deg, #005748 0%, #023B31 58%, #09241E 100%)',
+            wideBorder: '1.5px solid rgba(197, 168, 128, 0.38)',
             BadgeIcon: Flag,
             badgeText: lang === 'KO' ? '야외 코스' : 'PAR-3 COURSE',
-            badgeColor: '#ecfdf5',
-            badgeBg: 'rgba(255, 255, 255, 0.16)',
-            badgeBorder: '1px solid rgba(255, 255, 255, 0.35)',
-            ctaBg: 'linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%)',
-            ctaBorder: '1.5px solid rgba(255, 255, 255, 0.90)',
-            ctaColor: '#065f46',
-            ctaShadow: '0 8px 18px rgba(2, 44, 34, 0.22)',
+            badgeColor: '#FDE68A',
+            badgeBg: 'rgba(0, 0, 0, 0.26)',
+            badgeBorder: '1px solid rgba(197, 168, 128, 0.40)',
+            ctaBg: 'linear-gradient(180deg, #FFFFFF 0%, #ECFDF5 100%)',
+            ctaBorder: '1.5px solid rgba(253, 230, 138, 0.65)',
+            ctaColor: '#004B3E',
+            ctaShadow: '0 8px 18px rgba(2, 44, 34, 0.24)',
             actionLabel: lang === 'KO' ? '파3 배정하기' : 'Book Par 3',
           };
         }
         if (isClassicTheme && !isWideCard) {
           return {
-            iconBg: 'linear-gradient(145deg, #059669 0%, #047857 100%)',
-            iconColor: '#ffffff',
-            border: '1px solid rgba(5, 150, 105, 0.30)',
+            ...classicRoyalPineIcon,
             wideBg: '#FFFFFF',
-            wideBorder: '1.5px solid #6ee7b7',
+            wideBorder: '1.5px solid #DCE5E2',
             BadgeIcon: Flag,
             badgeText: lang === 'KO' ? '야외 코스' : 'PAR-3 COURSE',
-            badgeColor: '#047857',
-            badgeBg: '#ecfdf5',
-            badgeBorder: '1px solid #6ee7b7',
-            ctaBg: 'linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)',
-            ctaBorder: '1.5px solid #6ee7b7',
-            ctaColor: '#065f46',
-            ctaShadow: '0 4px 10px rgba(5, 150, 105, 0.10)',
+            badgeColor: '#004B3E',
+            badgeBg: '#ECFDF5',
+            badgeBorder: '1px solid #A7F3D0',
+            ...classicRoyalPineActionCta,
             actionLabel: lang === 'KO' ? '파3 배정하기' : 'Book Par 3',
           };
         }
@@ -1172,24 +1180,21 @@ export default function KioskMainDashboard({
         };
       case 'FACE_SELF_ENROLL':
         return {
-          iconBg: isClassicTheme ? 'linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%)' : 'var(--kiosk-sage-bg, #E3F2EA)',
-          iconColor: isClassicTheme ? '#059669' : 'var(--kiosk-primary, #143B2E)',
-          border: isClassicTheme ? '1px solid rgba(5, 150, 105, 0.28)' : '1px solid var(--kiosk-sage-border, #8FC4AA)',
+          ...(isClassicTheme
+            ? classicRoyalPineIcon
+            : {
+                iconBg: 'var(--kiosk-sage-bg, #E3F2EA)',
+                iconColor: 'var(--kiosk-primary, #143B2E)',
+                border: '1px solid var(--kiosk-sage-border, #8FC4AA)',
+              }),
           wideBg: '#FFFFFF',
-          wideBorder: isClassicTheme ? '1.5px solid #a7f3d0' : '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+          wideBorder: isClassicTheme ? '1.5px solid #C5D6D0' : '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
           BadgeIcon: ScanFace,
           badgeText: lang === 'KO' ? '최초 1회' : '1ST TIME',
-          badgeColor: isClassicTheme ? '#047857' : 'var(--kiosk-vacant-ink, #135B3F)',
+          badgeColor: isClassicTheme ? '#004B3E' : 'var(--kiosk-vacant-ink, #135B3F)',
           badgeBg: 'var(--kiosk-sage-bg, #E3F2EA)',
-          badgeBorder: isClassicTheme ? '1px solid #6ee7b7' : '1px solid var(--kiosk-sage-border, #8FC4AA)',
-          ...(isClassicTheme
-            ? {
-                ctaBg: 'linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)',
-                ctaBorder: '1.5px solid #6ee7b7',
-                ctaColor: '#065f46',
-                ctaShadow: '0 4px 10px rgba(5, 150, 105, 0.08)',
-              }
-            : neutralActionCta),
+          badgeBorder: isClassicTheme ? '1px solid #A7F3D0' : '1px solid var(--kiosk-sage-border, #8FC4AA)',
+          ...(isClassicTheme ? classicRoyalPineActionCta : neutralActionCta),
           actionLabel: lang === 'KO' ? '안면 등록하기' : 'Register Face',
         };
       case 'SELF_SERVICE_EXTEND':
@@ -1213,78 +1218,77 @@ export default function KioskMainDashboard({
           };
         }
         return {
-          iconBg: 'var(--kiosk-accent-bg, #F5EEE1)',
-          iconColor: '#8C6932',
-          border: '1px solid rgba(179, 142, 82, 0.48)',
+          ...(isClassicTheme
+            ? classicRoyalPineIcon
+            : {
+                iconBg: 'var(--kiosk-accent-bg, #F5EEE1)',
+                iconColor: '#8C6932',
+                border: '1px solid rgba(179, 142, 82, 0.48)',
+              }),
           wideBg: '#FFFFFF',
-          wideBorder: '1.5px solid rgba(179, 142, 82, 0.42)',
+          wideBorder: isClassicTheme
+            ? '1.5px solid rgba(197, 168, 128, 0.45)'
+            : '1.5px solid rgba(179, 142, 82, 0.42)',
           BadgeIcon: selfServiceBadge.status === 'UNKNOWN' ? Gift : Clock,
           badgeText: selfServiceBadge.statusPillText,
-          badgeColor: 'var(--kiosk-accent-ink, #7D5D2B)',
-          badgeBg: 'var(--kiosk-accent-bg, #F5EEE1)',
-          badgeBorder: '1px solid rgba(179, 142, 82, 0.48)',
-          ...neutralActionCta,
+          badgeColor: isClassicTheme ? '#7C5D32' : 'var(--kiosk-accent-ink, #7D5D2B)',
+          badgeBg: isClassicTheme ? '#F8F4EC' : 'var(--kiosk-accent-bg, #F5EEE1)',
+          badgeBorder: isClassicTheme
+            ? '1px solid rgba(197, 168, 128, 0.48)'
+            : '1px solid rgba(179, 142, 82, 0.48)',
+          ...(isClassicTheme ? classicRoyalPineActionCta : neutralActionCta),
           actionLabel: lang === 'KO' ? '서비스 연장하기' : 'Extend Free',
         };
       case 'PURCHASE_PRODUCT':
       case 'PRODUCTS':
       case 'MEMBERSHIP':
         return {
-          iconBg: isClassicTheme ? 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)' : 'var(--kiosk-surface-chip, #F2EFE7)',
-          iconColor: isClassicTheme ? '#e11d48' : 'var(--kiosk-primary, #143B2E)',
-          border: isClassicTheme ? '1px solid rgba(225, 29, 72, 0.16)' : '1px solid rgba(14, 36, 28, 0.08)',
+          ...(isClassicTheme
+            ? classicRoyalPineIcon
+            : {
+                iconBg: 'var(--kiosk-surface-chip, #F2EFE7)',
+                iconColor: 'var(--kiosk-primary, #143B2E)',
+                border: '1px solid rgba(14, 36, 28, 0.08)',
+              }),
           wideBg: '#FFFFFF',
-          wideBorder: isClassicTheme ? '1.5px solid #fecdd3' : '1.5px solid rgba(14, 36, 28, 0.10)',
+          wideBorder: isClassicTheme ? '1.5px solid #DCE5E2' : '1.5px solid rgba(14, 36, 28, 0.10)',
           BadgeIcon: ShoppingBag,
           badgeText: lang === 'KO' ? '회원 · 비회원' : 'MEMBER & GUEST',
-          badgeColor: isClassicTheme ? '#be123c' : 'var(--kiosk-vacant-ink, #135B3F)',
-          badgeBg: isClassicTheme ? '#fff1f2' : 'var(--kiosk-sage-bg, #E3F2EA)',
-          badgeBorder: isClassicTheme ? '1px solid #fecdd3' : '1px solid var(--kiosk-sage-border, #8FC4AA)',
-          ...(isClassicTheme
-            ? {
-                ctaBg: 'linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)',
-                ctaBorder: '1.5px solid #fecdd3',
-                ctaColor: '#be123c',
-                ctaShadow: '0 2px 6px rgba(225, 29, 72, 0.08)',
-              }
-            : neutralActionCta),
+          badgeColor: isClassicTheme ? '#004B3E' : 'var(--kiosk-vacant-ink, #135B3F)',
+          badgeBg: isClassicTheme ? '#ECFDF5' : 'var(--kiosk-sage-bg, #E3F2EA)',
+          badgeBorder: isClassicTheme ? '1px solid #A7F3D0' : '1px solid var(--kiosk-sage-border, #8FC4AA)',
+          ...(isClassicTheme ? classicRoyalPineActionCta : neutralActionCta),
           actionLabel: lang === 'KO' ? '상품 구매하기' : 'Shop & Passes',
         };
       case 'LOCKER':
         return {
-          iconBg: isClassicTheme ? 'linear-gradient(145deg, #dbeafe 0%, #bfdbfe 100%)' : 'var(--kiosk-surface-chip, #F2EFE7)',
-          iconColor: isClassicTheme ? '#2563eb' : 'var(--kiosk-primary, #143B2E)',
-          border: isClassicTheme ? '1px solid rgba(37, 99, 235, 0.16)' : '1px solid rgba(14, 36, 28, 0.08)',
-          wideBg: '#FFFFFF',
-          wideBorder: isClassicTheme ? '1.5px solid #bfdbfe' : '1.5px solid rgba(14, 36, 28, 0.10)',
-          ...memberOnlyBadge,
           ...(isClassicTheme
-            ? {
-                ctaBg: 'linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%)',
-                ctaBorder: '1.5px solid #bfdbfe',
-                ctaColor: '#1d4ed8',
-                ctaShadow: '0 2px 6px rgba(37, 99, 235, 0.08)',
-              }
-            : neutralActionCta),
+            ? classicRoyalPineIcon
+            : {
+                iconBg: 'var(--kiosk-surface-chip, #F2EFE7)',
+                iconColor: 'var(--kiosk-primary, #143B2E)',
+                border: '1px solid rgba(14, 36, 28, 0.08)',
+              }),
+          wideBg: '#FFFFFF',
+          wideBorder: isClassicTheme ? '1.5px solid #DCE5E2' : '1.5px solid rgba(14, 36, 28, 0.10)',
+          ...memberOnlyBadge,
+          ...(isClassicTheme ? classicRoyalPineActionCta : neutralActionCta),
           actionLabel: lang === 'KO' ? '라카 연장하기' : 'Extend Locker',
         };
       case 'MOVE_BAY':
       case 'CHANGE_BAY':
         return {
-          iconBg: isClassicTheme ? 'linear-gradient(145deg, #fef3c7 0%, #fde68a 100%)' : 'var(--kiosk-surface-chip, #F2EFE7)',
-          iconColor: isClassicTheme ? '#d97706' : 'var(--kiosk-primary, #143B2E)',
-          border: isClassicTheme ? '1px solid rgba(217, 119, 6, 0.18)' : '1px solid rgba(14, 36, 28, 0.08)',
-          wideBg: '#FFFFFF',
-          wideBorder: isClassicTheme ? '1.5px solid #fde68a' : '1.5px solid rgba(14, 36, 28, 0.10)',
-          ...memberOnlyBadge,
           ...(isClassicTheme
-            ? {
-                ctaBg: 'linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%)',
-                ctaBorder: '1.5px solid #fcd34d',
-                ctaColor: '#b45309',
-                ctaShadow: '0 2px 6px rgba(217, 119, 6, 0.08)',
-              }
-            : neutralActionCta),
+            ? classicRoyalPineIcon
+            : {
+                iconBg: 'var(--kiosk-surface-chip, #F2EFE7)',
+                iconColor: 'var(--kiosk-primary, #143B2E)',
+                border: '1px solid rgba(14, 36, 28, 0.08)',
+              }),
+          wideBg: '#FFFFFF',
+          wideBorder: isClassicTheme ? '1.5px solid #DCE5E2' : '1.5px solid rgba(14, 36, 28, 0.10)',
+          ...memberOnlyBadge,
+          ...(isClassicTheme ? classicRoyalPineActionCta : neutralActionCta),
           actionLabel: lang === 'KO' ? '타석 이동하기' : 'Change Teebox',
         };
       default:
@@ -1501,16 +1505,14 @@ export default function KioskMainDashboard({
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  background: isClassicTheme
-                    ? 'radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.24) 0%, rgba(16, 185, 129, 0.04) 44%, transparent 66%), linear-gradient(145deg, #065f46 0%, #022c22 100%)'
-                    : '#FFFFFF',
+                  background: '#FFFFFF',
                   borderRadius: '30px',
                   padding: isUltraDenseLayout ? '16px 26px' : '28px 32px',
                   border: isClassicTheme
-                    ? '1.5px solid rgba(52, 211, 153, 0.35)'
+                    ? '1.5px solid rgba(0, 75, 62, 0.16)'
                     : '1.5px solid rgba(14, 36, 28, 0.11)',
                   boxShadow: isClassicTheme
-                    ? '0 18px 40px rgba(2, 44, 34, 0.28)'
+                    ? '0 12px 28px rgba(0, 56, 46, 0.07), inset 0 1px 0 #FFFFFF'
                     : '0 12px 30px rgba(14, 36, 28, 0.06)',
                   cursor: 'pointer',
                   position: 'relative',
@@ -1527,30 +1529,30 @@ export default function KioskMainDashboard({
                       gap: '7px',
                       fontSize: '17px',
                       fontWeight: 800,
-                      background: isClassicTheme ? 'rgba(255, 255, 255, 0.14)' : 'var(--kiosk-surface-tint, #F4F2EC)',
-                      color: isClassicTheme ? '#ecfdf5' : 'var(--kiosk-ink-sub-alt, #525E59)',
+                      background: isClassicTheme ? '#ECFDF5' : 'var(--kiosk-surface-tint, #F4F2EC)',
+                      color: isClassicTheme ? '#004B3E' : 'var(--kiosk-ink-sub-alt, #525E59)',
                       padding: '8px 16px',
                       borderRadius: '999px',
                       letterSpacing: '-0.2px',
-                      border: isClassicTheme ? '1px solid rgba(255, 255, 255, 0.28)' : '1px solid rgba(14, 36, 28, 0.09)',
+                      border: isClassicTheme ? '1px solid #A7F3D0' : '1px solid rgba(14, 36, 28, 0.09)',
                     }}
                   >
                     <BookmarkCheck size={16} strokeWidth={2.5} aria-hidden="true" />
                     <span>{lang === 'KO' ? '사전 예약 고객' : 'MOBILE BOOKING'}</span>
                   </span>
-                  <div style={{ width: isUltraDenseLayout ? '44px' : '52px', height: isUltraDenseLayout ? '44px' : '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: isClassicTheme ? 'rgba(255, 255, 255, 0.14)' : 'var(--kiosk-surface-tint, #F4F2EC)', borderRadius: '16px', border: isClassicTheme ? '1px solid rgba(255, 255, 255, 0.24)' : '1px solid rgba(14, 36, 28, 0.08)' }}>
-                    <Play size={isUltraDenseLayout ? 18 : 22} fill={isClassicTheme ? '#ffffff' : 'var(--kiosk-primary, #143B2E)'} strokeWidth={0} style={{ color: isClassicTheme ? '#ffffff' : 'var(--kiosk-primary, #143B2E)', marginLeft: '2px' }} />
+                  <div style={{ width: isUltraDenseLayout ? '44px' : '52px', height: isUltraDenseLayout ? '44px' : '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: isClassicTheme ? '#ECFDF5' : 'var(--kiosk-surface-tint, #F4F2EC)', borderRadius: '16px', border: isClassicTheme ? '1px solid #A7F3D0' : '1px solid rgba(14, 36, 28, 0.08)' }}>
+                    <Play size={isUltraDenseLayout ? 18 : 22} fill={isClassicTheme ? '#004B3E' : 'var(--kiosk-primary, #143B2E)'} strokeWidth={0} style={{ color: isClassicTheme ? '#004B3E' : 'var(--kiosk-primary, #143B2E)', marginLeft: '2px' }} />
                   </div>
                 </div>
 
                 <div style={{ position: 'relative', zIndex: 1 }}>
-                  <h3 style={{ fontSize: isUltraDenseLayout ? '34px' : '42px', fontWeight: 900, color: isClassicTheme ? '#FFFFFF' : 'var(--kiosk-ink, #0F241D)', margin: isUltraDenseLayout ? '0 0 4px 0' : '0 0 8px 0', letterSpacing: '-0.9px', lineHeight: 1.15 }}>
+                  <h3 style={{ fontSize: isUltraDenseLayout ? '34px' : '42px', fontWeight: 900, color: isClassicTheme ? '#0F172A' : 'var(--kiosk-ink, #0F241D)', margin: isUltraDenseLayout ? '0 0 4px 0' : '0 0 8px 0', letterSpacing: '-0.9px', lineHeight: 1.15 }}>
                     {lang === 'KO' ? '예약 타석 체크인' : 'Reservation Check-in'}
                   </h3>
                   <p
                     style={{
                       fontSize: isUltraDenseLayout ? '17px' : '21px',
-                      color: isClassicTheme ? 'rgba(236, 253, 245, 0.88)' : 'var(--kiosk-ink-sub-alt, #525E59)',
+                      color: isClassicTheme ? '#475569' : 'var(--kiosk-ink-sub-alt, #525E59)',
                       margin: isUltraDenseLayout ? '0 0 12px 0' : '0 0 22px 0',
                       lineHeight: 1.38,
                       fontWeight: 500,
@@ -1594,14 +1596,16 @@ export default function KioskMainDashboard({
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   background: isClassicTheme
-                    ? 'radial-gradient(circle at 86% 18%, rgba(16, 185, 129, 0.24) 0%, rgba(16, 185, 129, 0.05) 40%, transparent 64%), linear-gradient(145deg, #1e2428 0%, #111417 100%)'
+                    ? 'linear-gradient(142deg, #004B3E 0%, #023B31 54%, #0A2620 100%)'
                     : 'linear-gradient(155deg, var(--kiosk-primary-hi, #1B4B3B) 0%, var(--kiosk-primary-lo, #102F25) 100%)',
                   borderRadius: '30px',
                   padding: isUltraDenseLayout ? '16px 26px' : '28px 32px',
                   border: isClassicTheme
-                    ? '1.5px solid rgba(52, 211, 153, 0.30)'
+                    ? '1.5px solid rgba(197, 168, 128, 0.45)'
                     : '1.5px solid rgba(223, 192, 134, 0.36)',
-                  boxShadow: '0 18px 40px rgba(14, 36, 28, 0.20)',
+                  boxShadow: isClassicTheme
+                    ? 'inset 0 3.5px 0 rgba(197, 168, 128, 0.58), 0 20px 40px rgba(2, 44, 34, 0.28)'
+                    : '0 18px 40px rgba(14, 36, 28, 0.20)',
                   cursor: 'pointer',
                   position: 'relative',
                   overflow: 'hidden',
@@ -1629,15 +1633,15 @@ export default function KioskMainDashboard({
                       gap: '7px',
                       fontSize: '16px',
                       fontWeight: 800,
-                      background: isClassicTheme ? 'rgba(16, 185, 129, 0.16)' : 'rgba(223, 192, 134, 0.18)',
-                      color: isClassicTheme ? '#6ee7b7' : '#F2DEC0',
+                      background: isClassicTheme ? 'rgba(0, 0, 0, 0.28)' : 'rgba(223, 192, 134, 0.18)',
+                      color: isClassicTheme ? '#FDE68A' : '#F2DEC0',
                       padding: '8px 16px',
                       borderRadius: '999px',
                       letterSpacing: '-0.2px',
-                      border: isClassicTheme ? '1px solid rgba(52, 211, 153, 0.42)' : '1px solid rgba(223, 192, 134, 0.45)',
+                      border: isClassicTheme ? '1px solid rgba(197, 168, 128, 0.45)' : '1px solid rgba(223, 192, 134, 0.45)',
                     }}
                   >
-                    <Zap size={15} strokeWidth={2.6} fill={isClassicTheme ? '#34d399' : 'var(--kiosk-accent-hi, #DFC086)'} style={{ color: isClassicTheme ? '#34d399' : 'var(--kiosk-accent-hi, #DFC086)' }} aria-hidden="true" />
+                    <Zap size={15} strokeWidth={2.6} fill={isClassicTheme ? '#FDE68A' : 'var(--kiosk-accent-hi, #DFC086)'} style={{ color: isClassicTheme ? '#FDE68A' : 'var(--kiosk-accent-hi, #DFC086)' }} aria-hidden="true" />
                     <span>{heroBadgeLabel}</span>
                   </span>
                   {practiceBays.length > 0 ? (
@@ -1841,7 +1845,10 @@ export default function KioskMainDashboard({
                       background: theme.wideBg || '#FFFFFF',
                       borderRadius: '26px',
                       border: theme.wideBorder || '1.5px solid rgba(14, 36, 28, 0.10)',
-                      boxShadow: '0 10px 26px rgba(14, 36, 28, 0.055)',
+                      boxShadow:
+                        isClassicTheme && isPar3
+                          ? 'inset 0 2.5px 0 rgba(197, 168, 128, 0.45), 0 12px 26px rgba(2, 44, 34, 0.18)'
+                          : '0 10px 26px rgba(14, 36, 28, 0.055)',
                       cursor: 'pointer',
                       position: 'relative',
                       overflow: 'hidden',
@@ -2036,16 +2043,24 @@ export default function KioskMainDashboard({
                     background: isSelfServiceCard && selfServiceBadge.isMutedGray ? '#F6F4EE' : '#FFFFFF',
                     borderRadius: '26px',
                     border: isPar3
-                      ? '1.5px solid rgba(20, 59, 46, 0.28)'
+                      ? isClassicTheme
+                        ? '1.5px solid #DCE5E2'
+                        : '1.5px solid rgba(20, 59, 46, 0.28)'
                       : isFaceSelfEnrollCard
                         ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
                         : isSelfServiceCard
                           ? selfServiceBadge.isMutedGray
                             ? '1.5px solid rgba(14, 36, 28, 0.10)'
-                            : '1.5px solid rgba(179, 142, 82, 0.45)'
-                          : '1.5px solid rgba(14, 36, 28, 0.10)',
-                    borderBottom: '3.5px solid rgba(14, 36, 28, 0.10)',
-                    boxShadow: '0 10px 24px rgba(14, 36, 28, 0.055)',
+                            : isClassicTheme
+                              ? '1.5px solid rgba(197, 168, 128, 0.45)'
+                              : '1.5px solid rgba(179, 142, 82, 0.45)'
+                          : isClassicTheme
+                            ? '1.5px solid #DCE5E2'
+                            : '1.5px solid rgba(14, 36, 28, 0.10)',
+                    borderBottom: isClassicTheme ? '3px solid #CBD8D3' : '3.5px solid rgba(14, 36, 28, 0.10)',
+                    boxShadow: isClassicTheme
+                      ? '0 8px 22px rgba(0, 56, 46, 0.05)'
+                      : '0 10px 24px rgba(14, 36, 28, 0.055)',
                     cursor: 'pointer',
                     transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
                   }}
@@ -2385,8 +2400,12 @@ export default function KioskMainDashboard({
                     : '18px 30px',
                 background: '#FFFFFF',
                 borderRadius: '26px',
-                border: '1.5px solid rgba(179, 142, 82, 0.48)',
-                boxShadow: '0 10px 26px rgba(14, 36, 28, 0.055)',
+                border: isClassicTheme
+                  ? '1.5px solid rgba(197, 168, 128, 0.52)'
+                  : '1.5px solid rgba(179, 142, 82, 0.48)',
+                boxShadow: isClassicTheme
+                  ? '0 10px 24px rgba(0, 56, 46, 0.05)'
+                  : '0 10px 26px rgba(14, 36, 28, 0.055)',
                 cursor: 'pointer',
               }}
             >
@@ -2404,7 +2423,7 @@ export default function KioskMainDashboard({
                     flexShrink: 0,
                   }}
                 >
-                  <UserPlus size={isSplitRow3 ? 26 : 30} strokeWidth={2.2} style={{ color: '#8C6932' }} />
+                  <UserPlus size={isSplitRow3 ? 26 : 30} strokeWidth={2.2} style={{ color: 'var(--kiosk-accent-ink, #7C5D32)' }} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: isSplitRow3 ? 'nowrap' : 'wrap', minWidth: 0 }}>

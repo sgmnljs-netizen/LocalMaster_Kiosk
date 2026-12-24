@@ -2719,15 +2719,15 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                       key: 'CLASSIC' as KioskUiTheme,
                       title: '클래식 화이트 (기본)',
                       badge: '기존 운영 기본값',
-                      badgeBg: '#ecfdf5',
-                      badgeColor: '#047857',
-                      badgeBorder: '#a7f3d0',
-                      desc: '화이트 캔버스 · 에메랄드 체크인 · 차콜 타석배정 · 기존 대기화면',
-                      canvas: '#f5f5f7',
-                      bar: '#141920',
-                      leftCard: 'linear-gradient(145deg, #065f46 0%, #022c22 100%)',
-                      rightCard: 'linear-gradient(145deg, #1e2428 0%, #111417 100%)',
-                      accentDot: '#10b981',
+                      badgeBg: '#ECFDF5',
+                      badgeColor: '#004B3E',
+                      badgeBorder: '#A7F3D0',
+                      desc: '쿨 화이트 캔버스 · POS 로열 파인 히어로/타석 · 샴페인 골드 포인트 · 고대비 사용중 타석',
+                      canvas: '#F3F6F5',
+                      bar: 'linear-gradient(180deg, #062821 0%, #041C17 100%)',
+                      leftCard: '#FFFFFF',
+                      rightCard: 'linear-gradient(142deg, #004B3E 0%, #023B31 54%, #0A2620 100%)',
+                      accentDot: '#004B3E',
                     },
                     {
                       key: 'LUXURY_V2' as KioskUiTheme,
@@ -2759,7 +2759,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           textAlign: 'left',
                           padding: '16px',
                           borderRadius: '16px',
-                          border: selected ? `2.5px solid ${opt.key === 'CLASSIC' ? '#059669' : '#143B2E'}` : '1.5px solid #d1d5db',
+                          border: selected ? `2.5px solid ${opt.key === 'CLASSIC' ? '#004B3E' : '#143B2E'}` : '1.5px solid #d1d5db',
                           background: '#FFFFFF',
                           boxShadow: selected ? '0 10px 24px rgba(15, 23, 42, 0.12)' : '0 2px 6px rgba(15, 23, 42, 0.04)',
                           cursor: 'pointer',
@@ -2820,7 +2820,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                           {opt.desc}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: selected ? (opt.key === 'CLASSIC' ? '#059669' : '#143B2E') : '#94a3b8' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 800, color: selected ? (opt.key === 'CLASSIC' ? '#004B3E' : '#143B2E') : '#94a3b8' }}>
                           <Check size={14} strokeWidth={3} />
                           <span>{selected ? '현재 선택됨' : '터치하여 미리보기'}</span>
                         </div>

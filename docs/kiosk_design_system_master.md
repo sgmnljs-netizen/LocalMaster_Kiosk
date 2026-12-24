@@ -111,6 +111,7 @@
   - PC 가로 프리뷰(`?fit=1`) 및 실기 `1080×1920` 양쪽에서 모달 오프셋을 제거하기 위해 `documentElement`에 `--kiosk-vw: 1080px`/`--kiosk-vh: 1920px`를 주입하고, 11개 모달 오버레이·높이 계산에 `100vw`/`100vh` 대신 `100%` 및 `var(--kiosk-vw, 100vw)`/`var(--kiosk-vh, 100vh)`를 강제합니다 (`Why`: 가로 모니터 프리뷰에서 `100vw` 기준 정렬 시 모달이 우측으로 이탈하는 현상 방지).
 - **CSS 변수 기반 듀얼 테마 단일 코드베이스 (`CLASSIC` 기본 ↔ `LUXURY_V2`)**:
   - `src/styles/kiosk_v2_tokens.css`의 `html[data-kiosk-theme='CLASSIC' | 'LUXURY_V2']` 변수 매트릭스와 전 화면 `var(--kiosk-*, #HEX)` 추상화로 런타임 성능 저하 0%·번들 3~5KB 증가 수준에서 두 테마를 즉시 전환합니다(배리어프리 `data-bf-contrast='high'` 최우선).
+  - **`CLASSIC 2.0` (`POS Royal Pine Family`)**: 쿨 화이트 캔버스(`#F3F6F5` + 미세 로열 파인 빛무리), 좌측 순백 `예약 타석 체크인`(2순위) vs 우측 POS 로열 파인 `타석 배정`(1순위, `#004B3E→#023B31→#0A2620` + 샴페인 골드 `#C5A880`), `미니파3` 로열 파인 와이드(비-와이드 시 라이트 에메랄드 `#ECFDF5`/`#004B3E`), 서브 4종 로열 파인 아이콘·버튼 통일, 딥 로열 파인 하단 바(`#062821→#041C17`)·대기화면, 고대비 사용중 타석(`CustomerBayCard` 패밀리룩)을 단일 토큰 체계로 적용합니다(`LUXURY_V2` 웜 알라바스터·트래버틴 스톤과 개성 분리 유지).
   - 기본값은 `CLASSIC`(기존 운영 매장 무충격)이며, 5-Tap 관리자 설정(`KioskSettingsModal`) 신규 **`화면 테마`** 탭에서 실시간 미리보기·저장·1초 원복이 가능하고 QA 시 URL `?theme=classic|luxury` 오버라이드를 지원합니다(저장 시 URL 파라미터 자동 제거).
 - **중원(`S2899`) 데모 프리셋(`?demo=true&preset=jungwon`) & 무터치 안면인식 체험 격리**:
   - 52타석·미니파3·무료연장·주차 배너 토글(기본 OFF, `?parking=1` 활성)·파3/상품매대 1.5초 무터치 안면인식 시뮬레이션 및 `[안면인식 체험]` 버튼(`shortgame-demo-autoface-btn`)은 `isJungwonDemoPreset()` 전용으로 격리해 실매장(`!isDemoRuntime`) 및 일반 데모와 100% 분리합니다.
@@ -121,6 +122,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | v10.6 | CLASSIC 2.0 POS 로열 파인 패밀리룩 적용 | `CLASSIC` 테마에 쿨 화이트(`#F3F6F5`)·좌 순백 체크인/우 로열 파인 타석배정·서브 4종 로열 파인 통일·딥 파인 하단바/대기화면·좌타 `L` 고대비·테마 스와치 적용 (`LUXURY_V2` 비회귀 유지) |
 | 2026-12-24 | v10.5 | 서브 메뉴 표시 순서(`subMenuOrder`) | 5-Tap `메뉴 & 인증` 탭 내 `▲/▼` 순서 변경·`★ 상단 풀폭` 배지·기본값 복원 추가 및 `CLASSIC` `PAR3` 비-와이드 라이트 에메랄드 배지 보호 |
 | 2026-12-24 | v10.4 | CLASSIC 사용중 POS 패밀리룩 적용 | `CLASSIC` 단독 POS 고객 현황판(`#004B3E→#0A2620`·다크 글래스 KPI·샴페인 골드·선택 블루 `#0071E3`) 적용, `LUXURY_V2` 트래버틴 스톤 원복 및 `PracticeSelect`/`TeeboxMap` 쿨 슬레이트 토큰화 |
 | 2026-12-24 | v10.3 | 듀얼 테마 스위처 구축 | CSS 변수 단일 코드베이스(`CLASSIC` 기본 ↔ `LUXURY_V2`) 전 화면 토큰화 및 5-Tap 설정 `화면 테마` 탭·`?theme=` 지원 |
@@ -134,5 +136,4 @@
 | 2026-11-16 | v9.6 | 사용중 타석 종료시각(`~HH:mm`) 직관화 | `TeeboxTileCard` 대기 0명(`남은 시간`/`종료 시각 ~HH:mm`)·대기 1명+(`남은 대기`/`종료 예정 ~HH:mm`)·일시정지(`현재 상태: 정지중`) 분리 및 `'~종료'` 방어, `PracticeSelect` 분기모달 `formatNextQueueStartTime` 정렬 |
 | 2026-11-16 | v9.5 | 전 화면 3D 택타일 · Double-Check · 타일 스케일업 통일 | `TeeboxTileCard` `84px` 2단 KPI(`27px`/`23px`)·`10px 8px 9px 8px` 패딩, `.decision-tactile-btn` 3D 베벨·스윕·화살표 넛지 및 `:disabled` 가드 공용화(`PracticeSelect`·`ProductShop`·`PaymentTerminal`·`TeeboxMap`·`CheckinSelect`·`Par3Allocation`·`MemberAuth`·`CompanionSetupModal`·`LockerExtend`), Double-Check 타석/시간 요약·Zero-Emoji 일괄 동기화 |
 | 2026-11-15 | v9.4 | SSOT 표준화 | 크리스탈 라이트 블러(`3px`) 공간 맥락 보존 및 Top-Y 앵커 무변위(`0.0000px`) 오터치 방어 근거(`Why`) 보강, 링크·컴포넌트 참조 전수 검증 |
-| 2026-11-14 | v9.3 | 배정 퍼널 Apple HIG 1.6:1 직사각형 카드 & 2단 시선 릴레이 CTA 비콘 마감 | `TimeMaster.buildBayAllocationPreview` 전 퍼널 `즉시 배정`(에메랄드 `#059669`) vs `대기 예약`(앰버 `#d97706`) 이원화, AI `Sparkles`·`VIP PASS`/`EMV Chip`·`1단계`·이모지 전면 제거, `PracticeSelect` `960px` 2열 `nowrap` 모달(`Touch :`·중복 경고 제거, `72px` 버튼), `MemberAuth` `920px` 이름 확인(이용권 선택 전 `HH:mm 즉시 시작`/`HH:mm 대기 시작`만 표출, `96px` 버튼), `AssetSelectModal` `1,008px`(1장 보유 포함 전 권종 미선택 시작 · 단일 `480×296`/다중 2열 `458×286` `1.6:1` 카드 · 1단계 `asset-card-pulse-hint` 유리 광택 ➔ 2단계 `.asset-cta-ready` 스프링 팝인·헤일로 펄스·유리 광택 스윕·화살표 넛지 `108px` CTA 비콘 · `LESSON` 제외 및 `DAILY`/`TICKET` 0회 소진 차단), `AllocationCompleteModal` `920px` 대형 배정표(`floor ?? floor_no` + `84px` 타석번호 · `44px`/`40px` 시간 · `[영수증 재출력]` 제거 후 풀와이드 단일 `96px` `[확인]` 버튼) 및 `electron/main.cjs` 모니터 배율 자동 맞춤 완료 |
-| 2026-10 | v6.0~v9.0 | 월간 요약 | 애플 미니멀 표준 제정, 크리스탈 블러·펄스·27인치 FHD 스케일업 및 앱 스마트 체크인 도입 (상세: Git) |
+| 2026-10~11 | v6.0~v9.3 | 월간 요약 | 애플 미니멀 표준 제정, 크리스탈 블러·27인치 FHD 스케일업·앱 스마트 체크인 및 배정 퍼널 1.6:1 카드/2단 시선 릴레이 CTA 마감 (상세: Git) |

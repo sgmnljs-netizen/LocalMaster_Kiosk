@@ -93,7 +93,7 @@ describe('Kiosk custom sub-menu order (subMenuOrder)', () => {
     expect(dashboardSrc).toContain('applyKioskSubMenuOrder');
     expect(dashboardSrc).toContain('getSubMenuTheme(menu.menu_id, isWideCard)');
     expect(dashboardSrc).toContain('if (isClassicTheme && !isWideCard)');
-    expect(dashboardSrc).toContain("badgeColor: '#047857'");
+    expect(dashboardSrc).toContain("badgeColor: '#004B3E'");
 
     const settingsModalSrc = fs.readFileSync(
       path.resolve(__dirname, '../../components/KioskSettingsModal.tsx'),

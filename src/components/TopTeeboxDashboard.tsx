@@ -184,7 +184,7 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
               right: '-4px', 
               fontSize: '11px', 
               fontWeight: 900, 
-              background: 'var(--kiosk-accent, #B38E52)', 
+              background: 'var(--kiosk-accent-ink, #7C5D32)', 
               color: '#FFFFFF', 
               padding: '1px 5px', 
               borderRadius: '6px',

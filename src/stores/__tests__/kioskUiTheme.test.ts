@@ -115,4 +115,43 @@ describe('Kiosk dual UI theme (CLASSIC <-> LUXURY_V2)', () => {
     expect(settingsModal).toContain("key: 'LUXURY_V2' as KioskUiTheme");
     expect(settingsModal).toContain("THEME_PREVIEW_SWATCH_LITERAL_START");
   });
+
+  it('applies Classic 2.0 POS Royal Pine Family tokens without mutating LUXURY_V2', () => {
+    const tokensCss = fs.readFileSync(
+      path.resolve(__dirname, '../../styles/kiosk_v2_tokens.css'),
+      'utf-8'
+    );
+    const classicStart = tokensCss.indexOf("html[data-kiosk-theme='CLASSIC']");
+    const highContrastStart = tokensCss.indexOf("html[data-bf-contrast='high']");
+    expect(classicStart).toBeGreaterThan(-1);
+    expect(highContrastStart).toBeGreaterThan(classicStart);
+
+    const luxuryBlock = tokensCss.slice(0, classicStart);
+    const classicBlock = tokensCss.slice(classicStart, highContrastStart);
+
+    expect(classicBlock).toContain('#F3F6F5');
+    expect(classicBlock).toContain('#004B3E');
+    expect(classicBlock).toContain('#C5A880');
+    expect(classicBlock).toContain('#062821');
+
+    expect(luxuryBlock).toContain('#F5F3EC');
+    expect(luxuryBlock).toContain('#143B2E');
+    expect(luxuryBlock).toContain('#EAE6DA');
+
+    const dashboardSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../components/MainPage/KioskMainDashboard.tsx'),
+      'utf-8'
+    );
+    const subMenuStart = dashboardSrc.indexOf('const getSubMenuTheme =');
+    const subMenuEnd = dashboardSrc.indexOf('const hasParkingBanner =');
+    expect(subMenuStart).toBeGreaterThan(-1);
+    expect(subMenuEnd).toBeGreaterThan(subMenuStart);
+    const subMenuBlock = dashboardSrc.slice(subMenuStart, subMenuEnd);
+
+    expect(subMenuBlock).toContain('classicRoyalPineActionCta');
+    expect(subMenuBlock).toContain('classicRoyalPineIcon');
+    expect(subMenuBlock).not.toContain('#ffe4e6');
+    expect(subMenuBlock).not.toContain('#dbeafe');
+    expect(subMenuBlock).not.toContain('#fef3c7');
+  });
 });
