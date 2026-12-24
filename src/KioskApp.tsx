@@ -54,7 +54,7 @@ import {
   type KioskSelfServiceWindowMeta,
 } from './utils/selfServiceWindow';
 import { KioskBottomBar } from './components/KioskBottomBar';
-import { KioskStaffCallFab, type KioskStaffCallLiveUpdate } from './components/KioskStaffCallFab';
+import { KioskStaffCallFab, sanitizeKioskStaffCallErrorText, type KioskStaffCallLiveUpdate } from './components/KioskStaffCallFab';
 import type { KioskStaffCallAvailability } from './services/api';
 import {
   useKioskSettings,
@@ -6456,7 +6456,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
                         ? (err as { message: string }).message
                         : '';
                     if (errStatus === 429 && errMsg) {
-                      showToast(errMsg, false);
+                      showToast(sanitizeKioskStaffCallErrorText(err, lang), false);
                     } else {
                       showToast('안내 데스크로 직원 호출 알림이 전송되었습니다.', true);
                     }

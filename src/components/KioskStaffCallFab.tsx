@@ -65,7 +65,21 @@ export function resolveStaffCallLiveConfirmedText(
 }
 
 const SENSITIVE_KIOSK_STAFF_CALL_ERR_RE =
-  /크레딧|포인트|잔액|과금|전화번호|휴대폰|\b070-\d|<!doctype|<html/i;
+  /크레딧|포인트|잔액|과금|전화번호|휴대폰|\b0(?:70|1[016789]|2|[3-6]\d)-?(?:\d{3,4}|\*{2,4})-?\d{4}\b|\b070-\d|\b(?:credit|credits|point|points|balance|billing|charged|refund|phone|mobile|bearer|token)\b|<!doctype|<html/i;
+
+export function shouldApplyStaffCallSubmitOutcome(
+  mounted: boolean,
+  currentEpoch: number,
+  requestEpoch: number,
+  currentStoreCode: string,
+  requestStoreCode: string
+): boolean {
+  return (
+    mounted &&
+    currentEpoch === requestEpoch &&
+    currentStoreCode.trim() === requestStoreCode.trim()
+  );
+}
 
 export function sanitizeKioskStaffCallErrorText(err: unknown, lang: 'KO' | 'EN'): string {
   const msg =
@@ -99,6 +113,9 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const mountedRef = useRef(true);
+  const submitEpochRef = useRef(0);
+  const storeCodeRef = useRef(storeCode);
+  storeCodeRef.current = storeCode;
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmedMsg, setConfirmedMsg] = useState<string | null>(null);
@@ -110,11 +127,15 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      submitEpochRef.current += 1;
     };
   }, []);
 
-  // 매장 변경 시 이전 매장의 호출 상태·쿨다운 잔존 차단
+  // 매장 변경 시 이전 매장의 인플라이트 호출·상태·쿨다운 잔존 차단
   useEffect(() => {
+    submitEpochRef.current += 1;
+    submittingRef.current = false;
+    setSubmitting(false);
     setActiveCallId(null);
     setStatusMsg(null);
     setConfirmedMsg(null);
@@ -207,17 +228,29 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
 
   const handleSubmit = async () => {
     if (submittingRef.current || submitting || remainingCooldownSec > 0) return;
+    const reqEpoch = submitEpochRef.current;
+    const reqStoreCode = storeCode;
     submittingRef.current = true;
     setSubmitting(true);
     setErrorMsg(null);
     try {
       const res = await api.triggerStaffCall({
-        store_cd: storeCode,
+        store_cd: reqStoreCode,
         device_id: deviceId || 'DEFAULT',
         kiosk_label: kioskLabel || '키오스크',
         reason_code: selectedReason,
       });
-      if (!mountedRef.current) return;
+      if (
+        !shouldApplyStaffCallSubmitOutcome(
+          mountedRef.current,
+          submitEpochRef.current,
+          reqEpoch,
+          storeCodeRef.current,
+          reqStoreCode
+        )
+      ) {
+        return;
+      }
       setActiveCallId(res.call_request_id);
       setConfirmedMsg(null);
       setStatusMsg(
@@ -231,12 +264,24 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
       setCooldownUntilMs(Date.now() + cd * 1000);
       setNowMs(Date.now());
     } catch (err: unknown) {
-      if (!mountedRef.current) return;
+      if (
+        !shouldApplyStaffCallSubmitOutcome(
+          mountedRef.current,
+          submitEpochRef.current,
+          reqEpoch,
+          storeCodeRef.current,
+          reqStoreCode
+        )
+      ) {
+        return;
+      }
       setErrorMsg(sanitizeKioskStaffCallErrorText(err, lang));
     } finally {
-      submittingRef.current = false;
-      if (mountedRef.current) {
-        setSubmitting(false);
+      if (submitEpochRef.current === reqEpoch) {
+        submittingRef.current = false;
+        if (mountedRef.current) {
+          setSubmitting(false);
+        }
       }
     }
   };

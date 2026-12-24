@@ -6,6 +6,7 @@ import {
   resolveStaffCallFabBottomPx,
   resolveStaffCallLiveConfirmedText,
   sanitizeKioskStaffCallErrorText,
+  shouldApplyStaffCallSubmitOutcome,
 } from '../KioskStaffCallFab';
 import {
   DEFAULT_KIOSK_SETTINGS,
@@ -102,6 +103,18 @@ describe('KioskStaffCallFab & staffCallButtonOverride', () => {
       sanitizeKioskStaffCallErrorText(new Error('발신번호 070-1234-5678 과금 실패'), 'KO')
     ).not.toContain('070-');
     expect(
+      sanitizeKioskStaffCallErrorText(new Error('당직자 010-1234-5678 연결 실패'), 'KO')
+    ).not.toContain('010-1234-5678');
+    expect(
+      sanitizeKioskStaffCallErrorText(new Error('연결 실패 (01012345678)'), 'KO')
+    ).not.toContain('01012345678');
+    expect(
+      sanitizeKioskStaffCallErrorText(new Error('당직자 010-****-5678 부재중'), 'KO')
+    ).not.toContain('5678');
+    expect(
+      sanitizeKioskStaffCallErrorText(new Error('Insufficient credit balance'), 'EN')
+    ).toContain('front desk');
+    expect(
       sanitizeKioskStaffCallErrorText(new Error('<!DOCTYPE html><html>502</html>'), 'EN')
     ).toContain('front desk');
     expect(
@@ -196,10 +209,16 @@ describe('KioskStaffCallFab & staffCallButtonOverride', () => {
     expect(kioskAppSrc).toContain('!completedPurchaseInfo &&');
     expect(kioskAppSrc).toContain('!customMenuNotice &&');
     expect(kioskAppSrc).toContain('inactivityCountdown === null &&');
-    // W1-2 회귀 가드: 쿨다운 타이머 자동 종료, KioskApp WS store_cd 테넌트 격리, 미들웨어 장애 화면 호출 연타 락
+    // W1-2 / NP-09 회귀 가드: 쿨다운 타이머 자동 종료, 매장 전환 인플라이트 epoch 격리, WS store_cd 테넌트 격리, 미들웨어 장애 화면 호출 연타 락
+    expect(shouldApplyStaffCallSubmitOutcome(true, 1, 1, 'S1438', 'S1438')).toBe(true);
+    expect(shouldApplyStaffCallSubmitOutcome(false, 1, 1, 'S1438', 'S1438')).toBe(false);
+    expect(shouldApplyStaffCallSubmitOutcome(true, 2, 1, 'S1438', 'S1438')).toBe(false);
+    expect(shouldApplyStaffCallSubmitOutcome(true, 1, 1, 'S9999', 'S1438')).toBe(false);
     expect(fabSrc).toContain('if (cur >= cooldownUntilMs)');
-    expect(fabSrc).toContain('mountedRef.current');
+    expect(fabSrc).toContain('shouldApplyStaffCallSubmitOutcome(');
+    expect(fabSrc).toContain('if (submitEpochRef.current === reqEpoch)');
     expect(kioskAppSrc).toContain('payloadStoreCd && activeStoreCd && payloadStoreCd !== activeStoreCd');
     expect(kioskAppSrc).toContain('middlewareStaffCallInFlightRef.current');
+    expect(kioskAppSrc).toContain('sanitizeKioskStaffCallErrorText(err, lang)');
   });
 });
