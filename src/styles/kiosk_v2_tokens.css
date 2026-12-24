@@ -168,21 +168,40 @@ html[data-kiosk-theme='LUXURY_V2'] {
   --kiosk-hero-snow-cta-border: 1.5px solid rgba(20, 59, 46, 0.90);
   --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(8, 22, 17, 0.38), 0 10px 22px rgba(14, 36, 28, 0.18);
 
-  /* Occupied Bay High-Contrast Deep Forest Green (Option 2) */
-  --kiosk-bay-occupied-bg: #143B2E;
-  --kiosk-bay-occupied-border: #0D261E;
-  --kiosk-bay-occupied-num: #FAF8F2;
-  --kiosk-bay-occupied-label: #F2DEC0;
-  --kiosk-bay-occupied-dot: #DFC086;
-  --kiosk-bay-occupied-handed-bg: rgba(242, 222, 192, 0.16);
-  --kiosk-bay-occupied-handed-color: #F5E6C8;
-  --kiosk-bay-occupied-handed-border: rgba(223, 192, 134, 0.45);
-  --kiosk-bay-occupied-chip-bg: #1B4B3B;
-  --kiosk-bay-occupied-chip-border: #102F25;
-  --kiosk-bay-occupied-chip-text: #FAF8F2;
-  --kiosk-bay-selected-bg: #1D4E6B;
-  --kiosk-bay-selected-border: #DFC086;
-  --kiosk-bay-selected-ring: rgba(223, 192, 134, 0.36);
+  /* Occupied Bay — Original Concept A v2.2 Warm Travertine Stone */
+  --kiosk-bay-occupied-bg: var(--kiosk-recessed, #EAE6DA);
+  --kiosk-bay-occupied-border: rgba(14, 36, 28, 0.08);
+  --kiosk-bay-occupied-shadow: none;
+  --kiosk-bay-occupied-accent-h: 0px;
+  --kiosk-bay-occupied-accent-bar: transparent;
+  --kiosk-bay-occupied-num: #858D89;
+  --kiosk-bay-occupied-label: #7A827E;
+  --kiosk-bay-occupied-dot: #98A09B;
+  --kiosk-bay-occupied-handed-bg: var(--kiosk-accent-bg, #F5EEE1);
+  --kiosk-bay-occupied-handed-color: var(--kiosk-accent-ink, #7D5D2B);
+  --kiosk-bay-occupied-handed-border: rgba(179, 142, 82, 0.48);
+  --kiosk-bay-occupied-sim-bg: #1d1d1f;
+  --kiosk-bay-occupied-kpi-bg: #FFFFFF;
+  --kiosk-bay-occupied-kpi-border: 1px solid rgba(14, 36, 28, 0.08);
+  --kiosk-bay-occupied-kpi-shadow: 0 2px 8px rgba(14, 36, 28, 0.04);
+  --kiosk-bay-occupied-kpi-row1-bg: #F7F5EF;
+  --kiosk-bay-occupied-kpi-row1-warn-bg: var(--kiosk-amber-bg, #FAF0E4);
+  --kiosk-bay-occupied-kpi-row2-bg: #FFFFFF;
+  --kiosk-bay-occupied-kpi-divider: rgba(14, 36, 28, 0.08);
+  --kiosk-bay-occupied-kpi-sub: #66706B;
+  --kiosk-bay-occupied-kpi-num: var(--kiosk-amber, #B4691E);
+  --kiosk-bay-occupied-kpi-time: var(--kiosk-ink, #0F241D);
+  --kiosk-bay-occupied-prog-track: #ECE9E0;
+  --kiosk-bay-occupied-prog-fill: var(--kiosk-amber, #B4691E);
+  --kiosk-bay-occupied-chip-bg: var(--kiosk-recessed, #EAE6DA);
+  --kiosk-bay-occupied-chip-border: rgba(14, 36, 28, 0.08);
+  --kiosk-bay-occupied-chip-text: #858D89;
+  --kiosk-bay-selected-bg: var(--kiosk-primary, #143B2E);
+  --kiosk-bay-selected-border: var(--kiosk-accent, #B38E52);
+  --kiosk-bay-selected-ring: rgba(179, 142, 82, 0.28);
+  --kiosk-bay-selected-text: #F6E6C9;
+  --kiosk-bay-selected-pill-bg: rgba(242, 222, 192, 0.18);
+  --kiosk-bay-selected-pill-border: rgba(242, 222, 192, 0.45);
 
   /* Backdrops & Shadows */
   --kiosk-backdrop-crystal: rgba(15, 36, 29, 0.42);
@@ -349,21 +368,40 @@ html[data-kiosk-theme='CLASSIC'] {
   --kiosk-hero-snow-cta-border: 1.5px solid rgba(255, 255, 255, 0.90);
   --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 #ffffff, inset 0 -3px 0 rgba(6, 95, 70, 0.16), 0 10px 22px rgba(2, 44, 34, 0.28);
 
-  /* Occupied Bay High-Contrast Deep Forest Green (Option 2) */
-  --kiosk-bay-occupied-bg: #14532D;
-  --kiosk-bay-occupied-border: #0E3B20;
+  /* Occupied Bay — POS CustomerBayCard Royal Pine Glass Family Look (CLASSIC Only) */
+  --kiosk-bay-occupied-bg: linear-gradient(135deg, #004B3E 0%, #023B31 52%, #0A2620 100%);
+  --kiosk-bay-occupied-border: #00382E;
+  --kiosk-bay-occupied-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 16px rgba(2, 44, 34, 0.22);
+  --kiosk-bay-occupied-accent-h: 3.5px;
+  --kiosk-bay-occupied-accent-bar: rgba(197, 168, 128, 0.55);
   --kiosk-bay-occupied-num: #FFFFFF;
   --kiosk-bay-occupied-label: #FDE68A;
   --kiosk-bay-occupied-dot: #F59E0B;
-  --kiosk-bay-occupied-handed-bg: rgba(255, 255, 255, 0.16);
-  --kiosk-bay-occupied-handed-color: #FEF3C7;
-  --kiosk-bay-occupied-handed-border: rgba(253, 230, 138, 0.48);
-  --kiosk-bay-occupied-chip-bg: #166534;
-  --kiosk-bay-occupied-chip-border: #14532D;
-  --kiosk-bay-occupied-chip-text: #FFFFFF;
+  --kiosk-bay-occupied-handed-bg: rgba(0, 0, 0, 0.32);
+  --kiosk-bay-occupied-handed-color: #FDE68A;
+  --kiosk-bay-occupied-handed-border: rgba(197, 168, 128, 0.55);
+  --kiosk-bay-occupied-sim-bg: rgba(0, 0, 0, 0.35);
+  --kiosk-bay-occupied-kpi-bg: rgba(0, 0, 0, 0.28);
+  --kiosk-bay-occupied-kpi-border: 1px solid rgba(255, 255, 255, 0.14);
+  --kiosk-bay-occupied-kpi-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --kiosk-bay-occupied-kpi-row1-bg: rgba(0, 0, 0, 0.16);
+  --kiosk-bay-occupied-kpi-row1-warn-bg: rgba(245, 158, 11, 0.22);
+  --kiosk-bay-occupied-kpi-row2-bg: transparent;
+  --kiosk-bay-occupied-kpi-divider: rgba(255, 255, 255, 0.12);
+  --kiosk-bay-occupied-kpi-sub: rgba(209, 250, 229, 0.85);
+  --kiosk-bay-occupied-kpi-num: #FDE68A;
+  --kiosk-bay-occupied-kpi-time: #FFFFFF;
+  --kiosk-bay-occupied-prog-track: rgba(0, 0, 0, 0.35);
+  --kiosk-bay-occupied-prog-fill: linear-gradient(90deg, #34D399 0%, #C5A880 100%);
+  --kiosk-bay-occupied-chip-bg: linear-gradient(135deg, #004B3E 0%, #0A2620 100%);
+  --kiosk-bay-occupied-chip-border: #00382E;
+  --kiosk-bay-occupied-chip-text: #FDE68A;
   --kiosk-bay-selected-bg: #0071E3;
-  --kiosk-bay-selected-border: #F59E0B;
-  --kiosk-bay-selected-ring: rgba(245, 158, 11, 0.36);
+  --kiosk-bay-selected-border: #7DD3FC;
+  --kiosk-bay-selected-ring: rgba(0, 113, 227, 0.38);
+  --kiosk-bay-selected-text: #FFFFFF;
+  --kiosk-bay-selected-pill-bg: rgba(255, 255, 255, 0.18);
+  --kiosk-bay-selected-pill-border: rgba(255, 255, 255, 0.45);
 
   /* Backdrops & Shadows */
   --kiosk-backdrop-crystal: rgba(15, 23, 42, 0.42);
@@ -389,13 +427,52 @@ html[data-bf-contrast='high'] {
   --kiosk-hairline: rgba(255, 255, 255, 0.45);
   --kiosk-bay-occupied-bg: #1F2937;
   --kiosk-bay-occupied-border: #FFFFFF;
+  --kiosk-bay-occupied-shadow: none;
+  --kiosk-bay-occupied-accent-h: 0px;
+  --kiosk-bay-occupied-accent-bar: transparent;
   --kiosk-bay-occupied-num: #FFFFFF;
   --kiosk-bay-occupied-label: #FACC15;
   --kiosk-bay-occupied-dot: #FACC15;
+  --kiosk-bay-occupied-sim-bg: #000000;
+  --kiosk-bay-occupied-kpi-bg: rgba(0, 0, 0, 0.65);
+  --kiosk-bay-occupied-kpi-border: 1px solid #FFFFFF;
+  --kiosk-bay-occupied-kpi-shadow: none;
+  --kiosk-bay-occupied-kpi-row1-bg: rgba(0, 0, 0, 0.45);
+  --kiosk-bay-occupied-kpi-row1-warn-bg: rgba(250, 204, 21, 0.20);
+  --kiosk-bay-occupied-kpi-row2-bg: transparent;
+  --kiosk-bay-occupied-kpi-divider: rgba(255, 255, 255, 0.45);
+  --kiosk-bay-occupied-kpi-sub: #FFFFFF;
+  --kiosk-bay-occupied-kpi-num: #FACC15;
+  --kiosk-bay-occupied-kpi-time: #FFFFFF;
+  --kiosk-bay-occupied-prog-track: rgba(255, 255, 255, 0.25);
+  --kiosk-bay-occupied-prog-fill: #FACC15;
   --kiosk-bay-occupied-chip-bg: #1F2937;
   --kiosk-bay-occupied-chip-border: #FFFFFF;
   --kiosk-bay-occupied-chip-text: #FFFFFF;
   --kiosk-bay-selected-bg: #0050C8;
   --kiosk-bay-selected-border: #FFD400;
   --kiosk-bay-selected-ring: rgba(255, 212, 0, 0.45);
+  --kiosk-bay-selected-text: #FFFFFF;
+  --kiosk-bay-selected-pill-bg: rgba(255, 255, 255, 0.20);
+  --kiosk-bay-selected-pill-border: #FFD400;
+}
+
+/* CLASSIC & High-Contrast Occupied Bay Dark Glass PeriodBadge Override */
+html[data-kiosk-theme='CLASSIC'] .kiosk-occupied-kpi-box [data-period-tone='am'],
+html[data-bf-contrast='high'] .kiosk-occupied-kpi-box [data-period-tone='am'] {
+  background-color: rgba(130, 179, 206, 0.22) !important;
+  color: #BBDDF0 !important;
+  border-color: rgba(130, 179, 206, 0.42) !important;
+}
+html[data-kiosk-theme='CLASSIC'] .kiosk-occupied-kpi-box [data-period-tone='pm'],
+html[data-bf-contrast='high'] .kiosk-occupied-kpi-box [data-period-tone='pm'] {
+  background-color: rgba(201, 169, 110, 0.22) !important;
+  color: #F4DCB0 !important;
+  border-color: rgba(223, 192, 134, 0.42) !important;
+}
+html[data-kiosk-theme='CLASSIC'] .kiosk-occupied-kpi-box [data-period-tone='dawn'],
+html[data-bf-contrast='high'] .kiosk-occupied-kpi-box [data-period-tone='dawn'] {
+  background-color: rgba(167, 158, 214, 0.24) !important;
+  color: #DCD7F5 !important;
+  border-color: rgba(167, 158, 214, 0.44) !important;
 }

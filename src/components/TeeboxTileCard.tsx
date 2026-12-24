@@ -75,51 +75,67 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
         transform: isJustAllocated ? 'scale(1.04) translateY(-3px)' : (isSelected || isLocking) ? 'scale(1.02) translateY(-3px)' : 'scale(1)',
         boxSizing: 'border-box',
         
-        // 2안: 순백 빈 타석 · 블루/골드 선택 · 딥 포레스트 그린 사용중 고대비
-        backgroundColor: isJustAllocated
-          ? 'var(--kiosk-bay-selected-bg, #1D4E6B)'
+        // LUXURY_V2: 웜 트래버틴 스톤 / CLASSIC: POS CustomerBayCard 로열 파인 그라디언트 + 다크 글래스 KPI
+        background: isJustAllocated
+          ? 'var(--kiosk-bay-selected-bg, #143B2E)'
           : isSelected
-          ? 'var(--kiosk-bay-selected-bg, #1D4E6B)'
+          ? 'var(--kiosk-bay-selected-bg, #143B2E)'
           : (isCurrentMyBay || isLocking)
           ? 'var(--kiosk-sage-bg, #E3F2EA)'
           : isAvailable
           ? '#FFFFFF'
           : (isOccupied || isPrepare)
-          ? 'var(--kiosk-bay-occupied-bg, #143B2E)'
+          ? 'var(--kiosk-bay-occupied-bg, #EAE6DA)'
           : isPreOccupied
           ? 'var(--kiosk-amber-bg, #FAF0E4)'
           : '#FEF2F2',
         
         border: isJustAllocated
-          ? '3px solid var(--kiosk-bay-selected-border, #DFC086)'
+          ? '3px solid var(--kiosk-bay-selected-border, #B38E52)'
           : isSelected
-          ? '3px solid var(--kiosk-bay-selected-border, #DFC086)'
+          ? '3px solid var(--kiosk-bay-selected-border, #B38E52)'
           : (isCurrentMyBay || isLocking)
           ? '2.5px solid var(--kiosk-vacant, #1A7A55)'
           : isAvailable
           ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)'
           : (isOccupied || isPrepare)
-          ? '1.5px solid var(--kiosk-bay-occupied-border, #0D261E)'
+          ? '1.5px solid var(--kiosk-bay-occupied-border, rgba(14, 36, 28, 0.08))'
           : isPreOccupied
           ? '1.5px dashed var(--kiosk-accent, #B38E52)'
           : '1.5px solid #F5C2C2',
         
         boxShadow: isJustAllocated
-          ? '0 0 0 4px var(--kiosk-bay-selected-ring, rgba(223, 192, 134, 0.36)), 0 16px 32px rgba(15, 23, 42, 0.30)'
+          ? '0 0 0 4px var(--kiosk-bay-selected-ring, rgba(179, 142, 82, 0.28)), 0 16px 32px rgba(15, 23, 42, 0.30)'
           : isSelected
-          ? '0 12px 26px rgba(15, 23, 42, 0.26), 0 0 0 3px var(--kiosk-bay-selected-ring, rgba(223, 192, 134, 0.36))'
+          ? '0 12px 26px rgba(15, 23, 42, 0.26), 0 0 0 3px var(--kiosk-bay-selected-ring, rgba(179, 142, 82, 0.28))'
           : (isCurrentMyBay || isLocking)
           ? '0 6px 18px rgba(26, 122, 85, 0.14)'
           : isAvailable
           ? '0 5px 14px rgba(14, 36, 28, 0.045)'
           : (isOccupied || isPrepare)
-          ? '0 4px 12px rgba(15, 23, 42, 0.14)'
+          ? 'var(--kiosk-bay-occupied-shadow, none)'
           : 'none',
         
         overflow: 'hidden',
         WebkitTapHighlightColor: 'transparent',
       }}
     >
+      {/* 상단 샴페인 골드 액센트 바 (CLASSIC POS CustomerBayCard 패밀리룩) */}
+      {!isSelected && !isJustAllocated && !isCurrentMyBay && !isMaintenance && (isOccupied || isPrepare) && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 'var(--kiosk-bay-occupied-accent-h, 0px)',
+            background: 'var(--kiosk-bay-occupied-accent-bar, transparent)',
+            pointerEvents: 'none',
+            zIndex: 2,
+          }}
+        />
+      )}
       {/* ✨ 방금 배정 완료된 타석인 경우 내 타석 배지 표시 */}
       {isJustAllocated && (
         <div
@@ -230,7 +246,11 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 fontWeight: 800,
                 padding: '3px 6px',
                 borderRadius: '6px',
-                backgroundColor: (isSelected || isOccupied || isPrepare) ? 'rgba(255,255,255,0.18)' : '#1d1d1f',
+                backgroundColor: isSelected
+                  ? 'rgba(255,255,255,0.18)'
+                  : (isOccupied || isPrepare)
+                  ? 'var(--kiosk-bay-occupied-sim-bg, #1d1d1f)'
+                  : '#1d1d1f',
                 color: '#ffffff',
                 letterSpacing: '-0.3px',
                 whiteSpace: 'nowrap',
@@ -354,7 +374,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  color: isSelected ? '#FFFFFF' : 'var(--kiosk-vacant, #1A7A55)',
+                  color: isSelected ? 'var(--kiosk-bay-selected-text, #F6E6C9)' : 'var(--kiosk-vacant, #1A7A55)',
                   fontSize: '15px',
                   fontWeight: 800,
                   letterSpacing: '-0.3px',
@@ -367,7 +387,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    backgroundColor: isSelected ? 'var(--kiosk-bay-selected-border, #DFC086)' : 'var(--kiosk-vacant, #1A7A55)',
+                    backgroundColor: isSelected ? 'var(--kiosk-bay-selected-border, #B38E52)' : 'var(--kiosk-vacant, #1A7A55)',
                     flexShrink: 0,
                   }}
                 />
@@ -509,12 +529,12 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
             style={{
               height: '50px',
               borderRadius: '13px',
-              backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.18)' : 'var(--kiosk-sage-bg, #E3F2EA)',
-              border: isSelected ? '1px solid rgba(255, 255, 255, 0.45)' : '1.5px solid #BBD8C9',
+              backgroundColor: isSelected ? 'var(--kiosk-bay-selected-pill-bg, rgba(242, 222, 192, 0.18))' : 'var(--kiosk-sage-bg, #E3F2EA)',
+              border: isSelected ? '1px solid var(--kiosk-bay-selected-pill-border, rgba(242, 222, 192, 0.45))' : '1.5px solid #BBD8C9',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isSelected ? '#FFFFFF' : 'var(--kiosk-vacant-ink, #135B3F)',
+              color: isSelected ? 'var(--kiosk-bay-selected-text, #F6E6C9)' : 'var(--kiosk-vacant-ink, #135B3F)',
               fontSize: '17px',
               fontWeight: 900,
               letterSpacing: '-0.3px',
@@ -529,18 +549,19 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
 
         {!isCurrentMyBay && !isLocking && !isSelected && !isMaintenance && (isOccupied || isPrepare) && (
           <div
+            className="kiosk-occupied-kpi-box"
             style={{
-              backgroundColor: '#FFFFFF',
+              background: 'var(--kiosk-bay-occupied-kpi-bg, #FFFFFF)',
               borderRadius: '14px',
-              border: '1px solid rgba(14, 36, 28, 0.08)',
-              boxShadow: '0 2px 8px rgba(14, 36, 28, 0.04)',
+              border: 'var(--kiosk-bay-occupied-kpi-border, 1px solid rgba(14, 36, 28, 0.08))',
+              boxShadow: 'var(--kiosk-bay-occupied-kpi-shadow, 0 2px 8px rgba(14, 36, 28, 0.04))',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
               boxSizing: 'border-box',
             }}
           >
-            {/* 1단: 남은 시간 / 남은 대기 (Concept A 웜 앰버 강조) */}
+            {/* 1단: 남은 시간 / 남은 대기 */}
             <div
               style={{
                 display: 'flex',
@@ -548,18 +569,18 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 justifyContent: 'space-between',
                 gap: '4px',
                 padding: '7px 11px 6px 11px',
-                backgroundColor: bay.is_paused
-                  ? 'var(--kiosk-amber-bg, #FAF0E4)'
+                background: bay.is_paused
+                  ? 'var(--kiosk-bay-occupied-kpi-row1-warn-bg, #FAF0E4)'
                   : totalRemainingMin <= 15
-                  ? 'var(--kiosk-amber-bg, #FAF0E4)'
-                  : '#F7F5EF',
+                  ? 'var(--kiosk-bay-occupied-kpi-row1-warn-bg, #FAF0E4)'
+                  : 'var(--kiosk-bay-occupied-kpi-row1-bg, #F7F5EF)',
               }}
             >
               <span
                 style={{
                   fontSize: '14px',
                   fontWeight: 800,
-                  color: bay.is_paused ? 'var(--kiosk-amber, #B4691E)' : '#66706B',
+                  color: bay.is_paused ? 'var(--kiosk-bay-occupied-kpi-num, #B4691E)' : 'var(--kiosk-bay-occupied-kpi-sub, #66706B)',
                   letterSpacing: '-0.4px',
                   lineHeight: 1.1,
                   whiteSpace: 'nowrap',
@@ -575,7 +596,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 style={{
                   fontSize: bay.is_paused ? '16px' : (totalRemainingMin > 0 ? '27px' : '19px'),
                   fontWeight: 900,
-                  color: 'var(--kiosk-amber, #B4691E)',
+                  color: 'var(--kiosk-bay-occupied-kpi-num, #B4691E)',
                   letterSpacing: '-0.7px',
                   lineHeight: 1,
                   fontVariantNumeric: 'tabular-nums',
@@ -590,7 +611,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
               </span>
             </div>
 
-            <div style={{ width: '100%', height: '1px', backgroundColor: 'rgba(14, 36, 28, 0.08)', flexShrink: 0 }} />
+            <div style={{ width: '100%', height: '1px', backgroundColor: 'var(--kiosk-bay-occupied-kpi-divider, rgba(14, 36, 28, 0.08))', flexShrink: 0 }} />
 
             {/* 2단: 종료 시각 */}
             <div
@@ -601,14 +622,14 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                 gap: '4px',
                 padding: '6px 10px',
                 minHeight: '36px',
-                backgroundColor: '#FFFFFF',
+                background: 'var(--kiosk-bay-occupied-kpi-row2-bg, #FFFFFF)',
               }}
             >
               <span
                 style={{
                   fontSize: '13px',
                   fontWeight: 800,
-                  color: '#66706B',
+                  color: 'var(--kiosk-bay-occupied-kpi-sub, #66706B)',
                   letterSpacing: '-0.4px',
                   lineHeight: 1.1,
                   whiteSpace: 'nowrap',
@@ -625,7 +646,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   style={{
                     fontSize: '16px',
                     fontWeight: 900,
-                    color: 'var(--kiosk-amber, #B4691E)',
+                    color: 'var(--kiosk-bay-occupied-kpi-num, #B4691E)',
                     letterSpacing: '-0.6px',
                     lineHeight: 1,
                     whiteSpace: 'nowrap',
@@ -640,7 +661,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   prefix="~"
                   digitFontSize={20}
                   badgeFontSize={11}
-                  color="var(--kiosk-ink, #0F241D)"
+                  color="var(--kiosk-bay-occupied-kpi-time, #0F241D)"
                   darkSurface={false}
                   gap={4}
                 />
@@ -649,7 +670,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
                   style={{
                     fontSize: '18px',
                     fontWeight: 900,
-                    color: 'var(--kiosk-ink, #0F241D)',
+                    color: 'var(--kiosk-bay-occupied-kpi-time, #0F241D)',
                     letterSpacing: '-0.5px',
                     lineHeight: 1,
                     fontVariantNumeric: 'tabular-nums',
@@ -662,12 +683,12 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
             </div>
 
             {/* 하단 7px 일체형 매립 프로그레스 바 */}
-            <div style={{ width: '100%', height: '7px', backgroundColor: '#ECE9E0', overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: '7px', background: 'var(--kiosk-bay-occupied-prog-track, #ECE9E0)', overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${progressPercent}%`,
                   height: '100%',
-                  background: 'var(--kiosk-amber, #B4691E)',
+                  background: 'var(--kiosk-bay-occupied-prog-fill, #B4691E)',
                   transition: 'width 0.4s ease',
                 }}
               />

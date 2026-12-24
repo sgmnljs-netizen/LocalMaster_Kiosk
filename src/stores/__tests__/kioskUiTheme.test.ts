@@ -100,6 +100,9 @@ describe('Kiosk dual UI theme (CLASSIC <-> LUXURY_V2)', () => {
     expect(tokensCss.match(/--kiosk-bay-occupied-bg:/g)?.length).toBeGreaterThanOrEqual(3);
     expect(tokensCss.match(/--kiosk-bay-occupied-chip-bg:/g)?.length).toBeGreaterThanOrEqual(3);
     expect(tokensCss.match(/--kiosk-bay-selected-bg:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss.match(/--kiosk-bay-occupied-kpi-bg:/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(tokensCss).toContain('#004B3E');
+    expect(tokensCss).toContain('.kiosk-occupied-kpi-box');
 
     const settingsModal = fs.readFileSync(
       path.resolve(__dirname, '../../components/KioskSettingsModal.tsx'),

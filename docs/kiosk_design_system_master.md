@@ -40,7 +40,7 @@
     - 종횡비: **`aspectRatio: '1 / 1.22'`** (상하 높이 15px+ 완충 여백 확보로 바닥 클리핑 원천 차단).
     - 내부 패딩: **`padding: '10px 8px 9px 8px'`** (5열 그리드·Bento 패딩 슬림화로 타일 폭 ~191px 확장).
     - 사용 중 박스(하단 `84px` 2단 풀폭 KPI): 1단(대기 0명 `남은 시간` / 대기 1명+ `남은 대기` / 일시정지 `일시 정지` `14px` + `{N}분` `27px`), 2단(대기 0명 `종료 시각` / 대기 1명+ `종료 예정` `14px` + `~{HH:mm}` `23px` / 일시정지 `현재 상태: 정지중`) 모두 `tabular-nums`·**`whiteSpace: 'nowrap'` 강제**로 2줄 개행을 방어하며, `7px` 일체형 프로그레스 바 적용 (**Why**: 27인치 원거리 시인성 확보 및 앞세션 종료 기준 모바일앱 통일; 입장 `+1분` 텀은 선택 후 모달에서 안내).
-    - 사용중 타석 고대비 토큰(`--kiosk-bay-occupied-*`, `TopTeeboxDashboard`·`TeeboxTileCard` 공통): 빈 타석(순백)과 10:1 이상 명암비 구분을 위해 딥 포레스트 그린 채움(`CLASSIC` `#14532D` / 칩 `#166534`, `LUXURY_V2` `#143B2E` / 칩 `#1B4B3B`, `high` `#1F2937`) + 밝은 번호 + 순백 하단 KPI 인셋 카드를 적용하며, 선택 상태 오터치 충돌 방지를 위해 `--kiosk-bay-selected-*`를 블루/골드(`CLASSIC` `#0071E3`/`#F59E0B`, `LUXURY_V2` `#1D4E6B`/`#DFC086`, `high` `#0050C8`/`#FFD400`)로 분리합니다.
+    - 사용중 타석 테마 분기 토큰(`--kiosk-bay-occupied-*`, `TopTeeboxDashboard`·`TeeboxTileCard` 공통): **`CLASSIC` 테마는 `LocalMaster_POS` 고객 현황판(`CustomerBayCard.tsx`) 패밀리룩**인 딥 로열 에메랄드-파인 그라디언트(`#004B3E→#023B31→#0A2620`) + 상단 `3.5px` 샴페인 골드 액센트 바(`#C5A880`) + 반투명 다크 글래스 KPI 인셋 박스(`--kiosk-bay-occupied-kpi-*`, 다크 `PeriodBadge` 오버라이드 포함) + 에메랄드→골드 프로그레스 바를 적용하고 선택 상태(`--kiosk-bay-selected-*`)를 애플 블루(`#0071E3`)·스카이(`#7DD3FC`)로 분리합니다. **`LUXURY_V2`는 원형 웜 트래버틴 스톤(`#EAE6DA` / `#858D89`)**을 유지하며, 배리어프리 `high`는 `#1F2937`·`#0050C8`/`#FFD400` 고대비를 유지합니다. `PracticeSelect`/`TeeboxMap` 그리드·탭바 배경도 `--kiosk-recessed`/`--kiosk-recessed-deep` 토큰으로 일치시킵니다.
     - 상단 활성 타석 배너: `whiteSpace: 'nowrap'` 및 `28px` UltraBold로 타석 번호 단어 쪼개짐(`타/석`) 완전 방어.
 
 ---
@@ -120,7 +120,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | v10.4 | 사용중 타석 고대비(2안) | 상단 현황판·하단 타석 카드 사용중 딥 포레스트 그린(`--kiosk-bay-occupied-*`, `#14532D`/`#143B2E`) + 선택 상태 블루/골드(`--kiosk-bay-selected-*`) 충돌 분리 적용 (`CLASSIC`/`LUXURY_V2`/`high`) |
+| 2026-12-24 | v10.4 | CLASSIC 사용중 POS 패밀리룩 적용 | `CLASSIC` 단독 POS 고객 현황판(`#004B3E→#0A2620`·다크 글래스 KPI·샴페인 골드·선택 블루 `#0071E3`) 적용, `LUXURY_V2` 트래버틴 스톤 원복 및 `PracticeSelect`/`TeeboxMap` 쿨 슬레이트 토큰화 |
 | 2026-12-24 | v10.3 | 듀얼 테마 스위처 구축 | CSS 변수 단일 코드베이스(`CLASSIC` 기본 ↔ `LUXURY_V2`) 전 화면 토큰화 및 5-Tap 설정 `화면 테마` 탭·`?theme=` 지원 |
 | 2026-12-24 | v10.2 | 레이아웃·프리셋 불변식 동기화 | ?fit=1 11대 모달 중앙정렬·TOP_BANNER 최악 조합 0px 클리핑·파3/연장 세로 중앙정렬·중원 데모 무터치 안면체험 규약 반영 |
 | 2026-12-24 | v10.1 | 본인확인 2차 팝업 금지 SSOT 명문화 | 일반 단일·파3 줄서기·데모(`?demo=true`) 전역 `"본인이 맞으신가요?"` 금지 및 1.7초 중앙 인증 HUD 직행 규약 명문화 |

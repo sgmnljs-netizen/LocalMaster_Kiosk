@@ -877,7 +877,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 display: 'flex',
                 padding: '6px',
                 borderRadius: '20px',
-                background: '#E6E2D6',
+                background: 'var(--kiosk-recessed-deep, #E6E2D6)',
                 gap: '6px',
                 flexWrap: 'nowrap',
                 overflowX: 'auto',
@@ -1055,7 +1055,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             gridTemplateColumns: 'repeat(5, 1fr)',
             gap: '10px',
             padding: '12px',
-            background: '#EDEAE1',
+            background: 'var(--kiosk-recessed, #EDEAE1)',
             borderRadius: '20px',
             border: '1px solid var(--kiosk-border, #DDD8CA)',
             minHeight: '340px'
