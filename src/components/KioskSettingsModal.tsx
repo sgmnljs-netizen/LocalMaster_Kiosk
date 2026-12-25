@@ -12,6 +12,8 @@ import {
   KioskIntroScreenMode,
   KioskReceiptPrintMode,
   normalizeReceiptPrintMode,
+  KioskAllocationSlipPrintMode,
+  normalizeAllocationSlipPrintMode,
   KioskDispenserSlipPrintMode,
   normalizeDispenserSlipPrintMode,
   KioskFaceSelfEnrollPlacement,
@@ -161,6 +163,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
   );
   const [formReceiptPrintMode, setFormReceiptPrintMode] = useState<KioskReceiptPrintMode>(
     normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK')
+  );
+  const [formAllocationSlipPrintMode, setFormAllocationSlipPrintMode] = useState<KioskAllocationSlipPrintMode>(
+    normalizeAllocationSlipPrintMode(settings.allocationSlipPrintMode, 'AUTO')
   );
   const [formDispenserSlipPrintMode, setFormDispenserSlipPrintMode] = useState<KioskDispenserSlipPrintMode>(
     normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL')
@@ -393,6 +398,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       setFormIntroScreenMode(settings.introScreenMode === 'SKIP' ? 'SKIP' : 'BANNER');
       setFormFaceApproachAutoWake(settings.faceApproachAutoWake !== false);
       setFormReceiptPrintMode(normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'));
+      setFormAllocationSlipPrintMode(normalizeAllocationSlipPrintMode(settings.allocationSlipPrintMode, 'AUTO'));
       setFormDispenserSlipPrintMode(normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'));
       setFormDispenserVoiceGuideEnabled(settings.dispenserVoiceGuideEnabled !== false);
       setFormUiTheme(normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC'));
@@ -771,6 +777,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
       introScreenMode: formIntroScreenMode,
       faceApproachAutoWake: formFaceApproachAutoWake,
       receiptPrintMode: formReceiptPrintMode,
+      allocationSlipPrintMode: formAllocationSlipPrintMode,
       dispenserSlipPrintMode: formDispenserSlipPrintMode,
       dispenserVoiceGuideEnabled: formDispenserVoiceGuideEnabled,
       uiTheme: formUiTheme,
@@ -2268,7 +2275,9 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                 >
                   <div>
                     <div style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>
-                      🧾 결제 영수증 출력 방식 (타석 배정표·라카 확인증은 기본 자동 출력)
+                      {operationMode === 'BALL_DISPENSER'
+                        ? '🧾 결제 영수증 출력 방식'
+                        : '🧾 결제 영수증 출력 방식 (카드 매출전표 전용 · 라카 확인증은 기본 자동 출력)'}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--kiosk-ink-sub, #5A6862)', marginTop: '2px', fontWeight: 500 }}>
                       감열지 낭비 방지를 위해 카드 매출전표를 고객 선택 시에만 출력할지 설정합니다.
@@ -2278,7 +2287,7 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     {([
                       { mode: 'ASK' as KioskReceiptPrintMode, label: '🌿 선택 출력 (추천)', desc: '완료 화면 [영수증 출력] 터치 시 출력' },
                       { mode: 'AUTO' as KioskReceiptPrintMode, label: '🖨️ 자동 출력 (기존)', desc: '결제 완료 즉시 영수증 자동 출력' },
-                      { mode: 'OFF' as KioskReceiptPrintMode, label: '🚫 영수증 미출력', desc: '배정표만 출력 (필요 시 POS 재출력)' },
+                      { mode: 'OFF' as KioskReceiptPrintMode, label: '🚫 영수증 미출력', desc: '영수증 출력 안 함 (필요 시 POS 재출력)' },
                     ]).map((opt) => {
                       const isSelected = formReceiptPrintMode === opt.mode;
                       return (
@@ -2309,6 +2318,73 @@ export const KioskSettingsModal: React.FC<KioskSettingsModalProps> = ({
                     })}
                   </div>
                 </div>
+
+                {operationMode !== 'BALL_DISPENSER' && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      paddingTop: '12px',
+                      borderTop: '1px solid var(--kiosk-border, #DDD8CA)',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>
+                        🎫 타석 배정표 출력 방식 (파3 배정표 포함 · 라카 확인증·재출력은 유지)
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--kiosk-ink-sub, #5A6862)', marginTop: '2px', fontWeight: 500 }}>
+                        감열지 절감 및 페이퍼리스 운영을 위해 타석·파3 배정표를 자동·선택·미출력 중 호기별로 설정합니다.
+                      </div>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                      {([
+                        {
+                          mode: 'AUTO' as KioskAllocationSlipPrintMode,
+                          label: '🖨️ 자동 출력 (기본)',
+                          desc: '배정·체크인 완료 즉시 배정표 자동 출력',
+                        },
+                        {
+                          mode: 'ASK' as KioskAllocationSlipPrintMode,
+                          label: '🌿 선택 출력',
+                          desc: '완료 화면 [배정표 출력] 터치 시 출력',
+                        },
+                        {
+                          mode: 'OFF' as KioskAllocationSlipPrintMode,
+                          label: '🚫 배정표 미출력',
+                          desc: '화면 안내만 표시 (필요 시 체크인/POS 재출력)',
+                        },
+                      ]).map((opt) => {
+                        const isSelected = formAllocationSlipPrintMode === opt.mode;
+                        return (
+                          <button
+                            key={opt.mode}
+                            type="button"
+                            data-testid={`allocation-slip-mode-${opt.mode}`}
+                            onClick={() => setFormAllocationSlipPrintMode(opt.mode)}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: '12px',
+                              textAlign: 'left',
+                              background: isSelected ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#ffffff',
+                              border: isSelected ? '2px solid var(--kiosk-primary, #143B2E)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                              color: 'var(--kiosk-ink, #0F241D)',
+                              boxShadow: isSelected ? '0 3px 8px rgba(16, 185, 129, 0.15)' : 'none',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? 'var(--kiosk-primary, #143B2E)' : '#1e293b' }}>
+                              {opt.label}
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: 'var(--kiosk-ink-sub, #5A6862)', marginTop: '3px', fontWeight: 500 }}>
+                              {opt.desc}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {operationMode === 'BALL_DISPENSER' && (
                   <>

@@ -2,7 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Printer, CheckCircle, XCircle } from 'lucide-react';
 import { kioskHardwareBridge } from '../services/hardware/services/HardwareBridgeClient';
 import { printKioskBayAllocationSlip } from '../utils/kioskSlipPrinter';
-import { useKioskSettings, normalizeReceiptPrintMode, type KioskReceiptPrintMode } from '../stores/kioskSettings';
+import {
+  useKioskSettings,
+  normalizeReceiptPrintMode,
+  normalizeAllocationSlipPrintMode,
+  type KioskReceiptPrintMode,
+  type KioskAllocationSlipPrintMode,
+} from '../stores/kioskSettings';
 import { api } from '../services/api';
 import { Code128BarcodeSvg } from './common/Code128BarcodeSvg';
 
@@ -11,7 +17,12 @@ export function resolvePar3RetryLabel(params: {
   receiptPrintMode: KioskReceiptPrintMode;
   includeCardReceipt: boolean;
   cardReceiptDone: boolean;
+  allocationSlipPrintMode?: KioskAllocationSlipPrintMode;
 }): string {
+  // 배정표 ASK 모드에서 사용자가 [배정표 출력]만 단독 호출했다가 실패한 경우 영수증 설정(AUTO/ASK)보다 우선 안내
+  if ((params.allocationSlipPrintMode ?? 'AUTO') === 'ASK' && !params.includeCardReceipt) {
+    return '[배정표 출력]';
+  }
   if (params.totalAmount > 0 && params.receiptPrintMode === 'AUTO') {
     return '[영수증 재출력]';
   }
@@ -32,7 +43,9 @@ export function shouldShowPar3SlipRetryButton(params: {
   totalAmount: number;
   receiptPrintMode: KioskReceiptPrintMode;
   slipDone: boolean;
+  allocationSlipPrintMode?: KioskAllocationSlipPrintMode;
 }): boolean {
+  if ((params.allocationSlipPrintMode ?? 'AUTO') !== 'AUTO') return false;
   if (!params.autoPrintReceipt || !params.hasPrintError) return false;
   return (
     !(params.totalAmount > 0 && params.receiptPrintMode !== 'OFF') ||
@@ -68,9 +81,17 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
   const { settings } = useKioskSettings();
   const autoPrintReceipt = settings.autoPrintReceipt ?? true;
   const receiptPrintMode = normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK');
-  const [isPrinting, setIsPrinting] = useState(autoPrintReceipt);
+  const allocationSlipPrintMode = normalizeAllocationSlipPrintMode(settings.allocationSlipPrintMode, 'AUTO');
+  const shouldAutoPrintSlip = autoPrintReceipt && allocationSlipPrintMode === 'AUTO';
+  const shouldAutoPrintCard = autoPrintReceipt && receiptData.totalAmount > 0 && receiptPrintMode === 'AUTO';
+  const hasInitialAutoPrintJob = shouldAutoPrintSlip || shouldAutoPrintCard;
+  const showAskSlipButton = autoPrintReceipt && allocationSlipPrintMode === 'ASK';
+  const showReceiptButton = autoPrintReceipt && receiptData.totalAmount > 0 && receiptPrintMode !== 'OFF';
+  const [isPrinting, setIsPrinting] = useState(hasInitialAutoPrintJob);
   const [isPrintingCardReceipt, setIsPrintingCardReceipt] = useState(false);
   const [cardReceiptPrinted, setCardReceiptPrinted] = useState(false);
+  const [isPrintingSlip, setIsPrintingSlip] = useState(false);
+  const [slipPrinted, setSlipPrinted] = useState(false);
   const [hasPrintError, setHasPrintError] = useState(false);
   const [printStatusMsg, setPrintStatusMsg] = useState<string>('');
   const [countdown, setCountdown] = useState(10);
@@ -89,13 +110,17 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
 
   const handlePrint = useCallback(async (printOpts?: { includeCardReceipt?: boolean; includeSlip?: boolean }) => {
     if (isPrintingRef.current) return;
+    const includeCardReceipt = printOpts?.includeCardReceipt ?? shouldAutoPrintCard;
+    const includeSlip = printOpts?.includeSlip ?? shouldAutoPrintSlip;
+    const targetCard = includeCardReceipt && receiptData.totalAmount > 0;
+    const targetSlip = includeSlip;
+    if (!targetCard && !targetSlip) return;
+
     isPrintingRef.current = true;
     setIsPrinting(true);
     setHasPrintError(false);
-    const includeCardReceipt =
-      printOpts?.includeCardReceipt ?? (receiptData.totalAmount > 0 && receiptPrintMode === 'AUTO');
-    const includeSlip = printOpts?.includeSlip ?? true;
-    setIsPrintingCardReceipt(includeCardReceipt && receiptData.totalAmount > 0);
+    setIsPrintingCardReceipt(targetCard);
+    setIsPrintingSlip(targetSlip && !targetCard);
     let finalOk = false;
     let errDetail = '';
 
@@ -120,8 +145,6 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
 
       const tradeDtStr = receiptData.tradeDate || new Date().toLocaleString('ko-KR');
 
-      const targetCard = includeCardReceipt && receiptData.totalAmount > 0;
-      const targetSlip = includeSlip;
       const bothPreviouslySucceeded = (!targetCard || cardReceiptDoneRef.current) && (!targetSlip || slipDoneRef.current);
       const shouldPrintCardReceipt = targetCard && (bothPreviouslySucceeded || !cardReceiptDoneRef.current);
       const shouldPrintSlip = targetSlip && (bothPreviouslySucceeded || !slipDoneRef.current);
@@ -174,6 +197,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
         });
         cardOk = Boolean(cardRes?.success);
         cardReceiptDoneRef.current = cardOk;
+        setIsPrintingCardReceipt(false);
         if (cardOk) {
           setCardReceiptPrinted(true);
         }
@@ -184,6 +208,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
 
       let slipOk = !targetSlip || slipDoneRef.current;
       if (shouldPrintSlip) {
+        setIsPrintingSlip(true);
         const slipRes = await printKioskBayAllocationSlip({
           bayNo: receiptData.prodNm || '파3 라운딩',
           resId: receiptData.resId,
@@ -196,6 +221,10 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
         });
         slipOk = Boolean(slipRes?.success);
         slipDoneRef.current = slipOk;
+        setIsPrintingSlip(false);
+        if (slipOk) {
+          setSlipPrinted(true);
+        }
         if (!slipOk && slipRes?.message && !errDetail) {
           errDetail = slipRes.message;
         }
@@ -210,20 +239,25 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
       const retryLabel = resolvePar3RetryLabel({
         totalAmount: receiptData.totalAmount,
         receiptPrintMode,
-        includeCardReceipt,
+        includeCardReceipt: targetCard,
         cardReceiptDone: cardReceiptDoneRef.current,
+        allocationSlipPrintMode,
       });
       const targetDocLabel =
-        includeCardReceipt && receiptData.totalAmount > 0 ? '영수증' : '라운딩 배정표';
+        targetCard ? '영수증' : '라운딩 배정표';
       setPrintStatusMsg(
         finalOk
-          ? (receiptData.totalAmount <= 0
-              ? '발행된 라운딩 배정표를 받아 가시기 바랍니다.'
-              : receiptPrintMode === 'ASK' && !cardReceiptDoneRef.current
+          ? cardReceiptDoneRef.current && slipDoneRef.current
+            ? '발행된 영수증과 배정표를 받아 가시기 바랍니다.'
+            : slipDoneRef.current
+              ? receiptData.totalAmount > 0 && receiptPrintMode === 'ASK' && !cardReceiptDoneRef.current
                 ? '라운딩 배정표가 출력되었습니다. 영수증이 필요하시면 아래 [영수증 출력]을 눌러주세요.'
-                : receiptPrintMode === 'OFF'
-                  ? '발행된 라운딩 배정표를 받아 가시기 바랍니다.'
-                  : '발행된 영수증과 배정표를 받아 가시기 바랍니다.')
+                : '발행된 라운딩 배정표를 받아 가시기 바랍니다.'
+              : cardReceiptDoneRef.current
+                ? allocationSlipPrintMode === 'ASK' && !slipDoneRef.current
+                  ? '영수증이 출력되었습니다. 배정표가 필요하시면 아래 [배정표 출력]을 눌러주세요.'
+                  : '발행된 영수증을 받아 가시기 바랍니다.'
+                : '아래 바코드 및 예약 내역을 확인해 주세요.'
           : errDetail && errDetail.includes('용지')
             ? `프린터 용지가 부족하여 ${targetDocLabel}이(가) 출력되지 않았습니다. 아래 내역을 확인하시거나 ${retryLabel}을 눌러주세요.`
             : errDetail && errDetail.includes('커버')
@@ -234,8 +268,9 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
       isPrintingRef.current = false;
       setIsPrinting(false);
       setIsPrintingCardReceipt(false);
+      setIsPrintingSlip(false);
     }
-  }, [receiptData, receiptPrintMode]);
+  }, [receiptData, receiptPrintMode, allocationSlipPrintMode, shouldAutoPrintCard, shouldAutoPrintSlip]);
 
   useEffect(() => {
     if (!autoPrintReceipt) {
@@ -243,14 +278,36 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
       setPrintStatusMsg('결제가 완료되었습니다. (프린터 미사용 설정)');
       return;
     }
+    if (!hasInitialAutoPrintJob) {
+      setIsPrinting(false);
+      if (showAskSlipButton && receiptData.totalAmount > 0 && receiptPrintMode === 'ASK') {
+        setPrintStatusMsg('배정표 또는 영수증이 필요하시면 아래 버튼을 눌러주세요.');
+      } else if (showAskSlipButton) {
+        setPrintStatusMsg('라운딩 배정표가 필요하시면 아래 [배정표 출력]을 눌러주세요.');
+      } else if (receiptData.totalAmount > 0 && receiptPrintMode === 'ASK') {
+        setPrintStatusMsg('영수증이 필요하시면 아래 [영수증 출력]을 눌러주세요.');
+      } else {
+        setPrintStatusMsg('아래 바코드 및 예약 내역을 확인해 주세요.');
+      }
+      return;
+    }
     if (!hasAutoPrintedRef.current) {
       hasAutoPrintedRef.current = true;
       void handlePrint({
-        includeCardReceipt: receiptData.totalAmount > 0 && receiptPrintMode === 'AUTO',
-        includeSlip: true,
+        includeCardReceipt: shouldAutoPrintCard,
+        includeSlip: shouldAutoPrintSlip,
       });
     }
-  }, [autoPrintReceipt, handlePrint, receiptData.totalAmount, receiptPrintMode]);
+  }, [
+    autoPrintReceipt,
+    hasInitialAutoPrintJob,
+    showAskSlipButton,
+    shouldAutoPrintCard,
+    shouldAutoPrintSlip,
+    handlePrint,
+    receiptData.totalAmount,
+    receiptPrintMode,
+  ]);
 
   useEffect(() => {
     if (isPrinting) return;
@@ -329,21 +386,37 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
         
         <h3 style={{ fontSize: '28px', fontWeight: 900, color: '#fff', margin: 0 }}>
           {isPrinting
-            ? (isPrintingCardReceipt ? '지지직... 영수증 인쇄 중...' : '지지직... 라운딩 배정표 인쇄 중...')
+            ? (isPrintingCardReceipt && !isPrintingSlip ? '지지직... 영수증 인쇄 중...' : '지지직... 라운딩 배정표 인쇄 중...')
             : hasPrintError
               ? '결제 완료 (영수증 인쇄 지연 안내)'
               : !autoPrintReceipt
                 ? '파3 라운딩 결제가 완료되었습니다!'
-                : receiptData.totalAmount <= 0
-                  ? '예약 완료 및 라운딩 배정표 발행!'
-                  : (receiptPrintMode === 'OFF' || (receiptPrintMode === 'ASK' && !cardReceiptPrinted))
-                    ? '결제 완료 및 라운딩 배정표 발행!'
-                    : '결제 완료 및 영수증 발행 성공!'}
+                : cardReceiptPrinted
+                  ? '결제 완료 및 영수증 발행 성공!'
+                  : slipPrinted
+                    ? receiptData.totalAmount <= 0
+                      ? '예약 완료 및 라운딩 배정표 발행!'
+                      : '결제 완료 및 라운딩 배정표 발행!'
+                    : receiptData.totalAmount <= 0
+                      ? '파3 라운딩 예약이 완료되었습니다!'
+                      : '파3 라운딩 결제가 완료되었습니다!'}
         </h3>
         <p style={{ fontSize: '18px', color: hasPrintError ? '#fca5a5' : '#c8c8cd', margin: 0, maxWidth: '560px', lineHeight: 1.4 }}>
           {isPrinting
-            ? (isPrintingCardReceipt ? '영수증이 나올 때까지 잠시만 기다려 주십시오.' : '라운딩 배정표가 나올 때까지 잠시만 기다려 주십시오.')
-            : printStatusMsg || '발행된 배정표를 받아 가시기 바랍니다.'}
+            ? (isPrintingCardReceipt && !isPrintingSlip ? '영수증이 나올 때까지 잠시만 기다려 주십시오.' : '라운딩 배정표가 나올 때까지 잠시만 기다려 주십시오.')
+            : printStatusMsg || (
+                !autoPrintReceipt
+                  ? '결제가 완료되었습니다. (프린터 미사용 설정)'
+                  : showAskSlipButton && receiptData.totalAmount > 0 && receiptPrintMode === 'ASK'
+                    ? '배정표 또는 영수증이 필요하시면 아래 버튼을 눌러주세요.'
+                    : showAskSlipButton
+                      ? '라운딩 배정표가 필요하시면 아래 [배정표 출력]을 눌러주세요.'
+                      : receiptData.totalAmount > 0 && receiptPrintMode === 'ASK'
+                        ? '영수증이 필요하시면 아래 [영수증 출력]을 눌러주세요.'
+                        : !hasInitialAutoPrintJob
+                          ? '아래 바코드 및 예약 내역을 확인해 주세요.'
+                          : '발행된 배정표를 받아 가시기 바랍니다.'
+              )}
         </p>
       </div>
 
@@ -483,7 +556,53 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
             animation: 'slideUp 0.3s ease-in-out'
           }}
         >
-          {autoPrintReceipt && receiptData.totalAmount > 0 && receiptPrintMode !== 'OFF' && (() => {
+          {showAskSlipButton && (() => {
+            const isAskSlipPending = !slipPrinted;
+            return (
+              <button
+                type="button"
+                data-testid="par3-print-slip-btn"
+                disabled={slipPrinted}
+                onClick={() =>
+                  void handlePrint({
+                    includeCardReceipt: false,
+                    includeSlip: true,
+                  })
+                }
+                className={isAskSlipPending ? 'kiosk-btn kiosk-receipt-ask-pulse-btn' : 'kiosk-btn'}
+                style={{
+                  height: isAskSlipPending ? '80px' : '72px',
+                  fontSize: isAskSlipPending ? '22px' : '20px',
+                  fontWeight: 900,
+                  padding: showReceiptButton ? '0 28px' : (isAskSlipPending ? '0 44px' : '0 36px'),
+                  borderRadius: '999px',
+                  background: slipPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-canvas, #F5F3EC)',
+                  color: slipPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
+                  border: slipPrinted
+                    ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
+                    : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                  boxShadow: '0 14px 32px rgba(0, 0, 0, 0.25)',
+                  cursor: slipPrinted ? 'default' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {slipPrinted ? (
+                  <Check size={22} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
+                ) : (
+                  <Printer
+                    size={isAskSlipPending ? 24 : 22}
+                    style={{ color: isAskSlipPending ? '#ffffff' : 'var(--kiosk-primary, #143B2E)' }}
+                  />
+                )}
+                <span>{slipPrinted ? '배정표 출력 완료' : '배정표 출력'}</span>
+              </button>
+            );
+          })()}
+
+          {showReceiptButton && (() => {
             const isAskReceiptPending = receiptPrintMode === 'ASK' && !cardReceiptPrinted;
             return (
               <button
@@ -493,15 +612,15 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                 onClick={() =>
                   void handlePrint({
                     includeCardReceipt: true,
-                    includeSlip: !slipDoneRef.current,
+                    includeSlip: allocationSlipPrintMode === 'AUTO' && !slipDoneRef.current,
                   })
                 }
                 className={isAskReceiptPending ? 'kiosk-btn kiosk-receipt-ask-pulse-btn' : 'kiosk-btn'}
                 style={{
                   height: isAskReceiptPending ? '80px' : '72px',
-                  fontSize: isAskReceiptPending ? '23px' : '20px',
+                  fontSize: isAskReceiptPending ? '22px' : '20px',
                   fontWeight: 900,
-                  padding: isAskReceiptPending ? '0 44px' : '0 36px',
+                  padding: showAskSlipButton ? '0 28px' : (isAskReceiptPending ? '0 44px' : '0 36px'),
                   borderRadius: '999px',
                   background: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-canvas, #F5F3EC)',
                   color: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
@@ -514,6 +633,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                   display: 'flex',
                   alignItems: 'center',
                   gap: '10px',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {receiptPrintMode === 'ASK' && cardReceiptPrinted ? (
@@ -541,6 +661,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
             totalAmount: receiptData.totalAmount,
             receiptPrintMode,
             slipDone: slipDoneRef.current,
+            allocationSlipPrintMode,
           }) && (
             <button
               type="button"
@@ -566,6 +687,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px',
+                whiteSpace: 'nowrap',
               }}
             >
               <Printer size={22} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
@@ -579,15 +701,16 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
             className="kiosk-btn"
             style={{
               height: '72px',
-              fontSize: '22px',
+              fontSize: showAskSlipButton && showReceiptButton ? '20px' : '22px',
               fontWeight: 900,
-              padding: '0 52px',
+              padding: showAskSlipButton && showReceiptButton ? '0 32px' : '0 52px',
               borderRadius: '999px',
               background: 'var(--kiosk-ink, #0F241D)',
               color: '#ffffff',
               border: '1px solid rgba(255, 255, 255, 0.2)',
               boxShadow: '0 14px 32px rgba(0, 0, 0, 0.35)',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
             }}
           >
             {`확인 (처음으로) (${countdown}s)`}

@@ -16,12 +16,17 @@ import {
   hydrateKioskDeviceSettingsFromServer,
   normalizeIntroScreenMode,
   normalizeReceiptPrintMode,
+  normalizeAllocationSlipPrintMode,
+  pushKioskDeviceSettingsToServer,
   resolveEffectiveAuthMode,
   saveKioskSettings,
 } from '../../stores/kioskSettings';
 import { api } from '../api';
 import { kioskEscPosPrinter } from '../printer/escpos_printer';
-import { AllocationCompleteModal } from '../../components/AllocationCompleteModal';
+import {
+  AllocationCompleteModal,
+  shouldAutoPrintAllocationSlip,
+} from '../../components/AllocationCompleteModal';
 import { PurchaseCompleteModal } from '../../components/PurchaseCompleteModal';
 import { DispenserCompleteModal } from '../../components/dispenser/DispenserCompleteModal';
 import { ReceiptPrinter } from '../../components/ReceiptPrinter';
@@ -1152,6 +1157,277 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       expect(purchaseSrc).toContain('const triggerAllocateOnce = useCallback(');
       expect(purchaseSrc).toContain('onClick={triggerAllocateOnce}');
       expect(purchaseSrc).not.toContain('onClick={onAllocateNow}');
+    });
+
+    it('TR-27: allocationSlipPrintMode(AUTO/ASK/OFF) 스토어 정규화·동기화 및 AllocationCompleteModal·ReceiptPrinter·KioskSettingsModal 무간섭 분기를 검증한다', async () => {
+      // 1) 스토어 정규화 & 기본값
+      expect(DEFAULT_KIOSK_SETTINGS.allocationSlipPrintMode).toBe('AUTO');
+      expect(normalizeAllocationSlipPrintMode('auto')).toBe('AUTO');
+      expect(normalizeAllocationSlipPrintMode(' ask ')).toBe('ASK');
+      expect(normalizeAllocationSlipPrintMode('OFF')).toBe('OFF');
+      expect(normalizeAllocationSlipPrintMode('DAILY_ONLY')).toBe('AUTO');
+      expect(normalizeAllocationSlipPrintMode(undefined)).toBe('AUTO');
+
+      saveKioskSettings(
+        {
+          storeCode: 'H01-SE-001',
+          apiUrl: 'http://127.0.0.1:8000/api',
+          allocationSlipPrintMode: 'OFF',
+        },
+        { syncRemote: false }
+      );
+      expect(getKioskSettings().allocationSlipPrintMode).toBe('OFF');
+
+      // push/hydrate 라운드트립 확인
+      const originalFetch = globalThis.fetch;
+      let capturedPutBody: Record<string, unknown> | null = null;
+      globalThis.fetch = vi.fn().mockImplementation(async (_url, init) => {
+        if (init?.method === 'PUT' && typeof init.body === 'string') {
+          capturedPutBody = JSON.parse(init.body) as Record<string, unknown>;
+          return { ok: true, json: async () => ({}) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            has_saved_settings: true,
+            settings: { allocationSlipPrintMode: 'ASK' },
+          }),
+        };
+      }) as unknown as typeof fetch;
+      try {
+        const pushOk = await pushKioskDeviceSettingsToServer(getKioskSettings());
+        expect(pushOk).toBe(true);
+        expect(capturedPutBody?.allocation_slip_print_mode).toBe('OFF');
+
+        const hydrated = await hydrateKioskDeviceSettingsFromServer();
+        expect(hydrated?.allocationSlipPrintMode).toBe('ASK');
+        expect(getKioskSettings().allocationSlipPrintMode).toBe('ASK');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+
+      // 2) shouldAutoPrintAllocationSlip 전 조합 검증
+      expect(shouldAutoPrintAllocationSlip(undefined, true, 'AUTO')).toBe(true);
+      expect(shouldAutoPrintAllocationSlip('PRE_CHECKIN', true, 'AUTO')).toBe(true);
+      expect(shouldAutoPrintAllocationSlip('WAITLIST_ASSIGNED', true, 'AUTO')).toBe(true);
+      expect(shouldAutoPrintAllocationSlip(undefined, true, 'ASK')).toBe(false);
+      expect(shouldAutoPrintAllocationSlip('PRE_CHECKIN', true, 'ASK')).toBe(false);
+      expect(shouldAutoPrintAllocationSlip(undefined, true, 'OFF')).toBe(false);
+      expect(shouldAutoPrintAllocationSlip('WAITLIST_ASSIGNED', true, 'OFF')).toBe(false);
+      // REPRINT는 ASK/OFF에서도 자동 출력, MOVE_BAY는 항상 미출력, autoPrintReceipt=false는 항상 미출력
+      expect(shouldAutoPrintAllocationSlip('REPRINT', true, 'ASK')).toBe(true);
+      expect(shouldAutoPrintAllocationSlip('REPRINT', true, 'OFF')).toBe(true);
+      expect(shouldAutoPrintAllocationSlip('REPRINT', false, 'AUTO')).toBe(false);
+      expect(shouldAutoPrintAllocationSlip('MOVE_BAY', true, 'AUTO')).toBe(false);
+      expect(shouldAutoPrintAllocationSlip('MOVE_BAY', true, 'ASK')).toBe(false);
+      expect(shouldAutoPrintAllocationSlip(undefined, false, 'AUTO')).toBe(false);
+
+      // 3) AllocationCompleteModal SSR 렌더 조합 (AUTO / ASK / OFF × 영수증 AUTO / ASK / OFF)
+      saveKioskSettings(
+        { autoPrintReceipt: true, allocationSlipPrintMode: 'ASK', receiptPrintMode: 'ASK' },
+        { syncRemote: false }
+      );
+      const paidDualAskHtml = renderToStaticMarkup(
+        React.createElement(AllocationCompleteModal, {
+          bayNo: 7,
+          floor: '1F',
+          durationMin: 60,
+          payAmount: 20000,
+          onClose: () => {},
+        })
+      );
+      expect(paidDualAskHtml).toContain('data-testid="allocation-print-slip-btn"');
+      expect(paidDualAskHtml).toContain('배정표 출력');
+      expect(paidDualAskHtml).toContain('data-testid="allocation-print-receipt-btn"');
+      expect(paidDualAskHtml).toContain('grid-template-columns:repeat(3, 1fr)');
+      expect(paidDualAskHtml).toContain('배정표·영수증 필요 시 아래 버튼을 터치해 주세요');
+
+      // 무료 배정 + 배정표 ASK: 배정표 버튼만 노출, 영수증 버튼 미노출
+      const freeAskSlipHtml = renderToStaticMarkup(
+        React.createElement(AllocationCompleteModal, {
+          bayNo: 7,
+          floor: '1F',
+          durationMin: 60,
+          payAmount: 0,
+          onClose: () => {},
+        })
+      );
+      expect(freeAskSlipHtml).toContain('data-testid="allocation-print-slip-btn"');
+      expect(freeAskSlipHtml).not.toContain('data-testid="allocation-print-receipt-btn"');
+
+      // MOVE_BAY + ASK / REPRINT + ASK: 버튼 미노출
+      const moveBayAskHtml = renderToStaticMarkup(
+        React.createElement(AllocationCompleteModal, {
+          bayNo: 13,
+          oldBayNo: 6,
+          durationMin: 35,
+          checkinMode: 'MOVE_BAY',
+          onClose: () => {},
+        })
+      );
+      expect(moveBayAskHtml).not.toContain('data-testid="allocation-print-slip-btn"');
+      expect(moveBayAskHtml).not.toContain('data-testid="allocation-print-status-chip"');
+
+      const reprintAskHtml = renderToStaticMarkup(
+        React.createElement(AllocationCompleteModal, {
+          bayNo: 7,
+          durationMin: 60,
+          checkinMode: 'REPRINT',
+          onClose: () => {},
+        })
+      );
+      expect(reprintAskHtml).not.toContain('data-testid="allocation-print-slip-btn"');
+      expect(reprintAskHtml).toContain('타석 배정표가 자동 출력 중입니다.');
+
+      // 배정표 OFF + 영수증 OFF: 버튼 및 상단 인쇄 상태 칩 모두 숨김
+      saveKioskSettings(
+        { autoPrintReceipt: true, allocationSlipPrintMode: 'OFF', receiptPrintMode: 'OFF' },
+        { syncRemote: false }
+      );
+      const paidDualOffHtml = renderToStaticMarkup(
+        React.createElement(AllocationCompleteModal, {
+          bayNo: 7,
+          durationMin: 60,
+          payAmount: 20000,
+          onClose: () => {},
+        })
+      );
+      expect(paidDualOffHtml).not.toContain('data-testid="allocation-print-slip-btn"');
+      expect(paidDualOffHtml).not.toContain('data-testid="allocation-print-receipt-btn"');
+      expect(paidDualOffHtml).not.toContain('data-testid="allocation-print-status-chip"');
+
+      // REPRINT + OFF: 상단 상태 칩과 함께 자동 출력 유지
+      const reprintOffHtml = renderToStaticMarkup(
+        React.createElement(AllocationCompleteModal, {
+          bayNo: 7,
+          durationMin: 60,
+          checkinMode: 'REPRINT',
+          onClose: () => {},
+        })
+      );
+      expect(reprintOffHtml).toContain('data-testid="allocation-print-status-chip"');
+      expect(reprintOffHtml).toContain('타석 배정표가 자동 출력 중입니다.');
+
+      // 배정표 OFF + 영수증 AUTO: 영수증만 자동 출력 중 표시
+      saveKioskSettings(
+        { autoPrintReceipt: true, allocationSlipPrintMode: 'OFF', receiptPrintMode: 'AUTO' },
+        { syncRemote: false }
+      );
+      const slipOffCardAutoHtml = renderToStaticMarkup(
+        React.createElement(AllocationCompleteModal, {
+          bayNo: 7,
+          durationMin: 60,
+          payAmount: 20000,
+          onClose: () => {},
+        })
+      );
+      expect(slipOffCardAutoHtml).toContain('영수증이 자동 출력 중입니다.');
+      expect(slipOffCardAutoHtml).not.toContain('data-testid="allocation-print-slip-btn"');
+
+      // 4) ReceiptPrinter (파3) SSR 렌더 검증 + shouldShowPar3SlipRetryButton
+      const { resolvePar3RetryLabel, shouldShowPar3SlipRetryButton } = await import(
+        '../../components/ReceiptPrinter'
+      );
+      expect(
+        shouldShowPar3SlipRetryButton({
+          autoPrintReceipt: true,
+          hasPrintError: true,
+          totalAmount: 35000,
+          receiptPrintMode: 'OFF',
+          slipDone: false,
+          allocationSlipPrintMode: 'ASK',
+        })
+      ).toBe(false);
+      expect(
+        shouldShowPar3SlipRetryButton({
+          autoPrintReceipt: true,
+          hasPrintError: true,
+          totalAmount: 35000,
+          receiptPrintMode: 'OFF',
+          slipDone: false,
+          allocationSlipPrintMode: 'OFF',
+        })
+      ).toBe(false);
+      expect(
+        resolvePar3RetryLabel({
+          totalAmount: 35000,
+          receiptPrintMode: 'OFF',
+          includeCardReceipt: false,
+          cardReceiptDone: false,
+          allocationSlipPrintMode: 'ASK',
+        })
+      ).toBe('[배정표 출력]');
+      // 영수증 AUTO + 배정표 ASK 조합에서 배정표 단독 출력 실패 시에도 '[배정표 출력]' 안내 우선
+      expect(
+        resolvePar3RetryLabel({
+          totalAmount: 35000,
+          receiptPrintMode: 'AUTO',
+          includeCardReceipt: false,
+          cardReceiptDone: true,
+          allocationSlipPrintMode: 'ASK',
+        })
+      ).toBe('[배정표 출력]');
+
+      const samplePar3 = {
+        branchNm: '골포스 서초점',
+        bizNo: '123-45-67890',
+        tel: '02-0000-0000',
+        address: '서울 서초구',
+        tradeDate: '2026-12-25 10:00:00',
+        apprNo: '12345678',
+        prodNm: '파3 9홀',
+        partySize: 2,
+        totalAmount: 40000,
+        resId: 'PAR3-27',
+      };
+
+      saveKioskSettings(
+        { autoPrintReceipt: true, allocationSlipPrintMode: 'ASK', receiptPrintMode: 'ASK' },
+        { syncRemote: false }
+      );
+      const par3DualAskHtml = renderToStaticMarkup(
+        React.createElement(ReceiptPrinter, { receiptData: samplePar3, onClose: () => {} })
+      );
+      expect(par3DualAskHtml).toContain('data-testid="par3-print-slip-btn"');
+      expect(par3DualAskHtml).toContain('data-testid="par3-print-receipt-btn"');
+      expect(par3DualAskHtml).toContain('파3 라운딩 결제가 완료되었습니다!');
+      expect(par3DualAskHtml).toContain('배정표 또는 영수증이 필요하시면 아래 버튼을 눌러주세요.');
+
+      saveKioskSettings(
+        { autoPrintReceipt: true, allocationSlipPrintMode: 'OFF', receiptPrintMode: 'OFF' },
+        { syncRemote: false }
+      );
+      const par3DualOffHtml = renderToStaticMarkup(
+        React.createElement(ReceiptPrinter, { receiptData: samplePar3, onClose: () => {} })
+      );
+      expect(par3DualOffHtml).not.toContain('data-testid="par3-print-slip-btn"');
+      expect(par3DualOffHtml).not.toContain('data-testid="par3-print-receipt-btn"');
+      expect(par3DualOffHtml).toContain('data-testid="receipt-printer-barcode"');
+      expect(par3DualOffHtml).toContain('아래 바코드 및 예약 내역을 확인해 주세요.');
+
+      // 5) 소스 구조 계약: Way A 독립 ref, [영수증 출력] 교차오염 차단, 5-Tap STANDARD 전용 UI
+      const allocSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/AllocationCompleteModal.tsx'),
+        'utf-8'
+      );
+      expect(allocSrc).toContain('shortgameSlipDoneRef');
+      expect(allocSrc).toContain("includeSlip: allocationSlipPrintMode === 'AUTO' && !slipDoneRef.current");
+      expect(allocSrc).toContain('includeShortgameSlip: false');
+
+      const receiptSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/ReceiptPrinter.tsx'),
+        'utf-8'
+      );
+      expect(receiptSrc).toContain("includeSlip: allocationSlipPrintMode === 'AUTO' && !slipDoneRef.current");
+      expect(receiptSrc).toContain('data-testid="par3-print-slip-btn"');
+
+      const settingsModalSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../components/KioskSettingsModal.tsx'),
+        'utf-8'
+      );
+      expect(settingsModalSrc).toContain("operationMode !== 'BALL_DISPENSER'");
+      expect(settingsModalSrc).toContain('allocation-slip-mode-');
+      expect(settingsModalSrc).toContain('allocationSlipPrintMode: formAllocationSlipPrintMode');
     });
   });
 });

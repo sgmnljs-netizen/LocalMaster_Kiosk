@@ -10,6 +10,7 @@ export type KioskAuthModeKey = 'SMART_TAG' | 'PHONE_KEYPAD' | 'QR_SCAN' | 'FACE'
 export type KioskTopDashboardMode = 'AUTO' | 'COMPACT_1ROW' | 'HIDDEN';
 export type KioskIntroScreenMode = 'BANNER' | 'SKIP';
 export type KioskReceiptPrintMode = 'ASK' | 'AUTO' | 'OFF';
+export type KioskAllocationSlipPrintMode = 'AUTO' | 'ASK' | 'OFF';
 export type KioskDispenserSlipPrintMode = 'ALL' | 'DAILY_ONLY' | 'OFF';
 export type KioskFaceSelfEnrollPlacement = 'TOP_BANNER' | 'MAIN_GRID' | 'BOTTOM_ROW';
 export type KioskUiTheme = 'CLASSIC' | 'LUXURY_V2';
@@ -239,8 +240,10 @@ export interface KioskSettings {
   introScreenMode?: KioskIntroScreenMode;
   /** 안면인식 단말기 고객 접근 시 대기화면 자동 해제(Auto-Wake) 여부 (기본 true) */
   faceApproachAutoWake?: boolean;
-  /** 결제 영수증(카드 매출전표) 출력 방식: ASK(완료 화면 선택 출력, 기본) | AUTO(자동 출력) | OFF(미출력). 배정표·라카확인증은 기본 자동 출력 */
+  /** 결제 영수증(카드 매출전표) 출력 방식: ASK(완료 화면 선택 출력, 기본) | AUTO(자동 출력) | OFF(미출력) */
   receiptPrintMode?: KioskReceiptPrintMode;
+  /** 타석·파3 배정표 출력 방식(STANDARD 전용): AUTO(자동 출력, 기본) | ASK(완료 화면 선택 출력) | OFF(미출력). 라카 확인증·숏게임 입장권·REPRINT·MOVE_BAY는 독립 규약 유지 */
+  allocationSlipPrintMode?: KioskAllocationSlipPrintMode;
   /** 볼 배급기(BALL_DISPENSER) 모드 입실/일일권 결제 완료 시 내장 한국어 음성 안내 자동 재생 여부 (기본값: true) */
   dispenserVoiceGuideEnabled?: boolean;
   /** 볼 배급기(BALL_DISPENSER) 입실 확인표(4.6~5.0cm 에코) 출력 방식: ALL(회원·일일권 모두 자동, 기본) | DAILY_ONLY(일일권만 자동·회원은 선택 출력) | OFF(미출력) */
@@ -281,6 +284,12 @@ const VALID_INTRO_SCREEN_MODES: readonly KioskIntroScreenMode[] = [
 const VALID_RECEIPT_PRINT_MODES: readonly KioskReceiptPrintMode[] = [
   'ASK',
   'AUTO',
+  'OFF',
+];
+
+const VALID_ALLOCATION_SLIP_PRINT_MODES: readonly KioskAllocationSlipPrintMode[] = [
+  'AUTO',
+  'ASK',
   'OFF',
 ];
 
@@ -326,6 +335,16 @@ export function normalizeReceiptPrintMode(
   if (typeof raw !== 'string') return safeFallback;
   const upper = raw.trim().toUpperCase() as KioskReceiptPrintMode;
   return VALID_RECEIPT_PRINT_MODES.includes(upper) ? upper : safeFallback;
+}
+
+export function normalizeAllocationSlipPrintMode(
+  raw: unknown,
+  fallback: KioskAllocationSlipPrintMode = 'AUTO'
+): KioskAllocationSlipPrintMode {
+  const safeFallback = VALID_ALLOCATION_SLIP_PRINT_MODES.includes(fallback) ? fallback : 'AUTO';
+  if (typeof raw !== 'string') return safeFallback;
+  const upper = raw.trim().toUpperCase() as KioskAllocationSlipPrintMode;
+  return VALID_ALLOCATION_SLIP_PRINT_MODES.includes(upper) ? upper : safeFallback;
 }
 
 export function normalizeDispenserSlipPrintMode(
@@ -531,6 +550,7 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
   introScreenMode: 'BANNER',
   faceApproachAutoWake: true,
   receiptPrintMode: 'ASK',
+  allocationSlipPrintMode: 'AUTO',
   dispenserVoiceGuideEnabled: true,
   dispenserSlipPrintMode: 'ALL',
   uiTheme: 'CLASSIC',
@@ -719,6 +739,10 @@ export function getKioskSettings(): KioskSettings {
       receiptPrintMode: normalizeReceiptPrintMode(
         parsed.receiptPrintMode ?? parsed.receipt_print_mode,
         DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
+      ),
+      allocationSlipPrintMode: normalizeAllocationSlipPrintMode(
+        parsed.allocationSlipPrintMode ?? parsed.allocation_slip_print_mode,
+        DEFAULT_KIOSK_SETTINGS.allocationSlipPrintMode ?? 'AUTO'
       ),
       dispenserVoiceGuideEnabled:
         typeof parsed.dispenserVoiceGuideEnabled === 'boolean'
@@ -1045,6 +1069,10 @@ export function saveKioskSettings(
       settings.receiptPrintMode ?? current.receiptPrintMode,
       current.receiptPrintMode ?? DEFAULT_KIOSK_SETTINGS.receiptPrintMode ?? 'ASK'
     ),
+    allocationSlipPrintMode: normalizeAllocationSlipPrintMode(
+      settings.allocationSlipPrintMode ?? current.allocationSlipPrintMode,
+      current.allocationSlipPrintMode ?? DEFAULT_KIOSK_SETTINGS.allocationSlipPrintMode ?? 'AUTO'
+    ),
     dispenserVoiceGuideEnabled:
       typeof (settings.dispenserVoiceGuideEnabled ?? current.dispenserVoiceGuideEnabled) === 'boolean'
         ? Boolean(settings.dispenserVoiceGuideEnabled ?? current.dispenserVoiceGuideEnabled)
@@ -1195,6 +1223,7 @@ export async function pushKioskDeviceSettingsToServer(
       intro_screen_mode: normalizeIntroScreenMode(settings.introScreenMode, 'BANNER'),
       face_approach_auto_wake: settings.faceApproachAutoWake !== false,
       receipt_print_mode: normalizeReceiptPrintMode(settings.receiptPrintMode, 'ASK'),
+      allocation_slip_print_mode: normalizeAllocationSlipPrintMode(settings.allocationSlipPrintMode, 'AUTO'),
       dispenser_voice_guide_enabled: settings.dispenserVoiceGuideEnabled !== false,
       dispenser_slip_print_mode: normalizeDispenserSlipPrintMode(settings.dispenserSlipPrintMode, 'ALL'),
       ui_theme: normalizeKioskUiTheme(settings.uiTheme, 'CLASSIC'),
@@ -1351,6 +1380,13 @@ export async function hydrateKioskDeviceSettingsFromServer(): Promise<KioskSetti
     const rawReceiptMode = srv.receiptPrintMode ?? srv.receipt_print_mode;
     if (typeof rawReceiptMode === 'string' && rawReceiptMode.trim()) {
       patch.receiptPrintMode = normalizeReceiptPrintMode(rawReceiptMode, current.receiptPrintMode);
+    }
+    const rawAllocationSlipMode = srv.allocationSlipPrintMode ?? srv.allocation_slip_print_mode;
+    if (typeof rawAllocationSlipMode === 'string' && rawAllocationSlipMode.trim()) {
+      patch.allocationSlipPrintMode = normalizeAllocationSlipPrintMode(
+        rawAllocationSlipMode,
+        current.allocationSlipPrintMode
+      );
     }
     if (typeof srv.dispenserVoiceGuideEnabled === 'boolean') {
       patch.dispenserVoiceGuideEnabled = srv.dispenserVoiceGuideEnabled;
