@@ -473,4 +473,211 @@ describe('Kiosk Product Options & Restrictions Smart Display (Exception-Only)', 
     expect(periodTile?.subLabel).toContain('2027.03.31');
     expect(mar15Spec.activationGuide.title).toContain('실제 17일');
   });
+
+  it('평일 공휴일(2026-12-25 금·PUBLIC_HOLIDAY) 주말·공휴일 일일권 허용 및 평일권/시간외/부분평일권 차단 정합 검증', () => {
+    const christmasMorning = new Date('2026-12-25T10:50:00+09:00');
+    const christmasNight = new Date('2026-12-25T19:30:00+09:00');
+
+    // 1) CS골프클럽 실데이터 구조: D_BAY_WE_70M (holiday_schedule 00:00-23:59)
+    const csWeekendDaily: Product = {
+      prod_cd: 'D_BAY_WE_70M',
+      prod_nm: '일일 타석 70분 (주말)',
+      logic_type: 'DAILY',
+      duration_min: 70,
+      standard_price: 20000,
+      sale_price: 20000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20261225',
+      is_usable_now: true,
+      access_rules: {
+        allowed_days: ['SAT', 'SUN', 'HOL'],
+        weekly_schedule: { SAT: '00:00-23:59', SUN: '00:00-23:59' },
+        holiday_schedule: '00:00-23:59',
+        time_range_desc: '00:00~23:59',
+      },
+    };
+    const weCheck = evaluateDailyPassEligibility(csWeekendDaily, { now: christmasMorning });
+    expect(weCheck.eligible).toBe(true);
+    expect(weCheck.reasonCode).toBe('OK');
+
+    const weSummary = buildKioskProductSpecSummary(csWeekendDaily);
+    expect(weSummary.restrictionChips.map((c) => c.label)).toContain('주말·공휴일');
+
+    const weDetail = buildKioskProductDetailSpec(csWeekendDaily);
+    expect(weDetail.schedule.rows).toEqual([
+      { dayLabel: '주말 (토·일)', timeLabel: '종일 이용 가능', tone: 'default' },
+      { dayLabel: '평일 (월~금)', timeLabel: '이용 불가', tone: 'closed' },
+      { dayLabel: '공휴일', timeLabel: '종일 이용 가능', tone: 'default' },
+    ]);
+
+    // 2) CS골프클럽 실데이터 구조: D_BAY_WD_70M (holiday_schedule 00:00-00:00)
+    const csWeekdayDaily: Product = {
+      prod_cd: 'D_BAY_WD_70M',
+      prod_nm: '일일 타석 70분 (평일)',
+      logic_type: 'DAILY',
+      duration_min: 70,
+      standard_price: 18000,
+      sale_price: 18000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20261225',
+      is_usable_now: false,
+      access_rules: {
+        allowed_days: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+        weekly_schedule: {
+          MON: '00:00-23:59',
+          TUE: '00:00-23:59',
+          WED: '00:00-23:59',
+          THU: '00:00-23:59',
+          FRI: '00:00-23:59',
+        },
+        holiday_schedule: '00:00-00:00',
+      },
+    };
+    const wdCheck = evaluateDailyPassEligibility(csWeekdayDaily, { now: christmasMorning });
+    expect(wdCheck.eligible).toBe(false);
+    expect(wdCheck.reasonCode).toBe('SCHEDULE_MISMATCH');
+
+    // 3) holiday_schedule 미설정 주말권(SAT/SUN/HOL) 평일 공휴일 허용
+    const weekendNoHolidaySched: Product = {
+      prod_cd: 'D_BAY_WE_NO_HS',
+      prod_nm: '일일 타석 주말권 (공휴일 필드 없음)',
+      logic_type: 'DAILY',
+      duration_min: 70,
+      standard_price: 20000,
+      sale_price: 20000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20261225',
+      access_rules: {
+        allowed_days: ['SAT', 'SUN', 'HOL'],
+        weekly_schedule: { SAT: '00:00-23:59', SUN: '00:00-23:59' },
+      },
+    };
+    expect(evaluateDailyPassEligibility(weekendNoHolidaySched, { now: christmasMorning }).eligible).toBe(true);
+
+    // 4) holiday_schedule 시간대 외(09:00-18:00 @ 19:30) 차단
+    const holTimeLimited: Product = {
+      prod_cd: 'D_BAY_HOL_09_18',
+      prod_nm: '공휴일 주간 일일권',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 18000,
+      sale_price: 18000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20261225',
+      access_rules: {
+        allowed_days: ['SAT', 'SUN', 'HOL'],
+        weekly_schedule: { SAT: '09:00-18:00', SUN: '09:00-18:00' },
+        holiday_schedule: '09:00-18:00',
+      },
+    };
+    expect(evaluateDailyPassEligibility(holTimeLimited, { now: christmasMorning }).eligible).toBe(true);
+    expect(evaluateDailyPassEligibility(holTimeLimited, { now: christmasNight }).eligible).toBe(false);
+
+    // 5) 부분 평일권(MON~WED) 공휴일 차단
+    const partialWeekdayDaily: Product = {
+      prod_cd: 'D_BAY_MON_WED',
+      prod_nm: '월화수 전용 일일권',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 15000,
+      sale_price: 15000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20261225',
+      access_rules: {
+        allowed_days: ['MON', 'TUE', 'WED'],
+      },
+    };
+    const partialCheck = evaluateDailyPassEligibility(partialWeekdayDaily, { now: christmasMorning });
+    expect(partialCheck.eligible).toBe(false);
+    expect(partialCheck.badgeLabel).toBe('📆 공휴일 이용 불가');
+
+    // 6) [H1] holiday_schedule 빈 dict({}) / 비표준 차단 문구("공휴일 불가") Fail-Open 차단
+    const emptyDictHolidayWeekday: Product = {
+      prod_cd: 'D_WD_EMPTY_DICT',
+      prod_nm: '평일권 (빈 holiday_schedule)',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 15000,
+      sale_price: 15000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20261225',
+      access_rules: {
+        allowed_days: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+        holiday_schedule: {} as unknown as string,
+      },
+    };
+    expect(evaluateDailyPassEligibility(emptyDictHolidayWeekday, { now: christmasMorning }).eligible).toBe(false);
+
+    const textBlockHolidayWeekend: Product = {
+      prod_cd: 'D_WE_TEXT_BLOCK',
+      prod_nm: '주말권 (공휴일 불가 문구)',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 15000,
+      sale_price: 15000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20261225',
+      access_rules: {
+        allowed_days: ['SAT', 'SUN'],
+        holiday_schedule: '공휴일 불가',
+      },
+    };
+    expect(evaluateDailyPassEligibility(textBlockHolidayWeekend, { now: christmasMorning }).eligible).toBe(false);
+
+    // 7) [H3] 토요일 공휴일에 SAT 휴무(00:00-00:00) / SUN 활성 상품은 일요일로 폴백하지 않고 차단
+    const satHoliday = new Date('2026-08-15T12:00:00+09:00');
+    const sunOnlyHolidayPass: Product = {
+      prod_cd: 'D_SUN_ONLY',
+      prod_nm: '일요일 전용 일일권',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 20000,
+      sale_price: 20000,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20260815',
+      access_rules: {
+        weekly_schedule: { SAT: '00:00-00:00', SUN: '09:00-18:00' },
+      },
+    };
+    expect(evaluateDailyPassEligibility(sunOnlyHolidayPass, { now: satHoliday }).eligible).toBe(false);
+
+    // 8) [L1] 특정 요일 분기 공휴일 종일 행 출력 & 문자열 'weekend' 배지 '주말·공휴일' 통일
+    const mwfWithHolidayOpen: Product = {
+      prod_cd: 'D_MWF_HOL',
+      prod_nm: '월수금+공휴일',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 18000,
+      sale_price: 18000,
+      access_rules: {
+        allowed_days: ['MON', 'WED', 'FRI'],
+        holiday_schedule: '00:00-24:00',
+      },
+    };
+    expect(buildKioskProductDetailSpec(mwfWithHolidayOpen).schedule.rows).toContainEqual({
+      dayLabel: '공휴일',
+      timeLabel: '종일 이용 가능',
+      tone: 'default',
+    });
+
+    const strWeekendWithHolOpen: Product = {
+      prod_cd: 'D_WE_STR',
+      prod_nm: '주말·공휴일 문자열',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 20000,
+      sale_price: 20000,
+      today_day_type: 'WEEKDAY',
+      evaluated_ymd: '20261224',
+      access_rules: {
+        allowed_days: 'weekend' as unknown as string[],
+        holiday_schedule: '00:00-24:00',
+      },
+    };
+    const weekdayCheck = evaluateDailyPassEligibility(strWeekendWithHolOpen, {
+      now: new Date('2026-12-24T12:00:00+09:00'),
+    });
+    expect(weekdayCheck.eligible).toBe(false);
+    expect(weekdayCheck.badgeLabel).toBe('📆 주말·공휴일');
+  });
 });

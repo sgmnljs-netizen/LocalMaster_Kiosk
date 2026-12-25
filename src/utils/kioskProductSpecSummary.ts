@@ -266,14 +266,35 @@ function isActiveScheduleSlot(slot: unknown): boolean {
     if (s && e && isZeroClosedTimeString(`${String(s)}-${String(e)}`)) {
       return false;
     }
-    if (typeof rec.time === 'string' && isZeroClosedTimeString(rec.time)) {
-      return false;
+    if (typeof rec.time === 'string') {
+      const tNorm = rec.time.trim().toUpperCase();
+      if (
+        !tNorm ||
+        tNorm === 'CLOSED' ||
+        tNorm === 'OFF' ||
+        tNorm === 'NONE' ||
+        tNorm.includes('불가') ||
+        tNorm.includes('휴무') ||
+        tNorm.includes('차단') ||
+        isZeroClosedTimeString(rec.time)
+      ) {
+        return false;
+      }
     }
     return Boolean(s || e || rec.time);
   }
   if (typeof slot === 'string') {
     const t = slot.trim().toUpperCase();
-    return Boolean(t) && t !== 'CLOSED' && t !== 'OFF' && t !== 'NONE' && !isZeroClosedTimeString(t);
+    return (
+      Boolean(t) &&
+      t !== 'CLOSED' &&
+      t !== 'OFF' &&
+      t !== 'NONE' &&
+      !t.includes('불가') &&
+      !t.includes('휴무') &&
+      !t.includes('차단') &&
+      !isZeroClosedTimeString(t)
+    );
   }
   return Boolean(slot);
 }
@@ -332,6 +353,7 @@ function normalizeTimeRangeLabel(rawRange: string | null | undefined): string | 
 }
 
 function isHolidayClosedSetting(holidaySchedule: unknown): boolean {
+  if (holidaySchedule === false) return true;
   if (!holidaySchedule) return false;
   if (typeof holidaySchedule === 'string') {
     const u = holidaySchedule.trim().toUpperCase();
@@ -339,8 +361,9 @@ function isHolidayClosedSetting(holidaySchedule: unknown): boolean {
       u === 'CLOSED' ||
       u === 'NONE' ||
       u === 'OFF' ||
-      u === '불가' ||
-      u === '휴무' ||
+      u.includes('불가') ||
+      u.includes('휴무') ||
+      u.includes('차단') ||
       isZeroClosedTimeString(u)
     );
   }
@@ -354,8 +377,19 @@ function isHolidayClosedSetting(holidaySchedule: unknown): boolean {
     if (s && e && isZeroClosedTimeString(`${String(s)}-${String(e)}`)) {
       return true;
     }
-    if (typeof rec.time === 'string' && isZeroClosedTimeString(rec.time)) {
-      return true;
+    if (typeof rec.time === 'string') {
+      const tu = rec.time.trim().toUpperCase();
+      if (
+        tu === 'CLOSED' ||
+        tu === 'NONE' ||
+        tu === 'OFF' ||
+        tu.includes('불가') ||
+        tu.includes('휴무') ||
+        tu.includes('차단') ||
+        isZeroClosedTimeString(rec.time)
+      ) {
+        return true;
+      }
     }
   }
   return false;
@@ -383,6 +417,7 @@ function summarizeDayRestriction(rules: Record<string, unknown>): {
   const allowedDays = rules.allowed_days ?? fallbackDays ?? rules.available_days;
   const holidaySchedule = rules.holiday_schedule;
   const holidayClosed = isHolidayClosedSetting(holidaySchedule);
+  const hasExplicitHolidayOpen = Boolean(holidaySchedule && !holidayClosed && extractSlotRangeString(holidaySchedule));
 
   // 1. weekly_schedule 우선 해석
   if (weeklySchedule && typeof weeklySchedule === 'object' && !Array.isArray(weeklySchedule)) {
@@ -412,6 +447,12 @@ function summarizeDayRestriction(rules: Record<string, unknown>): {
       return { chipLabel: label, summaryLabel: summary };
     }
     if (uniqueOrdered.length === 2 && ['sat', 'sun'].every((d) => uniqueOrdered.includes(d))) {
+      if (holidayClosed) {
+        return { chipLabel: '주말 전용(공휴일 제외)', summaryLabel: '주말(토·일·공휴일 제외)' };
+      }
+      if (hasExplicitHolidayOpen) {
+        return { chipLabel: '주말·공휴일', summaryLabel: '주말(토·일)·공휴일' };
+      }
       return { chipLabel: '주말 전용', summaryLabel: '주말(토·일)' };
     }
     if (uniqueOrdered.length > 0) {
@@ -465,15 +506,25 @@ function summarizeDayRestriction(rules: Record<string, unknown>): {
       return { chipLabel: label, summaryLabel: summary };
     }
 
+    const hasHolToken = strSet.has('hol') || strSet.has('holiday') || strSet.has('공휴일');
+    const nonHolStrSet = new Set(
+      strList.filter((d) => d !== 'hol' && d !== 'holiday' && d !== '공휴일')
+    );
     const isWeekend =
       (intSet.size === 2 && [6, 7].every((n) => intSet.has(n))) ||
-      (strSet.size === 2 && ['sat', 'sun'].every((d) => strSet.has(d))) ||
-      (strSet.size === 2 && ['토', '일'].every((d) => strSet.has(d))) ||
+      (nonHolStrSet.size === 2 && ['sat', 'sun'].every((d) => nonHolStrSet.has(d))) ||
+      (nonHolStrSet.size === 2 && ['토', '일'].every((d) => nonHolStrSet.has(d))) ||
       strSet.has('weekend') ||
       strSet.has('weekends') ||
       strSet.has('주말');
 
     if (isWeekend) {
+      if (holidayClosed) {
+        return { chipLabel: '주말 전용(공휴일 제외)', summaryLabel: '주말(토·일·공휴일 제외)' };
+      }
+      if (hasExplicitHolidayOpen || hasHolToken) {
+        return { chipLabel: '주말·공휴일', summaryLabel: '주말(토·일)·공휴일' };
+      }
       return { chipLabel: '주말 전용', summaryLabel: '주말(토·일)' };
     }
 
@@ -509,6 +560,12 @@ function summarizeDayRestriction(rules: Record<string, unknown>): {
       };
     }
     if (lower === 'weekend' || lower === 'weekends' || raw === '주말') {
+      if (holidayClosed) {
+        return { chipLabel: '주말 전용(공휴일 제외)', summaryLabel: '주말(토·일·공휴일 제외)' };
+      }
+      if (hasExplicitHolidayOpen) {
+        return { chipLabel: '주말·공휴일', summaryLabel: '주말(토·일)·공휴일' };
+      }
       return { chipLabel: '주말 전용', summaryLabel: '주말(토·일)' };
     }
     return { chipLabel: raw, summaryLabel: raw };
@@ -1427,26 +1484,92 @@ export function evaluateDailyPassEligibility(
       };
     }
     const holRange = checkHhmmInSlotRange(curHhmm, holidaySchedule);
-    if (holRange && !holRange.matched) {
+    if (holRange) {
+      if (!holRange.matched) {
+        return {
+          eligible: false,
+          reasonCode: 'SCHEDULE_MISMATCH',
+          badgeLabel: `⏰ 이용 시간 외 (${holRange.rangeLabel})`,
+          buttonLabel: `현재 이용 불가 (${holRange.rangeLabel})`,
+          modalTitle: '이용 가능 요일·시간 안내',
+          modalMessage: `선택하신 상품은 공휴일 허용 시간대(${holRange.rangeLabel})에만 이용 가능합니다.\n다른 일일 타석권을 선택해 주세요.`,
+        };
+      }
+      // Why: 공휴일 전용 허용 시간대(holiday_schedule)가 매칭되면 평일 공휴일에도
+      // 하단 allowed_days/weekly_schedule(SAT·SUN) 검사로 흘려보내 오차단하지 않도록 즉시 허용 반환한다.
       return {
-        eligible: false,
-        reasonCode: 'SCHEDULE_MISMATCH',
-        badgeLabel: `⏰ 이용 시간 외 (${holRange.rangeLabel})`,
-        buttonLabel: `현재 이용 불가 (${holRange.rangeLabel})`,
-        modalTitle: '이용 가능 요일·시간 안내',
-        modalMessage: `선택하신 상품은 공휴일 허용 시간대(${holRange.rangeLabel})에만 이용 가능합니다.\n다른 일일 타석권을 선택해 주세요.`,
+        eligible: true,
+        reasonCode: 'OK',
+        badgeLabel: null,
+        buttonLabel: null,
+        modalTitle: null,
+        modalMessage: null,
       };
     }
-    if (!holidaySchedule && daySummary.chipLabel?.startsWith('평일 전용')) {
-      return {
-        eligible: false,
-        reasonCode: 'SCHEDULE_MISMATCH',
-        badgeLabel: '📆 평일 전용 (공휴일 제외)',
-        buttonLabel: '공휴일 선택 불가 (평일 전용)',
-        modalTitle: '이용 가능 요일·시간 안내',
-        modalMessage: '선택하신 상품은 평일 전용 상품으로 공휴일에는 이용할 수 없습니다.\n다른 일일 타석권을 선택해 주세요.',
-      };
-    }
+      // Why(H1): 유효 범위는 상단 if (holRange)에서 이미 반환되므로, 빈 dict({})·미파싱 값은
+      // 건너뛰지 않고 반드시 하단 평일 전용/allowedDays/weeklySchedule 공휴일 검증을 거친다.
+      if (daySummary.chipLabel?.startsWith('평일 전용')) {
+        return {
+          eligible: false,
+          reasonCode: 'SCHEDULE_MISMATCH',
+          badgeLabel: '📆 평일 전용 (공휴일 제외)',
+          buttonLabel: '공휴일 선택 불가 (평일 전용)',
+          modalTitle: '이용 가능 요일·시간 안내',
+          modalMessage: '선택하신 상품은 평일 전용 상품으로 공휴일에는 이용할 수 없습니다.\n다른 일일 타석권을 선택해 주세요.',
+        };
+      }
+      if (Array.isArray(allowedDays) && allowedDays.length > 0) {
+        const holCheckTokens = new Set<string>();
+        for (const d of allowedDays) {
+          const asNum = Number(d);
+          if (Number.isInteger(asNum) && NUM_TO_EN_DAY[asNum]) {
+            holCheckTokens.add(NUM_TO_EN_DAY[asNum]);
+          } else {
+            holCheckTokens.add(String(d).toLowerCase().trim().replace(/요일$/, ''));
+          }
+        }
+        const allowsHolidayByTokens =
+          holCheckTokens.has('all') ||
+          holCheckTokens.has('전체') ||
+          holCheckTokens.has('매일') ||
+          holCheckTokens.has('hol') ||
+          holCheckTokens.has('holiday') ||
+          holCheckTokens.has('공휴일') ||
+          holCheckTokens.has('weekend') ||
+          holCheckTokens.has('weekends') ||
+          holCheckTokens.has('주말') ||
+          holCheckTokens.has('sat') ||
+          holCheckTokens.has('sun') ||
+          holCheckTokens.has('토') ||
+          holCheckTokens.has('일') ||
+          CANONICAL_EN_DAYS.every((d) => holCheckTokens.has(d)) ||
+          CANONICAL_KR_DAYS.every((d) => holCheckTokens.has(d));
+        if (!allowsHolidayByTokens) {
+          return {
+            eligible: false,
+            reasonCode: 'SCHEDULE_MISMATCH',
+            badgeLabel: '📆 공휴일 이용 불가',
+            buttonLabel: '공휴일 이용 불가 상품',
+            modalTitle: '이용 가능 요일·시간 안내',
+            modalMessage: '선택하신 상품은 공휴일 이용이 제한된 상품입니다.\n다른 일일 타석권을 선택해 주세요.',
+          };
+        }
+      } else if (weeklySchedule && typeof weeklySchedule === 'object' && !Array.isArray(weeklySchedule)) {
+        const activeKeys = Object.entries(weeklySchedule as Record<string, unknown>)
+          .filter(([, v]) => isActiveScheduleSlot(v))
+          .map(([k]) => k.toLowerCase().trim());
+        const weekdayOnlySet = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
+        if (activeKeys.length > 0 && activeKeys.every((k) => weekdayOnlySet.has(k))) {
+          return {
+            eligible: false,
+            reasonCode: 'SCHEDULE_MISMATCH',
+            badgeLabel: '📆 공휴일 이용 불가',
+            buttonLabel: '공휴일 이용 불가 상품',
+            modalTitle: '이용 가능 요일·시간 안내',
+            modalMessage: '선택하신 상품은 공휴일 이용이 제한된 상품입니다.\n다른 일일 타석권을 선택해 주세요.',
+          };
+        }
+      }
   }
 
   // 허용 요일(allowed_days) 검증
@@ -1473,8 +1596,24 @@ export function evaluateDailyPassEligibility(
     const isWkendOk =
       (effectiveDayType === 'WEEKEND' || effectiveDayType === 'PUBLIC_HOLIDAY' || isWeekendDay) &&
       (adTokens.has('weekend') || adTokens.has('weekends') || adTokens.has('주말'));
+    const isHolidayOk =
+      effectiveDayType === 'PUBLIC_HOLIDAY' &&
+      (adTokens.has('hol') ||
+        adTokens.has('holiday') ||
+        adTokens.has('공휴일') ||
+        adTokens.has('weekend') ||
+        adTokens.has('weekends') ||
+        adTokens.has('주말') ||
+        adTokens.has('sat') ||
+        adTokens.has('sun') ||
+        adTokens.has('토') ||
+        adTokens.has('일'));
 
-    if (!isAll && !isWkdayOk && !isWkendOk && !adTokens.has(curEn) && !adTokens.has(curKr)) {
+    const isDayTokenMatch =
+      effectiveDayType === 'PUBLIC_HOLIDAY'
+        ? false
+        : adTokens.has(curEn) || adTokens.has(curKr);
+    if (!isAll && !isWkdayOk && !isWkendOk && !isHolidayOk && !isDayTokenMatch) {
       const label = daySummary.chipLabel || '요일 제한';
       return {
         eligible: false,
@@ -1498,23 +1637,40 @@ export function evaluateDailyPassEligibility(
       };
     }
     if ((lower === 'weekend' || lower === 'weekends' || lower === '주말') && !isWeekendDay && effectiveDayType !== 'PUBLIC_HOLIDAY') {
+      const label = daySummary.chipLabel || '주말 전용';
       return {
         eligible: false,
         reasonCode: 'SCHEDULE_MISMATCH',
-        badgeLabel: '📆 주말 전용',
-        buttonLabel: '오늘 선택 불가 (주말 전용)',
+        badgeLabel: `📆 ${label}`,
+        buttonLabel: `오늘 선택 불가 (${label})`,
         modalTitle: '이용 가능 요일·시간 안내',
-        modalMessage: '선택하신 상품은 [주말 전용] 상품입니다.\n다른 일일 타석권을 선택해 주세요.',
+        modalMessage: `선택하신 상품은 [${label}] 상품입니다.\n다른 일일 타석권을 선택해 주세요.`,
       };
     }
   }
 
   // 주간 스케줄(weekly_schedule) 검증
   if (weeklySchedule && typeof weeklySchedule === 'object' && !Array.isArray(weeklySchedule)) {
-    const activeEntries = Object.entries(weeklySchedule as Record<string, unknown>).filter(([, v]) => isActiveScheduleSlot(v));
-    if (activeEntries.length > 0) {
+    const rawEntries = Object.entries(weeklySchedule as Record<string, unknown>).filter(
+      ([, v]) => v !== null && v !== undefined && String(v).trim() !== ''
+    );
+    const activeEntries = rawEntries.filter(([, v]) => isActiveScheduleSlot(v));
+    if (rawEntries.length > 0) {
+      const rawMap = new Map(rawEntries.map(([k, v]) => [k.toLowerCase().trim(), v]));
       const wsMap = new Map(activeEntries.map(([k, v]) => [k.toLowerCase().trim(), v]));
-      const todaySlot = wsMap.get(curEn);
+      let todaySlot: unknown;
+      if (effectiveDayType === 'PUBLIC_HOLIDAY') {
+        if (rawMap.has('hol') || rawMap.has('holiday')) {
+          todaySlot = wsMap.get('hol') ?? wsMap.get('holiday');
+        } else if (isWeekendDay) {
+          // Why(H3): 주말 공휴일(예: 토요일 공휴일)에 당일 요일이 명시 휴무/미설정이면 일요일 슬롯으로 폴백하지 않는다.
+          todaySlot = wsMap.get(curEn);
+        } else {
+          todaySlot = wsMap.get('sun') ?? wsMap.get('sat');
+        }
+      } else {
+        todaySlot = wsMap.get(curEn);
+      }
       if (!todaySlot) {
         const label = daySummary.chipLabel || '지정 요일 전용';
         return {
@@ -2705,7 +2861,7 @@ function buildDetailedSchedule(
     } else {
       rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
     }
-  } else if (dayInfo.chipLabel === '주말 전용') {
+  } else if (dayInfo.chipLabel?.startsWith('주말')) {
     rows.push({ dayLabel: '평일 (월~금)', timeLabel: '이용 불가', tone: 'closed' });
     rows.push({
       dayLabel: '주말 (토·일)',
@@ -2714,6 +2870,12 @@ function buildDetailedSchedule(
     });
     if (holidayClosed) {
       rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    } else if (hasExplicitHolidayOpen) {
+      rows.push({
+        dayLabel: '공휴일',
+        timeLabel: holidayNorm ? formatSpacedTimeRange(holidayNorm) : '종일 이용 가능',
+        tone: holidayNorm ? 'holiday' : 'default',
+      });
     } else if (holidayNorm) {
       rows.push({ dayLabel: '공휴일', timeLabel: formatSpacedTimeRange(holidayNorm), tone: 'holiday' });
     }
@@ -2725,6 +2887,12 @@ function buildDetailedSchedule(
     });
     if (holidayClosed) {
       rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    } else if (hasExplicitHolidayOpen) {
+      rows.push({
+        dayLabel: '공휴일',
+        timeLabel: holidayNorm ? formatSpacedTimeRange(holidayNorm) : '종일 이용 가능',
+        tone: holidayNorm ? 'holiday' : 'default',
+      });
     } else if (holidayNorm) {
       rows.push({ dayLabel: '공휴일', timeLabel: formatSpacedTimeRange(holidayNorm), tone: 'holiday' });
     }
@@ -2736,6 +2904,12 @@ function buildDetailedSchedule(
     });
     if (holidayClosed) {
       rows.push({ dayLabel: '공휴일', timeLabel: '이용 불가', tone: 'closed' });
+    } else if (hasExplicitHolidayOpen) {
+      rows.push({
+        dayLabel: '공휴일',
+        timeLabel: holidayNorm ? formatSpacedTimeRange(holidayNorm) : '종일 이용 가능',
+        tone: holidayNorm ? 'holiday' : 'default',
+      });
     } else if (holidayNorm) {
       rows.push({ dayLabel: '공휴일', timeLabel: formatSpacedTimeRange(holidayNorm), tone: 'holiday' });
     }
