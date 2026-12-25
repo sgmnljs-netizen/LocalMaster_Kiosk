@@ -679,5 +679,41 @@ describe('Kiosk Product Options & Restrictions Smart Display (Exception-Only)', 
     });
     expect(weekdayCheck.eligible).toBe(false);
     expect(weekdayCheck.badgeLabel).toBe('📆 주말·공휴일');
+
+    // 9) time_slots dict 대문자/한글/HOL/SUN 키 및 명시 휴무(CLOSED) Fail-Open 차단
+    const dictTimeSlotProd: Product = {
+      prod_cd: 'D_TS_DICT',
+      prod_nm: '딕셔너리 시간제',
+      logic_type: 'DAILY',
+      duration_min: 60,
+      standard_price: 20000,
+      sale_price: 20000,
+      today_day_type: 'WEEKDAY',
+      evaluated_ymd: '20260507',
+      access_rules: {
+        time_slots: { WEEKEND: '09:00-18:00', WEEKDAY: 'CLOSED' } as unknown as string[],
+      },
+    };
+    expect(
+      evaluateDailyPassEligibility(dictTimeSlotProd, {
+        now: new Date('2026-05-07T11:00:00+09:00'),
+      }).eligible
+    ).toBe(false);
+
+    const holDictProd: Product = {
+      ...dictTimeSlotProd,
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20260506',
+    };
+    expect(
+      evaluateDailyPassEligibility(holDictProd, {
+        now: new Date('2026-05-06T20:00:00+09:00'),
+      }).eligible
+    ).toBe(false);
+    expect(
+      evaluateDailyPassEligibility(holDictProd, {
+        now: new Date('2026-05-06T11:00:00+09:00'),
+      }).eligible
+    ).toBe(true);
   });
 });

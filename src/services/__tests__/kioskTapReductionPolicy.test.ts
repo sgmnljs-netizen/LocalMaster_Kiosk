@@ -25,6 +25,7 @@ import { api } from '../api';
 import { kioskEscPosPrinter } from '../printer/escpos_printer';
 import {
   AllocationCompleteModal,
+  computeAllocationPrintFinalOk,
   shouldAutoPrintAllocationSlip,
 } from '../../components/AllocationCompleteModal';
 import { PurchaseCompleteModal } from '../../components/PurchaseCompleteModal';
@@ -1428,6 +1429,33 @@ describe('⚡ 키오스크 터치 단계 축소 패키지(REQ-1 ~ REQ-6) 통합 
       expect(settingsModalSrc).toContain("operationMode !== 'BALL_DISPENSER'");
       expect(settingsModalSrc).toContain('allocation-slip-mode-');
       expect(settingsModalSrc).toContain('allocationSlipPrintMode: formAllocationSlipPrintMode');
+
+      // 6) Way A 숏게임 입장권 출력 실패 은폐 차단: 타석 배정표·카드 영수증이 성공했더라도 shortgameOk=false면 실패 판정
+      expect(
+        computeAllocationPrintFinalOk({
+          cardReceiptOk: true,
+          slipOk: true,
+          targetShortgame: true,
+          shortgameOk: false,
+        })
+      ).toBe(false);
+      expect(
+        computeAllocationPrintFinalOk({
+          cardReceiptOk: true,
+          slipOk: true,
+          targetShortgame: false,
+          shortgameOk: false,
+        })
+      ).toBe(true);
+      expect(
+        computeAllocationPrintFinalOk({
+          cardReceiptOk: true,
+          slipOk: true,
+          targetShortgame: true,
+          shortgameOk: true,
+        })
+      ).toBe(true);
+      expect(allocSrc).toContain('computeAllocationPrintFinalOk(');
     });
   });
 });

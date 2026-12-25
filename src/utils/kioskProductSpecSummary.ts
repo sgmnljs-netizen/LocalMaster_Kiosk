@@ -1722,7 +1722,49 @@ export function evaluateDailyPassEligibility(
     }
   } else if (timeSlots && typeof timeSlots === 'object' && !Array.isArray(timeSlots)) {
     const isWknd = effectiveDayType === 'WEEKEND' || effectiveDayType === 'PUBLIC_HOLIDAY' || isWeekendDay;
-    const targetSlot = isWknd ? (timeSlots as Record<string, unknown>).weekend : (timeSlots as Record<string, unknown>).weekday;
+    const tsMap = new Map<string, unknown>();
+    for (const [k, v] of Object.entries(timeSlots as Record<string, unknown>)) {
+      if (v !== null && v !== undefined && String(v).trim() !== '') {
+        tsMap.set(k.trim().toLowerCase(), v);
+      }
+    }
+    let targetSlot: unknown;
+    if (effectiveDayType === 'PUBLIC_HOLIDAY') {
+      targetSlot = tsMap.get('hol') ?? tsMap.get('holiday') ?? tsMap.get('공휴일');
+      if (targetSlot === undefined && isWeekendDay) {
+        targetSlot = tsMap.get(curEn) ?? tsMap.get(curKr) ?? tsMap.get(`${curKr}요일`);
+      }
+      if (targetSlot === undefined) {
+        targetSlot = tsMap.get('weekend') ?? tsMap.get('주말');
+      }
+      if (targetSlot === undefined && !isWeekendDay) {
+        targetSlot = tsMap.get('sun') ?? tsMap.get('sat') ?? tsMap.get('일') ?? tsMap.get('토');
+      }
+      if (targetSlot === undefined) {
+        targetSlot = tsMap.get('all') ?? tsMap.get('전체');
+      }
+    } else {
+      targetSlot = tsMap.get(curEn) ?? tsMap.get(curKr) ?? tsMap.get(`${curKr}요일`);
+      if (targetSlot === undefined) {
+        targetSlot = isWknd
+          ? (tsMap.get('weekend') ?? tsMap.get('주말'))
+          : (tsMap.get('weekday') ?? tsMap.get('평일'));
+      }
+      if (targetSlot === undefined) {
+        targetSlot = tsMap.get('all') ?? tsMap.get('전체');
+      }
+    }
+    if (targetSlot !== undefined && !isActiveScheduleSlot(targetSlot)) {
+      const label = daySummary.chipLabel || '요일 제한';
+      return {
+        eligible: false,
+        reasonCode: 'SCHEDULE_MISMATCH',
+        badgeLabel: `📆 ${label}`,
+        buttonLabel: `오늘(${curKr}) 선택 불가 (${label})`,
+        modalTitle: '이용 가능 요일·시간 안내',
+        modalMessage: `선택하신 상품은 오늘(${curKr}요일) 이용할 수 없는 상품입니다.\n다른 일일 타석권을 선택해 주세요.`,
+      };
+    }
     const chk = checkHhmmInSlotRange(curHhmm, targetSlot);
     if (chk && !chk.matched) {
       return {

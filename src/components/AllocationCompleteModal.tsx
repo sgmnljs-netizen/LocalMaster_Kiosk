@@ -62,6 +62,17 @@ export function resolveAllocationDisplayTimeRange(
   return { startDisplay, endDisplay };
 }
 
+export function computeAllocationPrintFinalOk(params: {
+  cardReceiptOk: boolean;
+  slipOk: boolean;
+  targetShortgame: boolean;
+  shortgameOk: boolean;
+}): boolean {
+  // Why: 타석 배정표(slip) 또는 카드 영수증(card)이 성공했더라도 Way A 숏게임 입장권 출력이
+  //      요청(targetShortgame=true)되어 실패(shortgameOk=false)한 경우 오류 상태를 은폐해서는 안 된다.
+  return params.cardReceiptOk && params.slipOk && (!params.targetShortgame || params.shortgameOk);
+}
+
 export function shouldAutoPrintAllocationSlip(
   checkinMode?: AllocationCompleteModalProps['checkinMode'],
   settingsAutoPrintReceipt?: boolean,
@@ -337,7 +348,12 @@ export const AllocationCompleteModal: React.FC<AllocationCompleteModalProps> = (
         }
       }
 
-      const finalOk = cardReceiptOk && slipOk && (targetCard || targetSlip || shortgameOk);
+      const finalOk = computeAllocationPrintFinalOk({
+        cardReceiptOk,
+        slipOk,
+        targetShortgame,
+        shortgameOk,
+      });
       setHasPrintError(!finalOk);
       if (finalOk) {
         setPrintStatus(
