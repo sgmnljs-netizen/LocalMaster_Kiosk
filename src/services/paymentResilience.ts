@@ -455,15 +455,17 @@ export class PaymentOutboxManager {
       ? `DLQ_${cleanStore}_${cleanAuth}_${safeAmount}`
       : `DLQ_${cleanStore}_NOAUTH_${cleanVanTrNo || `${Date.now()}_${++dlqNoAuthSeq}`}_${safeAmount}`;
     const nowIso = new Date().toISOString();
-    // 동일 지점·승인번호의 WAL_IN_FLIGHT가 남아있으면 PENDING_DLQ로 원자적 승격(치환)
+    // 동일 지점·승인번호의 WAL_IN_FLIGHT 또는 flushPendingDlq가 승격시킨 동일 금액 PENDING_DLQ를 원자적 치환(중복 DLQ 보고 차단)
     const entries = this.getEntries().filter(
       (e) =>
         e.id !== dedupKey &&
         !(
           cleanAuth &&
-          e.kind === 'WAL_IN_FLIGHT' &&
           String(e.authCode || '').trim() === cleanAuth &&
-          (!cleanStore || !e.storeCd || String(e.storeCd).trim() === cleanStore)
+          (!cleanStore || !e.storeCd || String(e.storeCd).trim() === cleanStore) &&
+          (e.kind === 'WAL_IN_FLIGHT' ||
+            (e.kind === 'PENDING_DLQ' &&
+              (Number.isFinite(Number(e.amount)) ? Math.max(0, Math.floor(Number(e.amount))) : 0) === safeAmount))
         )
     );
     entries.push({
