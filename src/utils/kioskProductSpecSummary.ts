@@ -1709,11 +1709,23 @@ export function evaluateDailyPassEligibility(
 
   // 시간대(time_slots / available_start_time~end_time / time_range_desc) 검증
   if (Array.isArray(timeSlots) && timeSlots.length > 0) {
+    if (!isActiveScheduleSlot(timeSlots)) {
+      const label = daySummary.chipLabel || '요일 제한';
+      return {
+        eligible: false,
+        reasonCode: 'SCHEDULE_MISMATCH',
+        badgeLabel: `📆 ${label}`,
+        buttonLabel: `오늘(${curKr}) 선택 불가 (${label})`,
+        modalTitle: '이용 가능 요일·시간 안내',
+        modalMessage: `선택하신 상품은 오늘(${curKr}요일) 이용할 수 없는 상품입니다.\n다른 일일 타석권을 선택해 주세요.`,
+      };
+    }
     const checks = timeSlots
       .map((sl) => checkHhmmInSlotRange(curHhmm, sl))
       .filter((c): c is { matched: boolean; rangeLabel: string } => c !== null);
     if (checks.length > 0 && !checks.some((c) => c.matched)) {
-      const joined = checks.map((c) => c.rangeLabel).join(', ');
+      const validLabels = checks.map((c) => c.rangeLabel).filter((l) => l !== '이용 불가 요일');
+      const joined = (validLabels.length > 0 ? validLabels : checks.map((c) => c.rangeLabel)).join(', ');
       return {
         eligible: false,
         reasonCode: 'SCHEDULE_MISMATCH',
@@ -1727,7 +1739,8 @@ export function evaluateDailyPassEligibility(
     const isWknd = effectiveDayType === 'WEEKEND' || effectiveDayType === 'PUBLIC_HOLIDAY' || isWeekendDay;
     const tsMap = new Map<string, unknown>();
     for (const [k, v] of Object.entries(timeSlots as Record<string, unknown>)) {
-      if (v !== null && v !== undefined && String(v).trim() !== '') {
+      // Why: JS에서 String([]) === "" 이므로 문자열일 때만 빈 문자열을 제외하고 빈 배열([]) 명시 휴무 키를 보존한다.
+      if (v !== null && v !== undefined && (typeof v !== 'string' || v.trim() !== '')) {
         tsMap.set(k.trim().toLowerCase(), v);
       }
     }
@@ -1779,7 +1792,8 @@ export function evaluateDailyPassEligibility(
         .map((sl) => checkHhmmInSlotRange(curHhmm, sl))
         .filter((c): c is { matched: boolean; rangeLabel: string } => c !== null);
       if (checks.length > 0 && !checks.some((c) => c.matched)) {
-        const joined = checks.map((c) => c.rangeLabel).join(', ');
+        const validLabels = checks.map((c) => c.rangeLabel).filter((l) => l !== '이용 불가 요일');
+        const joined = (validLabels.length > 0 ? validLabels : checks.map((c) => c.rangeLabel)).join(', ');
         return {
           eligible: false,
           reasonCode: 'SCHEDULE_MISMATCH',
@@ -1803,6 +1817,17 @@ export function evaluateDailyPassEligibility(
       }
     }
   } else if (typeof timeSlots === 'string' && timeSlots.trim()) {
+    if (!isActiveScheduleSlot(timeSlots)) {
+      const label = daySummary.chipLabel || '요일 제한';
+      return {
+        eligible: false,
+        reasonCode: 'SCHEDULE_MISMATCH',
+        badgeLabel: `📆 ${label}`,
+        buttonLabel: `오늘(${curKr}) 선택 불가 (${label})`,
+        modalTitle: '이용 가능 요일·시간 안내',
+        modalMessage: `선택하신 상품은 오늘(${curKr}요일) 이용할 수 없는 상품입니다.\n다른 일일 타석권을 선택해 주세요.`,
+      };
+    }
     const chk = checkHhmmInSlotRange(curHhmm, timeSlots);
     if (chk && !chk.matched) {
       return {

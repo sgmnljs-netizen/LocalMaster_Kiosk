@@ -756,5 +756,53 @@ describe('Kiosk Product Options & Restrictions Smart Display (Exception-Only)', 
         now: new Date('2026-05-06T14:00:00+09:00'),
       }).eligible
     ).toBe(true);
+
+    // 11) time_slots dict의 빈 배열(mon: [])은 weekday로 오폴백하지 않고 차단하며, 혼합 배열 비활성 슬롯 라벨 오염 제거
+    const emptyArrOverrideProd: Product = {
+      ...dictTimeSlotProd,
+      prod_cd: 'D_TS_EMPTY_ARR_MON',
+      today_day_type: 'WEEKDAY',
+      evaluated_ymd: '20261221',
+      access_rules: {
+        time_slots: { weekday: '09:00-18:00', mon: [] } as unknown as string[],
+      },
+    };
+    expect(
+      evaluateDailyPassEligibility(emptyArrOverrideProd, {
+        now: new Date('2026-12-21T14:00:00+09:00'),
+      }).eligible
+    ).toBe(false);
+
+    const mixedArrProd: Product = {
+      ...dictTimeSlotProd,
+      prod_cd: 'D_TS_MIXED_ARR',
+      today_day_type: 'WEEKDAY',
+      evaluated_ymd: '20261221',
+      access_rules: {
+        time_slots: {
+          mon: [{ start: '09:00', end: '18:00', enabled: false }, '06:00-09:00'],
+        } as unknown as string[],
+      },
+    };
+    const mixedRes = evaluateDailyPassEligibility(mixedArrProd, {
+      now: new Date('2026-12-21T14:00:00+09:00'),
+    });
+    expect(mixedRes.eligible).toBe(false);
+    expect(mixedRes.badgeLabel).toBe('⏰ 이용 시간 외 (06:00~09:00)');
+
+    const topClosedStrProd: Product = {
+      ...dictTimeSlotProd,
+      prod_cd: 'D_TS_TOP_CLOSED',
+      today_day_type: 'WEEKDAY',
+      evaluated_ymd: '20261221',
+      access_rules: {
+        time_slots: 'CLOSED' as unknown as string[],
+      },
+    };
+    expect(
+      evaluateDailyPassEligibility(topClosedStrProd, {
+        now: new Date('2026-12-21T14:00:00+09:00'),
+      }).eligible
+    ).toBe(false);
   });
 });
