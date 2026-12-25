@@ -37,6 +37,19 @@ export function resolvePar3RetryLabel(params: {
   return '[배정표 재출력]';
 }
 
+export function resolvePar3FailedDocLabel(params: {
+  targetCard: boolean;
+  cardReceiptDone: boolean;
+  targetSlip: boolean;
+  slipDone: boolean;
+}): string {
+  const cardFailed = params.targetCard && !params.cardReceiptDone;
+  const slipFailed = params.targetSlip && !params.slipDone;
+  if (cardFailed && slipFailed) return '영수증 및 라운딩 배정표';
+  if (cardFailed) return '영수증';
+  return '라운딩 배정표';
+}
+
 export function shouldShowPar3SlipRetryButton(params: {
   autoPrintReceipt: boolean;
   hasPrintError: boolean;
@@ -243,8 +256,12 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
         cardReceiptDone: cardReceiptDoneRef.current,
         allocationSlipPrintMode,
       });
-      const targetDocLabel =
-        targetCard ? '영수증' : '라운딩 배정표';
+      const targetDocLabel = resolvePar3FailedDocLabel({
+        targetCard,
+        cardReceiptDone: cardReceiptDoneRef.current,
+        targetSlip,
+        slipDone: slipDoneRef.current,
+      });
       setPrintStatusMsg(
         finalOk
           ? cardReceiptDoneRef.current && slipDoneRef.current
