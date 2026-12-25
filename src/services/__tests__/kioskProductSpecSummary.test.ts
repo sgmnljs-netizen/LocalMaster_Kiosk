@@ -715,5 +715,46 @@ describe('Kiosk Product Options & Restrictions Smart Display (Exception-Only)', 
         now: new Date('2026-05-06T11:00:00+09:00'),
       }).eligible
     ).toBe(true);
+
+    // 10) time_slots dict 내부 다중 배열 슬롯 및 평일 공휴일 한글 전체 요일('일요일') 정합
+    const listDictProd: Product = {
+      ...dictTimeSlotProd,
+      prod_cd: 'D_TS_DICT_LIST',
+      today_day_type: 'WEEKDAY',
+      evaluated_ymd: '20260506',
+      access_rules: {
+        time_slots: { WEEKDAY: ['06:00-09:00', '18:00-22:00'] } as unknown as string[],
+      },
+    };
+    expect(
+      evaluateDailyPassEligibility(listDictProd, {
+        now: new Date('2026-05-06T12:00:00+09:00'),
+      }).eligible
+    ).toBe(false);
+    expect(
+      evaluateDailyPassEligibility(listDictProd, {
+        now: new Date('2026-05-06T20:00:00+09:00'),
+      }).eligible
+    ).toBe(true);
+
+    const krFullDayHolProd: Product = {
+      ...dictTimeSlotProd,
+      prod_cd: 'D_TS_KR_SUN',
+      today_day_type: 'PUBLIC_HOLIDAY',
+      evaluated_ymd: '20260506',
+      access_rules: {
+        time_slots: { 일요일: '10:00-18:00' } as unknown as string[],
+      },
+    };
+    expect(
+      evaluateDailyPassEligibility(krFullDayHolProd, {
+        now: new Date('2026-05-06T20:00:00+09:00'),
+      }).eligible
+    ).toBe(false);
+    expect(
+      evaluateDailyPassEligibility(krFullDayHolProd, {
+        now: new Date('2026-05-06T14:00:00+09:00'),
+      }).eligible
+    ).toBe(true);
   });
 });

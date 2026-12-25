@@ -256,6 +256,9 @@ function isZeroClosedTimeString(raw: string): boolean {
 
 function isActiveScheduleSlot(slot: unknown): boolean {
   if (!slot) return false;
+  if (Array.isArray(slot)) {
+    return slot.some((item) => isActiveScheduleSlot(item));
+  }
   if (typeof slot === 'object' && !Array.isArray(slot)) {
     const rec = slot as Record<string, unknown>;
     if (rec.enabled === false || rec.active === false || rec.closed === true) {
@@ -1738,7 +1741,13 @@ export function evaluateDailyPassEligibility(
         targetSlot = tsMap.get('weekend') ?? tsMap.get('주말');
       }
       if (targetSlot === undefined && !isWeekendDay) {
-        targetSlot = tsMap.get('sun') ?? tsMap.get('sat') ?? tsMap.get('일') ?? tsMap.get('토');
+        targetSlot =
+          tsMap.get('sun') ??
+          tsMap.get('sat') ??
+          tsMap.get('일') ??
+          tsMap.get('토') ??
+          tsMap.get('일요일') ??
+          tsMap.get('토요일');
       }
       if (targetSlot === undefined) {
         targetSlot = tsMap.get('all') ?? tsMap.get('전체');
@@ -1765,16 +1774,33 @@ export function evaluateDailyPassEligibility(
         modalMessage: `선택하신 상품은 오늘(${curKr}요일) 이용할 수 없는 상품입니다.\n다른 일일 타석권을 선택해 주세요.`,
       };
     }
-    const chk = checkHhmmInSlotRange(curHhmm, targetSlot);
-    if (chk && !chk.matched) {
-      return {
-        eligible: false,
-        reasonCode: 'SCHEDULE_MISMATCH',
-        badgeLabel: `⏰ 이용 시간 외 (${chk.rangeLabel})`,
-        buttonLabel: `현재 이용 불가 (${chk.rangeLabel})`,
-        modalTitle: '이용 가능 요일·시간 안내',
-        modalMessage: `선택하신 상품의 이용 가능 시간대는 [${chk.rangeLabel}]입니다. (현재 시각: ${curHhmm})\n다른 일일 타석권을 선택해 주세요.`,
-      };
+    if (Array.isArray(targetSlot)) {
+      const checks = targetSlot
+        .map((sl) => checkHhmmInSlotRange(curHhmm, sl))
+        .filter((c): c is { matched: boolean; rangeLabel: string } => c !== null);
+      if (checks.length > 0 && !checks.some((c) => c.matched)) {
+        const joined = checks.map((c) => c.rangeLabel).join(', ');
+        return {
+          eligible: false,
+          reasonCode: 'SCHEDULE_MISMATCH',
+          badgeLabel: `⏰ 이용 시간 외 (${joined})`,
+          buttonLabel: `현재 이용 불가 (${joined})`,
+          modalTitle: '이용 가능 요일·시간 안내',
+          modalMessage: `선택하신 상품의 이용 가능 시간대는 [${joined}]입니다. (현재 시각: ${curHhmm})\n다른 일일 타석권을 선택해 주세요.`,
+        };
+      }
+    } else {
+      const chk = checkHhmmInSlotRange(curHhmm, targetSlot);
+      if (chk && !chk.matched) {
+        return {
+          eligible: false,
+          reasonCode: 'SCHEDULE_MISMATCH',
+          badgeLabel: `⏰ 이용 시간 외 (${chk.rangeLabel})`,
+          buttonLabel: `현재 이용 불가 (${chk.rangeLabel})`,
+          modalTitle: '이용 가능 요일·시간 안내',
+          modalMessage: `선택하신 상품의 이용 가능 시간대는 [${chk.rangeLabel}]입니다. (현재 시각: ${curHhmm})\n다른 일일 타석권을 선택해 주세요.`,
+        };
+      }
     }
   } else if (typeof timeSlots === 'string' && timeSlots.trim()) {
     const chk = checkHhmmInSlotRange(curHhmm, timeSlots);
