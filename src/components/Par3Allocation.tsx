@@ -1545,7 +1545,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                       boxShadow: isSelected 
                         ? '0 8px 18px rgba(0, 0, 0, 0.15)' 
                         : (isReserved ? 'none' : '0 2px 6px rgba(0,0,0,0.02)'),
-                      transform: isSelected ? 'scale(0.98)' : 'none',
+                      transform: isSelected ? 'translateY(-2px)' : 'none',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',

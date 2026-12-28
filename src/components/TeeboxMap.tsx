@@ -741,8 +741,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                   boxShadow: '0 8px 24px rgba(5, 150, 105, 0.25)',
                   transition: 'all 0.2s ease'
                 }}
-                onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
-                onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                onMouseOut={(e) => e.currentTarget.style.transform = 'none'}
               >
                 <Compass size={22} />
                 <span>{lang === 'KO' ? '타석 배정하기' : 'Assign Practice Teebox'}</span>
@@ -765,8 +765,8 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 boxShadow: '0 8px 24px rgba(0, 0, 0, 0.18)',
                 transition: 'all 0.2s ease'
               }}
-              onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
-              onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
+              onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseOut={(e) => e.currentTarget.style.transform = 'none'}
             >
               <Home size={22} />
               <span>{lang === 'KO' ? '메인 화면으로 돌아가기' : 'Return to Main Dashboard'}</span>

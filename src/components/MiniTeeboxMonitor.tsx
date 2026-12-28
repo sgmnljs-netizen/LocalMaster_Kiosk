@@ -144,7 +144,8 @@ export const MiniTeeboxMonitor: React.FC<MiniTeeboxMonitorProps> = ({
           cursor: cursorStyle,
           boxShadow: glow,
           transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-          transform: isAvailable ? 'scale(1)' : 'scale(0.95)',
+          transform: 'none',
+          opacity: isAvailable ? 1 : 0.72,
           position: 'relative'
         }}
         title={titleText}

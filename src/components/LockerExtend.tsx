@@ -573,8 +573,8 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                 boxShadow: '0 8px 24px rgba(15, 36, 29, 0.22)',
                 transition: 'all 0.2s ease'
               }}
-              onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.02)'}
-              onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
+              onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseOut={(e) => e.currentTarget.style.transform = 'none'}
             >
               <Compass size={22} />
               <span>{isEn ? 'Return to Main Dashboard' : '메인 화면으로 돌아가기'}</span>
@@ -632,7 +632,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                       justifyContent: 'space-between',
                       boxShadow: isSelected ? '0 8px 24px rgba(0, 113, 227, 0.16)' : '0 2px 8px rgba(0,0,0,0.04)',
                       transition: 'all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
-                      transform: isSelected ? 'scale(1.02)' : 'scale(1)'
+                      transform: isSelected ? 'translateY(-2px)' : 'none'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>

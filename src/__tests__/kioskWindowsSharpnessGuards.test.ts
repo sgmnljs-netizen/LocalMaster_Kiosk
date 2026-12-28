@@ -149,7 +149,7 @@ describe('Windows 10/11 (1x 96DPI · 81.6 PPI) UI 초선명도 · Zero-CDN · �
     expect(heavyBlurs).toEqual([]);
   });
 
-  it('WS-06: TeeboxTileCard·TopTeeboxDashboard 상시 scale() 블러 제거', () => {
+  it('WS-06: TeeboxTileCard·TopTeeboxDashboard·LockerExtend·MiniTeeboxMonitor·Par3Allocation·TeeboxMap 상시/호버/선택 scale() 블러 제거', () => {
     const tileSrc = fs.readFileSync(
       path.join(SRC_ROOT, 'components/TeeboxTileCard.tsx'),
       'utf-8'
@@ -167,6 +167,30 @@ describe('Windows 10/11 (1x 96DPI · 81.6 PPI) UI 초선명도 · Zero-CDN · �
     expect(topDashSrc).not.toContain('scale(1.13)');
     expect(topDashSrc).not.toContain('5.5px');
     expect(topDashSrc).not.toContain('7.5px');
+
+    const lockerExtendSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'components/LockerExtend.tsx'),
+      'utf-8'
+    );
+    expect(lockerExtendSrc).not.toContain('scale(1.02)');
+
+    const miniMonitorSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'components/MiniTeeboxMonitor.tsx'),
+      'utf-8'
+    );
+    expect(miniMonitorSrc).not.toContain('scale(0.95)');
+
+    const par3Src = fs.readFileSync(
+      path.join(SRC_ROOT, 'components/Par3Allocation.tsx'),
+      'utf-8'
+    );
+    expect(par3Src).not.toContain("isSelected ? 'scale(0.98)'");
+
+    const teeboxMapSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'components/TeeboxMap.tsx'),
+      'utf-8'
+    );
+    expect(teeboxMapSrc).not.toContain('scale(1.02)');
   });
 
   it('WS-07: 자체 가상 키보드 연동 11개 input 전체에 inputMode="none" 적용', () => {

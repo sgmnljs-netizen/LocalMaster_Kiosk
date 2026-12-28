@@ -83,8 +83,8 @@
   - `KioskApp.tsx`에서는 타석 배정 퍼널 배경(`isPracticeBackdrop`)과 메인 대시보드 블러 배경(`isMainShellBackdrop`: `MAIN_DASHBOARD` + 비-타석 직진입 `MEMBER_REGISTER` 및 `EXTEND_LOCKER`·`CHECKIN_RESERVATION`·`MOVE_BAY` 등 `PURCHASE_PRODUCT` 제외 `MEMBER_AUTH`)을 **상호 배타 분리**하고, `.kiosk-terminal-area-luxury`의 `flex`/`height`/`padding`·상단 시계 억제 조건을 `isMainShellBackdrop`으로 통일하며 비활성 배경(`isMainBackdropInert`)에 `aria-hidden="true"`·`pointerEvents: 'none'`을 강제합니다 (`Why`: `PracticeSelect` 이중 마운트, `1920px` 하단 밀림, 상단 시계 중복 노출 차단).
 - **대기화면 해제 오터치 쉴드 (Wake Shield)**:
   - 대기화면(`IntroScreen`) 해제 직후 캡처 단계에서 수동 터치 `300ms` / 안면 Auto-Wake `700ms` 동안 오터치를 무소음 흡수해 엉뚱한 메뉴 진입을 차단합니다 (`Why`: 다가가며 대기화면이 풀릴 때 뻗은 손가락의 이중 터치 방지).
-- **상단 전광판(TopTeeboxDashboard) 선택 타석 포레스트/스틸블루 펄스 점등 (Halo Pulse)**:
-  - 타석이 선택되면 상단 전광판의 해당 타석 칩이 `scale()` 블러 없이 정수 외곽 더블 링 `box-shadow` 펄스 애니메이션(`selectedBayHaloPulse`)으로 점등되어 팝업 뒤에서도 선택 타석이 선명하게 눈에 띕니다(`TeeboxTileCard` 역시 미선택 `transform: none`·선택 시 정수 `translateY(-3px)`만 사용).
+- **상단 전광판(TopTeeboxDashboard) 선택 타석 포레스트/스틸블루 펄스 점등 (Halo Pulse) & 상시 `scale()` 전면 금지**:
+  - 타석이 선택되면 상단 전광판의 해당 타석 칩이 `scale()` 블러 없이 정수 외곽 더블 링 `box-shadow` 펄스 애니메이션(`selectedBayHaloPulse`)으로 점등되어 팝업 뒤에서도 선택 타석이 선명하게 눈에 띕니다(`TeeboxTileCard`, `LockerExtend`, `MiniTeeboxMonitor`, `Par3Allocation`, `TeeboxMap` 역시 상시/선택/호버 `scale()`을 금지하고 정수 `translateY`·`opacity`·보더 강조만 사용).
 - **본인 인증(MemberAuth) 모달 상단 배정 컨텍스트 티켓 바 (Context Ticket)**:
   - 타석 배정 목적(`ALLOCATE_MEMBERSHIP`, `ALLOCATE_DAILY`)으로 인증 시, 모달 헤더 직하단에 순백 고정형 **`member-auth-allocation-banner`**(`즉시 배정` 세이지 / `대기 예약 · 약 N분 대기` 앰버 `22px` 배지, `42px` `{층} · {NN}번 타석`, `30px` `HH:mm 즉시 시작` / `HH:mm 대기 시작`)를 상시 표출하여 인증 도중에도 배정 맥락을 100% 인지시킵니다.
 - **카드 외곽 및 위치 고정 (Top Y Anchor)**:
@@ -126,6 +126,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | v10.9 | 잔여 `scale()` 제거 및 가드 확장 | `LockerExtend`·`MiniTeeboxMonitor`·`Par3Allocation`·`TeeboxMap` 상시/호버/선택 `scale()` 제거 및 `WS-06` 회귀 가드 확장 |
 | 2026-12-28 | v10.8 | Windows 1x 선명도 보완 | Static `Pretendard` 6종 Vite 번들 이식(CDN·`/fonts` 404 제거), `text-rendering: auto`·정수 픽셀화·LCD 대비 보강, 불투명 블러/상시 `scale()` 제거 및 전역 터치·`inputMode="none"` 가드 적용 |
 | 2026-12-24 | v10.7 | 데모 테마 브릿지(Track B) | `isDemoRuntime`+동일 출처 가드 `GOLFOS_DEMO_SET_THEME` `postMessage` 수신 브릿지 추가 (스펙 불변) |
 | 2026-12-24 | v10.6 | CLASSIC 2.0 POS 로열 파인 패밀리룩 적용 | `CLASSIC` 테마에 쿨 화이트(`#F3F6F5`)·좌 순백 체크인/우 로열 파인 타석배정·서브 4종 로열 파인 통일·딥 파인 하단바/대기화면·좌타 `L` 고대비·테마 스와치 적용 (`LUXURY_V2` 비회귀 유지) |
