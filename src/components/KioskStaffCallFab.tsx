@@ -46,6 +46,19 @@ export function resolveStaffCallFabBottomPx(
   return 28;
 }
 
+export function resolveStaffCallFabDimensions(isMainDashboard: boolean): {
+  sizePx: number;
+  iconSizePx: number;
+  fontSizePx: number;
+  gapPx: number;
+  rightPx: number;
+} {
+  if (isMainDashboard) {
+    return { sizePx: 136, iconSizePx: 42, fontSizePx: 20, gapPx: 6, rightPx: 24 };
+  }
+  return { sizePx: 118, iconSizePx: 36, fontSizePx: 18, gapPx: 5, rightPx: 24 };
+}
+
 export function resolveStaffCallLiveConfirmedText(
   liveUpdate: KioskStaffCallLiveUpdate | null | undefined,
   activeCallId: string | null,
@@ -290,6 +303,7 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
 
   const showFab = visible && !isKeyboardOpen;
   const bottomOffsetPx = resolveStaffCallFabBottomPx(isBottomBarVisible, isMainDashboard);
+  const dims = resolveStaffCallFabDimensions(isMainDashboard);
 
   const content = (
     <>
@@ -309,10 +323,10 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
           }}
           style={{
             position: 'fixed',
-            right: '28px',
+            right: `${dims.rightPx}px`,
             bottom: `${bottomOffsetPx}px`,
-            width: '90px',
-            height: '90px',
+            width: `${dims.sizePx}px`,
+            height: `${dims.sizePx}px`,
             borderRadius: '999px',
             zoom: zoomScale,
             zIndex: 99985,
@@ -320,19 +334,19 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '4px',
-            background: 'linear-gradient(155deg, var(--kiosk-primary-hi, #1B4B3B) 0%, var(--kiosk-primary-lo, #102F25) 100%)',
-            border: '2px solid var(--kiosk-accent-hi, #DFC086)',
-            color: '#FAF8F2',
-            boxShadow: '0 12px 28px rgba(10, 26, 20, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+            gap: `${dims.gapPx}px`,
+            background: 'linear-gradient(155deg, #F97316 0%, #EA580C 52%, #C2410C 100%)',
+            border: '3px solid #FFFFFF',
+            color: '#FFFFFF',
+            boxShadow: '0 12px 28px rgba(194, 65, 12, 0.42), 0 0 0 2px rgba(234, 88, 12, 0.35)',
             cursor: 'pointer',
             userSelect: 'none',
             WebkitTapHighlightColor: 'transparent',
-            transition: 'bottom 0.18s ease, transform 0.12s ease',
+            transition: 'bottom 0.18s ease',
           }}
         >
-          <BellRing size={28} strokeWidth={2.4} style={{ color: 'var(--kiosk-accent-hi, #DFC086)' }} />
-          <span style={{ fontSize: '14px', fontWeight: 900, letterSpacing: '-0.3px', lineHeight: 1 }}>
+          <BellRing size={dims.iconSizePx} strokeWidth={2.5} style={{ color: '#FFFFFF' }} />
+          <span style={{ fontSize: `${dims.fontSizePx}px`, fontWeight: 900, letterSpacing: '-0.3px', lineHeight: 1 }}>
             {lang === 'KO' ? '직원호출' : 'Staff'}
           </span>
         </button>

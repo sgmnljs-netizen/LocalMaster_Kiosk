@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   STAFF_CALL_REASON_ITEMS,
   resolveStaffCallFabBottomPx,
+  resolveStaffCallFabDimensions,
   resolveStaffCallLiveConfirmedText,
   sanitizeKioskStaffCallErrorText,
   shouldApplyStaffCallSubmitOutcome,
@@ -37,10 +38,24 @@ describe('KioskStaffCallFab & staffCallButtonOverride', () => {
     vi.restoreAllMocks();
   });
 
-  it('하단 바·메인 화면 여부에 따라 28px / 168px / 122px 오프셋을 반환하고 4종 사유 코드를 제공한다', () => {
+  it('하단 바·메인 화면 여부에 따라 28px / 168px / 122px 오프셋 및 확대 규격(136/118px)을 반환하고 4종 사유 코드를 제공한다', () => {
     expect(resolveStaffCallFabBottomPx(false, false)).toBe(28);
     expect(resolveStaffCallFabBottomPx(false, true)).toBe(168);
     expect(resolveStaffCallFabBottomPx(true, false)).toBe(122);
+    expect(resolveStaffCallFabDimensions(true)).toEqual({
+      sizePx: 136,
+      iconSizePx: 42,
+      fontSizePx: 20,
+      gapPx: 6,
+      rightPx: 24,
+    });
+    expect(resolveStaffCallFabDimensions(false)).toEqual({
+      sizePx: 118,
+      iconSizePx: 36,
+      fontSizePx: 18,
+      gapPx: 5,
+      rightPx: 24,
+    });
     expect(STAFF_CALL_REASON_ITEMS.map((item) => item.code)).toEqual([
       'BAY_ERROR',
       'PAYMENT',
@@ -217,6 +232,8 @@ describe('KioskStaffCallFab & staffCallButtonOverride', () => {
     expect(fabSrc).toContain('if (cur >= cooldownUntilMs)');
     expect(fabSrc).toContain('shouldApplyStaffCallSubmitOutcome(');
     expect(fabSrc).toContain('if (submitEpochRef.current === reqEpoch)');
+    expect(fabSrc).toContain('#EA580C');
+    expect(fabSrc).toContain('3px solid #FFFFFF');
     expect(kioskAppSrc).toContain('payloadStoreCd && activeStoreCd && payloadStoreCd !== activeStoreCd');
     expect(kioskAppSrc).toContain('middlewareStaffCallInFlightRef.current');
     expect(kioskAppSrc).toContain('sanitizeKioskStaffCallErrorText(err, lang)');
