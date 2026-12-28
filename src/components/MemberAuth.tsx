@@ -2625,8 +2625,10 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
-                    onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.97)'}
-                    onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                    onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(1px)'; }}
+                    onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
+                    onPointerCancel={(e) => { e.currentTarget.style.transform = 'none'; }}
                   >
                     아니오
                   </button>

@@ -39,11 +39,33 @@ export const STAFF_CALL_REASON_ITEMS: Array<{
 
 export function resolveStaffCallFabBottomPx(
   isBottomBarVisible: boolean,
-  isMainDashboard: boolean = false
+  isMainDashboard: boolean = false,
+  hasBottomActionDock: boolean = false
 ): number {
+  if (hasBottomActionDock) return isBottomBarVisible ? 250 : 168;
   if (isBottomBarVisible) return 122;
   if (isMainDashboard) return 168;
   return 28;
+}
+
+export function detectKioskStaffCallDomOverlays(doc: Document | null | undefined): {
+  isKeyboardOpen: boolean;
+  hasExternalModal: boolean;
+  hasBottomActionDock: boolean;
+} {
+  if (!doc) {
+    return { isKeyboardOpen: false, hasExternalModal: false, hasBottomActionDock: false };
+  }
+  const isKeyboardOpen = Boolean(
+    doc.querySelector('[data-testid="virtual-keyboard"], .virtual-keyboard')
+  );
+  const hasExternalModal = Boolean(
+    doc.querySelector(
+      '[role="dialog"][aria-modal="true"]:not([data-testid="kiosk-staff-call-modal"]), [data-testid="decision-modal-live-clock"]'
+    )
+  );
+  const hasBottomActionDock = Boolean(doc.querySelector('[data-testid="retail-cart-dock"]'));
+  return { isKeyboardOpen, hasExternalModal, hasBottomActionDock };
 }
 
 export function resolveStaffCallFabDimensions(isMainDashboard: boolean): {
@@ -121,6 +143,8 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
   const [isMounted, setIsMounted] = useState(false);
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [hasExternalModal, setHasExternalModal] = useState(false);
+  const [hasBottomActionDock, setHasBottomActionDock] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState<KioskStaffCallReasonCode>('BAY_ERROR');
   const [submitting, setSubmitting] = useState(false);
@@ -177,32 +201,60 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
             : 1;
       setZoomScale(nextZoom);
     };
-    const syncKeyboard = () => {
-      if (typeof document === 'undefined') return;
-      const kb = document.querySelector('[data-testid="virtual-keyboard"], .virtual-keyboard');
-      setIsKeyboardOpen(Boolean(kb));
-    };
     syncZoom();
-    syncKeyboard();
 
     let styleObserver: MutationObserver | null = null;
-    let bodyObserver: MutationObserver | null = null;
     const container = typeof document !== 'undefined' ? document.querySelector('.kiosk-container') : null;
     if (container && typeof MutationObserver !== 'undefined') {
       styleObserver = new MutationObserver(syncZoom);
       styleObserver.observe(container, { attributes: true, attributeFilter: ['style'] });
     }
-    if (typeof document !== 'undefined' && document.body && typeof MutationObserver !== 'undefined') {
-      bodyObserver = new MutationObserver(syncKeyboard);
-      bodyObserver.observe(document.body, { childList: true, subtree: true });
-    }
     window.addEventListener('storage', syncZoom);
     return () => {
       styleObserver?.disconnect();
-      bodyObserver?.disconnect();
       window.removeEventListener('storage', syncZoom);
     };
   }, []);
+
+  // Why: INTRO·PAYMENT 등 FAB 비노출 구간에서는 document.body subtree MutationObserver를 분리해
+  // 불필요한 DOM 순회 부하를 차단하고, 노출 구간에서만 1프레임 스로틀로 가상키보드·외부 모달·하단 도크를 감지한다.
+  useEffect(() => {
+    if (!visible || typeof document === 'undefined') {
+      setIsKeyboardOpen(false);
+      setHasExternalModal(false);
+      setHasBottomActionDock(false);
+      return;
+    }
+    let rafId: number | null = null;
+    const syncDomOverlays = () => {
+      rafId = null;
+      const detected = detectKioskStaffCallDomOverlays(document);
+      setIsKeyboardOpen(detected.isKeyboardOpen);
+      setHasExternalModal(detected.hasExternalModal);
+      setHasBottomActionDock(detected.hasBottomActionDock);
+    };
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        rafId = window.requestAnimationFrame(syncDomOverlays);
+      } else {
+        syncDomOverlays();
+      }
+    };
+    syncDomOverlays();
+
+    let bodyObserver: MutationObserver | null = null;
+    if (document.body && typeof MutationObserver !== 'undefined') {
+      bodyObserver = new MutationObserver(scheduleSync);
+      bodyObserver.observe(document.body, { childList: true, subtree: true });
+    }
+    return () => {
+      bodyObserver?.disconnect();
+      if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (!visible && isModalOpen) {
@@ -301,8 +353,12 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
 
   if (!isMounted || typeof document === 'undefined') return null;
 
-  const showFab = visible && !isKeyboardOpen;
-  const bottomOffsetPx = resolveStaffCallFabBottomPx(isBottomBarVisible, isMainDashboard);
+  const showFab = visible && !isKeyboardOpen && !hasExternalModal;
+  const bottomOffsetPx = resolveStaffCallFabBottomPx(
+    isBottomBarVisible,
+    isMainDashboard,
+    hasBottomActionDock
+  );
   const dims = resolveStaffCallFabDimensions(isMainDashboard);
 
   const content = (

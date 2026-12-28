@@ -2043,7 +2043,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
       {/* 비회원 추가 텐키패드 오버레이 모달 */}
       {(modalState === 'ADD_MEMBER_PHONE' || modalState === 'ADD_GUEST_PHONE') && (
-        <div 
+        <div
+          role="dialog"
+          aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,
@@ -2077,9 +2079,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               </h4>
               <button 
                 onClick={closeModal} 
-                onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.9)'}
-                onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(1px)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onPointerCancel={(e) => { e.currentTarget.style.transform = 'none'; }}
                 style={{ background: 'var(--kiosk-canvas, #F5F3EC)', border: 'none', color: 'var(--kiosk-ink-muted, #6A7570)', cursor: 'pointer', width: '36px', height: '36px', borderRadius: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform 0.1s ease' }}
               >
                 <X size={20} />
@@ -2120,9 +2123,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   type="button"
                   key={n}
                   onClick={() => handleModalPhoneClick(n)}
-                  onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.93)'}
-                  onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                  onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                  onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(1px)'; }}
+                  onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
+                  onPointerCancel={(e) => { e.currentTarget.style.transform = 'none'; }}
                   style={{ 
                     fontSize: '24px', fontWeight: 700, borderRadius: '16px', background: '#ffffff', 
                     border: '2px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
@@ -2137,9 +2141,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               <button 
                 type="button" 
                 onClick={() => setModalPhone('')} 
-                onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.93)'}
-                onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(1px)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onPointerCancel={(e) => { e.currentTarget.style.transform = 'none'; }}
                 style={{ 
                   fontSize: '16px', fontWeight: 800, color: '#ff3b30', borderRadius: '16px', 
                   background: 'rgba(255, 59, 48, 0.05)', border: '2px solid rgba(255, 59, 48, 0.1)', cursor: 'pointer',
@@ -2151,9 +2156,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               <button 
                 type="button" 
                 onClick={() => handleModalPhoneClick('0')} 
-                onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.93)'}
-                onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(1px)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onPointerCancel={(e) => { e.currentTarget.style.transform = 'none'; }}
                 style={{ 
                   fontSize: '24px', fontWeight: 700, borderRadius: '16px', background: '#ffffff', 
                   border: '2px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
@@ -2166,9 +2172,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               <button 
                 type="button" 
                 onClick={handleModalPhoneBackspace} 
-                onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.93)'}
-                onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(1px)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
+                onPointerCancel={(e) => { e.currentTarget.style.transform = 'none'; }}
                 style={{ 
                   fontSize: '22px', fontWeight: 'bold', borderRadius: '16px', background: 'rgba(0,0,0,0.03)', 
                   border: '2px solid rgba(0,0,0,0.05)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
