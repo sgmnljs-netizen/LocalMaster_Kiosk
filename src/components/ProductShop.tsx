@@ -424,9 +424,29 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         setAllProducts(products);
         // Why: 결제창/회원인증 복귀 후 재마운트 및 실시간 카탈로그 갱신 시 최신 가격·재고·판매활성·사업자·과세구분으로 보존 장바구니를 재동기화한다.
         if (cartItemsRef.current.length > 0) {
-          const reconciledCart = reconcileKioskCartWithProducts(cartItemsRef.current, products);
+          const prevCart = cartItemsRef.current;
+          const reconciledCart = reconcileKioskCartWithProducts(prevCart, products);
+          const cartMutated =
+            reconciledCart.length !== prevCart.length ||
+            reconciledCart.some((line, idx) => {
+              const prevLine = prevCart[idx];
+              return (
+                !prevLine ||
+                prevLine.product.prod_cd !== line.product.prod_cd ||
+                prevLine.quantity !== line.quantity ||
+                Number(prevLine.product.sale_price || 0) !== Number(line.product.sale_price || 0)
+              );
+            });
           setCartItems(reconciledCart);
           onCartChangeRef.current?.(reconciledCart);
+          if (isSilentRefresh && cartMutated) {
+            setWarningTitle('장바구니 상품 정보가 변경되었습니다');
+            setWarningMessage(
+              reconciledCart.length < prevCart.length
+                ? '품절 또는 판매 중지된 상품이 장바구니에서 자동 제외되었습니다. 내역을 확인해 주세요.'
+                : '매장 상품 재고 또는 가격이 변경되어 장바구니가 최신 정보로 업데이트되었습니다.'
+            );
+          }
         }
 
         const isDailyMode = purposeType === 'ALLOCATE_DAILY' || purposeType === 'SELECT_DAILY_PASS';
@@ -447,7 +467,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         if (isDailyMode) {
           setActiveTab('DAILY_PASS');
         } else if (resolvedCategories.length > 0) {
-          const cartAnchorCode = initialCartItems?.[0]?.product?.prod_cd;
+          const cartAnchorCode =
+            cartItemsRef.current?.[0]?.product?.prod_cd ?? initialCartItems?.[0]?.product?.prod_cd;
           const cartMatchedCat = cartAnchorCode
             ? resolvedCategories.find((c) => c.items.some((it) => it.prod_cd === cartAnchorCode))
             : undefined;

@@ -2188,12 +2188,18 @@ class HybridAPIClient {
 
     const connect = () => {
       const wsUrl = buildWsUrl();
-      if (this.ws && this.ws.readyState <= WebSocket.OPEN) {
-        if (this.ws.url === wsUrl) return;
-        this.clearWsPingTimer();
-        this.ws.onclose = null;
-        this.ws.close();
+      if (this.ws) {
+        if (this.ws.readyState <= WebSocket.OPEN && this.ws.url === wsUrl) return;
+        // Why(NP-09): CLOSING(2) 상태 소켓도 onclose를 반드시 분리해야 신규 소켓 수립 직후
+        // 구 소켓의 지연 onclose가 신규 소켓의 wsPingTimer·ws1008RetryCount를 파괴하지 않는다.
+        const staleWs = this.ws;
         this.ws = null;
+        this.clearWsPingTimer();
+        staleWs.onclose = null;
+        staleWs.onerror = null;
+        if (staleWs.readyState <= WebSocket.OPEN) {
+          staleWs.close();
+        }
       }
       
       try {
@@ -2387,10 +2393,12 @@ class HybridAPIClient {
         };
 
         socket.onclose = (evt) => {
-          this.clearWsPingTimer();
-          if (this.ws === socket) {
-            this.ws = null;
+          // Why(NP-09): 이미 교체된 구 소켓의 지연 onclose는 신규 소켓 Ping·재연결 상태를 건드리지 않는다.
+          if (this.ws !== socket) {
+            return;
           }
+          this.clearWsPingTimer();
+          this.ws = null;
           // Why: 엣지 부팅·초기 동기화 직후 일시적 인증 경합(1008)으로 소켓이 영구 단절되면
           // 키오스크 재부팅 전까지 실시간 타석·카탈로그 갱신이 마비되므로 저주파 백오프(30s→60s)로 자동 복구한다.
           if (this.bayUpdateListeners.length > 0) {
@@ -2446,6 +2454,7 @@ class HybridAPIClient {
       this.bayUpdateListeners = this.bayUpdateListeners.filter(l => l !== onBayUpdate);
       if (this.bayUpdateListeners.length === 0) {
         this.clearWsPingTimer();
+        this.ws1008RetryCount = 0;
         if (
           this.wsOnlineListener &&
           typeof window !== 'undefined' &&

@@ -2009,7 +2009,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
       {/* 3종 통합 회원 인증 (안면 인식 / QR / 전화번호) 오버레이 모달 */}
       {modalState === 'MEMBER_AUTH_MODAL' && (
-        <div 
+        <div
+          role="dialog"
+          aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,
@@ -2214,7 +2216,9 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
       {/* 이용권 선택 모달 팝업 */}
       {modalState === 'TICKET_SELECT' && selectedMemberForTicket && (
-        <div 
+        <div
+          role="dialog"
+          aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,

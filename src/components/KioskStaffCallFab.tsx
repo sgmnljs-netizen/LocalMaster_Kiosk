@@ -40,21 +40,37 @@ export const STAFF_CALL_REASON_ITEMS: Array<{
 export function resolveStaffCallFabBottomPx(
   isBottomBarVisible: boolean,
   isMainDashboard: boolean = false,
-  hasBottomActionDock: boolean = false
+  hasBottomActionDock: boolean = false,
+  dockClearancePx?: number
 ): number {
-  if (hasBottomActionDock) return isBottomBarVisible ? 250 : 168;
+  if (hasBottomActionDock) {
+    const baseDockOffset = isBottomBarVisible ? 250 : 168;
+    if (typeof dockClearancePx === 'number' && Number.isFinite(dockClearancePx) && dockClearancePx > baseDockOffset) {
+      return Math.ceil(dockClearancePx);
+    }
+    return baseDockOffset;
+  }
   if (isBottomBarVisible) return 122;
   if (isMainDashboard) return 168;
   return 28;
 }
 
-export function detectKioskStaffCallDomOverlays(doc: Document | null | undefined): {
+export function detectKioskStaffCallDomOverlays(
+  doc: Document | null | undefined,
+  zoomScale: number = 1
+): {
   isKeyboardOpen: boolean;
   hasExternalModal: boolean;
   hasBottomActionDock: boolean;
+  dockClearancePx: number;
 } {
   if (!doc) {
-    return { isKeyboardOpen: false, hasExternalModal: false, hasBottomActionDock: false };
+    return {
+      isKeyboardOpen: false,
+      hasExternalModal: false,
+      hasBottomActionDock: false,
+      dockClearancePx: 0,
+    };
   }
   const isKeyboardOpen = Boolean(
     doc.querySelector('[data-testid="virtual-keyboard"], .virtual-keyboard')
@@ -64,8 +80,23 @@ export function detectKioskStaffCallDomOverlays(doc: Document | null | undefined
       '[role="dialog"][aria-modal="true"]:not([data-testid="kiosk-staff-call-modal"]), [data-testid="decision-modal-live-clock"]'
     )
   );
-  const hasBottomActionDock = Boolean(doc.querySelector('[data-testid="retail-cart-dock"]'));
-  return { isKeyboardOpen, hasExternalModal, hasBottomActionDock };
+  const dockEl = doc.querySelector('[data-testid="retail-cart-dock"]') as HTMLElement | null;
+  const hasBottomActionDock = Boolean(dockEl);
+  let dockClearancePx = 0;
+  if (
+    dockEl &&
+    typeof dockEl.getBoundingClientRect === 'function' &&
+    typeof window !== 'undefined' &&
+    Number.isFinite(window.innerHeight) &&
+    window.innerHeight > 0
+  ) {
+    const rect = dockEl.getBoundingClientRect();
+    if (rect.height > 0 && Number.isFinite(rect.top)) {
+      const safeZoom = Number.isFinite(zoomScale) && zoomScale > 0 ? zoomScale : 1;
+      dockClearancePx = Math.max(0, Math.ceil((window.innerHeight - rect.top) / safeZoom) + 16);
+    }
+  }
+  return { isKeyboardOpen, hasExternalModal, hasBottomActionDock, dockClearancePx };
 }
 
 export function resolveStaffCallFabDimensions(isMainDashboard: boolean): {
@@ -145,6 +176,9 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [hasExternalModal, setHasExternalModal] = useState(false);
   const [hasBottomActionDock, setHasBottomActionDock] = useState(false);
+  const [dockClearancePx, setDockClearancePx] = useState(0);
+  const zoomScaleRef = useRef<number>(1);
+  zoomScaleRef.current = zoomScale;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState<KioskStaffCallReasonCode>('BAY_ERROR');
   const [submitting, setSubmitting] = useState(false);
@@ -223,15 +257,17 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
       setIsKeyboardOpen(false);
       setHasExternalModal(false);
       setHasBottomActionDock(false);
+      setDockClearancePx(0);
       return;
     }
     let rafId: number | null = null;
     const syncDomOverlays = () => {
       rafId = null;
-      const detected = detectKioskStaffCallDomOverlays(document);
+      const detected = detectKioskStaffCallDomOverlays(document, zoomScaleRef.current);
       setIsKeyboardOpen(detected.isKeyboardOpen);
       setHasExternalModal(detected.hasExternalModal);
       setHasBottomActionDock(detected.hasBottomActionDock);
+      setDockClearancePx(detected.dockClearancePx);
     };
     const scheduleSync = () => {
       if (rafId !== null) return;
@@ -248,20 +284,25 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
       bodyObserver = new MutationObserver(scheduleSync);
       bodyObserver.observe(document.body, { childList: true, subtree: true });
     }
+    window.addEventListener('resize', scheduleSync);
     return () => {
       bodyObserver?.disconnect();
+      window.removeEventListener('resize', scheduleSync);
       if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [visible]);
+  }, [visible, zoomScale]);
 
   useEffect(() => {
     if (!visible && isModalOpen) {
       setIsModalOpen(false);
       setErrorMsg(null);
+    } else if ((hasExternalModal || isKeyboardOpen) && isModalOpen) {
+      setIsModalOpen(false);
+      setErrorMsg(null);
     }
-  }, [visible, isModalOpen]);
+  }, [visible, hasExternalModal, isKeyboardOpen, isModalOpen]);
 
   useEffect(() => {
     if (cooldownUntilMs <= Date.now()) return;
@@ -357,7 +398,8 @@ export const KioskStaffCallFab: React.FC<KioskStaffCallFabProps> = ({
   const bottomOffsetPx = resolveStaffCallFabBottomPx(
     isBottomBarVisible,
     isMainDashboard,
-    hasBottomActionDock
+    hasBottomActionDock,
+    dockClearancePx
   );
   const dims = resolveStaffCallFabDimensions(isMainDashboard);
 

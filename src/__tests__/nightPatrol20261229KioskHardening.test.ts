@@ -29,9 +29,11 @@ describe('Night Patrol 2026-12-29 Kiosk Hardening (KSK-1 ~ KSK-6)', () => {
     expect(resolveStaffCallFabBottomPx(false, false)).toBe(28);
     expect(resolveStaffCallFabBottomPx(false, true)).toBe(168);
     expect(resolveStaffCallFabBottomPx(true, false)).toBe(122);
-    // 하단 장바구니 도크 존재 시 결제 버튼 회피 오프셋
+    // 하단 장바구니 도크 존재 시 결제 버튼·전체 비우기 회피 오프셋 (동적 dockClearancePx 반영)
     expect(resolveStaffCallFabBottomPx(true, false, true)).toBe(250);
     expect(resolveStaffCallFabBottomPx(false, false, true)).toBe(168);
+    expect(resolveStaffCallFabBottomPx(true, false, true, 405)).toBe(405);
+    expect(resolveStaffCallFabBottomPx(true, false, true, 180)).toBe(250);
 
     // DOM 오버레이 감지 단위 테스트 (mock Document)
     const mockDocWithModal = {
@@ -44,6 +46,7 @@ describe('Night Patrol 2026-12-29 Kiosk Hardening (KSK-1 ~ KSK-6)', () => {
       isKeyboardOpen: false,
       hasExternalModal: true,
       hasBottomActionDock: false,
+      dockClearancePx: 0,
     });
 
     const mockDocWithDock = {
@@ -56,17 +59,28 @@ describe('Night Patrol 2026-12-29 Kiosk Hardening (KSK-1 ~ KSK-6)', () => {
       isKeyboardOpen: false,
       hasExternalModal: false,
       hasBottomActionDock: true,
+      dockClearancePx: 0,
     });
 
-    // KioskApp 및 KioskStaffCallFab 소스 가드
+    // KioskApp, KioskStaffCallFab, api.ts, Par3Allocation NP-09 소스 가드
     const kioskAppSrc = readFileSync(resolve(__dirname, '../KioskApp.tsx'), 'utf-8');
     expect(kioskAppSrc).toContain("step !== 'ASSET_SELECT'");
     expect(kioskAppSrc).toContain('!showCompanionModal');
     expect(kioskAppSrc).toContain('feedbackCountdown === null');
 
     const fabSrc = readFileSync(resolve(__dirname, '../components/KioskStaffCallFab.tsx'), 'utf-8');
-    expect(fabSrc).toContain('if (!visible || typeof document === \'undefined\')');
+    expect(fabSrc).toContain("if (!visible || typeof document === 'undefined')");
     expect(fabSrc).toContain('requestAnimationFrame');
+    expect(fabSrc).toContain('getBoundingClientRect');
+    expect(fabSrc).toContain('(hasExternalModal || isKeyboardOpen) && isModalOpen');
+
+    const apiSrc = readFileSync(resolve(__dirname, '../services/api.ts'), 'utf-8');
+    expect(apiSrc).toContain('if (this.ws !== socket)');
+    expect(apiSrc).toContain('staleWs.onclose = null;');
+    expect(apiSrc).toContain('this.ws1008RetryCount = 0;');
+
+    const par3AllSrc = readFileSync(resolve(__dirname, '../components/Par3Allocation.tsx'), 'utf-8');
+    expect((par3AllSrc.match(/role="dialog"/g) || []).length).toBeGreaterThanOrEqual(3);
   });
 
   it('KSK-4: MemberAuth 및 Par3Allocation 터치 버튼에 Windows 1x 잔존 scale(1)이 없고 onPointerCancel/onMouseLeave가 transform을 none으로 복원한다', () => {
