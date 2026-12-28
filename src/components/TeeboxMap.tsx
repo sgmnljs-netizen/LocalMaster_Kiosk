@@ -570,7 +570,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                       padding: '0 14px',
                       borderRadius: '999px',
                       background: 'var(--kiosk-canvas, #F5F3EC)',
-                      border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                      border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                       color: 'var(--kiosk-ink-mid, #2E3A35)',
                       fontSize: '14px',
                       fontWeight: 800,
@@ -614,7 +614,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               padding: '6px',
               borderRadius: '20px',
               background: 'var(--kiosk-recessed-deep, #E6E2D6)',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               gap: '8px',
               boxShadow: 'inset 0 2px 4px rgba(15, 36, 29, 0.05)',
             }}
@@ -634,7 +634,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                     fontSize: '22px',
                     fontWeight: 900,
                     borderRadius: '14px',
-                    border: isFloorActive ? '2px solid var(--kiosk-primary, #143B2E)' : '1.5px solid transparent',
+                    border: isFloorActive ? '2px solid var(--kiosk-primary, #143B2E)' : '2px solid transparent',
                     cursor: 'pointer',
                     color: isFloorActive ? 'var(--kiosk-surface-soft, #FAF8F2)' : 'var(--kiosk-ink-body, #4D5A54)',
                     background: isFloorActive
@@ -780,7 +780,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
             <div
               style={{
                 background: '#fef2f2',
-                border: '1.5px solid #fecaca',
+                border: '1px solid #fecaca',
                 borderRadius: '20px',
                 padding: '20px 24px',
                 display: 'flex',
@@ -827,7 +827,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 <div
                   style={{
                     background: '#fef2f2',
-                    border: '1.5px solid #fecaca',
+                    border: '1px solid #fecaca',
                     borderRadius: '20px',
                     padding: '20px 24px',
                     display: 'flex',
@@ -867,7 +867,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 <div
                   style={{
                     background: 'var(--kiosk-canvas, #F5F3EC)',
-                    border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                    border: '1px solid var(--kiosk-border, #DDD8CA)',
                     borderRadius: '24px',
                     padding: '24px 28px',
                     display: 'flex',
@@ -884,7 +884,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                         width: '64px',
                         height: '64px',
                         borderRadius: '20px',
-                        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                        border: '1px solid var(--kiosk-border, #DDD8CA)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -965,7 +965,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
           background: 'var(--kiosk-sage-bg, #E3F2EA)',
           borderRadius: '18px',
           padding: '16px 24px',
-          border: '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+          border: '2px solid var(--kiosk-sage-border-soft, #9CCAB3)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -1011,7 +1011,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
         <div
           style={{
             background: '#fef2f2',
-            border: '1.5px solid #fecaca',
+            border: '1px solid #fecaca',
             padding: '12px 18px',
             borderRadius: '14px',
             display: 'flex',
@@ -1040,7 +1040,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-            <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1.5px solid rgba(0,0,0,0.15)' }} />
+            <div style={{ width: '14px', height: '14px', borderRadius: '4px', backgroundColor: '#ffffff', border: '2px solid rgba(0,0,0,0.15)' }} />
             <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--kiosk-ink, #0F241D)' }}>이용 가능</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
@@ -1152,7 +1152,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               <div
                 style={{
                   background: '#ffffff',
-                  border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                  border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
                   borderRadius: '22px',
                   padding: '14px 26px',
                   display: 'flex',
@@ -1186,7 +1186,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               <div
                 style={{
                   background: '#ffffff',
-                  border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                  border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
                   padding: '14px 24px',
                   borderRadius: '18px',
                   fontSize: '19px',
@@ -1308,7 +1308,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                 borderRadius: '32px',
                 padding: '36px 34px',
                 boxShadow: '0 32px 80px rgba(15, 23, 42, 0.28)',
-                border: '1.5px solid rgba(15, 23, 42, 0.08)',
+                border: '2px solid rgba(15, 23, 42, 0.08)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '24px',
@@ -1327,7 +1327,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
               <div
                 style={{
                   background: 'var(--kiosk-canvas, #F5F3EC)',
-                  border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
                   borderRadius: '24px',
                   padding: '24px 20px',
                   display: 'flex',
@@ -1374,7 +1374,7 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                   style={{
                     height: '72px',
                     borderRadius: '999px',
-                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     background: 'var(--kiosk-canvas, #F5F3EC)',
                     color: 'var(--kiosk-ink-mid, #2E3A35)',
                     fontSize: '21px',

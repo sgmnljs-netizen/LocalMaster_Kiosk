@@ -230,7 +230,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
           width: '100%',
           maxWidth: compact ? '100%' : '680px',
           background: 'var(--kiosk-sage-bg, #ECFDF5)',
-          border: '1.5px solid var(--kiosk-sage-border-soft, #A7F3D0)',
+          border: '2px solid var(--kiosk-sage-border-soft, #A7F3D0)',
           borderRadius: compact ? '18px' : '22px',
           padding: compact ? '14px 20px' : '20px 26px',
           display: 'flex',
@@ -279,7 +279,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         })}
         <span
           style={{
-            fontSize: compact ? '14.5px' : '15.5px',
+            fontSize: compact ? '15px' : '16px',
             fontWeight: 600,
             color: 'var(--kiosk-ink-sub, #64748B)',
             wordBreak: 'keep-all',
@@ -305,7 +305,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         padding: '32px 24px 110px 24px',
         boxSizing: 'border-box',
         position: 'relative',
-        fontFamily: '"SF Pro Display", -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif'
+        fontFamily: '"Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif'
       }}
     >
       <div
@@ -363,7 +363,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                   padding: '0 20px',
                   borderRadius: '999px',
                   background: '#FFFFFF',
-                  border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                  border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                   color: 'var(--kiosk-ink, #0F241D)',
                   cursor: 'pointer',
                   fontSize: '15px',
@@ -468,7 +468,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                   height: '92px',
                   borderRadius: '50%',
                   background: '#FFFFFF',
-                  border: '1.5px solid var(--kiosk-border, #DCE5E2)',
+                  border: '1px solid var(--kiosk-border, #DCE5E2)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -575,7 +575,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                     style={{
                       background: isReadyToEnter ? 'linear-gradient(180deg, var(--kiosk-mint-wash, #F0F7F3) 0%, var(--kiosk-surface-soft, #FAF8F2) 100%)' : 'var(--kiosk-canvas, #F5F3EC)',
                       borderRadius: '26px',
-                      border: isReadyToEnter ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : isTicketPrintState ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                      border: isReadyToEnter ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : isTicketPrintState ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : '2px solid var(--kiosk-border, #DDD8CA)',
                       padding: '26px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -626,10 +626,10 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                           background: '#FFFFFF',
                           borderRadius: '20px',
                           border: isReadyToEnter
-                            ? '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)'
+                            ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)'
                             : isTicketPrintState
-                              ? '1.5px solid #C5E0D2'
-                              : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                              ? '2px solid #C5E0D2'
+                              : '1px solid var(--kiosk-border, #DDD8CA)',
                           padding: '18px 20px',
                           display: 'flex',
                           flexDirection: 'column',
@@ -704,7 +704,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                                 color: isProcessing ? '#78847E' : 'var(--kiosk-ink, #0F241D)',
                                 fontSize: '18px',
                                 fontWeight: 800,
-                                border: isProcessing ? 'none' : '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                                border: isProcessing ? 'none' : '2px solid var(--kiosk-border-strong, #CCC6B6)',
                                 cursor: isProcessing ? 'wait' : 'pointer',
                                 display: 'flex',
                                 justifyContent: 'center',

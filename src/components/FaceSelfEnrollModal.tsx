@@ -802,7 +802,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
         borderRadius: '38px',
         padding: isPhoneInputStage ? '38px 40px 36px 40px' : '44px 48px',
         boxShadow: '0 32px 88px rgba(15, 36, 29, 0.30), inset 0 1px 0 #FFFFFF',
-        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+        border: '1px solid var(--kiosk-border, #DDD8CA)',
         display: 'flex',
         flexDirection: 'column',
         gap: isPhoneInputStage ? '22px' : '24px',
@@ -818,7 +818,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               height: '60px',
               borderRadius: '20px',
               background: 'linear-gradient(145deg, var(--kiosk-primary-mid, #1E5442) 0%, var(--kiosk-primary, #143B2E) 100%)',
-              border: '1.5px solid var(--kiosk-accent, #B38E52)',
+              border: '2px solid var(--kiosk-accent, #B38E52)',
               boxShadow: '0 8px 20px rgba(15, 36, 29, 0.22)',
               display: 'flex',
               alignItems: 'center',
@@ -843,7 +843,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               </h2>
               <span
                 style={{
-                  fontSize: '14.5px',
+                  fontSize: '15px',
                   fontWeight: 800,
                   color: '#7D5F2E',
                   background: '#F3ECE0',
@@ -875,7 +875,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             height: '54px',
             borderRadius: '999px',
             background: '#f8fafc',
-            border: '1.5px solid #e2e8f0',
+            border: '1px solid #e2e8f0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -952,7 +952,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 </span>
                 <span
                   style={{
-                    fontSize: '15.5px',
+                    fontSize: '16px',
                     fontWeight: isCurrent ? 800 : 700,
                     color: isCurrent ? '#0f172a' : isDone ? '#047857' : '#94a3b8',
                     letterSpacing: '-0.2px',
@@ -979,9 +979,9 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 ? 'linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%)'
                 : '#ffffff',
               border: isPhoneComplete
-                ? '2.5px solid #059669'
+                ? '2px solid #059669'
                 : phoneDigits.length > 0
-                  ? '2.5px solid #1e293b'
+                  ? '2px solid #1e293b'
                   : '2px solid #cbd5e1',
               boxShadow:
                 phoneDigits.length > 0
@@ -996,12 +996,12 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 700, color: '#64748b', letterSpacing: '-0.2px' }}>
                 {lang === 'EN' ? 'Mobile Number (Last 8 Digits)' : '휴대폰 번호 (010 제외 뒷 8자리)'}
               </span>
               <span
                 style={{
-                  fontSize: '13.5px',
+                  fontSize: '14px',
                   fontWeight: 800,
                   fontVariantNumeric: 'tabular-nums',
                   color: isPhoneComplete ? '#047857' : '#64748b',
@@ -1054,7 +1054,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 padding: '16px 20px',
                 borderRadius: '18px',
                 background: '#fff1f2',
-                border: '1.5px solid #fecdd3',
+                border: '1px solid #fecdd3',
                 color: '#be123c',
                 display: 'flex',
                 alignItems: 'center',
@@ -1128,7 +1128,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                   fontVariantNumeric: 'tabular-nums',
                   transform: 'none',
                   boxShadow:
-                    'inset 0 1.5px 0 #ffffff, inset 0 -3.5px 0 rgba(15, 23, 42, 0.06), 0 4px 10px rgba(15, 23, 42, 0.05)',
+                    'inset 0 1px 0 #ffffff, inset 0 -3px 0 rgba(15, 23, 42, 0.06), 0 4px 10px rgba(15, 23, 42, 0.05)',
                 }}
               >
                 {d}
@@ -1149,7 +1149,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 cursor: 'pointer',
                 transform: 'none',
                 boxShadow:
-                  'inset 0 1.5px 0 rgba(255, 255, 255, 0.8), inset 0 -3px 0 rgba(190, 18, 60, 0.08), 0 3px 8px rgba(190, 18, 60, 0.04)',
+                  'inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -3px 0 rgba(190, 18, 60, 0.08), 0 3px 8px rgba(190, 18, 60, 0.04)',
               }}
             >
               전체삭제
@@ -1171,7 +1171,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 fontVariantNumeric: 'tabular-nums',
                 transform: 'none',
                 boxShadow:
-                  'inset 0 1.5px 0 #ffffff, inset 0 -3.5px 0 rgba(15, 23, 42, 0.06), 0 4px 10px rgba(15, 23, 42, 0.05)',
+                  'inset 0 1px 0 #ffffff, inset 0 -3px 0 rgba(15, 23, 42, 0.06), 0 4px 10px rgba(15, 23, 42, 0.05)',
               }}
             >
               0
@@ -1193,7 +1193,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 cursor: 'pointer',
                 transform: 'none',
                 boxShadow:
-                  'inset 0 1.5px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(15, 23, 42, 0.08), 0 3px 8px rgba(15, 23, 42, 0.04)',
+                  'inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(15, 23, 42, 0.08), 0 3px 8px rgba(15, 23, 42, 0.04)',
               }}
             >
               <Delete size={36} strokeWidth={2.4} />
@@ -1224,7 +1224,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               letterSpacing: '-0.4px',
               boxShadow:
                 isPhoneComplete && !isSearching
-                  ? 'inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 14px 30px rgba(15, 36, 29, 0.28)'
+                  ? 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 14px 30px rgba(15, 36, 29, 0.28)'
                   : 'none',
             }}
           >
@@ -1265,7 +1265,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                   position: 'fixed',
                   inset: 0,
                   backgroundColor: 'rgba(15, 23, 42, 0.55)',
-                  backdropFilter: 'blur(8px)',
+                  backdropFilter: 'blur(6px)',
                   zoom: portalZoom,
                   zIndex: 99996,
                   display: 'flex',
@@ -1392,7 +1392,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 fontWeight: 800,
                 color: '#334155',
                 background: '#f8fafc',
-                border: '1.5px solid #e2e8f0',
+                border: '1px solid #e2e8f0',
                 padding: '10px 24px',
                 borderRadius: '999px',
               }}
@@ -1423,7 +1423,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               padding: '20px 24px',
               borderRadius: '22px',
               background: '#f8fafc',
-              border: '1.5px solid #cbd5e1',
+              border: '1px solid #cbd5e1',
               fontSize: '19px',
               fontWeight: 700,
               color: '#0f172a',
@@ -1441,7 +1441,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 height: '82px',
                 borderRadius: '999px',
                 background: '#f1f5f9',
-                border: '1.5px solid #cbd5e1',
+                border: '1px solid #cbd5e1',
                 color: '#1e293b',
                 fontSize: '22px',
                 fontWeight: 800,
@@ -1493,7 +1493,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 padding: '18px 24px',
                 borderRadius: '24px',
                 background: 'linear-gradient(135deg, #f8fafc 0%, #f0fdf4 100%)',
-                border: '1.5px solid #86efac',
+                border: '2px solid #86efac',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -1531,7 +1531,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                   fontWeight: 800,
                   color: '#047857',
                   background: '#ffffff',
-                  border: '1.5px solid #6ee7b7',
+                  border: '2px solid #6ee7b7',
                   padding: '7px 14px',
                   borderRadius: '999px',
                   whiteSpace: 'nowrap',
@@ -1547,7 +1547,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 padding: '12px 18px',
                 borderRadius: '16px',
                 background: '#fffbeb',
-                border: '1.5px solid #fde68a',
+                border: '2px solid #fde68a',
                 color: '#92400e',
                 fontSize: '16px',
                 fontWeight: 700,
@@ -1569,11 +1569,11 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 padding: '16px 22px',
                 borderRadius: '20px',
                 background: '#f8fafc',
-                border: '1.5px solid #e2e8f0',
+                border: '1px solid #e2e8f0',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px',
-                fontSize: '15.5px',
+                fontSize: '16px',
                 color: '#334155',
                 lineHeight: 1.48,
               }}
@@ -1600,16 +1600,16 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                     ? '#fef2f2'
                     : '#f0fdf4',
                 border: consentAgreed
-                  ? '1.5px solid #6ee7b7'
+                  ? '2px solid #6ee7b7'
                   : consentNudgeActive
                     ? '2px solid #f87171'
-                    : '1.5px solid #a7f3d0',
+                    : '2px solid #a7f3d0',
                 color: consentAgreed
                   ? '#065f46'
                   : consentNudgeActive
                     ? '#b91c1c'
                     : '#047857',
-                fontSize: '17.5px',
+                fontSize: '18px',
                 fontWeight: 900,
                 display: 'flex',
                 alignItems: 'center',
@@ -1657,10 +1657,10 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                     ? 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)'
                     : 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
                 border: consentAgreed
-                  ? '2.5px solid #10b981'
+                  ? '2px solid #10b981'
                   : consentNudgeActive
                     ? '3px solid #ef4444'
-                    : '2.5px solid #059669',
+                    : '2px solid #059669',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -1686,8 +1686,8 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                     border: consentAgreed
                       ? '2px solid #059669'
                       : consentNudgeActive
-                        ? '2.5px solid #ef4444'
-                        : '2.5px solid #059669',
+                        ? '2px solid #ef4444'
+                        : '2px solid #059669',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1722,7 +1722,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                       ? '#dc2626'
                       : '#059669',
                   color: consentAgreed ? '#065f46' : '#ffffff',
-                  border: consentAgreed ? '1.5px solid #6ee7b7' : 'none',
+                  border: consentAgreed ? '2px solid #6ee7b7' : 'none',
                   fontSize: '16px',
                   fontWeight: 900,
                   whiteSpace: 'nowrap',
@@ -1741,7 +1741,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                   height: '84px',
                   borderRadius: '999px',
                   background: '#f1f5f9',
-                  border: '1.5px solid #cbd5e1',
+                  border: '1px solid #cbd5e1',
                   color: '#334155',
                   fontSize: '22px',
                   fontWeight: 800,
@@ -1773,7 +1773,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 style={{
                   height: '84px',
                   borderRadius: '999px',
-                  border: canStartCapture ? 'none' : '1.5px solid #cbd5e1',
+                  border: canStartCapture ? 'none' : '1px solid #cbd5e1',
                   background: canStartCapture
                     ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
                     : '#e2e8f0',
@@ -1991,7 +1991,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 height: '82px',
                 borderRadius: '999px',
                 background: '#f1f5f9',
-                border: '1.5px solid #cbd5e1',
+                border: '1px solid #cbd5e1',
                 color: '#334155',
                 fontSize: '22px',
                 fontWeight: 800,
@@ -2023,7 +2023,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
               height: '108px',
               borderRadius: '999px',
               background: resultInfo.queued ? '#eff6ff' : '#ecfdf5',
-              border: resultInfo.queued ? '2.5px solid #93c5fd' : '2.5px solid #6ee7b7',
+              border: resultInfo.queued ? '2px solid #93c5fd' : '2px solid #6ee7b7',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -2043,7 +2043,7 @@ export const FaceSelfEnrollModal: React.FC<FaceSelfEnrollModalProps> = ({
                 fontWeight: 800,
                 color: '#065f46',
                 background: '#ecfdf5',
-                border: '1.5px solid #a7f3d0',
+                border: '2px solid #a7f3d0',
                 padding: '10px 26px',
                 borderRadius: '999px',
               }}

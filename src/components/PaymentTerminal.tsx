@@ -1068,7 +1068,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     height: '56px',
                     padding: '0 26px',
                     borderRadius: '999px',
-                    border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                    border: '1px solid var(--kiosk-border, #DDD8CA)',
                     background: 'var(--kiosk-canvas, #F5F3EC)',
                     color: 'var(--kiosk-ink, #0F241D)',
                     fontSize: '18px',
@@ -1091,7 +1091,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     width: '56px',
                     height: '56px',
                     borderRadius: '50%',
-                    border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                    border: '1px solid var(--kiosk-border, #DDD8CA)',
                     background: 'var(--kiosk-canvas, #F5F3EC)',
                     color: 'var(--kiosk-ink, #0F241D)',
                     cursor: 'pointer',
@@ -1145,7 +1145,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   background: '#ffffff',
                   borderRadius: '18px',
                   padding: '18px 24px',
-                  border: paymentBayPreview.isWaitlist ? '1.5px solid var(--kiosk-accent-border, #DEC08F)' : '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+                  border: paymentBayPreview.isWaitlist ? '2px solid var(--kiosk-accent-border, #DEC08F)' : '2px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -1158,7 +1158,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     <span
                       data-testid="payment-allocation-mode-badge"
                       style={{
-                        fontSize: '13.5px',
+                        fontSize: '14px',
                         fontWeight: 900,
                         color: '#ffffff',
                         background: paymentBayPreview.isWaitlist ? 'var(--kiosk-amber, #B4691E)' : 'var(--kiosk-primary, #143B2E)',
@@ -1188,7 +1188,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   </div>
                 </div>
 
-                <div style={{ width: '1.5px', height: '60px', background: '#e5e7eb', flexShrink: 0 }} />
+                <div style={{ width: '1px', height: '60px', background: '#e5e7eb', flexShrink: 0 }} />
 
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', textAlign: 'right', gap: '6px', minWidth: 0 }}>
                   {paymentBayPreview.endHhmm ? (
@@ -1219,7 +1219,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     </div>
                   )}
                   {paymentBayPreview.effectiveDurationMin && (
-                    <span style={{ fontSize: '16.5px', fontWeight: 800, color: '#4b5563', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '17px', fontWeight: 800, color: '#4b5563', whiteSpace: 'nowrap' }}>
                       ({paymentBayPreview.effectiveDurationMin}분
                       {paymentBayPreview.prepareMin > 0 ? ` + 준비 ${paymentBayPreview.prepareMin}분` : ''})
                     </span>
@@ -1244,7 +1244,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   <div
                     data-testid="payment-product-spec-summary"
                     style={{
-                      fontSize: '15.5px',
+                      fontSize: '16px',
                       color: productSpecSummary ? 'var(--kiosk-ink-mid, #2E3A35)' : 'var(--kiosk-ink-sub, #5A6862)',
                       fontWeight: 700,
                       marginTop: '3px',
@@ -1368,7 +1368,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   textAlign: 'right',
                   flexShrink: 0,
                   paddingLeft: '24px',
-                  borderLeft: '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+                  borderLeft: '2px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                 }}
               >
                 <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--kiosk-primary, #143B2E)' }}>
@@ -1500,7 +1500,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                           padding: '0 14px',
                           borderRadius: '999px',
                           background: '#ffffff',
-                          border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                          border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                           color: 'var(--kiosk-ink-mid, #2E3A35)',
                           fontSize: '14px',
                           fontWeight: 800,
@@ -1661,7 +1661,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     {isCompactGuestSmallPayment && (
                       <span
                         style={{
-                          fontSize: '13.5px',
+                          fontSize: '14px',
                           fontWeight: 800,
                           color: 'var(--kiosk-ink-mid, #2E3A35)',
                           background: '#ffffff',
@@ -1757,7 +1757,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                               padding: '12px 16px',
                               borderRadius: '14px',
                               background: '#ffffff',
-                              border: elig.eligible ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : '1px solid var(--kiosk-border, #DDD8CA)',
+                              border: elig.eligible ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : '1px solid var(--kiosk-border, #DDD8CA)',
                               opacity: elig.eligible ? 1 : 0.55,
                               cursor: elig.eligible ? 'pointer' : 'not-allowed',
                               textAlign: 'left',
@@ -1799,6 +1799,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <input
                         type="text"
+                        inputMode="none"
+                        autoComplete="off"
+                        spellCheck={false}
                         data-testid="coupon-code-input"
                         value={couponCode}
                         onClick={() => setIsCouponKeyboardOpen(true)}
@@ -1989,7 +1992,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           {/* 정산 내역 및 최종 결제 독 */}
           <div
             style={{
-              borderTop: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              borderTop: '1px solid var(--kiosk-border, #DDD8CA)',
               paddingTop: '22px',
               display: 'flex',
               flexDirection: 'column',
@@ -2100,7 +2103,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   {paymentBayPreview && (
                     <span
                       style={{
-                        fontSize: '14.5px',
+                        fontSize: '15px',
                         fontWeight: 800,
                         opacity: 0.94,
                         letterSpacing: '-0.2px',
@@ -2318,7 +2321,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   height: '18px',
                   background: '#050507',
                   borderRadius: '6px',
-                  border: '1.5px solid rgba(255,255,255,0.2)'
+                  border: '2px solid rgba(255,255,255,0.2)'
                 }}
               />
               <div className="animate-card-slide" style={{ position: 'relative' }}>
@@ -2328,7 +2331,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                     height: '240px',
                     borderRadius: '18px',
                     background: 'linear-gradient(135deg, #2c2c2e 0%, #1c1c1e 100%)',
-                    border: '1.5px solid rgba(255,255,255,0.2)',
+                    border: '2px solid rgba(255,255,255,0.2)',
                     padding: '18px',
                     display: 'flex',
                     flexDirection: 'column',
@@ -2385,7 +2388,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   width: '100%',
                   maxWidth: '620px',
                   background: 'rgba(239, 68, 68, 0.18)',
-                  border: '1.5px solid #ef4444',
+                  border: '2px solid #ef4444',
                   borderRadius: '18px',
                   padding: '16px 20px',
                   color: '#fca5a5',

@@ -183,7 +183,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
           background: '#FFFFFF',
           borderRadius: 32,
           padding: '36px 36px 32px',
-          border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 16px 40px rgba(15, 36, 29, 0.10)',
         }}
       >
@@ -250,7 +250,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                     height: 52,
                     padding: '0 20px',
                     borderRadius: 999,
-                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     background: '#ffffff',
                     color: 'var(--kiosk-ink-mid, #2E3A35)',
                     fontSize: 16,
@@ -271,7 +271,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                   height: 52,
                   padding: '0 20px',
                   borderRadius: 999,
-                  border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                  border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                   background: 'var(--kiosk-canvas, #F5F3EC)',
                   color: 'var(--kiosk-ink-mid, #2E3A35)',
                   fontSize: 17,
@@ -424,7 +424,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                     padding: '16px 20px',
                     borderRadius: 16,
                     background: 'var(--kiosk-canvas, #F5F3EC)',
-                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     color: 'var(--kiosk-ink-mid, #2E3A35)',
                     textAlign: 'left',
                     display: 'flex',
@@ -488,7 +488,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                 background: 'var(--kiosk-canvas, #F5F3EC)',
                 borderRadius: 22,
                 padding: '22px 24px',
-                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
               }}
             >
               <div>
@@ -557,7 +557,7 @@ export const SelfServiceExtendFlow: React.FC<SelfServiceExtendFlowProps> = ({
                       style={{
                         height: 92,
                         borderRadius: 22,
-                        border: active ? '3px solid var(--kiosk-primary, #143B2E)' : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                        border: active ? '3px solid var(--kiosk-primary, #143B2E)' : '2px solid var(--kiosk-border, #DDD8CA)',
                         background: active ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#FFFFFF',
                         color: active ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
                         fontSize: 30,

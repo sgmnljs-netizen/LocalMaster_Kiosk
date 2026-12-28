@@ -27,7 +27,7 @@ export const MaintenanceOverlay: React.FC<MaintenanceOverlayProps> = ({
         justifyContent: 'center',
         padding: '32px',
         userSelect: 'none',
-        fontFamily: '"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif',
+        fontFamily: '"Pretendard", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Malgun Gothic", sans-serif',
       }}
     >
       {/* Invisible Top-Left 5-Tap Zone to Unlock */}

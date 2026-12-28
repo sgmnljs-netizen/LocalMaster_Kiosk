@@ -254,8 +254,8 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
               padding: '7px 16px',
               borderRadius: '999px',
               background: 'rgba(10, 11, 13, 0.58)',
-              backdropFilter: 'blur(8px)',
-              WebkitBackdropFilter: 'blur(8px)',
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
               border: '1px solid rgba(255, 255, 255, 0.22)',
               fontSize: '16px',
               fontWeight: 700,
@@ -325,7 +325,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                   padding: '0 26px',
                   borderRadius: '999px',
                   background: 'rgba(255, 255, 255, 0.048)',
-                  border: '1.5px solid var(--kiosk-intro-live-border, rgba(201, 169, 110, 0.30))',
+                  border: '2px solid var(--kiosk-intro-live-border, rgba(201, 169, 110, 0.30))',
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                 }}
@@ -342,7 +342,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                   />
                   <span style={{ fontSize: '19px', fontWeight: 800, color: 'var(--kiosk-canvas, #F5F3EC)' }}>LIVE</span>
                 </span>
-                <span style={{ width: '1.5px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
+                <span style={{ width: '1px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
                 {sortedFloorKeys.map((fKey) => (
                   <span key={fKey} style={{ fontSize: '19px', fontWeight: 700, color: '#A2A8A6' }}>
                     {fKey}
@@ -352,7 +352,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                     /{floorMap[fKey].total}
                   </span>
                 ))}
-                <span style={{ width: '1.5px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
+                <span style={{ width: '1px', height: '20px', background: 'rgba(255, 255, 255, 0.18)' }} />
                 <span style={{ fontSize: '20px', fontWeight: 800, color: totalAvail > 0 ? '#6FE0B3' : 'var(--kiosk-accent-hi, #DFC086)' }}>
                   총 <strong style={{ fontSize: '28px', fontWeight: 900 }}>{totalAvail}</strong>석 가능
                 </span>
@@ -403,9 +403,9 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                 marginBottom: '18px',
               }}
             >
-              <span style={{ width: '34px', height: '1.5px', background: 'var(--kiosk-intro-eyebrow-line, rgba(201, 169, 110, 0.52))' }} />
+              <span style={{ width: '34px', height: '1px', background: 'var(--kiosk-intro-eyebrow-line, rgba(201, 169, 110, 0.52))' }} />
               <span>GOLFOS · SELF KIOSK</span>
-              <span style={{ width: '34px', height: '1.5px', background: 'var(--kiosk-intro-eyebrow-line, rgba(201, 169, 110, 0.52))' }} />
+              <span style={{ width: '34px', height: '1px', background: 'var(--kiosk-intro-eyebrow-line, rgba(201, 169, 110, 0.52))' }} />
             </div>
             <h1
               style={{
@@ -440,7 +440,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
               maxWidth: '940px',
               borderRadius: '40px',
               background: 'rgba(255, 255, 255, 0.038)',
-              border: '1.5px solid var(--kiosk-intro-card-border, rgba(201, 169, 110, 0.34))',
+              border: '2px solid var(--kiosk-intro-card-border, rgba(201, 169, 110, 0.34))',
               boxShadow: '0 28px 70px rgba(0, 0, 0, 0.52)',
               padding: '54px 52px 48px',
               display: 'flex',
@@ -460,7 +460,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                 height: '122px',
                 borderRadius: '50%',
                 background: 'var(--kiosk-intro-ring-bg, radial-gradient(circle, rgba(201, 169, 110, 0.22) 0%, rgba(201, 169, 110, 0.04) 70%, transparent 100%))',
-                border: '1.5px solid var(--kiosk-intro-ring-border, rgba(201, 169, 110, 0.50))',
+                border: '2px solid var(--kiosk-intro-ring-border, rgba(201, 169, 110, 0.50))',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

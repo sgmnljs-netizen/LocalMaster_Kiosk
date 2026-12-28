@@ -1,0 +1,51 @@
+/* Windows 10/11 96DPI DirectWrite / ClearType 최적화 Static Pretendard woff2 6종
+   - Variable 폰트의 gvar 보간 흐림 대신 웨이트별 네이티브 힌팅이 적용된 Static 폰트 사용
+   - 레거시 .woff 및 극세(100~300) 웨이트 제외로 번들 및 로딩 최적화 */
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../node_modules/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../node_modules/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../node_modules/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../node_modules/pretendard/dist/web/static/woff2/Pretendard-ExtraBold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../node_modules/pretendard/dist/web/static/woff2/Pretendard-Black.woff2') format('woff2');
+}

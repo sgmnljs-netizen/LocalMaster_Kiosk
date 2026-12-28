@@ -2,24 +2,8 @@
    GOLFOS Kiosk Dual-Theme Token Matrix (Zero Runtime Overhead)
    - LUXURY_V2: Concept A — Warm Architectural Luxury (Alabaster / Heritage Forest / Bronze)
    - CLASSIC: Legacy Production Theme (Apple White / Emerald / Charcoal)
-   - Offline-Safe Local Pretendard Variable Font Bundle
+   - Offline-Safe Local Static Pretendard 6-Weight Bundle (pretendard_static.css)
    ========================================================================== */
-
-@font-face {
-  font-family: 'Pretendard Variable';
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-  src: url('/fonts/PretendardVariable.woff2') format('woff2-variations');
-}
-
-@font-face {
-  font-family: 'Pretendard';
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-  src: url('/fonts/PretendardVariable.woff2') format('woff2-variations');
-}
 
 :root,
 html[data-kiosk-theme='LUXURY_V2'] {
@@ -36,8 +20,8 @@ html[data-kiosk-theme='LUXURY_V2'] {
   --kiosk-recessed-deep: #DDD8CB;
 
   /* Borders */
-  --kiosk-border: #DDD8CA;
-  --kiosk-border-strong: #CCC6B6;
+  --kiosk-border: #D1CBB9;
+  --kiosk-border-strong: #B8B09C;
   --kiosk-hairline: rgba(14, 36, 28, 0.10);
   --kiosk-hairline-soft: rgba(14, 36, 28, 0.06);
   --kiosk-hairline-strong: rgba(14, 36, 28, 0.16);
@@ -55,7 +39,7 @@ html[data-kiosk-theme='LUXURY_V2'] {
   --kiosk-ink-sub: #5A6862;
   --kiosk-ink-sub-alt: #525E59;
   --kiosk-ink-muted: #6A7570;
-  --kiosk-ink-muted-alt: #76807B;
+  --kiosk-ink-muted-alt: #646F6A;
   --kiosk-ink-inverse: #F5F3EC;
 
   /* Primary Brand (Heritage Forest) */
@@ -121,11 +105,11 @@ html[data-kiosk-theme='LUXURY_V2'] {
 
   /* Special Surfaces: Bottom Bar */
   --kiosk-bottom-bar-bg: #143B2E;
-  --kiosk-bottom-bar-border: 1.5px solid rgba(223, 192, 134, 0.34);
+  --kiosk-bottom-bar-border: 2px solid rgba(223, 192, 134, 0.34);
   --kiosk-bottom-bar-shadow: 0 -10px 28px rgba(10, 22, 18, 0.18);
   --kiosk-bottom-back-radius: 999px;
   --kiosk-bottom-back-bg: linear-gradient(180deg, #FAF8F2 0%, #EDE9DF 100%);
-  --kiosk-bottom-back-border: 1.5px solid rgba(223, 192, 134, 0.65);
+  --kiosk-bottom-back-border: 2px solid rgba(223, 192, 134, 0.65);
   --kiosk-bottom-back-color: #0F241D;
   --kiosk-bottom-home-icon: #DFC086;
 
@@ -160,13 +144,13 @@ html[data-kiosk-theme='LUXURY_V2'] {
   /* Special Surfaces: Main Dashboard Hero CTAs */
   --kiosk-hero-primary-cta-bg: linear-gradient(180deg, #FAF8F2 0%, #ECE8DE 100%);
   --kiosk-hero-primary-cta-color: #0F241D;
-  --kiosk-hero-primary-cta-border: 1.5px solid rgba(223, 192, 134, 0.65);
-  --kiosk-hero-primary-cta-shadow: inset 0 1.5px 0 #FFFFFF, inset 0 -3px 0 rgba(14, 36, 28, 0.10), 0 10px 22px rgba(0, 0, 0, 0.18);
+  --kiosk-hero-primary-cta-border: 2px solid rgba(223, 192, 134, 0.65);
+  --kiosk-hero-primary-cta-shadow: inset 0 1px 0 #FFFFFF, inset 0 -3px 0 rgba(14, 36, 28, 0.10), 0 10px 22px rgba(0, 0, 0, 0.18);
 
   --kiosk-hero-snow-cta-bg: linear-gradient(180deg, #1B4B3B 0%, #143B2E 100%);
   --kiosk-hero-snow-cta-color: #FFFFFF;
-  --kiosk-hero-snow-cta-border: 1.5px solid rgba(20, 59, 46, 0.90);
-  --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(8, 22, 17, 0.38), 0 10px 22px rgba(14, 36, 28, 0.18);
+  --kiosk-hero-snow-cta-border: 2px solid rgba(20, 59, 46, 0.90);
+  --kiosk-hero-snow-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(8, 22, 17, 0.38), 0 10px 22px rgba(14, 36, 28, 0.18);
 
   /* Occupied Bay — Original Concept A v2.2 Warm Travertine Stone */
   --kiosk-bay-occupied-bg: var(--kiosk-recessed, #EAE6DA);
@@ -216,7 +200,7 @@ html[data-kiosk-theme='LUXURY_V2'] {
   --kiosk-radius-pill: 999px;
 
   /* Font Family */
-  --kiosk-font: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', -apple-system, BlinkMacSystemFont, sans-serif;
+  --kiosk-font: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif;
 }
 
 /* ==========================================================================
@@ -236,8 +220,8 @@ html[data-kiosk-theme='CLASSIC'] {
   --kiosk-recessed-deep: #DDE5E2;
 
   /* Borders */
-  --kiosk-border: #DCE5E2;
-  --kiosk-border-strong: #C5D6D0;
+  --kiosk-border: #C2D4CE;
+  --kiosk-border-strong: #9CB6AD;
   --kiosk-hairline: rgba(0, 56, 46, 0.10);
   --kiosk-hairline-soft: rgba(0, 56, 46, 0.06);
   --kiosk-hairline-strong: rgba(0, 56, 46, 0.16);
@@ -254,8 +238,8 @@ html[data-kiosk-theme='CLASSIC'] {
   --kiosk-ink-body: #475569;
   --kiosk-ink-sub: #64748b;
   --kiosk-ink-sub-alt: #64748b;
-  --kiosk-ink-muted: #94a3b8;
-  --kiosk-ink-muted-alt: #94a3b8;
+  --kiosk-ink-muted: #5A6B66;
+  --kiosk-ink-muted-alt: #5A6B66;
   --kiosk-ink-inverse: #f8fafc;
 
   /* Primary Brand (POS Royal Pine) */
@@ -325,7 +309,7 @@ html[data-kiosk-theme='CLASSIC'] {
   --kiosk-bottom-bar-shadow: 0 -10px 30px rgba(2, 44, 34, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --kiosk-bottom-back-radius: 18px;
   --kiosk-bottom-back-bg: linear-gradient(180deg, #FFFFFF 0%, #F2F7F5 100%);
-  --kiosk-bottom-back-border: 1.5px solid rgba(197, 168, 128, 0.55);
+  --kiosk-bottom-back-border: 2px solid rgba(197, 168, 128, 0.55);
   --kiosk-bottom-back-color: #004B3E;
   --kiosk-bottom-home-icon: #FDE68A;
 
@@ -360,19 +344,19 @@ html[data-kiosk-theme='CLASSIC'] {
   /* Special Surfaces: Main Dashboard Hero CTAs */
   --kiosk-hero-primary-cta-bg: linear-gradient(180deg, #FFFFFF 0%, #ECFDF5 100%);
   --kiosk-hero-primary-cta-color: #004B3E;
-  --kiosk-hero-primary-cta-border: 1.5px solid rgba(253, 230, 138, 0.72);
-  --kiosk-hero-primary-cta-shadow: inset 0 1.5px 0 #FFFFFF, inset 0 -3px 0 rgba(0, 75, 62, 0.14), 0 12px 24px rgba(2, 44, 34, 0.26);
+  --kiosk-hero-primary-cta-border: 2px solid rgba(253, 230, 138, 0.72);
+  --kiosk-hero-primary-cta-shadow: inset 0 1px 0 #FFFFFF, inset 0 -3px 0 rgba(0, 75, 62, 0.14), 0 12px 24px rgba(2, 44, 34, 0.26);
 
   --kiosk-hero-snow-cta-bg: linear-gradient(180deg, #005C4C 0%, #004B3E 55%, #023B31 100%);
   --kiosk-hero-snow-cta-color: #FFFFFF;
-  --kiosk-hero-snow-cta-border: 1.5px solid rgba(197, 168, 128, 0.45);
-  --kiosk-hero-snow-cta-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(2, 44, 34, 0.42), 0 10px 22px rgba(0, 56, 46, 0.22);
+  --kiosk-hero-snow-cta-border: 2px solid rgba(197, 168, 128, 0.45);
+  --kiosk-hero-snow-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(2, 44, 34, 0.42), 0 10px 22px rgba(0, 56, 46, 0.22);
 
   /* Occupied Bay — POS CustomerBayCard Royal Pine Glass Family Look (CLASSIC Only) */
   --kiosk-bay-occupied-bg: linear-gradient(135deg, #004B3E 0%, #023B31 52%, #0A2620 100%);
   --kiosk-bay-occupied-border: #00382E;
   --kiosk-bay-occupied-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 16px rgba(2, 44, 34, 0.22);
-  --kiosk-bay-occupied-accent-h: 3.5px;
+  --kiosk-bay-occupied-accent-h: 3px;
   --kiosk-bay-occupied-accent-bar: rgba(197, 168, 128, 0.55);
   --kiosk-bay-occupied-num: #FFFFFF;
   --kiosk-bay-occupied-label: #FDE68A;

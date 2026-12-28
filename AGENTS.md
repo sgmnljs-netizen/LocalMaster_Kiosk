@@ -14,6 +14,10 @@
 - **무인 결제 2PC & 자동 망취소(Auto-Cancel) 무결성:** 카드 승인 성공 후 백엔드 타석 배정/이용권 발권 API가 실패하거나 타임아웃될 경우, 고아 결제가 남지 않도록 **즉시 자동 망취소 및 DLQ(Dead-Letter Queue) 복구 로그 기록** 흐름을 절대 훼손하지 마십시오.
 - **무인 세션 개인정보 보호:** 타임아웃·완료·취소 시 회원 인증 토큰, 입력 중인 전화번호/PIN, 장바구니 상태를 100% 즉시 초기화하십시오.
 - **Orval / Strict Type 준수:** `as any` 타입 우회 및 에러 삼키기(Error Swallowing)를 금지하고, 현장 고객이 이해할 수 있는 명확한 안내 모달과 카운터 문의 가이드를 표시하십시오.
+- **🖥️ Windows 10/11 (1x 96DPI · 27" FHD 81.6 PPI · 내장 GPU) UI·터치 가드레일 (`kiosk_design_system_master.md` 준수):**
+  - **오프라인 Static 폰트:** Static `Pretendard` 6종(`src/styles/pretendard_static.css` → `dist/assets/`)만 사용하며 Variable 폰트·`/fonts/` 상대경로·외부 CDN(`<link>`)을 금지합니다(`text-rendering: auto`, `font-size-adjust` 배제).
+  - **정수 픽셀 & GPU/ClearType 보호:** 레이아웃(`608px`/`1312px`)·`fontSize`·`border*`·`height`/`width`·`inset` 그림자 소수점 `px`를 금지하고, 불투명 카드(`VirtualKeyboard`·`LockerExtend`·`KioskLiveClock`·`.premium-glass-card`·토스트/HUD)의 `backdrop-filter`와 타석 카드 상시 `scale()`을 금지합니다(모달 배경은 `blur(3~6px)` 상한).
+  - **Windows 터치 OS 충돌 차단:** 전역 `touch-action: manipulation`을 유지하고 자체 `VirtualKeyboard.tsx`와 연동되는 모든 텍스트/패스워드 `<input>`에 `inputMode="none"`을 강제해 Windows 화상 키보드(`TabTip.exe`) 팝업 겹침을 차단합니다(`src/__tests__/kioskWindowsSharpnessGuards.test.ts` 통과 유지).
 
 ## 3. 표준 실행 및 검증 명령어
 - **개발 서버 구동:** `npm run dev` (`.env` 기반, `Port 5179`)

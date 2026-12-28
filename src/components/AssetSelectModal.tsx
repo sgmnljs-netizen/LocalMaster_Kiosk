@@ -369,8 +369,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
         width: '100%',
         height: '100%',
         backgroundColor: 'rgba(15, 36, 29, 0.54)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         zIndex: 9000,
         display: 'flex',
         flexDirection: 'column',
@@ -447,7 +447,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                     padding: '0 16px',
                     borderRadius: '999px',
                     background: 'var(--kiosk-canvas, #F5F3EC)',
-                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     color: 'var(--kiosk-ink, #0F241D)',
                     fontSize: '15px',
                     fontWeight: 800,
@@ -517,7 +517,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
           <div 
             style={{
               background: '#fffbeb',
-              border: '1.5px solid #f59e0b',
+              border: '2px solid #f59e0b',
               borderRadius: '18px',
               padding: '14px 20px',
               display: 'flex',
@@ -615,7 +615,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                           fontSize: '15px',
                           color: '#92400e',
                           background: '#fffbeb',
-                          border: '1.5px solid #fcd34d',
+                          border: '2px solid #fcd34d',
                           padding: '14px 20px',
                           borderRadius: '16px',
                           textAlign: 'left',
@@ -1009,7 +1009,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                       style={{
                         width: '100%',
                         borderRadius: '22px',
-                        border: '1.5px dashed #cbd5e1',
+                        border: '1px dashed #cbd5e1',
                         background: '#f5f5f7',
                         opacity: 0.78,
                         display: 'flex',
@@ -1054,7 +1054,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
                 <span
                   style={{
-                    fontSize: '18.5px',
+                    fontSize: '19px',
                     fontWeight: 800,
                     color: '#1d1d1f',
                     letterSpacing: '-0.4px',
@@ -1068,7 +1068,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 </span>
                 <span
                   style={{
-                    fontSize: '14.5px',
+                    fontSize: '15px',
                     fontWeight: 700,
                     color: '#475569',
                     letterSpacing: '-0.2px',
@@ -1112,7 +1112,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 : (selectedAssetObj ? 'var(--kiosk-mint-wash, #F0F7F3)' : 'var(--kiosk-canvas, #F5F3EC)'),
               border: finalPreview.isWaitlist
                 ? '2px solid #C97D32'
-                : (selectedAssetObj ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : '1.5px solid var(--kiosk-border, #DDD8CA)'),
+                : (selectedAssetObj ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : '2px solid var(--kiosk-border, #DDD8CA)'),
               padding: '20px 26px',
               display: 'flex',
               flexDirection: 'column',
@@ -1145,8 +1145,8 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 borderRadius: '20px',
                 padding: '20px 26px',
                 border: finalPreview.isWaitlist
-                  ? '1.5px solid #fde68a'
-                  : (selectedAssetObj ? '1.5px solid #a7f3d0' : '1.5px solid #e5e7eb'),
+                  ? '2px solid #fde68a'
+                  : (selectedAssetObj ? '2px solid #a7f3d0' : '2px solid #e5e7eb'),
                 transition: 'border-color 200ms ease',
               }}
             >
@@ -1157,7 +1157,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
                 </span>
               </div>
 
-              <div style={{ width: '1.5px', height: '58px', background: '#e5e7eb', flexShrink: 0 }} />
+              <div style={{ width: '1px', height: '58px', background: '#e5e7eb', flexShrink: 0 }} />
 
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', textAlign: 'right', gap: '4px' }}>
                 <span style={{ fontSize: '17px', fontWeight: 700, color: '#6e6e73' }}>
@@ -1211,7 +1211,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               borderRadius: '999px',
               background: 'var(--kiosk-canvas, #F5F3EC)',
               color: 'var(--kiosk-ink, #0F241D)',
-              border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+              border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
               fontSize: '28px',
               fontWeight: 800,
               cursor: 'pointer',
@@ -1245,7 +1245,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
               ...(isConfirmDisabled
                 ? {
                     background: '#f1f5f9',
-                    border: '1.5px solid #e2e8f0',
+                    border: '1px solid #e2e8f0',
                     boxShadow: 'none',
                   }
                 : {

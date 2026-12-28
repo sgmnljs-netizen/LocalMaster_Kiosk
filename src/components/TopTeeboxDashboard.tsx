@@ -157,12 +157,12 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           background: bgCol,
-          border: borderCol !== 'transparent' ? `1.5px solid ${borderCol}` : 'none',
+          border: borderCol !== 'transparent' ? `2px solid ${borderCol}` : 'none',
           cursor: cursorStyle,
           boxShadow: glow,
           transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
           position: 'relative',
-          transform: isSelected ? 'scale(1.10)' : 'none',
+          transform: 'none',
           zIndex: isSelected ? 20 : 1,
           animation: isSelected
             ? 'selectedBayHaloPulse 1.8s infinite ease-in-out'
@@ -213,7 +213,7 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
         justifyContent: 'space-between',
         position: 'relative',
         boxShadow: compact ? 'none' : '0 10px 26px rgba(14, 36, 28, 0.06)',
-        borderBottom: compact ? 'none' : '1.5px solid rgba(14, 36, 28, 0.10)',
+        borderBottom: compact ? 'none' : '1px solid rgba(14, 36, 28, 0.10)',
         overflow: 'hidden',
         flexShrink: 0,
       }}
@@ -251,7 +251,7 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
                 height: compact ? '46px' : '50px',
                 borderRadius: '50%',
                 background: 'var(--kiosk-primary, #143B2E)',
-                border: '1.5px solid rgba(179, 142, 82, 0.42)',
+                border: '2px solid rgba(179, 142, 82, 0.42)',
                 color: 'var(--kiosk-canvas, #F5F3EC)',
                 display: 'flex',
                 alignItems: 'center',
@@ -349,16 +349,13 @@ export const TopTeeboxDashboard: React.FC<TopTeeboxDashboardProps> = ({
         }
         @keyframes selectedBayHaloPulse {
           0% {
-            transform: scale(1.06);
-            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-bay-selected-border, #B38E52), 0 4px 14px rgba(15, 23, 42, 0.28);
+            box-shadow: 0 0 0 2px var(--kiosk-bay-selected-border, #B38E52), 0 0 0 4px var(--kiosk-bay-selected-ring, rgba(179, 142, 82, 0.28));
           }
           50% {
-            transform: scale(1.13);
-            box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 7.5px var(--kiosk-bay-selected-border, #B38E52), 0 8px 20px var(--kiosk-bay-selected-ring, rgba(179, 142, 82, 0.28));
+            box-shadow: 0 0 0 3px var(--kiosk-bay-selected-border, #B38E52), 0 0 0 8px var(--kiosk-bay-selected-ring, rgba(179, 142, 82, 0.28));
           }
           100% {
-            transform: scale(1.06);
-            box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5.5px var(--kiosk-bay-selected-border, #B38E52), 0 4px 14px rgba(15, 23, 42, 0.28);
+            box-shadow: 0 0 0 2px var(--kiosk-bay-selected-border, #B38E52), 0 0 0 4px var(--kiosk-bay-selected-ring, rgba(179, 142, 82, 0.28));
           }
         }
       `}</style>

@@ -441,8 +441,8 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
         width: '100%',
         height: '100%',
         background: 'rgba(15, 23, 42, 0.54)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -502,7 +502,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   alignItems: 'center',
                   gap: '8px',
                   borderRadius: '999px',
-                  border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
                   background: '#ffffff',
                   padding: '10px 18px',
                   fontSize: '17px',
@@ -545,7 +545,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
               alignItems: 'center',
               borderRadius: '24px',
               background: 'var(--kiosk-canvas, #F5F3EC)',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
             }}
           >
             <div style={{ padding: '22px 28px', minWidth: 0 }}>
@@ -626,7 +626,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
             style={{
               overflow: 'hidden',
               borderRadius: '24px',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               background: '#ffffff',
             }}
           >
@@ -765,7 +765,7 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                 gap: '10px',
                 borderRadius: '14px',
                 padding: '10px 16px',
-                fontSize: '15.5px',
+                fontSize: '16px',
                 fontWeight: 800,
                 background: hasSlipPrintError ? '#fef2f2' : 'var(--kiosk-sage-bg, #E3F2EA)',
                 border: hasSlipPrintError ? '1px solid #fecaca' : '1px solid var(--kiosk-sage-border-soft, #9CCAB3)',
@@ -840,10 +840,10 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                   gap: '10px',
                   borderRadius: '20px',
                   border: slipPrinted
-                    ? '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)'
+                    ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)'
                     : hasSlipPrintError
-                      ? '1.5px solid #fca5a5'
-                      : '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                      ? '2px solid #fca5a5'
+                      : '2px solid var(--kiosk-border-strong, #CCC6B6)',
                   background: slipPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : hasSlipPrintError ? '#fef2f2' : 'var(--kiosk-canvas, #F5F3EC)',
                   padding: '22px 24px',
                   fontSize: '21px',
@@ -879,12 +879,12 @@ export const DispenserCompleteModal: React.FC<DispenserCompleteModalProps> = ({
                     gap: '10px',
                     borderRadius: '20px',
                     border: isPrintedDone
-                      ? '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)'
+                      ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)'
                       : hasPrintError
-                        ? '1.5px solid #fca5a5'
+                        ? '2px solid #fca5a5'
                         : isAskPending
                           ? '2px solid #0055b3'
-                          : '1.5px solid #BDD4E0',
+                          : '2px solid #BDD4E0',
                     background: isPrintedDone
                       ? 'var(--kiosk-sage-bg, #E3F2EA)'
                       : hasPrintError

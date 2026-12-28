@@ -345,8 +345,8 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         right: 0,
         bottom: 0,
         backgroundColor: 'rgba(15, 36, 29, 0.56)',
-        backdropFilter: 'blur(18px)',
-        WebkitBackdropFilter: 'blur(18px)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -631,8 +631,8 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                     color: receiptPrintMode === 'ASK' && receiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
                     border:
                       receiptPrintMode === 'ASK' && receiptPrinted
-                        ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
-                        : '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                        ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
+                        : '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     fontSize: isAskReceiptPending ? '22px' : '18px',
                     fontWeight: 900,
                     letterSpacing: '-0.4px',
@@ -685,7 +685,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                     borderRadius: '999px',
                     background: 'var(--kiosk-canvas, #F5F3EC)',
                     color: 'var(--kiosk-ink, #0F241D)',
-                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     fontSize: '18px',
                     fontWeight: 800,
                     cursor: isPrinting ? 'default' : 'pointer',
@@ -711,7 +711,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                   borderRadius: '999px',
                   background: isAskReceiptPending ? 'var(--kiosk-recessed, #EAE6DA)' : 'var(--kiosk-ink, #0F241D)',
                   color: isAskReceiptPending ? '#1e293b' : '#ffffff',
-                  border: isAskReceiptPending ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
+                  border: isAskReceiptPending ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
                   fontSize: '20px',
                   fontWeight: 800,
                   letterSpacing: '-0.5px',

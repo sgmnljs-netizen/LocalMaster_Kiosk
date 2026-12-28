@@ -40,7 +40,7 @@ export const ChainedBookingModal: React.FC<ChainedBookingModalProps> = ({
         right: 0,
         bottom: 0,
         backgroundColor: 'rgba(15, 36, 29, 0.60)',
-        backdropFilter: 'blur(12px)',
+        backdropFilter: 'blur(6px)',
         zIndex: 9999,
         display: 'flex',
         alignItems: 'center',

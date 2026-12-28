@@ -227,7 +227,7 @@ export const DispenserTopBanner: React.FC<DispenserTopBannerProps> = ({
               >
                 <span
                   style={{
-                    fontSize: '13.5px',
+                    fontSize: '14px',
                     fontWeight: 700,
                     color: '#64748b',
                     letterSpacing: '0.12em',

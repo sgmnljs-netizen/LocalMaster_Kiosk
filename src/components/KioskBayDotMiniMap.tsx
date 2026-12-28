@@ -232,7 +232,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
         flexShrink: 0,
         background: 'linear-gradient(180deg, #0b241e 0%, #0d1824 100%)',
         borderRadius: '28px',
-        border: '1.5px solid rgba(52, 211, 153, 0.3)',
+        border: '2px solid rgba(52, 211, 153, 0.3)',
         boxShadow:
           '0 22px 48px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
         padding: isCompact ? '14px 24px 12px 24px' : '16px 28px 14px 28px',
@@ -243,7 +243,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
         pointerEvents: 'none',
         userSelect: 'none',
         fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif',
+          '"Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif',
       }}
     >
       {/* 상단 슬림 헤더 */}
@@ -282,7 +282,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
           </span>
           <span
             style={{
-              fontSize: '13.5px',
+              fontSize: '14px',
               fontWeight: 700,
               color: '#94a3b8',
               whiteSpace: 'nowrap',
@@ -307,7 +307,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
                 background: 'rgba(0, 113, 227, 0.28)',
                 border: '1px solid rgba(96, 165, 250, 0.55)',
                 color: '#e0f2fe',
-                fontSize: '14.5px',
+                fontSize: '15px',
                 fontWeight: 900,
                 letterSpacing: '-0.3px',
                 fontVariantNumeric: 'tabular-nums',
@@ -455,7 +455,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
                           height: `${pinSize}px`,
                           borderRadius: '50%',
                           background: 'linear-gradient(145deg, var(--kiosk-primary, #143B2E) 0%, var(--kiosk-primary, #143B2E) 100%)',
-                          border: '2.5px solid #ffffff',
+                          border: '2px solid #ffffff',
                           color: '#ffffff',
                           fontSize: `${resolvedPinFontSize}px`,
                           fontWeight: 950,
@@ -554,7 +554,7 @@ export const KioskBayDotMiniMap: React.FC<KioskBayDotMiniMapProps> = ({
           gap: '22px',
           paddingTop: isCompact ? '4px' : '6px',
           borderTop: '1px solid rgba(148, 163, 184, 0.14)',
-          fontSize: '12.5px',
+          fontSize: '13px',
           fontWeight: 800,
           color: 'var(--kiosk-border-strong, #CCC6B6)',
           flexWrap: 'wrap',

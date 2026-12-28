@@ -1,6 +1,6 @@
 # 🗺️ LocalMaster Kiosk (`LocalMaster_Kiosk`) 단일 진실 공급원(SSOT) 맵
 
-> **최종 동기화 일자**: 2026-12-24
+> **최종 동기화 일자**: 2026-12-28
 > **포트 규약**: `Port 5179` (Vite React + TypeScript + Electron/Windows Hardware Bridge)
 > **역할**: 무인 타석 배정, 볼 배급기 입실·일일권, 예약 체크인, 30초 회원가입, 1회 셀프 안면등록, 상품·라카·타석이동, 다중 VAN 결제 및 서멀 인쇄 (Vitest 158개 스위트 · 8대 골든 패스 E2E)
 
@@ -25,7 +25,7 @@
 
 ## 2. 🎨 키오스크 화면 및 핵심 모듈 라우팅 맵 (`src/`)
 
-- **`main.tsx` & `styles/kiosk_v2_tokens.css`**: 듀얼 테마(`CLASSIC`↔`LUXURY_V2`) CSS 변수·로컬 Pretendard 및 `?fit=1`·`?theme=` 부팅 주입
+- **`main.tsx` · `pretendard_static.css` · `kiosk_v2_tokens.css`**: Static Pretendard 6종·듀얼 테마·`?fit=1`/`?theme=` 주입
 - **`KioskApp.tsx` & `utils/timeMaster.ts` (`resolveCachedStoreOperatingPolicy`)**: 최상위 상태 머신 오케스트레이터(부팅 시 마스터/지점 병렬 동기화 & 초기 `06:00~24:00` 오차단 가드, 세션/네트워크 복구, VAN 2PC 망취소·DLQ)
 - **`components/IntroScreen.tsx`**: 메인 대기 화면 (실시간 층별 타석 현황, 데모 실사 골프 배너 3종 및 터치 진입)
 - **`components/MainPage/KioskMainDashboard.tsx`**: 지점 Eyebrow·Hero 포레스트 3D CTA·1+2 와이드 벤토·`isUltraDenseLayout` 0px 클리핑 방어·회원가입/주차 허브

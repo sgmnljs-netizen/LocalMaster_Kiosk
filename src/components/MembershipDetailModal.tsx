@@ -272,14 +272,14 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
         zoom: portalZoom,
         zIndex: 99995,
         backgroundColor: 'rgba(15, 36, 29, 0.46)',
-        backdropFilter: 'blur(7px)',
-        WebkitBackdropFilter: 'blur(7px)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: '32px 44px',
         boxSizing: 'border-box',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif',
+        fontFamily: '"Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif',
       }}
     >
       <div
@@ -295,7 +295,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
           maxHeight: '100%',
           borderRadius: '38px',
           background: `radial-gradient(ellipse 88% 26% at 50% 0%, ${haloTint}, transparent 70%), #FFFFFF`,
-          border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 32px 84px rgba(15, 36, 29, 0.24), 0 6px 20px rgba(15, 36, 29, 0.06)',
           display: 'flex',
           flexDirection: 'column',
@@ -325,7 +325,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                   padding: '5px 14px',
                   borderRadius: '999px',
                   background: '#ffffff',
-                  border: '1.5px solid #e2e8f0',
+                  border: '1px solid #e2e8f0',
                   boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
                 }}
               >
@@ -338,7 +338,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     flexShrink: 0,
                   }}
                 />
-                <span style={{ fontSize: '14.5px', fontWeight: 900, color: '#334155', letterSpacing: '-0.2px' }}>
+                <span style={{ fontSize: '15px', fontWeight: 900, color: '#334155', letterSpacing: '-0.2px' }}>
                   {detail.typeLabel}
                 </span>
               </span>
@@ -348,7 +348,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                   style={{
                     padding: '5px 13px',
                     borderRadius: '999px',
-                    fontSize: '13.5px',
+                    fontSize: '14px',
                     fontWeight: 900,
                     background: genderInfo.code === 'F' ? '#fdf2f8' : '#eff6ff',
                     color: genderInfo.code === 'F' ? '#db2777' : '#1d4ed8',
@@ -364,7 +364,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                   style={{
                     padding: '5px 13px',
                     borderRadius: '999px',
-                    fontSize: '13.5px',
+                    fontSize: '14px',
                     fontWeight: 900,
                     background: '#ecfdf5',
                     color: '#047857',
@@ -383,7 +383,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     gap: '5px',
                     padding: '5px 13px',
                     borderRadius: '999px',
-                    fontSize: '13.5px',
+                    fontSize: '14px',
                     fontWeight: 800,
                     background: '#f1f5f9',
                     color: '#475569',
@@ -427,7 +427,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                   ? '1px solid #a7f3d0'
                   : '1px solid #e2e8f0',
                 color: detail.activationGuide.isExtension ? '#047857' : '#334155',
-                fontSize: '15.5px',
+                fontSize: '16px',
                 fontWeight: 800,
                 letterSpacing: '-0.2px',
               }}
@@ -487,7 +487,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                 data-testid="membership-detail-hero-metrics"
                 style={{
                   background: '#f8fafc',
-                  border: '1.5px solid #e2e8f0',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '24px',
                   padding: isCompactHeroGrid ? '18px 4px' : '20px 6px',
                   display: 'grid',
@@ -508,7 +508,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                   >
                     <span
                       style={{
-                        fontSize: isCompactHeroGrid ? '13.5px' : '14px',
+                        fontSize: isCompactHeroGrid ? '14px' : '14px',
                         fontWeight: 800,
                         color: '#64748b',
                         letterSpacing: '-0.2px',
@@ -537,7 +537,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     {metric.subLabel && (
                       <span
                         style={{
-                          fontSize: isCompactHeroGrid ? '12.5px' : '13px',
+                          fontSize: isCompactHeroGrid ? '13px' : '13px',
                           fontWeight: 700,
                           color: '#64748b',
                           lineHeight: 1.3,
@@ -563,7 +563,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                   background: isLessonAppt
                     ? 'linear-gradient(180deg, #f5f3ff 0%, #faf8ff 100%)'
                     : 'linear-gradient(180deg, #f0fdf4 0%, #f7fef9 100%)',
-                  border: isLessonAppt ? '1.5px solid #ddd6fe' : '1.5px solid #bbf7d0',
+                  border: isLessonAppt ? '2px solid #ddd6fe' : '2px solid #bbf7d0',
                   borderRadius: '22px',
                   padding: '18px 24px',
                   display: 'flex',
@@ -619,7 +619,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     background: '#ffffff',
                     border: isLessonAppt ? '1px solid #c4b5fd' : '1px solid #86efac',
                     color: isLessonAppt ? '#6d28d9' : '#047857',
-                    fontSize: '13.5px',
+                    fontSize: '14px',
                     fontWeight: 900,
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
@@ -634,7 +634,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
               data-testid="membership-detail-schedule-table"
               style={{
                 background: 'linear-gradient(180deg, #fffbeb 0%, #fffdf5 100%)',
-                border: '1.5px solid #fcd34d',
+                border: '2px solid #fcd34d',
                 borderRadius: '24px',
                 padding: '20px 24px',
                 display: 'flex',
@@ -661,10 +661,10 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     <Clock size={20} strokeWidth={2.6} />
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                    <h3 style={{ margin: 0, fontSize: '19.5px', fontWeight: 900, color: '#92400e', letterSpacing: '-0.4px' }}>
+                    <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 900, color: '#92400e', letterSpacing: '-0.4px' }}>
                       이용 가능 요일 · 시간표
                     </h3>
-                    <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#b45309' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#b45309' }}>
                       {detail.isDispenserMode
                         ? '아래 허용된 요일과 시간대에 한해 볼 배급 이용이 가능합니다.'
                         : '아래 허용된 요일과 시간대에 한해 타석 배정이 가능합니다.'}
@@ -677,9 +677,9 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                       padding: '6px 14px',
                       borderRadius: '999px',
                       background: '#ffffff',
-                      border: '1.5px solid #f59e0b',
+                      border: '2px solid #f59e0b',
                       color: '#b45309',
-                      fontSize: '13.5px',
+                      fontSize: '14px',
                       fontWeight: 900,
                       whiteSpace: 'nowrap',
                       flexShrink: 0,
@@ -709,7 +709,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                         background: '#ffffff',
                         borderRadius: '16px',
                         padding: '14px 20px',
-                        border: isClosed ? '1.5px solid #fecaca' : '1.5px solid #fde68a',
+                        border: isClosed ? '1px solid #fecaca' : '1px solid #fde68a',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -746,7 +746,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                             background: '#fef2f2',
                             border: '1px solid #fecaca',
                             color: '#dc2626',
-                            fontSize: '15.5px',
+                            fontSize: '16px',
                             fontWeight: 900,
                             whiteSpace: 'nowrap',
                           }}
@@ -790,7 +790,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
           {detail.exceptionRules.length > 0 && (() => {
             const isBlueLimitTone = detail.exceptionSectionTone === 'blue';
             const cardBg = isBlueLimitTone ? '#eff6ff' : '#ecfdf5';
-            const cardBorder = isBlueLimitTone ? '1.5px solid #bfdbfe' : '1.5px solid #a7f3d0';
+            const cardBorder = isBlueLimitTone ? '2px solid #bfdbfe' : '2px solid #a7f3d0';
             const rowBorder = isBlueLimitTone ? '1px solid #bfdbfe' : '1px solid #a7f3d0';
             const titleColor = isBlueLimitTone ? '#1e3a8a' : '#065f46';
             const accentIconColor = isBlueLimitTone ? '#0071e3' : '#059669';
@@ -821,7 +821,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     </h3>
                   </div>
                   {detail.exceptionSectionSubtitle && (
-                    <span style={{ fontSize: '13.5px', fontWeight: 700, color: isBlueLimitTone ? '#1d4ed8' : '#047857', paddingLeft: '28px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: isBlueLimitTone ? '#1d4ed8' : '#047857', paddingLeft: '28px' }}>
                       {detail.exceptionSectionSubtitle}
                     </span>
                   )}
@@ -832,7 +832,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     // 차등 단축(blue)일 때는 기본 행이 더 유리하므로 에메랄드 강조, 우대 보너스(emerald)일 때는 기본 행을 차분한 슬레이트로 대비
                     const thisRowBorder = isBaseRow
                       ? isBlueLimitTone
-                        ? '1.5px solid #86efac'
+                        ? '2px solid #86efac'
                         : '1px solid #cbd5e1'
                       : rowBorder;
                     const thisPillBg = isBaseRow
@@ -878,7 +878,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                           />
                           <span
                             style={{
-                              fontSize: '16.5px',
+                              fontSize: '17px',
                               fontWeight: isBaseRow ? 900 : 800,
                               color: isBaseRow ? '#0f172a' : '#334155',
                               fontVariantNumeric: 'tabular-nums',
@@ -915,7 +915,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
               data-testid="membership-detail-bundle-items"
               style={{
                 background: '#f8fafc',
-                border: '1.5px solid #cbd5e1',
+                border: '1px solid #cbd5e1',
                 borderRadius: '22px',
                 padding: '18px 24px',
                 display: 'flex',
@@ -930,7 +930,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     패키지 포함 구성품
                   </h3>
                 </div>
-                <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#059669' }}>
+                <span style={{ fontSize: '14px', fontWeight: 800, color: '#059669' }}>
                   총 {detail.bundleItems.length}종 포함
                 </span>
               </div>
@@ -957,7 +957,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                       style={{
                         gridColumn: shouldSpanBundleFull ? '1 / -1' : undefined,
                         background: '#ffffff',
-                        border: '1.5px solid #e2e8f0',
+                        border: '1px solid #e2e8f0',
                         borderRadius: '14px',
                         padding: '12px 16px',
                         display: 'flex',
@@ -983,7 +983,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     >
                       {String(bIdx + 1).padStart(2, '0')}
                     </span>
-                    <span style={{ fontSize: '16.5px', fontWeight: 800, color: '#0f172a', wordBreak: 'keep-all' }}>
+                    <span style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', wordBreak: 'keep-all' }}>
                       {bundleName}
                     </span>
                   </div>
@@ -996,7 +996,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
           {/* ⑤ 세부 이용 옵션 & 정책 그리드 */}
           {detail.policyItems.length > 0 && (
             <div data-testid="membership-detail-policy-grid" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <span style={{ fontSize: '14.5px', fontWeight: 900, color: '#64748b', letterSpacing: '-0.2px', paddingLeft: '4px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 900, color: '#64748b', letterSpacing: '-0.2px', paddingLeft: '4px' }}>
                 세부 이용 옵션 및 조건
               </span>
               <div
@@ -1018,7 +1018,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                       style={{
                         gridColumn: shouldSpanFull ? '1 / -1' : undefined,
                         background: '#ffffff',
-                        border: '1.5px solid #e2e8f0',
+                        border: '1px solid #e2e8f0',
                         borderRadius: '18px',
                         padding: '16px 20px',
                         display: 'flex',
@@ -1029,7 +1029,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                     >
                       {renderPolicyIcon(item)}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 }}>
-                        <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#64748b' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 800, color: '#64748b' }}>
                           {item.label}
                         </span>
                         <span
@@ -1045,7 +1045,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                           {item.value}
                         </span>
                         {item.description && (
-                          <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#64748b', lineHeight: 1.4, marginTop: '2px' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#64748b', lineHeight: 1.4, marginTop: '2px' }}>
                             {item.description}
                           </span>
                         )}
@@ -1063,8 +1063,8 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
               data-testid="membership-detail-notice"
               style={{
                 background: '#f8fafc',
-                border: '1.5px solid #e2e8f0',
-                borderLeft: `4.5px solid ${detail.accentColor}`,
+                border: '1px solid #e2e8f0',
+                borderLeft: `4px solid ${detail.accentColor}`,
                 borderRadius: '16px',
                 padding: '16px 20px',
                 display: 'flex',
@@ -1074,7 +1074,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#334155' }}>
                 <Info size={17} strokeWidth={2.5} color={detail.accentColor} />
-                <span style={{ fontSize: '14.5px', fontWeight: 900 }}>매장 안내사항</span>
+                <span style={{ fontSize: '15px', fontWeight: 900 }}>매장 안내사항</span>
               </div>
               <p
                 style={{
@@ -1098,7 +1098,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
               data-testid="membership-detail-gender-blocked"
               style={{
                 background: '#fef2f2',
-                border: '1.5px solid #fecaca',
+                border: '1px solid #fecaca',
                 borderRadius: '18px',
                 padding: '16px 20px',
                 display: 'flex',
@@ -1122,10 +1122,10 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                 <ShieldAlert size={24} strokeWidth={2.5} />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <span style={{ fontSize: '16.5px', fontWeight: 900, color: '#991b1b' }}>
+                <span style={{ fontSize: '17px', fontWeight: 900, color: '#991b1b' }}>
                   구매 제한 안내
                 </span>
-                <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#b91c1c', lineHeight: 1.45 }}>
+                <span style={{ fontSize: '15px', fontWeight: 700, color: '#b91c1c', lineHeight: 1.45 }}>
                   {genderEligibility.message || '선택하신 상품은 대상 성별 조건에 맞지 않아 구매하실 수 없습니다.'}
                 </span>
               </div>
@@ -1139,7 +1139,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
               border: '1px solid #e2e8f0',
               borderRadius: '16px',
               padding: '14px 18px',
-              fontSize: '13.5px',
+              fontSize: '14px',
               fontWeight: 600,
               color: '#475569',
               lineHeight: 1.6,
@@ -1162,7 +1162,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
           style={{
             flexShrink: 0,
             background: '#ffffff',
-            borderTop: '1.5px solid #e2e8f0',
+            borderTop: '1px solid #e2e8f0',
             padding: '20px 38px 26px 38px',
             boxShadow: '0 -10px 28px rgba(15, 23, 42, 0.04)',
             display: 'flex',
@@ -1173,7 +1173,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
           {/* 최종 결제 예정 금액 바 */}
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '16px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <span style={{ fontSize: '15.5px', fontWeight: 800, color: '#64748b' }}>
+              <span style={{ fontSize: '16px', fontWeight: 800, color: '#64748b' }}>
                 최종 결제 예정 금액
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -1192,7 +1192,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                   </span>
                 )}
                 {needsAuthOnProceed && (
-                  <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#475569' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#475569' }}>
                     결제 진행 시 1회 회원 인증 후 쿠폰·포인트·등급 할인이 적용됩니다.
                   </span>
                 )}
@@ -1244,7 +1244,7 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                 background: '#fff1f2',
                 border: '2px solid #fda4af',
                 color: '#be123c',
-                fontSize: '15.5px',
+                fontSize: '16px',
                 fontWeight: 800,
                 lineHeight: 1.4,
               }}

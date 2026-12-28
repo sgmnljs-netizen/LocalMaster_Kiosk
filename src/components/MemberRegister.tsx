@@ -1037,9 +1037,9 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
           backgroundImage:
             'radial-gradient(ellipse 85% 32% at 50% 0%, rgba(20, 59, 46, 0.06) 0%, rgba(255, 255, 255, 0) 68%)',
           borderRadius: '36px',
-          border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 32px 90px rgba(15, 36, 29, 0.28), 0 4px 18px rgba(15, 36, 29, 0.06)',
-          fontFamily: '"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif',
+          fontFamily: '"Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif',
         }}
       >
         {/* 1. Concept A 헤더 */}
@@ -1089,7 +1089,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
-                      fontSize: '14.5px',
+                      fontSize: '15px',
                       fontWeight: 900,
                       color: '#7D5F2E',
                       background: '#F3ECE0',
@@ -1103,7 +1103,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     {lang === 'EN' ? 'Quick 30s' : '30초 간편 가입'}
                   </span>
                 </div>
-                <p style={{ fontSize: '16.5px', color: 'var(--kiosk-ink-body, #4D5A54)', margin: '5px 0 0 0', fontWeight: 750, letterSpacing: '-0.2px' }}>
+                <p style={{ fontSize: '17px', color: 'var(--kiosk-ink-body, #4D5A54)', margin: '5px 0 0 0', fontWeight: 750, letterSpacing: '-0.2px' }}>
                   {guidedSubtitle}
                 </p>
               </div>
@@ -1116,7 +1116,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
               className="kiosk-signup-tactile"
               style={{
                 background: 'var(--kiosk-canvas, #F5F3EC)',
-                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 color: 'var(--kiosk-ink, #0F241D)',
                 padding: '11px 24px',
                 borderRadius: '999px',
@@ -1136,7 +1136,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
           <div
             style={{
               background: 'var(--kiosk-canvas, #F5F3EC)',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               borderRadius: '18px',
               padding: '12px 18px',
               display: 'flex',
@@ -1172,7 +1172,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           alignItems: 'center',
                           gap: '8px',
                           background: isCurrentStep ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'transparent',
-                          border: isCurrentStep ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)' : '1.5px solid transparent',
+                          border: isCurrentStep ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : '2px solid transparent',
                           borderRadius: '999px',
                           padding: '4px 10px 4px 6px',
                           cursor: isFaceEnrollStep ? 'default' : 'pointer',
@@ -1193,7 +1193,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                             fontWeight: 900,
                             background: st.done ? 'var(--kiosk-primary, #143B2E)' : isCurrentStep ? 'var(--kiosk-vacant, #1A7A55)' : '#FFFFFF',
                             color: st.done || isCurrentStep ? 'var(--kiosk-surface-soft, #FAF8F2)' : 'var(--kiosk-ink-sub, #5A6862)',
-                            border: st.done ? '1px solid var(--kiosk-primary, #143B2E)' : isCurrentStep ? '1px solid var(--kiosk-vacant, #1A7A55)' : '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                            border: st.done ? '1px solid var(--kiosk-primary, #143B2E)' : isCurrentStep ? '1px solid var(--kiosk-vacant, #1A7A55)' : '2px solid var(--kiosk-border-strong, #CCC6B6)',
                             boxShadow: st.done || isCurrentStep ? '0 3px 10px rgba(20, 59, 46, 0.26)' : 'none',
                             transition: 'all 0.22s ease',
                           }}
@@ -1288,11 +1288,11 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '12px',
-                border: '1.5px solid #fecaca',
+                border: '1px solid #fecaca',
               }}
             >
               <ShieldAlert size={20} color="#dc2626" style={{ flexShrink: 0 }} />
-              <span style={{ fontSize: '15.5px', fontWeight: 800, color: '#b91c1c' }}>{errorMsg}</span>
+              <span style={{ fontSize: '16px', fontWeight: 800, color: '#b91c1c' }}>{errorMsg}</span>
             </div>
           )}
 
@@ -1304,7 +1304,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                 <h3 style={{ fontSize: '28px', fontWeight: 950, color: '#0f172a', margin: 0, letterSpacing: '-0.6px' }}>
                   {lang === 'EN' ? 'Face ID Registration' : '페이스 ID 안면 등록'}
                 </h3>
-                <p style={{ fontSize: '16.5px', color: '#64748b', margin: '6px 0 0 0', fontWeight: 600 }}>
+                <p style={{ fontSize: '17px', color: '#64748b', margin: '6px 0 0 0', fontWeight: 600 }}>
                   {lang === 'EN'
                     ? 'Look directly at the terminal camera for instant touchless check-in.'
                     : '단말기 카메라 정면을 바라보시면 1초 안면 입실이 자동으로 설정됩니다.'}
@@ -1370,10 +1370,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
 
                 {/* 코너 가이드 브래킷 4곳 */}
                 {[
-                  { top: '20px', left: '20px', borderTop: '3.5px solid #34d399', borderLeft: '3.5px solid #34d399', borderTopLeftRadius: '12px' },
-                  { top: '20px', right: '20px', borderTop: '3.5px solid #34d399', borderRight: '3.5px solid #34d399', borderTopRightRadius: '12px' },
-                  { bottom: '20px', left: '20px', borderBottom: '3.5px solid #34d399', borderLeft: '3.5px solid #34d399', borderBottomLeftRadius: '12px' },
-                  { bottom: '20px', right: '20px', borderBottom: '3.5px solid #34d399', borderRight: '3.5px solid #34d399', borderBottomRightRadius: '12px' },
+                  { top: '20px', left: '20px', borderTop: '3px solid #34d399', borderLeft: '3px solid #34d399', borderTopLeftRadius: '12px' },
+                  { top: '20px', right: '20px', borderTop: '3px solid #34d399', borderRight: '3px solid #34d399', borderTopRightRadius: '12px' },
+                  { bottom: '20px', left: '20px', borderBottom: '3px solid #34d399', borderLeft: '3px solid #34d399', borderBottomLeftRadius: '12px' },
+                  { bottom: '20px', right: '20px', borderBottom: '3px solid #34d399', borderRight: '3px solid #34d399', borderBottomRightRadius: '12px' },
                 ].map((corner, idx) => (
                   <div
                     key={idx}
@@ -1392,7 +1392,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   style={{
                     width: '210px',
                     height: '266px',
-                    border: `2.5px ${faceCaptured ? 'solid #34d399' : 'dashed rgba(110, 231, 183, 0.72)'}`,
+                    border: `2px ${faceCaptured ? 'solid #34d399' : 'dashed rgba(110, 231, 183, 0.72)'}`,
                     borderRadius: '50% / 42%',
                     position: 'relative',
                     overflow: 'hidden',
@@ -1437,7 +1437,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   style={{
                     marginTop: '18px',
                     marginBottom: 0,
-                    fontSize: '17.5px',
+                    fontSize: '18px',
                     color: faceCaptured ? '#6ee7b7' : '#e2e8f0',
                     fontWeight: 800,
                     letterSpacing: '-0.2px',
@@ -1504,7 +1504,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     className="kiosk-signup-tactile"
                     style={{
                       height: '68px',
-                      fontSize: '19.5px',
+                      fontSize: '20px',
                       fontWeight: 900,
                       borderRadius: '20px',
                       background: kioskWebcamActive && faceCapturing ? '#059669' : '#0f172a',
@@ -1530,12 +1530,12 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     className="kiosk-signup-tactile"
                     style={{
                       height: '58px',
-                      fontSize: '17.5px',
+                      fontSize: '18px',
                       fontWeight: 800,
                       borderRadius: '18px',
                       background: '#ffffff',
                       color: '#0f172a',
-                      border: '1.5px solid #cbd5e1',
+                      border: '1px solid #cbd5e1',
                       cursor: loading ? 'not-allowed' : 'pointer',
                       opacity: loading ? 0.6 : 1,
                     }}
@@ -1552,10 +1552,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     className="kiosk-signup-tactile"
                     style={{
                       height: '70px',
-                      fontSize: '18.5px',
+                      fontSize: '19px',
                       fontWeight: 800,
                       background: '#f8fafc',
-                      border: '1.5px solid #cbd5e1',
+                      border: '1px solid #cbd5e1',
                       color: '#334155',
                       borderRadius: '20px',
                       cursor: loading ? 'not-allowed' : 'pointer',
@@ -1628,7 +1628,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
-                          fontSize: '13.5px',
+                          fontSize: '14px',
                           fontWeight: 900,
                           color: '#059669',
                           background: '#ecfdf5',
@@ -1682,6 +1682,9 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       ref={nameInputRef}
                       data-testid="member-name-input"
                       type="text"
+                      inputMode="none"
+                      autoComplete="off"
+                      spellCheck={false}
                       maxLength={50}
                       onPointerDown={(e) => {
                         e.stopPropagation();
@@ -1715,10 +1718,10 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         borderRadius: '20px',
                         border:
                           activeField === 'NAME'
-                            ? '2.5px solid #059669'
+                            ? '2px solid #059669'
                             : isNameValid
                               ? '2px solid #10b981'
-                              : '1.5px solid #e2e8f0',
+                              : '1px solid #e2e8f0',
                         background:
                           activeField === 'NAME'
                             ? '#ffffff'
@@ -1816,7 +1819,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                   padding: '6px',
                   borderRadius: '20px',
                   background: 'var(--kiosk-recessed, #E7E3D9)',
-                  border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
                   height: '74px',
                   boxSizing: 'border-box',
                 }}
@@ -1894,7 +1897,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
-                          fontSize: '13.5px',
+                          fontSize: '14px',
                           fontWeight: 900,
                           color: '#059669',
                           background: '#ecfdf5',
@@ -1944,7 +1947,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         ? '2px solid #059669'
                         : isTermsTurn
                           ? '2px solid #059669'
-                          : '1.5px solid #a7f3d0',
+                          : '2px solid #a7f3d0',
                       background: (privacyAgree && marketingAgree)
                         ? 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)'
                         : isTermsTurn
@@ -2001,7 +2004,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           borderRadius: '999px',
                           background: '#059669',
                           color: '#ffffff',
-                          fontSize: '13.5px',
+                          fontSize: '14px',
                           fontWeight: 900,
                           letterSpacing: '-0.2px',
                           boxShadow: '0 4px 10px rgba(5, 150, 105, 0.3)',
@@ -2018,7 +2021,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     style={{
                       padding: '14px 18px',
                       borderRadius: '16px',
-                      border: privacyAgree ? '1.5px solid rgba(16, 185, 129, 0.50)' : '1.5px solid #e2e8f0',
+                      border: privacyAgree ? '1px solid rgba(16, 185, 129, 0.50)' : '1px solid #e2e8f0',
                       background: privacyAgree ? 'rgba(16, 185, 129, 0.06)' : '#ffffff',
                       display: 'flex',
                       alignItems: 'center',
@@ -2051,7 +2054,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       >
                         {privacyAgree && <Check size={14} strokeWidth={3.5} />}
                       </div>
-                      <span style={{ fontSize: '16.5px', fontWeight: 800, color: '#0f172a' }}>
+                      <span style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a' }}>
                         {lang === 'EN' ? '[Required] Privacy Policy Agreement' : '[필수] 개인정보 수집 및 이용 동의'}
                       </span>
                     </div>
@@ -2070,7 +2073,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         borderRadius: '8px',
                         border: '1px solid #e2e8f0',
                         background: '#f8fafc',
-                        fontSize: '13.5px',
+                        fontSize: '14px',
                         fontWeight: 700,
                         color: '#64748b',
                         cursor: 'pointer',
@@ -2086,7 +2089,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     style={{
                       padding: '14px 18px',
                       borderRadius: '16px',
-                      border: marketingAgree ? '1.5px solid rgba(16, 185, 129, 0.45)' : '1.5px solid #e2e8f0',
+                      border: marketingAgree ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid #e2e8f0',
                       background: marketingAgree ? 'rgba(16, 185, 129, 0.05)' : '#ffffff',
                       display: 'flex',
                       alignItems: 'center',
@@ -2119,7 +2122,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       >
                         {marketingAgree && <Check size={14} strokeWidth={3.5} />}
                       </div>
-                      <span style={{ fontSize: '16.5px', fontWeight: 700, color: '#475569' }}>
+                      <span style={{ fontSize: '17px', fontWeight: 700, color: '#475569' }}>
                         {lang === 'EN' ? '[Optional] Marketing & Event Notifications' : '[선택] 혜택 및 이벤트 알림(마케팅) 수신'}
                       </span>
                     </div>
@@ -2138,7 +2141,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         borderRadius: '8px',
                         border: '1px solid #e2e8f0',
                         background: '#f8fafc',
-                        fontSize: '13.5px',
+                        fontSize: '14px',
                         fontWeight: 700,
                         color: '#64748b',
                         cursor: 'pointer',
@@ -2182,7 +2185,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
-                          fontSize: '13.5px',
+                          fontSize: '14px',
                           fontWeight: 900,
                           color: '#059669',
                           background: '#ecfdf5',
@@ -2228,8 +2231,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       border: isHpValid
                         ? '2px solid #10b981'
                         : isHpTurn
-                          ? '2.5px solid #059669'
-                          : '1.5px solid #e2e8f0',
+                          ? '2px solid #059669'
+                          : '1px solid #e2e8f0',
                       borderRadius: '20px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -2302,7 +2305,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     {/* 010 기본 입력 / 자동 흡수 / 남은 자릿수 1줄 가이드 */}
                     <div
                       style={{
-                        fontSize: '12.5px',
+                        fontSize: '13px',
                         fontWeight: 800,
                         color: phoneAutoAbsorbedHint || isHpValid ? '#047857' : '#64748b',
                         letterSpacing: '-0.2px',
@@ -2351,7 +2354,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         borderRadius: '18px',
                         background: '#ffffff',
                         color: '#0f172a',
-                        border: isHpTurn ? '1.5px solid #a7f3d0' : '1.5px solid #e2e8f0',
+                        border: isHpTurn ? '1px solid #a7f3d0' : '1px solid #e2e8f0',
                         boxShadow: isHpTurn
                           ? '0 4px 0 #a7f3d0, 0 6px 14px rgba(16, 185, 129, 0.08)'
                           : '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
@@ -2370,12 +2373,12 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                     className="kiosk-signup-tactile"
                     style={{
                       height: '74px',
-                      fontSize: '16.5px',
+                      fontSize: '17px',
                       fontWeight: 850,
                       color: '#dc2626',
                       borderRadius: '18px',
                       background: '#fef2f2',
-                      border: '1.5px solid #fecaca',
+                      border: '1px solid #fecaca',
                       boxShadow: '0 4px 0 #fecaca',
                       cursor: 'pointer',
                     }}
@@ -2396,7 +2399,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       borderRadius: '18px',
                       background: '#ffffff',
                       color: '#0f172a',
-                      border: isHpTurn ? '1.5px solid #a7f3d0' : '1.5px solid #e2e8f0',
+                      border: isHpTurn ? '1px solid #a7f3d0' : '1px solid #e2e8f0',
                       boxShadow: isHpTurn
                         ? '0 4px 0 #a7f3d0, 0 6px 14px rgba(16, 185, 129, 0.08)'
                         : '0 4px 0 #e2e8f0, 0 6px 14px rgba(15, 23, 42, 0.05)',
@@ -2420,7 +2423,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                       justifyContent: 'center',
                       background: '#f8fafc',
                       color: '#334155',
-                      border: '1.5px solid #e2e8f0',
+                      border: '1px solid #e2e8f0',
                       boxShadow: '0 4px 0 #e2e8f0',
                       cursor: 'pointer',
                     }}
@@ -2455,8 +2458,8 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
                         : 'linear-gradient(135deg, var(--kiosk-ink-body, #4D5A54) 0%, #3A4641 100%)',
                       color: 'var(--kiosk-surface-soft, #FAF8F2)',
                       border: isFormReady
-                        ? '1.5px solid var(--kiosk-accent, #B38E52)'
-                        : '1.5px solid rgba(148, 163, 184, 0.25)',
+                        ? '2px solid var(--kiosk-accent, #B38E52)'
+                        : '2px solid rgba(148, 163, 184, 0.25)',
                       cursor: loading ? 'not-allowed' : 'pointer',
                       opacity: loading ? 0.72 : 1,
                       boxShadow: isFormReady
@@ -2551,7 +2554,7 @@ export const MemberRegister: React.FC<MemberRegisterProps> = ({
             right: 0,
             bottom: 0,
             backgroundColor: 'rgba(0, 0, 0, 0.65)',
-            backdropFilter: 'blur(10px)',
+            backdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

@@ -1470,7 +1470,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               flex: 1, 
               minHeight: '0',
               overflowY: 'auto', 
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)', 
+              border: '1px solid var(--kiosk-border, #DDD8CA)', 
               borderRadius: '24px', 
               background: '#ffffff',
               padding: '20px',
@@ -1534,7 +1534,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       height: '76px',
                       borderRadius: '14px',
-                      border: `1.5px solid ${borderCol}`,
+                      border: `2px solid ${borderCol}`,
                       background: btnBg,
                       color: textCol,
                       fontSize: '18px',
@@ -1590,7 +1590,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       height: '84px',
                       borderRadius: '16px',
-                      border: `1.5px solid ${isActive ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-border, #DDD8CA)'}`,
+                      border: `2px solid ${isActive ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-border, #DDD8CA)'}`,
                       background: isActive ? 'var(--kiosk-ink, #0F241D)' : '#ffffff',
                       color: isActive ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
                       fontSize: '18px',
@@ -1626,7 +1626,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             <div 
               style={{
                 flex: 1,
-                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 borderRadius: '20px',
                 background: '#ffffff',
                 padding: '16px',
@@ -1758,7 +1758,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     justifyContent: 'center',
                     gap: '4px',
                     padding: '8px 14px',
-                    boxShadow: 'inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -4px 0 rgba(0, 0, 0, 0.45), 0 8px 18px rgba(0, 0, 0, 0.16)',
+                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -4px 0 rgba(0, 0, 0, 0.45), 0 8px 18px rgba(0, 0, 0, 0.16)',
                     transition: 'all 0.15s ease'
                   }}
                 >
@@ -1782,7 +1782,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   style={{
                     height: '78px',
                     borderRadius: '20px',
-                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     background: '#ffffff',
                     color: 'var(--kiosk-ink, #0F241D)',
                     cursor: 'pointer',
@@ -1864,7 +1864,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       padding: '6px 14px',
                       borderRadius: '999px',
-                      border: isSelected ? '1.5px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                      border: isSelected ? '2px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
                       background: isSelected ? 'var(--kiosk-ink, #0F241D)' : '#ffffff',
                       color: isSelected ? '#ffffff' : '#515154',
                       fontSize: '13px',
@@ -1893,7 +1893,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   flex: 1,
                   minWidth: '0',
                   background: '#ffffff',
-                  border: selectedSlot ? '1.5px solid #BDD4E0' : '1px solid #e5e7eb',
+                  border: selectedSlot ? '2px solid #BDD4E0' : '1px solid #e5e7eb',
                   borderRadius: '18px',
                   padding: '12px 18px',
                   boxShadow: selectedSlot ? '0 4px 14px rgba(0, 113, 227, 0.06)' : 'none',
@@ -2014,7 +2014,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             position: 'fixed',
             inset: 0,
             background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
+            backdropFilter: 'blur(6px)',
             zIndex: 99995,
             display: 'flex',
             alignItems: 'center',
@@ -2048,7 +2048,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             position: 'fixed',
             inset: 0,
             background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
+            backdropFilter: 'blur(6px)',
             zIndex: 99995,
             display: 'flex',
             alignItems: 'center',
@@ -2099,7 +2099,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 height: '76px',
                 background: 'var(--kiosk-canvas, #F5F3EC)',
                 borderRadius: '16px',
-                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -2125,7 +2125,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                   style={{ 
                     fontSize: '24px', fontWeight: 700, borderRadius: '16px', background: '#ffffff', 
-                    border: '1.5px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
+                    border: '2px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
                     boxShadow: '0 4px 10px rgba(0,0,0,0.03)',
                     transition: 'transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)'
                   }}
@@ -2142,7 +2142,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                 style={{ 
                   fontSize: '16px', fontWeight: 800, color: '#ff3b30', borderRadius: '16px', 
-                  background: 'rgba(255, 59, 48, 0.05)', border: '1.5px solid rgba(255, 59, 48, 0.1)', cursor: 'pointer',
+                  background: 'rgba(255, 59, 48, 0.05)', border: '2px solid rgba(255, 59, 48, 0.1)', cursor: 'pointer',
                   transition: 'transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
               >
@@ -2156,7 +2156,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                 style={{ 
                   fontSize: '24px', fontWeight: 700, borderRadius: '16px', background: '#ffffff', 
-                  border: '1.5px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
+                  border: '2px solid rgba(0,0,0,0.06)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
                   boxShadow: '0 4px 10px rgba(0,0,0,0.03)',
                   transition: 'transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
@@ -2171,7 +2171,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                 style={{ 
                   fontSize: '22px', fontWeight: 'bold', borderRadius: '16px', background: 'rgba(0,0,0,0.03)', 
-                  border: '1.5px solid rgba(0,0,0,0.05)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
+                  border: '2px solid rgba(0,0,0,0.05)', color: 'var(--kiosk-ink, #0F241D)', cursor: 'pointer',
                   transition: 'transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
               >
@@ -2212,7 +2212,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             position: 'fixed',
             inset: 0,
             background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
+            backdropFilter: 'blur(6px)',
             zIndex: 99995,
             display: 'flex',
             alignItems: 'center',
@@ -2231,7 +2231,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               gap: '20px',
               color: 'var(--kiosk-ink, #0F241D)',
               boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)'
+              border: '1px solid var(--kiosk-border, #DDD8CA)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -2263,7 +2263,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                     style={{
                       padding: '16px 20px',
                       borderRadius: '16px',
-                      border: '1.5px solid var(--kiosk-ink, #0F241D)',
+                      border: '2px solid var(--kiosk-ink, #0F241D)',
                       background: 'var(--kiosk-canvas, #F5F3EC)',
                       color: 'var(--kiosk-ink, #0F241D)',
                       textAlign: 'left',
@@ -2317,7 +2317,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             position: 'fixed',
             inset: 0,
             background: 'rgba(7, 9, 14, 0.85)',
-            backdropFilter: 'blur(8px)',
+            backdropFilter: 'blur(6px)',
             zIndex: 99996,
             display: 'flex',
             flexDirection: 'column',
@@ -2340,7 +2340,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
               gap: '24px',
               color: 'var(--kiosk-ink, #0F241D)',
               boxShadow: '0 30px 80px rgba(0,0,0,0.5)',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               position: 'relative'
             }}
           >
@@ -2417,7 +2417,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                   width: '100%',
                   padding: '14px 16px',
                   borderRadius: '999px',
-                  border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                  border: '1px solid var(--kiosk-border, #DDD8CA)',
                   background: 'var(--kiosk-canvas, #F5F3EC)',
                   color: 'var(--kiosk-ink, #0F241D)',
                   fontSize: '15px',

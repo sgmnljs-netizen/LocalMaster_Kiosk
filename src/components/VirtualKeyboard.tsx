@@ -560,10 +560,8 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
               transition: 'top 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
             }),
         boxSizing: 'border-box',
-        background: 'rgba(250, 248, 242, 0.98)',
-        backdropFilter: 'blur(30px)',
-        WebkitBackdropFilter: 'blur(30px)',
-        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+        background: '#FAF8F2',
+        border: '1px solid var(--kiosk-border, #DDD8CA)',
         borderRadius: compact ? '20px' : '28px',
         padding: compact ? '12px 14px 14px' : '18px 24px 20px',
         boxShadow: compact
@@ -601,7 +599,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             minHeight: compact ? '44px' : '52px',
             borderRadius: compact ? '12px' : '16px',
             background: 'var(--kiosk-canvas, #F5F3EC)',
-            border: value ? '1.5px solid var(--kiosk-primary, #143B2E)' : '1px solid var(--kiosk-border, #DDD8CA)',
+            border: value ? '2px solid var(--kiosk-primary, #143B2E)' : '1px solid var(--kiosk-border, #DDD8CA)',
             padding: compact ? '4px 10px' : '6px 14px',
             display: 'flex',
             alignItems: 'center',
@@ -645,7 +643,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                   aria-hidden="true"
                   style={{
                     display: 'inline-block',
-                    width: '2.5px',
+                    width: '2px',
                     height: compact ? '18px' : '24px',
                     background: 'var(--kiosk-primary, #143B2E)',
                     marginLeft: '3px',
@@ -655,7 +653,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                 />
               </div>
             ) : (
-              <span style={{ fontSize: compact ? '13.5px' : '16px', color: '#78847E', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: compact ? '14px' : '16px', color: '#78847E', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {resolvedPlaceholder}
               </span>
             )}
@@ -702,7 +700,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                   ? 'linear-gradient(135deg, var(--kiosk-primary-mid, #1E5442) 0%, var(--kiosk-primary, #143B2E) 100%)'
                   : '#26302C',
               color: 'var(--kiosk-surface-soft, #FAF8F2)',
-              border: submitTone === 'emerald' ? '1.5px solid var(--kiosk-accent, #B38E52)' : 'none',
+              border: submitTone === 'emerald' ? '2px solid var(--kiosk-accent, #B38E52)' : 'none',
               cursor: 'pointer',
               boxShadow:
                 submitTone === 'emerald'
@@ -929,7 +927,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                   height: `${keyHeightPx}px`,
                   borderRadius: '14px',
                   background: isShift ? '#1d1d1f' : '#f5f5f7',
-                  border: `1.5px solid ${isShift ? '#1d1d1f' : '#e5e5ea'}`,
+                  border: `2px solid ${isShift ? '#1d1d1f' : '#e5e5ea'}`,
                   color: isShift ? '#ffffff' : '#1d1d1f',
                   display: 'flex',
                   alignItems: 'center',
@@ -955,7 +953,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
                   height: `${keyHeightPx}px`,
                   borderRadius: '14px',
                   background: '#ffffff',
-                  border: '1.5px solid #d2d2d7',
+                  border: '2px solid #d2d2d7',
                   color: '#1d1d1f',
                   fontSize: compact ? '14px' : '16px',
                   fontWeight: 800,
@@ -1010,8 +1008,8 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             borderRadius: '20px',
             border:
               submitTone === 'emerald'
-                ? '1.5px solid var(--kiosk-accent, #B38E52)'
-                : '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                ? '2px solid var(--kiosk-accent, #B38E52)'
+                : '2px solid var(--kiosk-border-strong, #CCC6B6)',
             background:
               submitTone === 'emerald'
                 ? 'linear-gradient(135deg, var(--kiosk-primary-mid, #1E5442) 0%, var(--kiosk-primary, #143B2E) 100%)'
@@ -1068,7 +1066,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
               style={{
                 position: 'relative',
                 zIndex: 1,
-                fontSize: compact ? '12px' : '13.5px',
+                fontSize: compact ? '12px' : '14px',
                 fontWeight: 700,
                 color: submitTone === 'emerald' ? '#d1fae5' : '#cbd5e1',
               }}

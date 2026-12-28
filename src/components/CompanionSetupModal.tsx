@@ -706,7 +706,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
         position: 'fixed',
         top: 0, left: 0, right: 0, bottom: 0,
         backgroundColor: 'rgba(15, 36, 29, 0.62)',
-        backdropFilter: 'blur(12px)',
+        backdropFilter: 'blur(6px)',
         zIndex: 9500,
         display: 'flex',
         alignItems: 'center',
@@ -918,10 +918,13 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                     <input 
                       type="text"
+                      inputMode="none"
+                      autoComplete="off"
+                      spellCheck={false}
                       readOnly
                       placeholder={lang === 'KO' ? '010- 뒷 8자리 터치 입력 (예: 1234-5678)' : '010- Tap 8 digits'}
                       value={formatCompanionHpDisplay(searchHp)}
-                      style={{ flex: 1, padding: '12px 16px', borderRadius: '12px', border: '1.5px solid var(--kiosk-ink, #0F241D)', fontSize: '20px', fontWeight: 900, letterSpacing: '2px', color: 'var(--kiosk-ink, #0F241D)', background: 'var(--kiosk-canvas, #F5F3EC)' }}
+                      style={{ flex: 1, padding: '12px 16px', borderRadius: '12px', border: '2px solid var(--kiosk-ink, #0F241D)', fontSize: '20px', fontWeight: 900, letterSpacing: '2px', color: 'var(--kiosk-ink, #0F241D)', background: 'var(--kiosk-canvas, #F5F3EC)' }}
                     />
                     <button
                       type="button"
@@ -979,7 +982,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                           style={{
                             padding: '10px 16px',
                             borderRadius: '10px',
-                            border: '1.5px solid var(--kiosk-primary, #143B2E)',
+                            border: '2px solid var(--kiosk-primary, #143B2E)',
                             background: 'var(--kiosk-sage-bg, #E3F2EA)',
                             color: 'var(--kiosk-primary, #143B2E)',
                             fontSize: '14px',
@@ -1048,7 +1051,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                             borderRadius: '999px',
                             fontSize: '13px',
                             fontWeight: 800,
-                            border: isSelectedAsset ? '1.5px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
+                            border: isSelectedAsset ? '2px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border-strong, #CCC6B6)',
                             background: isSelectedAsset ? 'var(--kiosk-ink, #0F241D)' : '#ffffff',
                             color: isSelectedAsset ? '#ffffff' : 'var(--kiosk-ink-body, #4D5A54)',
                             cursor: 'pointer'
@@ -1171,7 +1174,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
             <div
               style={{
                 background: 'var(--kiosk-canvas, #F5F3EC)',
-                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 borderRadius: '16px',
                 padding: '10px 14px',
                 display: 'flex',
@@ -1212,7 +1215,7 @@ export const CompanionSetupModal: React.FC<CompanionSetupModalProps> = ({
                 height: '66px',
                 padding: '0 26px',
                 borderRadius: '999px',
-                border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                 background: '#ffffff',
                 color: 'var(--kiosk-ink-mid, #2E3A35)',
                 fontSize: '17px',

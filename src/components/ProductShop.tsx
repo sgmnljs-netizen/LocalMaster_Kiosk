@@ -145,10 +145,10 @@ export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
       </span>
       {hasAnyDiscount && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <span style={{ fontSize: '13.5px', color: '#8A9691', textDecoration: 'line-through', fontWeight: 600, whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: '14px', color: '#8A9691', textDecoration: 'line-through', fontWeight: 600, whiteSpace: 'nowrap' }}>
             {safeStandardPrice.toLocaleString()}원
           </span>
-          <span style={{ fontSize: '11.5px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', background: 'var(--kiosk-sage-bg, #E3F2EA)', padding: '2px 7px', borderRadius: '6px', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: '12px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', background: 'var(--kiosk-sage-bg, #E3F2EA)', padding: '2px 7px', borderRadius: '6px', whiteSpace: 'nowrap' }}>
             {hasGradeDiscount ? `${gradeName || 'VIP'} ${safeDiscountRate}%` : '할인가'}
           </span>
         </div>
@@ -177,7 +177,7 @@ export const DailyPassCardFooter: React.FC<DailyPassCardFooterProps> = ({
           color={isWaitlist ? 'var(--kiosk-amber, #B4691E)' : 'var(--kiosk-primary, #143B2E)'}
         />
         {prepareMin > 0 && effectiveDurationMin != null && (
-          <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
             {effectiveDurationMin}분 · 준비 {prepareMin}분
           </span>
         )}
@@ -708,10 +708,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         gap: isDailyPurpose ? '24px' : '16px',
         background: '#ffffff',
         borderRadius: isDailyPurpose ? '40px' : '34px',
-        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+        border: '1px solid var(--kiosk-border, #DDD8CA)',
         boxShadow: '0 25px 70px rgba(0, 0, 0, 0.16), 0 4px 18px rgba(0, 0, 0, 0.04)',
         boxSizing: 'border-box',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif'
+        fontFamily: '"Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif'
       }}
     >
       {/* 상품 매대 헤더 (Apple HIG 통일 — 이중 헤일로 아이콘 + 38px 타이틀 + 60px 닫기 버튼) */}
@@ -792,7 +792,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 padding: '0 18px',
                 borderRadius: '999px',
                 background: 'var(--kiosk-canvas, #F5F3EC)',
-                border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                 color: 'var(--kiosk-ink-mid, #2E3A35)',
                 fontSize: '15px',
                 fontWeight: 800,
@@ -819,7 +819,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 padding: '0 18px',
                 borderRadius: '999px',
                 background: '#ffffff',
-                border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                 color: 'var(--kiosk-ink-body, #4D5A54)',
                 fontSize: '15px',
                 fontWeight: 800,
@@ -840,7 +840,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 padding: '0 20px',
                 borderRadius: '999px',
                 background: 'var(--kiosk-canvas, #F5F3EC)',
-                border: '1.5px solid #d1d5db',
+                border: '2px solid #d1d5db',
                 color: 'var(--kiosk-ink, #0F241D)',
                 fontSize: '16px',
                 fontWeight: 800,
@@ -1008,7 +1008,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             padding: '8px',
             background: 'var(--kiosk-recessed, #EAE6DA)',
             borderRadius: '22px',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             flexShrink: 0,
           }}
         >
@@ -1041,7 +1041,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '10px',
-                  border: isActive ? '1.5px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border, #DDD8CA)',
+                  border: isActive ? '2px solid var(--kiosk-ink, #0F241D)' : '1px solid var(--kiosk-border, #DDD8CA)',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
                   color: isActive ? '#ffffff' : 'var(--kiosk-ink-mid, #2E3A35)',
@@ -1057,7 +1057,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 {visibleCount > 0 && (
                   <span
                     style={{
-                      fontSize: '15.5px',
+                      fontSize: '16px',
                       fontWeight: 900,
                       padding: '3px 10px',
                       borderRadius: '999px',
@@ -1286,10 +1286,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         style={{
                           borderRadius: '20px',
                           border: isSoldOut
-                            ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)'
+                            ? '2px solid var(--kiosk-border-strong, #CCC6B6)'
                             : isInCart
-                              ? '2.5px solid var(--kiosk-primary, #143B2E)'
-                              : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                              ? '2px solid var(--kiosk-primary, #143B2E)'
+                              : '1px solid var(--kiosk-border, #DDD8CA)',
                           background: isInCart ? '#f8fffc' : '#ffffff',
                           cursor: isSoldOut ? 'not-allowed' : 'pointer',
                           opacity: isSoldOut ? 0.72 : 1,
@@ -1355,7 +1355,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     height: '54px',
                                     borderRadius: '16px',
                                     background: '#ffffff',
-                                    border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                                    border: '1px solid var(--kiosk-border, #DDD8CA)',
                                     boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -1371,7 +1371,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 </div>
                                 <span
                                   style={{
-                                    fontSize: '11.5px',
+                                    fontSize: '12px',
                                     fontWeight: 800,
                                     color: 'var(--kiosk-ink-sub, #5A6862)',
                                     letterSpacing: '-0.2px',
@@ -1397,7 +1397,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 <span
                                   data-testid="kiosk-target-group-badge"
                                   style={{
-                                    fontSize: '10.5px',
+                                    fontSize: '11px',
                                     fontWeight: 900,
                                     padding: '3px 8px',
                                     borderRadius: '999px',
@@ -1412,7 +1412,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               {customBadge ? (
                                 <span
                                   style={{
-                                    fontSize: '10.5px',
+                                    fontSize: '11px',
                                     fontWeight: 900,
                                     padding: '3px 8px',
                                     borderRadius: '999px',
@@ -1425,7 +1425,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               ) : (
                                 <span
                                   style={{
-                                    fontSize: '10.5px',
+                                    fontSize: '11px',
                                     fontWeight: 800,
                                     padding: '3px 8px',
                                     borderRadius: '999px',
@@ -1475,7 +1475,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 <span
                                   data-testid={`stock-low-badge-${prod.prod_cd}`}
                                   style={{
-                                    fontSize: '10.5px',
+                                    fontSize: '11px',
                                     fontWeight: 900,
                                     padding: '3px 7px',
                                     borderRadius: '999px',
@@ -1564,7 +1564,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '4px',
-                                    fontSize: '11.5px',
+                                    fontSize: '12px',
                                     fontWeight: 800,
                                     color: isFnb ? '#c2410c' : 'var(--kiosk-ink-body, #4D5A54)',
                                   }}
@@ -1582,7 +1582,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                       borderRadius: '999px',
                                       background: 'var(--kiosk-primary, #143B2E)',
                                       color: '#ffffff',
-                                      fontSize: '12.5px',
+                                      fontSize: '13px',
                                       fontWeight: 950,
                                       display: 'inline-flex',
                                       alignItems: 'center',
@@ -1595,7 +1595,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                   <span
                                     data-testid={`stock-low-badge-${prod.prod_cd}`}
                                     style={{
-                                      fontSize: '10.5px',
+                                      fontSize: '11px',
                                       fontWeight: 900,
                                       padding: '2px 7px',
                                       borderRadius: '999px',
@@ -1628,7 +1628,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
 
                             <h3
                               style={{
-                                fontSize: '16.5px',
+                                fontSize: '17px',
                                 fontWeight: 900,
                                 color: 'var(--kiosk-ink, #0F241D)',
                                 letterSpacing: '-0.4px',
@@ -1651,7 +1651,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)' }}>
                                   판매가
                                 </span>
                                 <span
@@ -1668,7 +1668,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 {hasAnyDiscount && (
                                   <span
                                     style={{
-                                      fontSize: '11.5px',
+                                      fontSize: '12px',
                                       color: '#94a3b8',
                                       textDecoration: 'line-through',
                                       fontWeight: 600,
@@ -1681,7 +1681,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               {genderBadge && (
                                 <span
                                   style={{
-                                    fontSize: '10.5px',
+                                    fontSize: '11px',
                                     fontWeight: 800,
                                     padding: '2px 7px',
                                     borderRadius: '999px',
@@ -1705,7 +1705,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 borderRadius: '11px',
                                 background: 'var(--kiosk-border, #DDD8CA)',
                                 color: 'var(--kiosk-ink-sub, #5A6862)',
-                                fontSize: '13.5px',
+                                fontSize: '14px',
                                 fontWeight: 900,
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1721,7 +1721,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 height: '38px',
                                 borderRadius: '11px',
                                 background: 'var(--kiosk-sage-bg, #E3F2EA)',
-                                border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                                border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
                                 padding: '0 4px',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1756,7 +1756,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               <span
                                 data-testid={`qty-value-${prod.prod_cd}`}
                                 style={{
-                                  fontSize: '14.5px',
+                                  fontSize: '15px',
                                   fontWeight: 950,
                                   color: 'var(--kiosk-primary, #143B2E)',
                                   fontVariantNumeric: 'tabular-nums',
@@ -1805,7 +1805,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 border: '1px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                                 background: 'var(--kiosk-mint-wash, #F0F7F3)',
                                 color: 'var(--kiosk-primary, #143B2E)',
-                                fontSize: '13.5px',
+                                fontSize: '14px',
                                 fontWeight: 900,
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -1869,7 +1869,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                         style={{
                           padding: '16px 18px 14px 18px',
                           borderRadius: '20px',
-                          border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                          border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                           background: 'linear-gradient(180deg, #f8fffc 0%, #ffffff 34%)',
                           cursor: 'pointer',
                           display: 'flex',
@@ -1894,7 +1894,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 flexShrink: 0,
                               }}
                             />
-                            <span style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--kiosk-ink-sub, #5A6862)', letterSpacing: '-0.2px', whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--kiosk-ink-sub, #5A6862)', letterSpacing: '-0.2px', whiteSpace: 'nowrap' }}>
                               {typeMeta.label}
                             </span>
                           </div>
@@ -1903,7 +1903,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             {!memberNo && (
                               <span
                                 style={{
-                                  fontSize: '11.5px',
+                                  fontSize: '12px',
                                   fontWeight: 800,
                                   padding: '2px 8px',
                                   borderRadius: '999px',
@@ -1920,7 +1920,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             )}
                             {genderBadge && (
                               <span style={{
-                                fontSize: '11.5px',
+                                fontSize: '12px',
                                 fontWeight: 800,
                                 padding: '2px 9px',
                                 borderRadius: '999px',
@@ -1936,7 +1936,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               <span
                                 data-testid="kiosk-target-group-badge"
                                 style={{
-                                  fontSize: '11.5px',
+                                  fontSize: '12px',
                                   fontWeight: 900,
                                   padding: '2px 9px',
                                   borderRadius: '999px',
@@ -1951,7 +1951,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             )}
                             {customBadge && (
                               <span style={{
-                                fontSize: '11.5px',
+                                fontSize: '12px',
                                 fontWeight: 900,
                                 padding: '2px 9px',
                                 borderRadius: '999px',
@@ -1976,7 +1976,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             {hasTimeBenefit && (
                               <span
                                 style={{
-                                  fontSize: '17.5px',
+                                  fontSize: '18px',
                                   fontWeight: 900,
                                   color: 'var(--kiosk-primary, #143B2E)',
                                   fontVariantNumeric: 'tabular-nums',
@@ -2189,7 +2189,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             )}
                             {genderBadge && (
                               <span style={{
-                                fontSize: '12.5px',
+                                fontSize: '13px',
                                 fontWeight: 800,
                                 padding: '5px 12px',
                                 borderRadius: '999px',
@@ -2204,7 +2204,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               <span
                                 data-testid="kiosk-target-group-badge"
                                 style={{
-                                  fontSize: '12.5px',
+                                  fontSize: '13px',
                                   fontWeight: 900,
                                   padding: '5px 12px',
                                   borderRadius: '999px',
@@ -2218,7 +2218,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                             )}
                             {customBadge && (
                               <span style={{
-                                fontSize: '12.5px',
+                                fontSize: '13px',
                                 fontWeight: 800,
                                 padding: '5px 12px',
                                 borderRadius: '999px',
@@ -2251,7 +2251,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 whiteSpace: 'nowrap',
                                 background: isWaitlistCard ? 'var(--kiosk-amber-bg, #FAF0E4)' : '#F0F5F7',
                                 color: isWaitlistCard ? 'var(--kiosk-amber-ink, #9A5412)' : 'var(--kiosk-primary, #143B2E)',
-                                border: isWaitlistCard ? '1.5px solid #D9B477' : '1.5px solid #BDD4E0',
+                                border: isWaitlistCard ? '2px solid #D9B477' : '2px solid #BDD4E0',
                               }}
                             >
                               {cardPreview?.isTruncated && cardPreview.effectiveDurationMin
@@ -2317,7 +2317,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                     alignItems: 'center',
                                     padding: '5px 11px',
                                     borderRadius: '999px',
-                                    fontSize: '13.5px',
+                                    fontSize: '14px',
                                     fontWeight: 800,
                                     lineHeight: 1.2,
                                     whiteSpace: 'nowrap',
@@ -2385,7 +2385,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                       style={{
                         width: '100%',
                         borderRadius: '20px',
-                        border: '1.5px dashed var(--kiosk-border-strong, #CCC6B6)',
+                        border: '2px dashed var(--kiosk-border-strong, #CCC6B6)',
                         background: 'var(--kiosk-canvas, #F5F3EC)',
                         opacity: 0.82,
                         cursor: 'not-allowed',
@@ -2408,7 +2408,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                           {dailyEligibility?.badgeLabel && (
                             <span
                               style={{
-                                fontSize: '12.5px',
+                                fontSize: '13px',
                                 fontWeight: 800,
                                 padding: '3px 10px',
                                 borderRadius: '999px',
@@ -2431,7 +2431,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                               <span
                                 key={chip.key}
                                 style={{
-                                  fontSize: '12.5px',
+                                  fontSize: '13px',
                                   fontWeight: 700,
                                   color: 'var(--kiosk-ink-body, #4D5A54)',
                                   background: 'var(--kiosk-border, #DDD8CA)',
@@ -2488,7 +2488,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           style={{
             flexShrink: 0,
             background: cartItems.length > 0 ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-canvas, #F5F3EC)',
-            border: cartItems.length > 0 ? '1.5px solid #1e293b' : '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: cartItems.length > 0 ? '1px solid #1e293b' : '1px solid var(--kiosk-border, #DDD8CA)',
             borderRadius: '24px',
             padding: cartItems.length > 0 ? '16px 20px' : '14px 20px',
             color: cartItems.length > 0 ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
@@ -2524,7 +2524,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   <span style={{ fontSize: '16px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)' }}>
                     장바구니가 비어 있습니다
                   </span>
-                  <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--kiosk-ink-sub, #5A6862)' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--kiosk-ink-sub, #5A6862)' }}>
                     위 상품을 터치해 담아주세요 · 결제 후 영수증을 지참해 카운터에서 수령합니다
                   </span>
                 </div>
@@ -2571,7 +2571,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   >
                     총 {cartSummary.totalQty}개
                   </span>
-                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#94a3b8' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#94a3b8' }}>
                     결제 후 영수증 지참 · 카운터에서 수령
                   </span>
                 </div>
@@ -2800,7 +2800,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             flexShrink: 0,
             textAlign: 'center',
             padding: '6px 12px 2px 12px',
-            fontSize: '13.5px',
+            fontSize: '14px',
             fontWeight: 700,
             color: 'var(--kiosk-ink-muted, #6A7570)',
           }}
@@ -2865,8 +2865,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           bottom: 0,
           zoom: portalZoom,
           backgroundColor: 'rgba(0, 0, 0, 0.72)',
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
+          backdropFilter: 'blur(6px)',
+          WebkitBackdropFilter: 'blur(6px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

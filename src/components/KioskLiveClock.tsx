@@ -119,10 +119,8 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
           height: isLarge ? '64px' : undefined,
           padding: isLarge ? '0 28px' : '10px 22px',
           borderRadius: '999px',
-          background: isLarge ? 'rgba(15, 36, 29, 0.92)' : 'rgba(10, 11, 13, 0.72)',
-          backdropFilter: isLarge ? 'blur(18px)' : 'blur(16px)',
-          WebkitBackdropFilter: isLarge ? 'blur(18px)' : 'blur(16px)',
-          border: isLarge ? '1.5px solid rgba(223, 192, 134, 0.42)' : '1px solid rgba(201, 169, 110, 0.34)',
+          background: isLarge ? 'rgba(15, 36, 29, 0.95)' : 'rgba(10, 11, 13, 0.86)',
+          border: isLarge ? '2px solid rgba(223, 192, 134, 0.42)' : '1px solid rgba(201, 169, 110, 0.34)',
           boxShadow: isLarge ? '0 12px 30px rgba(10, 22, 18, 0.36)' : '0 8px 24px rgba(0, 0, 0, 0.35)',
           fontVariantNumeric: 'tabular-nums',
           whiteSpace: 'nowrap',
@@ -143,7 +141,7 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
         </span>
         <span
           style={{
-            width: isLarge ? '1.5px' : '1px',
+            width: isLarge ? '1px' : '1px',
             height: isLarge ? '20px' : '15px',
             background: 'rgba(255, 255, 255, 0.24)',
           }}
@@ -174,7 +172,7 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
         gap: '9px',
         borderRadius: '999px',
         background: '#F6F4EE',
-        border: '1.5px solid rgba(14, 36, 28, 0.10)',
+        border: '1px solid rgba(14, 36, 28, 0.10)',
         boxSizing: 'border-box',
         boxShadow: '0 2px 8px rgba(14, 36, 28, 0.04)',
         fontVariantNumeric: 'tabular-nums',
@@ -196,7 +194,7 @@ export const KioskLiveClock: React.FC<KioskLiveClockProps> = ({
       </span>
       <span
         style={{
-          width: '1.5px',
+          width: '1px',
           height: '15px',
           background: 'rgba(14, 36, 28, 0.16)',
         }}

@@ -723,7 +723,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             padding: '12px 18px',
             borderRadius: '18px',
             background: 'linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%)',
-            border: '1.5px solid #86efac',
+            border: '2px solid #86efac',
             boxShadow: '0 4px 14px rgba(5, 150, 105, 0.08)',
             boxSizing: 'border-box',
           }}
@@ -778,7 +778,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 borderRadius: '999px',
                 background: '#ffffff',
                 color: '#065f46',
-                border: '1.5px solid #6ee7b7',
+                border: '2px solid #6ee7b7',
                 fontSize: '15px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -907,7 +907,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                       gap: '10px',
                       color: isFloorActive ? 'var(--kiosk-surface-soft, #FAF8F2)' : 'var(--kiosk-ink-body, #4D5A54)',
                       background: isFloorActive ? 'var(--kiosk-primary, #143B2E)' : 'transparent',
-                      border: isFloorActive ? '1.5px solid var(--kiosk-primary, #143B2E)' : '1.5px solid transparent',
+                      border: isFloorActive ? '2px solid var(--kiosk-primary, #143B2E)' : '2px solid transparent',
                       outline: 'none',
                       boxShadow: isFloorActive
                         ? '0 8px 18px rgba(15, 36, 29, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
@@ -945,7 +945,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   height: '58px',
                   padding: '0 24px',
                   borderRadius: '16px',
-                  border: '1.5px solid var(--kiosk-primary, #143B2E)',
+                  border: '2px solid var(--kiosk-primary, #143B2E)',
                   background: 'var(--kiosk-primary, #143B2E)',
                   color: 'var(--kiosk-surface-soft, #FAF8F2)',
                   fontSize: '18px',
@@ -977,7 +977,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   fontSize: '15px',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  border: filterChip === chip.id ? '1.5px solid var(--kiosk-vacant, #1A7A55)' : '1px solid var(--kiosk-border, #DDD8CA)',
+                  border: filterChip === chip.id ? '1px solid var(--kiosk-vacant, #1A7A55)' : '1px solid var(--kiosk-border, #DDD8CA)',
                   backgroundColor: filterChip === chip.id ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#FFFFFF',
                   color: filterChip === chip.id ? '#0F5C3F' : 'var(--kiosk-ink-body, #4D5A54)',
                   boxShadow: filterChip === chip.id ? '0 4px 12px rgba(20, 59, 46, 0.08)' : '0 2px 6px rgba(15, 36, 29, 0.03)',
@@ -998,7 +998,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             background: 'var(--kiosk-primary, #143B2E)',
             borderRadius: '18px',
             padding: '16px 24px',
-            border: '1.5px solid var(--kiosk-accent, #B38E52)',
+            border: '2px solid var(--kiosk-accent, #B38E52)',
             boxShadow: '0 10px 26px rgba(15, 36, 29, 0.24)',
             display: 'flex',
             justifyContent: 'space-between',
@@ -1107,7 +1107,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   alignItems: 'center',
                   gap: '14px',
                   background: '#FFFFFF',
-                  border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                  border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
                   padding: '10px 18px',
                   borderRadius: '18px',
                   boxShadow: '0 6px 16px rgba(15, 36, 29, 0.08)',
@@ -1164,7 +1164,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   height: '62px',
                   padding: '0 24px',
                   borderRadius: '999px',
-                  border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                  border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                   background: 'var(--kiosk-surface-soft, #FAF8F2)',
                   color: 'var(--kiosk-ink, #0F241D)',
                   fontSize: '16px',
@@ -1289,7 +1289,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                 height: '60px',
                 borderRadius: '50%',
                 background: 'var(--kiosk-canvas, #F5F3EC)',
-                border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+                border: '1px solid var(--kiosk-border, #DDD8CA)',
                 color: 'var(--kiosk-primary, #143B2E)',
                 display: 'flex',
                 alignItems: 'center',
@@ -1314,7 +1314,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   padding: '8px 22px',
                   borderRadius: '999px',
                   background: !isOccupied ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-amber-bg, #FAF0E4)',
-                  border: !isOccupied ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)' : '1.5px solid #D9A066',
+                  border: !isOccupied ? '2px solid var(--kiosk-sage-border, #8FC4AA)' : '2px solid #D9A066',
                   color: !isOccupied ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-amber-ink, #9A5412)',
                   fontSize: '20px',
                   fontWeight: 900,
@@ -1347,7 +1347,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   gap: '14px',
                   borderRadius: '26px',
                   background: !isOccupied ? 'var(--kiosk-mint-wash, #F0F7F3)' : 'var(--kiosk-amber-soft, #FAF3E8)',
-                  border: !isOccupied ? '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)' : '1.5px solid var(--kiosk-accent-border, #DEC08F)',
+                  border: !isOccupied ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)' : '2px solid var(--kiosk-accent-border, #DEC08F)',
                   boxShadow: '0 4px 14px rgba(15, 36, 29, 0.04)',
                 }}
               >
@@ -1368,7 +1368,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                   </div>
 
                   {/* 세로 구분선 */}
-                  <div style={{ width: '1.5px', height: '64px', background: !isOccupied ? '#B3D6C4' : '#E3CAA2', flexShrink: 0 }} />
+                  <div style={{ width: '1px', height: '64px', background: !isOccupied ? '#B3D6C4' : '#E3CAA2', flexShrink: 0 }} />
 
                   {/* 우측: 이용 시작 시각 */}
                   <div style={{ flex: 1.15, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', textAlign: 'right', gap: '5px', minWidth: 0 }}>
@@ -1393,7 +1393,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
                             />
                           );
                         })()}
-                        <span style={{ fontSize: '18.5px', fontWeight: 800, color: 'var(--kiosk-amber, #B4691E)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ fontSize: '19px', fontWeight: 800, color: 'var(--kiosk-amber, #B4691E)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                           {`약 ${chainedInfo?.minutesWait ?? Math.max(1, TimeMaster.getTotalWaitMinutes(selectedBay))}분 뒤 자동 시작`}
                         </span>
                       </>

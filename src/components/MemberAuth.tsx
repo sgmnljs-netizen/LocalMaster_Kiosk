@@ -1273,7 +1273,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
         background:
           'radial-gradient(ellipse 85% 28% at 50% 0%, rgba(20, 59, 46, 0.06) 0%, rgba(255, 255, 255, 0) 68%), #FFFFFF',
         borderRadius: '36px',
-        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+        border: '1px solid var(--kiosk-border, #DDD8CA)',
         boxShadow: '0 28px 80px rgba(15, 36, 29, 0.24), 0 4px 18px rgba(15, 36, 29, 0.06)',
         display: 'flex',
         flexDirection: 'column',
@@ -1308,7 +1308,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 height: '14px',
                 borderRadius: '50%',
                 background: 'var(--kiosk-accent-hi, #DFC086)',
-                border: '2.5px solid #FFFFFF',
+                border: '2px solid #FFFFFF',
               }}
             />
           </div>
@@ -1332,7 +1332,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
           style={{
             height: '52px',
             background: 'var(--kiosk-canvas, #F5F3EC)',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             color: 'var(--kiosk-primary, #143B2E)',
             padding: '0 24px',
             borderRadius: '999px',
@@ -1486,7 +1486,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             background: 'var(--kiosk-canvas, #F5F3EC)',
             padding: '0 24px',
             borderRadius: '22px',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1675,7 +1675,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             minHeight: isSubModal ? 'auto' : '750px',
             background: 'var(--kiosk-canvas, #F5F3EC)',
             borderRadius: '28px',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             padding: '28px',
             display: 'flex',
             flexDirection: 'column',
@@ -1787,7 +1787,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               style={{
                 width: isSubModal ? '190px' : '230px',
                 height: isSubModal ? '190px' : '230px',
-                border: `2.5px dashed ${faceMatchResult ? 'transparent' : 'rgba(52, 211, 153, 0.55)'}`,
+                border: `2px dashed ${faceMatchResult ? 'transparent' : 'rgba(52, 211, 153, 0.55)'}`,
                 borderRadius: '50%',
                 position: 'relative',
                 overflow: 'hidden',
@@ -1938,7 +1938,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             minHeight: isSubModal ? 'auto' : '750px',
             background: 'var(--kiosk-canvas, #F5F3EC)',
             borderRadius: '28px',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             position: 'relative',
             overflow: 'hidden',
             display: 'flex',
@@ -1978,7 +1978,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               골포스 앱에서 <span style={{ color: 'var(--kiosk-primary, #143B2E)' }}>[스마트 체크인]</span>을 눌러주세요
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', width: '100%' }}>
-              <div style={{ background: '#FFFFFF', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid var(--kiosk-border, #DDD8CA)', textAlign: 'left', boxShadow: '0 6px 18px rgba(15, 36, 29, 0.04)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
+              <div style={{ background: '#FFFFFF', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1px solid var(--kiosk-border, #DDD8CA)', textAlign: 'left', boxShadow: '0 6px 18px rgba(15, 36, 29, 0.04)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ background: '#26302C', color: 'var(--kiosk-surface-soft, #FAF8F2)', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 1</span>
                   <span style={{ fontSize: '21px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>골포스 앱 실행</span>
@@ -1987,7 +1987,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   스마트폰에서 <b style={{ color: 'var(--kiosk-ink, #0F241D)' }}>골포스(GOLFOS) 앱</b>을 실행해 주세요.
                 </div>
               </div>
-              <div style={{ background: '#FFFFFF', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)', textAlign: 'left', boxShadow: '0 6px 18px rgba(20, 59, 46, 0.06)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
+              <div style={{ background: '#FFFFFF', padding: '26px 28px', minHeight: '170px', borderRadius: '22px', border: '2px solid var(--kiosk-sage-border-soft, #9CCAB3)', textAlign: 'left', boxShadow: '0 6px 18px rgba(20, 59, 46, 0.06)', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ background: 'var(--kiosk-primary, #143B2E)', color: 'var(--kiosk-surface-soft, #FAF8F2)', fontSize: '14px', fontWeight: 800, padding: '5px 12px', borderRadius: '999px' }}>STEP 2</span>
                   <span style={{ fontSize: '21px', fontWeight: 800, color: 'var(--kiosk-ink, #0F241D)' }}>[스마트 체크인] 터치</span>
@@ -2005,7 +2005,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               gap: '9px',
               padding: '12px 24px',
               background: '#FFFFFF',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               borderRadius: '999px',
               color: 'var(--kiosk-ink-body, #4D5A54)',
               fontSize: '16px',
@@ -2029,7 +2029,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             minHeight: isSubModal ? 'auto' : '750px',
             background: 'var(--kiosk-canvas, #F5F3EC)',
             borderRadius: '28px',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             padding: '28px 32px',
             display: 'flex',
             flexDirection: 'column',
@@ -2178,7 +2178,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                     fontSize: isClearKey || isDelKey ? '24px' : '36px',
                     fontWeight: 850,
                     borderRadius: '22px',
-                    border: isClearKey ? '1.5px solid #E5B4AE' : isDelKey ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                    border: isClearKey ? '2px solid #E5B4AE' : isDelKey ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : '2px solid var(--kiosk-border, #DDD8CA)',
                     background: isClearKey ? '#FEF2F2' : isDelKey ? 'var(--kiosk-recessed, #EAE6DA)' : '#FFFFFF',
                     color: isClearKey ? '#B42318' : isDelKey ? 'var(--kiosk-ink, #0F241D)' : 'var(--kiosk-ink, #0F241D)',
                     cursor: isSearching || isAuthConfirmed ? 'not-allowed' : 'pointer',
@@ -2222,7 +2222,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   color: 'var(--kiosk-surface-soft, #FAF8F2)',
                   fontSize: '26px',
                   fontWeight: 900,
-                  border: isPhoneReadyToSubmit ? '1.5px solid rgba(223, 192, 134, 0.55)' : 'none',
+                  border: isPhoneReadyToSubmit ? '2px solid rgba(223, 192, 134, 0.55)' : 'none',
                   cursor: isPhoneReadyToSubmit && !isSearching && !isAuthConfirmed ? 'pointer' : 'not-allowed',
                   boxShadow: isPhoneReadyToSubmit
                     ? '0 12px 28px rgba(15, 36, 29, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.20)'
@@ -2256,7 +2256,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             minHeight: isSubModal ? 'auto' : '750px',
             background: 'var(--kiosk-canvas, #F5F3EC)',
             borderRadius: '28px',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             padding: '38px 34px',
             display: 'flex',
             flexDirection: 'column',
@@ -2339,8 +2339,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             width: '100%',
             height: '100%',
             background: 'rgba(15, 36, 29, 0.50)',
-            backdropFilter: 'blur(20px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -2361,7 +2361,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
               alignItems: 'center',
               gap: '22px',
               background: '#FFFFFF',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               boxShadow: '0 25px 60px rgba(15, 36, 29, 0.25)',
               animation: 'scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
@@ -2372,7 +2372,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                   padding: '8px 18px',
                   borderRadius: '999px',
                   background: authAllocationPreview.isWaitlist ? 'var(--kiosk-amber-bg, #FAF0E4)' : 'var(--kiosk-sage-bg, #E3F2EA)',
-                  border: authAllocationPreview.isWaitlist ? '2px solid #C97D32' : '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                  border: authAllocationPreview.isWaitlist ? '2px solid #C97D32' : '2px solid var(--kiosk-sage-border, #8FC4AA)',
                   color: authAllocationPreview.isWaitlist ? 'var(--kiosk-amber-ink, #9A5412)' : 'var(--kiosk-primary, #143B2E)',
                   fontSize: '17px',
                   fontWeight: 900,
@@ -2440,7 +2440,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 fontWeight: 800,
                 background: 'var(--kiosk-recessed, #EAE6DA)',
                 color: 'var(--kiosk-ink, #0F241D)',
-                border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                 cursor: 'pointer'
               }}
             >
@@ -2479,8 +2479,8 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                 width: '100%',
                 height: '100%',
                 background: 'rgba(15, 36, 29, 0.54)',
-                backdropFilter: 'blur(20px) saturate(160%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+                backdropFilter: 'blur(6px)',
+                WebkitBackdropFilter: 'blur(6px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -2527,7 +2527,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                       width: '100%',
                       borderRadius: '26px',
                       background: detectedPreview.isWaitlist ? 'var(--kiosk-amber-soft, #FAF3E8)' : 'var(--kiosk-mint-wash, #F0F7F3)',
-                      border: detectedPreview.isWaitlist ? '2px solid #C97D32' : '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+                      border: detectedPreview.isWaitlist ? '2px solid #C97D32' : '2px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                       padding: '22px 26px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -2563,7 +2563,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                         background: '#FFFFFF',
                         borderRadius: '20px',
                         padding: '22px 28px',
-                        border: detectedPreview.isWaitlist ? '1.5px solid var(--kiosk-accent-border, #DEC08F)' : '1.5px solid #C5E0D2',
+                        border: detectedPreview.isWaitlist ? '2px solid var(--kiosk-accent-border, #DEC08F)' : '2px solid #C5E0D2',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -2577,7 +2577,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                         </div>
                       </div>
 
-                      <div style={{ width: '1.5px', height: '64px', background: 'var(--kiosk-border, #DDD8CA)', flexShrink: 0 }} />
+                      <div style={{ width: '1px', height: '64px', background: 'var(--kiosk-border, #DDD8CA)', flexShrink: 0 }} />
 
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)', marginBottom: '4px' }}>
@@ -2621,7 +2621,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
                       fontWeight: 800,
                       background: 'var(--kiosk-canvas, #F5F3EC)',
                       color: 'var(--kiosk-ink, #0F241D)',
-                      border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                      border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
@@ -2665,7 +2665,7 @@ export const MemberAuth: React.FC<MemberAuthProps> = ({
             display: 'flex', 
             justifyContent: 'space-between', 
             alignItems: 'center',
-            border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+            border: '1px solid var(--kiosk-border, #DDD8CA)',
             background: 'var(--kiosk-canvas, #F5F3EC)',
           }}
         >

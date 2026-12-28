@@ -394,13 +394,11 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '32px',
-        background: 'rgba(255, 255, 255, 0.96)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
+        background: '#FFFFFF',
         borderRadius: '32px',
         boxShadow: '0 24px 48px rgba(15, 36, 29, 0.10)',
-        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
-        fontFamily: '"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+        border: '1px solid var(--kiosk-border, #DDD8CA)',
+        fontFamily: '"Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif'
       }}
     >
       {/* 헤더 영역 */}
@@ -433,7 +431,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                     padding: '0 14px',
                     borderRadius: '999px',
                     background: 'var(--kiosk-canvas, #F5F3EC)',
-                    border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                     color: 'var(--kiosk-ink-mid, #2E3A35)',
                     fontSize: '14px',
                     fontWeight: 800,
@@ -627,7 +625,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                       padding: '22px 24px',
                       borderRadius: '22px',
                       background: '#ffffff',
-                      border: isSelected ? '2.5px solid var(--kiosk-primary, #143B2E)' : '1px solid var(--kiosk-border, #DDD8CA)',
+                      border: isSelected ? '2px solid var(--kiosk-primary, #143B2E)' : '1px solid var(--kiosk-border, #DDD8CA)',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -730,7 +728,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                   padding: '18px 20px',
                   borderRadius: '18px',
                   background: '#fff1f2',
-                  border: '1.5px solid #fda4af',
+                  border: '2px solid #fda4af',
                   color: '#9f1239',
                   fontSize: '16px',
                   fontWeight: 700,
@@ -776,7 +774,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                       padding: '22px 24px',
                       borderRadius: '24px',
                       background: '#ffffff',
-                      border: canExtend ? '1.5px solid #dbeafe' : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                      border: canExtend ? '1px solid #dbeafe' : '1px solid var(--kiosk-border, #DDD8CA)',
                       cursor: canExtend ? 'pointer' : 'not-allowed',
                       opacity: canExtend ? 1 : 0.65,
                       display: 'flex',
@@ -856,7 +854,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             <span>{renewalWindow.badgeText}</span>
                           </p>
                         ) : projected ? (
-                          <p style={{ fontSize: '14.5px', color: 'var(--kiosk-primary, #143B2E)', margin: '6px 0 0 0', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          <p style={{ fontSize: '15px', color: 'var(--kiosk-primary, #143B2E)', margin: '6px 0 0 0', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                             {isEn ? 'New Expiry: ' : '연장 후 만료예정일: '}
                             <span style={{ whiteSpace: 'nowrap' }}>{projected.currentYmd} → {projected.nextYmd}</span>
                           </p>

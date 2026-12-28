@@ -355,7 +355,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
         position: 'fixed',
         inset: 0,
         background: 'rgba(0, 0, 0, 0.7)',
-        backdropFilter: 'blur(10px)',
+        backdropFilter: 'blur(6px)',
         zIndex: 99996,
         display: 'flex',
         flexDirection: 'column',
@@ -444,7 +444,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
           height: '16px',
           background: '#07090e',
           borderRadius: '8px',
-          border: '2.5px solid #2c323f',
+          border: '2px solid #2c323f',
           boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
           position: 'relative',
           zIndex: 3
@@ -596,7 +596,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                   background: slipPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-canvas, #F5F3EC)',
                   color: slipPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
                   border: slipPrinted
-                    ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
+                    ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
                     : '1px solid var(--kiosk-border-strong, #CCC6B6)',
                   boxShadow: '0 14px 32px rgba(0, 0, 0, 0.25)',
                   cursor: slipPrinted ? 'default' : 'pointer',
@@ -643,7 +643,7 @@ export const ReceiptPrinter: React.FC<ReceiptPrinterProps> = ({ receiptData, onC
                   color: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
                   border:
                     receiptPrintMode === 'ASK' && cardReceiptPrinted
-                      ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
+                      ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
                       : '1px solid var(--kiosk-border-strong, #CCC6B6)',
                   boxShadow: '0 14px 32px rgba(0, 0, 0, 0.25)',
                   cursor: receiptPrintMode === 'ASK' && cardReceiptPrinted ? 'default' : 'pointer',

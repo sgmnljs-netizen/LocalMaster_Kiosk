@@ -753,7 +753,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           padding: '44px 48px',
           background: '#ffffff',
           borderRadius: '40px',
-          border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+          border: '1px solid var(--kiosk-border, #DDD8CA)',
           boxShadow: '0 25px 70px rgba(0,0,0,0.16)',
           display: 'flex',
           flexDirection: 'column',
@@ -888,7 +888,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         padding: '32px 36px',
         background: '#ffffff',
         borderRadius: '36px',
-        border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+        border: '1px solid var(--kiosk-border, #DDD8CA)',
         boxShadow: '0 24px 64px rgba(0, 0, 0, 0.14)',
         display: 'flex',
         flexDirection: 'column',
@@ -949,7 +949,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               height: '54px',
               padding: '0 18px',
               borderRadius: '16px',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               background: 'var(--kiosk-canvas, #F5F3EC)',
               fontSize: '17px',
               fontWeight: 700,
@@ -974,7 +974,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               height: '54px',
               padding: '0 20px',
               borderRadius: '16px',
-              border: '1.5px solid var(--kiosk-border, #DDD8CA)',
+              border: '1px solid var(--kiosk-border, #DDD8CA)',
               background: '#ffffff',
               fontSize: '18px',
               fontWeight: 800,
@@ -1002,8 +1002,8 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
           border: member
             ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
             : isAutoFaceReady && !autoFaceSuppressedNotice
-              ? '1.5px solid var(--kiosk-sage-border, #8FC4AA)'
-              : '1.5px solid var(--kiosk-border, #DDD8CA)',
+              ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
+              : '1px solid var(--kiosk-border, #DDD8CA)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -1100,7 +1100,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 height: '54px',
                 padding: '0 18px',
                 borderRadius: '16px',
-                border: '1.5px solid var(--kiosk-border-strong, #CCC6B6)',
+                border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                 background: '#ffffff',
                 color: 'var(--kiosk-ink, #0F241D)',
                 fontSize: '17px',
@@ -1132,7 +1132,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                 height: '54px',
                 padding: '0 18px',
                 borderRadius: '16px',
-                border: '1.5px solid var(--kiosk-sage-border, #8FC4AA)',
+                border: '2px solid var(--kiosk-sage-border, #8FC4AA)',
                 background: 'var(--kiosk-mint-wash, #F0F7F3)',
                 color: 'var(--kiosk-primary, #143B2E)',
                 fontSize: '17px',
@@ -1185,7 +1185,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
               height: '54px',
               padding: '0 22px',
               borderRadius: '16px',
-              border: member ? '1.5px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
+              border: member ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
               background: member ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
               color: member ? 'var(--kiosk-ink-mid, #2E3A35)' : '#ffffff',
               fontSize: '18px',
@@ -1223,7 +1223,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             borderRadius: '18px',
             padding: '16px 20px',
             background: '#fef2f2',
-            border: '1.5px solid #fecaca',
+            border: '1px solid #fecaca',
             color: '#b91c1c',
             fontSize: '17px',
             fontWeight: 700,
@@ -1253,7 +1253,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     key={pass.item_id}
                     style={{
                       borderRadius: '20px',
-                      border: '1.5px solid var(--kiosk-sage-border-soft, #9CCAB3)',
+                      border: '2px solid var(--kiosk-sage-border-soft, #9CCAB3)',
                       background: 'var(--kiosk-mint-wash, #F0F7F3)',
                       padding: '18px 20px',
                       display: 'flex',
@@ -1335,7 +1335,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                           textAlign: 'left',
                           borderRadius: '22px',
                           padding: '20px 22px',
-                          border: isSelected ? '3px solid var(--kiosk-primary, #143B2E)' : '1.5px solid var(--kiosk-border, #DDD8CA)',
+                          border: isSelected ? '3px solid var(--kiosk-primary, #143B2E)' : '2px solid var(--kiosk-border, #DDD8CA)',
                           background: isSelected ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#ffffff',
                           cursor: isBusy ? 'not-allowed' : 'pointer',
                           opacity: isBusy ? 0.65 : 1,
@@ -1486,7 +1486,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         height: '66px',
                         padding: '0 32px',
                         borderRadius: '999px',
-                        border: '1.5px solid rgba(223, 192, 134, 0.65)',
+                        border: '2px solid rgba(223, 192, 134, 0.65)',
                         background:
                           isIssuing || vanPayment.isProcessing
                             ? '#94a3b8'

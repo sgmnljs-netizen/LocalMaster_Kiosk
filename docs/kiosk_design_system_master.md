@@ -25,9 +25,13 @@
 
 ---
 
-### 2. ✒️ 오프라인 로컬 Pretendard & 딥 파인 잉크 타이포그래피 (Zero-CDN & High Contrast)
-- **오프라인 로컬 폰트 번들**:
-  - 매장 네트워크 단절 환경에서도 일관된 가독성을 보장하도록 `public/fonts/PretendardVariable.woff2`를 로컬 서빙하고 `@font-face`로 `Pretendard Variable`·`Pretendard`를 로드합니다 (`tabular-nums` 전 수치 필수).
+### 2. ✒️ 오프라인 Static Pretendard & Windows 1x 초선명도 타이포그래피 (Zero-CDN & High Contrast)
+- **오프라인 Static `Pretendard` 6종 번들 (`src/styles/pretendard_static.css`)**:
+  - Variable 폰트의 `gvar` 보간 흐림 및 `/kiosk` 진입 시 `/fonts/` 404 폴백을 원천 차단하기 위해 `pretendard` npm 패키지의 Static `400/500/600/700/800/900` `woff2` 6종을 Vite 번들(`dist/assets/`)에 직접 내장합니다 (`index.html` 외부 CDN·`Outfit` 완전 제거, `tabular-nums` 전 수치 필수).
+- **Windows 10/11 (1x 96DPI · 27" FHD 81.6 PPI) 초선명도·GPU·터치 가드**:
+  - `text-rendering: auto`, `font-size-adjust` 배제, `-webkit-tap-highlight-color: transparent`, 전역 `touch-action: manipulation` 적용 및 자체 가상 키보드 연동 11개 `<input>`에 `inputMode="none"`을 부여해 Windows `TabTip.exe` 화상 키보드 충돌을 차단합니다.
+  - 보급형 250-nit 글래스 LCD 대비 보강을 위해 `CLASSIC` `--kiosk-border: #C2D4CE`/`--kiosk-border-strong: #9CB6AD`/`--kiosk-ink-muted: #5A6B66`, `LUXURY_V2` `--kiosk-border: #D1CBB9`/`--kiosk-border-strong: #B8B09C`/`--kiosk-ink-muted-alt: #646F6A`로 조정하고, 레이아웃(`608px`/`1312px`)·`fontSize`·보더·구분선·인셋 하이라이트의 소수점 픽셀을 전수 정수화합니다.
+  - 불투명 텍스트 패널(`.glass-panel`, `.premium-glass-card`, `.kiosk-toast`, `.kiosk-auth-center-hud`, `VirtualKeyboard`, `LockerExtend`, `KioskLiveClock`)의 `backdrop-filter`를 완전 제거하고, 풀스크린 모달 배경 블러는 `blur(3~6px)` 상한으로 경량화합니다.
 - **텍스트 컬러 고정**:
   - 카드 타이틀 및 주요 메인 텍스트: **Deep Pine Ink (`#0F241D`)** / 다크 포레스트·매트 블랙 표면 위에서는 **`#FFFFFF`** 및 **웜 아이보리(`#F5F3EC` / `rgba(240, 245, 242, 0.86)`)**.
   - 서브 설명글 및 부연 안내: **Muted Pine Gray (`#525E59` / `#76807B`)**.
@@ -40,7 +44,7 @@
     - 종횡비: **`aspectRatio: '1 / 1.22'`** (상하 높이 15px+ 완충 여백 확보로 바닥 클리핑 원천 차단).
     - 내부 패딩: **`padding: '10px 8px 9px 8px'`** (5열 그리드·Bento 패딩 슬림화로 타일 폭 ~191px 확장).
     - 사용 중 박스(하단 `84px` 2단 풀폭 KPI): 1단(대기 0명 `남은 시간` / 대기 1명+ `남은 대기` / 일시정지 `일시 정지` `14px` + `{N}분` `27px`), 2단(대기 0명 `종료 시각` / 대기 1명+ `종료 예정` `14px` + `~{HH:mm}` `23px` / 일시정지 `현재 상태: 정지중`) 모두 `tabular-nums`·**`whiteSpace: 'nowrap'` 강제**로 2줄 개행을 방어하며, `7px` 일체형 프로그레스 바 적용 (**Why**: 27인치 원거리 시인성 확보 및 앞세션 종료 기준 모바일앱 통일; 입장 `+1분` 텀은 선택 후 모달에서 안내).
-    - 사용중 타석 테마 분기 토큰(`--kiosk-bay-occupied-*`, `TopTeeboxDashboard`·`TeeboxTileCard` 공통): **`CLASSIC` 테마는 `LocalMaster_POS` 고객 현황판(`CustomerBayCard.tsx`) 패밀리룩**인 딥 로열 에메랄드-파인 그라디언트(`#004B3E→#023B31→#0A2620`) + 상단 `3.5px` 샴페인 골드 액센트 바(`#C5A880`) + 반투명 다크 글래스 KPI 인셋 박스(`--kiosk-bay-occupied-kpi-*`, 다크 `PeriodBadge` 오버라이드 포함) + 에메랄드→골드 프로그레스 바를 적용하고 선택 상태(`--kiosk-bay-selected-*`)를 애플 블루(`#0071E3`)·스카이(`#7DD3FC`)로 분리합니다. **`LUXURY_V2`는 원형 웜 트래버틴 스톤(`#EAE6DA` / `#858D89`)**을 유지하며, 배리어프리 `high`는 `#1F2937`·`#0050C8`/`#FFD400` 고대비를 유지합니다. `PracticeSelect`/`TeeboxMap` 그리드·탭바 배경도 `--kiosk-recessed`/`--kiosk-recessed-deep` 토큰으로 일치시킵니다.
+    - 사용중 타석 테마 분기 토큰(`--kiosk-bay-occupied-*`, `TopTeeboxDashboard`·`TeeboxTileCard` 공통): **`CLASSIC` 테마는 `LocalMaster_POS` 고객 현황판(`CustomerBayCard.tsx`) 패밀리룩**인 딥 로열 에메랄드-파인 그라디언트(`#004B3E→#023B31→#0A2620`) + 상단 `3px` 샴페인 골드 액센트 바(`#C5A880`) + 반투명 다크 글래스 KPI 인셋 박스(`--kiosk-bay-occupied-kpi-*`, 다크 `PeriodBadge` 오버라이드 포함) + 에메랄드→골드 프로그레스 바를 적용하고 선택 상태(`--kiosk-bay-selected-*`)를 애플 블루(`#0071E3`)·스카이(`#7DD3FC`)로 분리합니다. **`LUXURY_V2`는 원형 웜 트래버틴 스톤(`#EAE6DA` / `#858D89`)**을 유지하며, 배리어프리 `high`는 `#1F2937`·`#0050C8`/`#FFD400` 고대비를 유지합니다. `PracticeSelect`/`TeeboxMap` 그리드·탭바 배경도 `--kiosk-recessed`/`--kiosk-recessed-deep` 토큰으로 일치시킵니다.
     - 상단 활성 타석 배너: `whiteSpace: 'nowrap'` 및 `28px` UltraBold로 타석 번호 단어 쪼개짐(`타/석`) 완전 방어.
 
 ---
@@ -80,7 +84,7 @@
 - **대기화면 해제 오터치 쉴드 (Wake Shield)**:
   - 대기화면(`IntroScreen`) 해제 직후 캡처 단계에서 수동 터치 `300ms` / 안면 Auto-Wake `700ms` 동안 오터치를 무소음 흡수해 엉뚱한 메뉴 진입을 차단합니다 (`Why`: 다가가며 대기화면이 풀릴 때 뻗은 손가락의 이중 터치 방지).
 - **상단 전광판(TopTeeboxDashboard) 선택 타석 포레스트/스틸블루 펄스 점등 (Halo Pulse)**:
-  - 타석이 선택되면 상단 전광판의 해당 타석 칩이 고대비 더블 링 테두리와 `scale(1.12)` 및 부드러운 펄스 애니메이션(`selectedBayHaloPulse`)으로 점등되어 팝업 뒤에서도 선택 타석이 즉시 눈에 띕니다.
+  - 타석이 선택되면 상단 전광판의 해당 타석 칩이 `scale()` 블러 없이 정수 외곽 더블 링 `box-shadow` 펄스 애니메이션(`selectedBayHaloPulse`)으로 점등되어 팝업 뒤에서도 선택 타석이 선명하게 눈에 띕니다(`TeeboxTileCard` 역시 미선택 `transform: none`·선택 시 정수 `translateY(-3px)`만 사용).
 - **본인 인증(MemberAuth) 모달 상단 배정 컨텍스트 티켓 바 (Context Ticket)**:
   - 타석 배정 목적(`ALLOCATE_MEMBERSHIP`, `ALLOCATE_DAILY`)으로 인증 시, 모달 헤더 직하단에 순백 고정형 **`member-auth-allocation-banner`**(`즉시 배정` 세이지 / `대기 예약 · 약 N분 대기` 앰버 `22px` 배지, `42px` `{층} · {NN}번 타석`, `30px` `HH:mm 즉시 시작` / `HH:mm 대기 시작`)를 상시 표출하여 인증 도중에도 배정 맥락을 100% 인지시킵니다.
 - **카드 외곽 및 위치 고정 (Top Y Anchor)**:
@@ -122,6 +126,7 @@
 
 | 일자 | 버전 | 변경 구분 | 핵심 변경 요약 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-28 | v10.8 | Windows 1x 선명도 보완 | Static `Pretendard` 6종 Vite 번들 이식(CDN·`/fonts` 404 제거), `text-rendering: auto`·정수 픽셀화·LCD 대비 보강, 불투명 블러/상시 `scale()` 제거 및 전역 터치·`inputMode="none"` 가드 적용 |
 | 2026-12-24 | v10.7 | 데모 테마 브릿지(Track B) | `isDemoRuntime`+동일 출처 가드 `GOLFOS_DEMO_SET_THEME` `postMessage` 수신 브릿지 추가 (스펙 불변) |
 | 2026-12-24 | v10.6 | CLASSIC 2.0 POS 로열 파인 패밀리룩 적용 | `CLASSIC` 테마에 쿨 화이트(`#F3F6F5`)·좌 순백 체크인/우 로열 파인 타석배정·서브 4종 로열 파인 통일·딥 파인 하단바/대기화면·좌타 `L` 고대비·테마 스와치 적용 (`LUXURY_V2` 비회귀 유지) |
 | 2026-12-24 | v10.5 | 서브 메뉴 표시 순서(`subMenuOrder`) | 5-Tap `메뉴 & 인증` 탭 내 `▲/▼` 순서 변경·`★ 상단 풀폭` 배지·기본값 복원 추가 및 `CLASSIC` `PAR3` 비-와이드 라이트 에메랄드 배지 보호 |

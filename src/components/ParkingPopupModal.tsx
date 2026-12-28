@@ -248,7 +248,7 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
         }
         dialog.kiosk-parking-dialog::backdrop {
           background: rgba(2, 6, 23, 0.72);
-          backdrop-filter: blur(8px);
+          backdrop-filter: blur(6px);
           overflow: hidden;
           overscroll-behavior: contain;
         }
@@ -322,7 +322,7 @@ export const ParkingPopupModal: React.FC<ParkingPopupModalProps> = ({
                   background: 'rgba(16, 185, 129, 0.18)',
                   border: '1px solid rgba(52, 211, 153, 0.4)',
                   color: 'var(--kiosk-sage-border, #8FC4AA)',
-                  fontSize: '13.5px',
+                  fontSize: '14px',
                   fontWeight: 800,
                   whiteSpace: 'nowrap',
                 }}

@@ -139,7 +139,7 @@ export const MiniTeeboxMonitor: React.FC<MiniTeeboxMonitorProps> = ({
           fontSize: '15px',
           fontWeight: 800,
           background: bgCol,
-          border: `1.5px solid ${borderCol}`,
+          border: `2px solid ${borderCol}`,
           color: textColor,
           cursor: cursorStyle,
           boxShadow: glow,
@@ -163,7 +163,7 @@ export const MiniTeeboxMonitor: React.FC<MiniTeeboxMonitorProps> = ({
               color: '#fff', 
               padding: '1px 3px', 
               borderRadius: '4px',
-              border: '0.5px solid rgba(255,255,255,0.2)'
+              border: '1px solid rgba(255,255,255,0.2)'
             }}
           >
             L
@@ -179,7 +179,7 @@ export const MiniTeeboxMonitor: React.FC<MiniTeeboxMonitorProps> = ({
       style={{
         padding: '24px 30px',
         borderRadius: '32px',
-        border: '1.5px solid rgba(16, 185, 129, 0.2)',
+        border: '2px solid rgba(16, 185, 129, 0.2)',
         background: 'rgba(20, 20, 24, 0.65)',
         display: 'flex',
         alignItems: 'center',
@@ -222,7 +222,7 @@ export const MiniTeeboxMonitor: React.FC<MiniTeeboxMonitorProps> = ({
                 background: 'rgba(255,255,255,0.03)',
                 padding: '6px 12px',
                 borderRadius: '12px',
-                border: '0.5px solid var(--glass-border)',
+                border: '1px solid var(--glass-border)',
                 minWidth: '95px',
                 justifyContent: 'center'
               }}

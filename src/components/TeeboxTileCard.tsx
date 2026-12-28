@@ -71,8 +71,8 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
         justifyContent: 'space-between',
         aspectRatio: '1 / 1.22',
         cursor: isLocking ? 'wait' : (isCurrentMyBay ? 'default' : (isClickable ? 'pointer' : 'not-allowed')),
-        transition: 'all 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
-        transform: isJustAllocated ? 'scale(1.04) translateY(-3px)' : (isSelected || isLocking) ? 'scale(1.02) translateY(-3px)' : 'scale(1)',
+        transition: 'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease',
+        transform: (isJustAllocated || isSelected || isLocking) ? 'translateY(-3px)' : 'none',
         boxSizing: 'border-box',
         
         // LUXURY_V2: 웜 트래버틴 스톤 / CLASSIC: POS CustomerBayCard 로열 파인 그라디언트 + 다크 글래스 KPI
@@ -95,14 +95,14 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
           : isSelected
           ? '3px solid var(--kiosk-bay-selected-border, #B38E52)'
           : (isCurrentMyBay || isLocking)
-          ? '2.5px solid var(--kiosk-vacant, #1A7A55)'
+          ? '2px solid var(--kiosk-vacant, #1A7A55)'
           : isAvailable
           ? '2px solid var(--kiosk-sage-border-soft, #9CCAB3)'
           : (isOccupied || isPrepare)
-          ? '1.5px solid var(--kiosk-bay-occupied-border, rgba(14, 36, 28, 0.08))'
+          ? '1px solid var(--kiosk-bay-occupied-border, rgba(14, 36, 28, 0.08))'
           : isPreOccupied
-          ? '1.5px dashed var(--kiosk-accent, #B38E52)'
-          : '1.5px solid #F5C2C2',
+          ? '2px dashed var(--kiosk-accent, #B38E52)'
+          : '1px solid #F5C2C2',
         
         boxShadow: isJustAllocated
           ? '0 0 0 4px var(--kiosk-bay-selected-ring, rgba(179, 142, 82, 0.28)), 0 16px 32px rgba(15, 23, 42, 0.30)'
@@ -488,7 +488,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
               height: '52px',
               borderRadius: '12px',
               backgroundColor: '#d1fae5',
-              border: '1.5px solid #6ee7b7',
+              border: '2px solid #6ee7b7',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -509,7 +509,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
               height: '52px',
               borderRadius: '12px',
               backgroundColor: '#d1fae5',
-              border: '1.5px solid #059669',
+              border: '2px solid #059669',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -530,7 +530,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
               height: '50px',
               borderRadius: '13px',
               backgroundColor: isSelected ? 'var(--kiosk-bay-selected-pill-bg, rgba(242, 222, 192, 0.18))' : 'var(--kiosk-sage-bg, #E3F2EA)',
-              border: isSelected ? '1px solid var(--kiosk-bay-selected-pill-border, rgba(242, 222, 192, 0.45))' : '1.5px solid #BBD8C9',
+              border: isSelected ? '1px solid var(--kiosk-bay-selected-pill-border, rgba(242, 222, 192, 0.45))' : '2px solid #BBD8C9',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -708,7 +708,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
               justifyContent: 'center',
               gap: '5px',
               color: isSelected ? '#ffffff' : '#b45309',
-              fontSize: '14.5px',
+              fontSize: '15px',
               fontWeight: 800,
               whiteSpace: 'nowrap',
             }}
@@ -730,7 +730,7 @@ export const TeeboxTileCard: React.FC<TeeboxTileCardProps> = ({
               justifyContent: 'center',
               gap: '5px',
               color: hwState.isBallEmpty ? '#b45309' : '#dc2626',
-              fontSize: '14.5px',
+              fontSize: '15px',
               fontWeight: 800,
               whiteSpace: 'nowrap',
             }}

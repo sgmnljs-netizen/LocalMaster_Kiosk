@@ -82,7 +82,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
         justifyContent: 'center',
         padding: '16px 28px 18px 28px',
         background: 'var(--kiosk-bottom-bar-bg, #143B2E)',
-        borderTop: 'var(--kiosk-bottom-bar-border, 1.5px solid rgba(223, 192, 134, 0.34))',
+        borderTop: 'var(--kiosk-bottom-bar-border, 2px solid rgba(223, 192, 134, 0.34))',
         boxShadow: 'var(--kiosk-bottom-bar-shadow, 0 -10px 28px rgba(10, 22, 18, 0.18))',
         boxSizing: 'border-box',
         animation: 'kioskBottomBarSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -130,7 +130,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
               height: '66px',
               borderRadius: 'var(--kiosk-bottom-back-radius, 999px)',
               background: 'var(--kiosk-bottom-back-bg, linear-gradient(180deg, var(--kiosk-surface-soft, #FAF8F2) 0%, var(--kiosk-surface-ivory, #EDE9DF) 100%))',
-              border: 'var(--kiosk-bottom-back-border, 1.5px solid rgba(223, 192, 134, 0.65))',
+              border: 'var(--kiosk-bottom-back-border, 2px solid rgba(223, 192, 134, 0.65))',
               color: 'var(--kiosk-bottom-back-color, #0F241D)',
               fontSize: '22px',
               fontWeight: 900,
@@ -141,7 +141,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
               gap: '8px',
               cursor: 'pointer',
               boxShadow:
-                'inset 0 1.5px 0 #FFFFFF, 0 6px 16px rgba(0, 0, 0, 0.22)',
+                'inset 0 1px 0 #FFFFFF, 0 6px 16px rgba(0, 0, 0, 0.22)',
               userSelect: 'none',
             }}
             className="kiosk-nav-btn"
@@ -161,7 +161,7 @@ export const KioskBottomBar: React.FC<KioskBottomBarProps> = ({
             height: '66px',
             borderRadius: 'var(--kiosk-bottom-back-radius, 999px)',
             background: 'rgba(255, 255, 255, 0.11)',
-            border: '1.5px solid rgba(255, 255, 255, 0.22)',
+            border: '1px solid rgba(255, 255, 255, 0.22)',
             color: 'var(--kiosk-ink-inverse, #F5F3EC)',
             fontSize: '22px',
             fontWeight: 800,
