@@ -382,14 +382,37 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     return lt !== 'DAILY' && lt !== 'RENTAL' && !checkIfDaily(p);
   };
 
+  const [catalogRefreshSeq, setCatalogRefreshSeq] = useState(0);
+  const lastLoadedKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const handleCatalogUpdated = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        setCatalogRefreshSeq((prev) => prev + 1);
+      }, 350);
+    };
+    window.addEventListener('lm-kiosk-catalog-updated', handleCatalogUpdated);
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      window.removeEventListener('lm-kiosk-catalog-updated', handleCatalogUpdated);
+    };
+  }, []);
+
   useEffect(() => {
     if (initialProducts && initialProducts.length > 0) {
       setAllProducts(initialProducts);
       return;
     }
     let mounted = true;
+    const loadKey = `${memberNo || ''}|${purposeType || ''}|${kstDateKey}`;
+    const isSilentRefresh = lastLoadedKeyRef.current === loadKey && catalogRefreshSeq > 0;
     const loadKioskShopData = async () => {
-      setLoading(true);
+      if (!isSilentRefresh) {
+        setLoading(true);
+      }
       try {
         // 1. KIOSK 전시 카테고리 및 전체 상품을 병렬 조회하여 체감 응답 지연 절반 단축 (인증 회원 시 소속 단체 전용 상품 자동 노출)
         const [categories, products] = await Promise.all([
@@ -397,8 +420,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           api.getProducts(memberNo),
         ]);
         if (!mounted) return;
+        lastLoadedKeyRef.current = loadKey;
         setAllProducts(products);
-        // Why: 결제창/회원인증 복귀 후 재마운트 시 최신 가격·재고·판매활성·사업자·과세구분으로 보존 장바구니를 재동기화한다.
+        // Why: 결제창/회원인증 복귀 후 재마운트 및 실시간 카탈로그 갱신 시 최신 가격·재고·판매활성·사업자·과세구분으로 보존 장바구니를 재동기화한다.
         if (cartItemsRef.current.length > 0) {
           const reconciledCart = reconcileKioskCartWithProducts(cartItemsRef.current, products);
           setCartItems(reconciledCart);
@@ -448,7 +472,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       } catch (err) {
         console.error('Failed to load kiosk shop data:', err);
       } finally {
-        if (mounted) {
+        if (mounted && !isSilentRefresh) {
           setLoading(false);
         }
       }
@@ -457,7 +481,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     return () => {
       mounted = false;
     };
-  }, [memberNo, purposeType, initialProducts, kstDateKey]);
+  }, [memberNo, purposeType, initialProducts, kstDateKey, catalogRefreshSeq]);
 
   // 일일 타석 배정권 시간(분) 추출 헬퍼 (DB 물리 컬럼 ➔ time_min ➔ JSON access_rules/rules_detail 직접 참조)
   const getDurationMin = (prod: Product) => resolveKioskProductDurationMin(prod);

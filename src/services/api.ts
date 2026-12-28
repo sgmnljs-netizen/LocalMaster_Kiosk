@@ -1677,12 +1677,25 @@ export const PREOCCUPY_SERVER_DELAY_ERROR_KO =
 export const PREOCCUPY_SERVER_DELAY_ERROR_EN =
   'Server response is delayed. Please tap the teebox again shortly.';
 
+export function computeKioskWsReconnectDelayMs(
+  closeCode: number,
+  auth1008RetryCount: number
+): number {
+  if (closeCode === 1008) {
+    const safeExp = Math.max(0, Math.min(4, Math.floor(auth1008RetryCount)));
+    return Math.min(60000, 30000 * Math.pow(2, safeExp));
+  }
+  return 3000;
+}
+
 class HybridAPIClient {
   private terminalId: string;
   public isOnline: boolean = true;
   private ws: WebSocket | null = null;
   private wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private wsPingTimer: ReturnType<typeof setInterval> | null = null;
+  private ws1008RetryCount: number = 0;
+  private wsOnlineListener: (() => void) | null = null;
   private bayUpdateListeners: Array<(data: Bay) => void> = [];
   private mwConsecutiveFailureCount: number = 0;
   private pendingBayReleasePromises: Map<number, Promise<void>> = new Map();
@@ -1868,7 +1881,7 @@ class HybridAPIClient {
       return {
         valid: false,
         locked: res.status === 429,
-        message: errBody?.detail || errBody?.message || '관리자 PIN 검증에 실패했습니다.',
+        message: extractFastApiErrorMessage(errBody, '관리자 PIN 검증에 실패했습니다.'),
       };
     } catch {
       return { valid: false, offline: true };
@@ -2189,6 +2202,7 @@ class HybridAPIClient {
 
         socket.onopen = () => {
           console.log('[WS-Kiosk] 연결 수립:', wsUrl);
+          this.ws1008RetryCount = 0;
           if (this.wsReconnectTimer) {
             clearTimeout(this.wsReconnectTimer);
             this.wsReconnectTimer = null;
@@ -2377,13 +2391,20 @@ class HybridAPIClient {
           if (this.ws === socket) {
             this.ws = null;
           }
-          console.warn(`[WS-Kiosk] 연결 해제됨 (code=${evt.code}). 3초 후 자동 재연결 시도...`);
-          // 자동 재연결 (1008: 인증 실패는 제외, 활성 리스너가 남아있을 때만)
-          if (evt.code !== 1008 && this.bayUpdateListeners.length > 0) {
+          // Why: 엣지 부팅·초기 동기화 직후 일시적 인증 경합(1008)으로 소켓이 영구 단절되면
+          // 키오스크 재부팅 전까지 실시간 타석·카탈로그 갱신이 마비되므로 저주파 백오프(30s→60s)로 자동 복구한다.
+          if (this.bayUpdateListeners.length > 0) {
+            const delayMs = computeKioskWsReconnectDelayMs(evt.code, this.ws1008RetryCount);
+            if (evt.code === 1008) {
+              this.ws1008RetryCount += 1;
+            }
+            console.warn(
+              `[WS-Kiosk] 연결 해제됨 (code=${evt.code}). ${Math.round(delayMs / 1000)}초 후 자동 재연결 시도...`
+            );
             if (this.wsReconnectTimer) {
               clearTimeout(this.wsReconnectTimer);
             }
-            this.wsReconnectTimer = setTimeout(connect, 3000);
+            this.wsReconnectTimer = setTimeout(connect, delayMs);
           }
         };
 
@@ -2400,6 +2421,24 @@ class HybridAPIClient {
       }
     };
 
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.addEventListener === 'function' &&
+      !this.wsOnlineListener
+    ) {
+      this.wsOnlineListener = () => {
+        if (this.bayUpdateListeners.length > 0 && (!this.ws || this.ws.readyState > WebSocket.OPEN)) {
+          this.ws1008RetryCount = 0;
+          if (this.wsReconnectTimer) {
+            clearTimeout(this.wsReconnectTimer);
+            this.wsReconnectTimer = null;
+          }
+          connect();
+        }
+      };
+      window.addEventListener('online', this.wsOnlineListener);
+    }
+
     connect();
 
     // Cleanup 함수 반환 (전역 소켓 보존 및 구독 리스너만 해제)
@@ -2407,6 +2446,14 @@ class HybridAPIClient {
       this.bayUpdateListeners = this.bayUpdateListeners.filter(l => l !== onBayUpdate);
       if (this.bayUpdateListeners.length === 0) {
         this.clearWsPingTimer();
+        if (
+          this.wsOnlineListener &&
+          typeof window !== 'undefined' &&
+          typeof window.removeEventListener === 'function'
+        ) {
+          window.removeEventListener('online', this.wsOnlineListener);
+          this.wsOnlineListener = null;
+        }
         if (this.wsReconnectTimer) {
           clearTimeout(this.wsReconnectTimer);
           this.wsReconnectTimer = null;
@@ -3765,7 +3812,7 @@ class HybridAPIClient {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || '존재하지 않거나 유효하지 않은 쿠폰입니다.');
+      throw new Error(extractFastApiErrorMessage(err, '존재하지 않거나 유효하지 않은 쿠폰입니다.'));
     }
     return res.json();
   }
@@ -3783,7 +3830,7 @@ class HybridAPIClient {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || '시리얼 쿠폰 등록에 실패했습니다.');
+      throw new Error(extractFastApiErrorMessage(err, '시리얼 쿠폰 등록에 실패했습니다.'));
     }
     return res.json();
   }
@@ -6530,7 +6577,7 @@ class HybridAPIClient {
           };
         } else {
           const data = await res.json().catch(() => ({ detail: '예약 선점에 실패했습니다.' }));
-          return { success: false, message: data.detail || '예약 선점에 실패했습니다.' };
+          return { success: false, message: extractFastApiErrorMessage(data, '예약 선점에 실패했습니다.') };
         }
       } catch (err) {
         console.error('Backend preoccupy failed. Falling back to EdgeDB:', err);

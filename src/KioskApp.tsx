@@ -1310,11 +1310,16 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
             });
           }
         }
-        if (['bay_release', 'bay_update', 'bay_updated', 'bay_status_updated', 'bay_preoccupy', 'bay_created', 'bay_deleted', 'global_pause', 'checkin_complete', 'checkin_status', 'reservation_update', 'settings_updated', 'master_updated', 'store_updated', 'product_updated'].includes(data.type as string)) {
+        const eventTypeStr = String(data.type || '');
+        const isCatalogSyncEvent = ['catalog_update', 'display_category_update', 'product_updated'].includes(eventTypeStr);
+        if (['bay_release', 'bay_update', 'bay_updated', 'bay_status_updated', 'bay_preoccupy', 'bay_created', 'bay_deleted', 'global_pause', 'checkin_complete', 'checkin_status', 'reservation_update', 'settings_updated', 'master_updated', 'store_updated', 'product_updated'].includes(eventTypeStr)) {
           scheduleWsLoadBays();
-          if (['settings_updated', 'global_pause', 'master_updated', 'store_updated', 'product_updated'].includes(data.type as string)) {
-            syncMasterAndStoreInfo();
-          }
+        }
+        if (isCatalogSyncEvent || ['settings_updated', 'global_pause', 'master_updated', 'store_updated'].includes(eventTypeStr)) {
+          syncMasterAndStoreInfo();
+        }
+        if (isCatalogSyncEvent && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('lm-kiosk-catalog-updated', { detail: { type: eventTypeStr } }));
         }
       }
     );
@@ -6835,6 +6840,10 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           step !== 'INTRO' &&
           step !== 'PAYMENT' &&
           step !== 'FACE_SELF_ENROLL' &&
+          step !== 'ASSET_SELECT' &&
+          !(step === 'PRODUCT_SHOP' && purpose === 'ALLOCATE_DAILY') &&
+          !showCompanionModal &&
+          feedbackCountdown === null &&
           !isVanBusy &&
           !isSettingsOpen &&
           !isAdminPinOpen &&
