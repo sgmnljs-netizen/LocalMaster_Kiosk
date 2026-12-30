@@ -2061,6 +2061,10 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
             evaluateKioskTargetGroupEligibility(selectedProduct, {
               isAuthenticated: Boolean(authMember),
               memberGroupId: authMember?.group_id,
+            }).allowed &&
+            evaluateKioskRepurchaseCooldown(selectedProduct, {
+              isAuthenticated: Boolean(authMember),
+              now: TimeMaster.getSyncedDate(),
             }).allowed;
           if (canReturnToDailyPayment) {
             setStep('PAYMENT');

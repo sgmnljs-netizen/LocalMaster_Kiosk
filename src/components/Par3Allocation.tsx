@@ -72,9 +72,12 @@ export function selectPreferredPar3CourseProduct(params: {
   products: ReadonlyArray<Product>;
   zones: ReadonlyArray<Pick<KioskZone, 'zone_code' | 'zone_name'>>;
   course: string;
-  players: ReadonlyArray<Pick<PlayerSlot, 'is_member' | 'group_id' | 'gender' | 'use_ticket_id'>>;
+  players: ReadonlyArray<
+    Pick<PlayerSlot, 'is_member' | 'group_id' | 'gender' | 'use_ticket_id'> & { member_no?: string | null }
+  >;
+  catalogLeaderMemberNo?: string | null;
 }): Product | null {
-  const { products, zones, course, players } = params;
+  const { products, zones, course, players, catalogLeaderMemberNo } = params;
   const selectedZoneName = zones.find((z) => z.zone_code === course)?.zone_name || course;
   const par3Products = products.filter(
     (p) =>
@@ -121,10 +124,41 @@ export function selectPreferredPar3CourseProduct(params: {
   const eligiblePar3Products =
     eligibleForAllUnpaid.length > 0 ? eligibleForAllUnpaid : par3Products;
 
-  // Why(PreferExclusive / M-02): /kiosk/products가 단체 전용 상품을 최상단 정렬하므로
-  // 전용 상품 후보가 있으면 excl[0]을 우선 선택해 최상단 우선순위를 보존하고, 일반 상품은 기존 last-match 호환을 유지한다.
+  // Why(PreferExclusive / M-02 / Cooldown Fallback): /kiosk/products가 단체 전용 상품을 최상단 정렬하므로
+  // 구매 가능한 전용 상품(품절·이용시간외·유료결제자 쿨타임 아님)을 우선 선택하고,
+  // 전용 상품이 쿨타임/품절/시간외로 구매 불가할 때는 구매 가능한 공용 정가 파3 상품으로 폴백한다.
+  const isUnpaidSingleDifferentCompanion = (() => {
+    if (unpaidPlayers.length !== 1 || !catalogLeaderMemberNo) return false;
+    const p0No = String(unpaidPlayers[0].member_no || '').trim();
+    const leaderNo = String(catalogLeaderMemberNo || '').trim();
+    return Boolean(p0No && leaderNo && p0No !== leaderNo);
+  })();
+  const isPar3ProductUnavailable = (p: Product): boolean => {
+    const ext = p as Product & {
+      is_sold_out?: boolean | null;
+      is_usable_now?: boolean | null;
+      repurchase_cooldown_active?: boolean | null;
+    };
+    if (ext.is_sold_out === true) return true;
+    if (
+      p.is_stock_managed === true &&
+      p.current_stock !== undefined &&
+      p.current_stock !== null &&
+      Number(p.current_stock) <= 0
+    ) {
+      return true;
+    }
+    if (ext.is_usable_now === false) return true;
+    if (!isUnpaidSingleDifferentCompanion && ext.repurchase_cooldown_active === true) return true;
+    return false;
+  };
   const pickPreferred = (list: Product[]): Product => {
     const excl = list.filter(isKioskTargetGroupExclusiveProduct);
+    const availExcl = excl.filter((p) => !isPar3ProductUnavailable(p));
+    if (availExcl.length > 0) return availExcl[0];
+    const normal = list.filter((p) => !isKioskTargetGroupExclusiveProduct(p));
+    const availNormal = normal.filter((p) => !isPar3ProductUnavailable(p));
+    if (availNormal.length > 0) return availNormal[availNormal.length - 1];
     if (excl.length > 0) return excl[0];
     return list[list.length - 1];
   };
@@ -155,8 +189,11 @@ export function selectPreferredPar3CourseProduct(params: {
  */
 export function evaluatePar3BookingProductEligibility(
   matchedProd: Product | null | undefined,
-  players: ReadonlyArray<Pick<PlayerSlot, 'is_member' | 'group_id' | 'use_ticket_id'>>,
-  nowDate: Date = TimeMaster.getSyncedDate()
+  players: ReadonlyArray<
+    Pick<PlayerSlot, 'is_member' | 'group_id' | 'use_ticket_id'> & { member_no?: string | null }
+  >,
+  nowDate: Date = TimeMaster.getSyncedDate(),
+  catalogLeaderMemberNo?: string | null
 ): {
   allowed: boolean;
   reason?: 'SALE_WINDOW_BLOCKED' | 'AUTH_REQUIRED' | 'DELETED_GROUP_LOCKED' | 'GROUP_MISMATCH' | 'COOLDOWN_ACTIVE';
@@ -207,10 +244,21 @@ export function evaluatePar3BookingProductEligibility(
       };
     }
     const p0 = unpaidPlayers[0];
-    const cd = evaluateKioskRepurchaseCooldown(matchedProd, {
-      isAuthenticated: Boolean(p0.is_member),
-      now: nowDate,
-    });
+    const p0No = String(p0.member_no || '').trim();
+    const leaderNo = String(catalogLeaderMemberNo || '').trim();
+    const isDifferentCompanionPayer = Boolean(p0.is_member && p0No && leaderNo && p0No !== leaderNo);
+    // Why(Par3 Companion Cooldown): 카탈로그의 repurchase_cooldown_active는 대표자(leader) 기준이므로,
+    // 대표자는 이용권을 쓰고 동반자(다른 회원)가 단독 결제할 때는 대표자 쿨타임으로 오차단하지 않고
+    // 직후 api.checkRepurchaseCooldown(p0.member_no) 실시간 Pre-VAN 검사에 위임한다.
+    const cd = evaluateKioskRepurchaseCooldown(
+      isDifferentCompanionPayer
+        ? { ...matchedProd, repurchase_cooldown_active: false }
+        : matchedProd,
+      {
+        isAuthenticated: Boolean(p0.is_member),
+        now: nowDate,
+      }
+    );
     if (!cd.allowed) {
       return {
         allowed: false,
@@ -764,7 +812,13 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
   // 선택된 코스에 매칭되는 파3 상품 엔티티 조회 (단가, prod_cd, vat_yn, 단말기 라우팅용)
   const getMatchedCourseProduct = useCallback((): Product | null => {
-    return selectPreferredPar3CourseProduct({ products, zones, course, players });
+    return selectPreferredPar3CourseProduct({
+      products,
+      zones,
+      course,
+      players,
+      catalogLeaderMemberNo: effectiveLeaderMemberNo,
+    });
   }, [zones, course, products, players]);
 
   const matchedCourseProduct = getMatchedCourseProduct();
@@ -849,7 +903,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     const par3Eligibility = evaluatePar3BookingProductEligibility(
       matchedProd,
       players,
-      TimeMaster.getSyncedDate()
+      TimeMaster.getSyncedDate(),
+      effectiveLeaderMemberNo
     );
     if (!par3Eligibility.allowed) {
       setErrorMsg(

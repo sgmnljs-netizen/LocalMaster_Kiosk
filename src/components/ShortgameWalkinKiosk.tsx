@@ -66,16 +66,22 @@ const AUTO_FACE_SAME_MEMBER_SUPPRESS_MS = 30_000;
  * - Why(M-01): 비회원 상태에서 일반 상품이 자동 선택된 뒤 prefer_exclusive_products=false 단체 회원으로 인증 전환하면
  *   목록이 [전용, 일반]으로 재정렬되므로, 회원 전환 시에만 최상단(dailyProducts[0]) 전용 상품을 자동 선택한다.
  */
-export function resolveShortgameWalkinSelectedProdCd<T extends { prod_cd: string }>(
+export function resolveShortgameWalkinSelectedProdCd<
+  T extends { prod_cd: string; repurchase_cooldown_active?: boolean | null }
+>(
   prevProdCd: string | null,
   dailyProducts: ReadonlyArray<T> | null | undefined,
   didMemberChange: boolean
 ): string | null {
   if (!dailyProducts || dailyProducts.length === 0) return null;
-  if (!didMemberChange && prevProdCd && dailyProducts.some((p) => p.prod_cd === prevProdCd)) {
-    return prevProdCd;
+  if (!didMemberChange && prevProdCd) {
+    const prevItem = dailyProducts.find((p) => p.prod_cd === prevProdCd);
+    if (prevItem && prevItem.repurchase_cooldown_active !== true) {
+      return prevProdCd;
+    }
   }
-  return dailyProducts[0].prod_cd;
+  const firstAvailable = dailyProducts.find((p) => p.repurchase_cooldown_active !== true);
+  return (firstAvailable ?? dailyProducts[0]).prod_cd;
 }
 
 export interface ShortgameWalkinKioskProps {
@@ -342,6 +348,12 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     if (!catalog?.daily_products?.length) return null;
     return catalog.daily_products.find((p) => p.prod_cd === selectedProdCd) || catalog.daily_products[0];
   }, [catalog, selectedProdCd]);
+
+  useEffect(() => {
+    if (selectedProduct && extractKioskProductCooldownMin(selectedProduct) > 0 && qty > 1) {
+      setQty(1);
+    }
+  }, [selectedProduct, qty]);
 
   const pricing = useMemo(() => {
     if (!selectedProduct) return null;
@@ -1383,6 +1395,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                     const tgBadge = formatKioskTargetGroupBadge(prod);
                     const cdEval = evaluateKioskRepurchaseCooldown(prod, {
                       isAuthenticated: Boolean(member),
+                      now: TimeMaster.getSyncedDate(),
                     });
                     const isProdCdDisabled =
                       Boolean(member) && cdEval.reason === 'COOLDOWN_ACTIVE';
