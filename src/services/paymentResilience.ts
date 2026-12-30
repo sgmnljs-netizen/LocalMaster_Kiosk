@@ -519,7 +519,9 @@ export class PaymentOutboxManager {
    * 정전/강제종료로 미확정 방치된 Stale WAL(60초 경과) 건들을 백엔드로 자동 재전송(Auto-Flush)합니다.
    */
   static async flushPendingDlq(
-    sendDlqFn: (payload: Record<string, unknown>) => Promise<boolean>
+    sendDlqFn: (
+      payload: Record<string, unknown>
+    ) => Promise<boolean | { ok: boolean; permanentReject?: boolean }>
   ): Promise<{ flushed: number; remaining: number }> {
     if (this.flushInFlight) {
       return this.flushInFlight;
@@ -573,27 +575,43 @@ export class PaymentOutboxManager {
               };
 
         try {
-          const ok = await sendDlqFn(dlqPayload);
+          const rawRes = await sendDlqFn(dlqPayload);
+          const ok = typeof rawRes === 'boolean' ? rawRes : Boolean(rawRes?.ok);
+          const permanentReject = typeof rawRes === 'object' && rawRes !== null && Boolean(rawRes.permanentReject);
+          const nextRetry = safeRetryCount + 1;
           if (ok) {
             flushed++;
+            flushedIds.add(item.id);
+          } else if (permanentReject || nextRetry >= 20) {
+            // Why(W3-KSK-DLQ): 400/422 영구 거절 또는 최대 재시도(20회) 초과 항목을 제거해
+            // 키오스크 가동 내내 15초마다 무한 재전송 루프가 도는 사고를 방지한다.
+            console.warn(
+              `[PaymentOutbox] Dropping non-retryable DLQ entry id=${item.id} (permanentReject=${permanentReject}, retries=${nextRetry})`
+            );
             flushedIds.add(item.id);
           } else {
             updatedById.set(item.id, {
               ...item,
               kind: 'PENDING_DLQ',
               payload: dlqPayload,
-              retryCount: safeRetryCount + 1,
+              retryCount: nextRetry,
               updatedAt: new Date().toISOString(),
             });
           }
         } catch {
-          updatedById.set(item.id, {
-            ...item,
-            kind: 'PENDING_DLQ',
-            payload: dlqPayload,
-            retryCount: safeRetryCount + 1,
-            updatedAt: new Date().toISOString(),
-          });
+          const nextRetry = safeRetryCount + 1;
+          if (nextRetry >= 20) {
+            console.warn(`[PaymentOutbox] Dropping exhausted DLQ entry id=${item.id} after ${nextRetry} failed attempts`);
+            flushedIds.add(item.id);
+          } else {
+            updatedById.set(item.id, {
+              ...item,
+              kind: 'PENDING_DLQ',
+              payload: dlqPayload,
+              retryCount: nextRetry,
+              updatedAt: new Date().toISOString(),
+            });
+          }
         }
       }
 

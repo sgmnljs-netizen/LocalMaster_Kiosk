@@ -4013,9 +4013,17 @@ class HybridAPIClient {
         );
 
         if (res.ok) {
+          // Why(W3-KSK-WAL): HTTP 200 백엔드 DB 커밋 직후 응답 바디 스트림 단절 시 res.json() 예외가
+          // 자동 망취소(무임 이용)를 유발하지 않도록 먼저 안전 파싱하고 success !== false 확정 후에만 WAL 제거.
+          const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+          if (data?.success === false) {
+            return {
+              success: false,
+              message: data.message || '타석 배정 처리 실패',
+            };
+          }
           PaymentOutboxManager.removeEntry(walId);
           PaymentOutboxManager.removeByAuthCode(effectiveBayAuthCode, storeCd);
-          const data = await res.json();
           const effDuration = data.duration_min ?? durationMin;
           // Why(H-01): 백엔드 HTTP 200 커밋 성공 직후 로컬 캐시 손상/QuotaExceeded 예외가 바깥 catch로 전파되면
           //            정상 확정 배정을 실패로 오판해 VAN 자동 망취소를 발동하는 치명적 사고가 발생하므로 격리한다.
@@ -4920,9 +4928,15 @@ class HybridAPIClient {
           }
         );
         if (res.ok) {
+          const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+          if (data?.success === false) {
+            return {
+              success: false,
+              message: data.message || '상품 구매 처리 실패',
+            };
+          }
           PaymentOutboxManager.removeEntry(walId);
           PaymentOutboxManager.removeByAuthCode(effectiveApprNo, storeCd);
-          const data = await res.json();
           // Why(B-04): 백엔드 DB 커밋이 이미 확정된 직후 로컬 캐시(LM_SALES/LM_MEMBERS) 동기화 오류가
           // 예외로 전파되어 정상 결제 건이 자동 망취소되는 사고를 원천 차단한다.
           try {
@@ -5076,9 +5090,15 @@ class HybridAPIClient {
           }
         );
         if (res.ok) {
+          const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+          if (data?.success === false) {
+            return {
+              success: false,
+              message: data.message || '장바구니 결제 처리 실패',
+            };
+          }
           PaymentOutboxManager.removeEntry(walId);
           PaymentOutboxManager.removeByAuthCode(effectiveApprNo, storeCd);
-          const data = await res.json();
           // Why(B-04): 백엔드 DB 커밋 확정 후 로컬 캐시 오류가 망취소를 유발하지 않도록 격리
           try {
             for (const item of normalizedItems) {
@@ -6353,10 +6373,13 @@ class HybridAPIClient {
       return { success: false, message: '유효한 안면 촬영 이미지가 없어 단말기 등록을 건너뛰었습니다.' };
     }
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
     try {
       const res = await fetch(`${this.getBaseUrl()}/v1/face-terminal/enroll`, {
         method: 'POST',
         headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
+        signal: controller.signal,
         body: JSON.stringify({
           member_id: memberNo,
           member_name: memberName.trim(),
@@ -6366,7 +6389,7 @@ class HybridAPIClient {
         })
       });
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (data && data.success === false) {
           return { success: false, message: data.message || '안면인식 단말기 등록에 실패했습니다.' };
         }
@@ -6383,9 +6406,12 @@ class HybridAPIClient {
       }
     } catch (err) {
       console.warn('[Kiosk Face Auth] 백엔드 enroll 단말기 동기화 오류:', err);
-      if (this.isOnline) {
+      // Why(W3-KSK-FaceEnroll): 운영 환경에서는 this.isOnline 값과 무관하게 로컬 데모 registerFace()로 폴백하지 않고 Fail-Closed 처리한다.
+      if (!isDemoEnvironment()) {
         return { success: false, message: '안면인식 단말기 통신 지연으로 안면 등록에 실패했습니다.' };
       }
+    } finally {
+      clearTimeout(timeoutId);
     }
     return this.registerFace(memberNo, `FACE_${memberNo}`);
   }
@@ -7307,15 +7333,32 @@ class HybridAPIClient {
     return PaymentOutboxManager.flushPendingDlq(async (dlqPayload) => {
       const rawStoreCd = typeof dlqPayload.store_cd === 'string' ? dlqPayload.store_cd : '';
       const storeCd = rawStoreCd || this.getStoreCd();
-      const res = await fetch(`${this.getBaseUrl()}/sales/dlq/report-ghost-charge`, {
-        method: 'POST',
-        headers: this.getSecureHeaders({
-          'Content-Type': 'application/json',
-          'x-store-cd': storeCd,
-        }),
-        body: JSON.stringify(dlqPayload),
-      });
-      return res.ok;
+      const idemKey = String(
+        dlqPayload.van_tr_no ||
+          dlqPayload.auth_no ||
+          `${storeCd}_${dlqPayload.approved_at || ''}_${dlqPayload.amount || 0}`
+      ).trim();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const res = await fetch(`${this.getBaseUrl()}/sales/dlq/report-ghost-charge`, {
+          method: 'POST',
+          headers: this.getSecureHeaders({
+            'Content-Type': 'application/json',
+            'x-store-cd': storeCd,
+            ...(idemKey ? { 'X-Idempotency-Key': `dlq_${idemKey}` } : {}),
+          }),
+          signal: controller.signal,
+          body: JSON.stringify(dlqPayload),
+        });
+        if (res.ok) return { ok: true };
+        if (res.status === 400 || res.status === 422) {
+          return { ok: false, permanentReject: true };
+        }
+        return { ok: false };
+      } finally {
+        clearTimeout(timeoutId);
+      }
     });
   }
 
@@ -8076,16 +8119,20 @@ class HybridAPIClient {
       );
 
       if (res.ok) {
-        PaymentOutboxManager.removeEntry(walId);
-        if (payload.approval_no) {
-          PaymentOutboxManager.removeByAuthCode(payload.approval_no, storeCd);
+        const data = (await res.json().catch(() => ({}))) as Partial<KioskShortgameIssueResponse>;
+        const isOk = data.success !== false;
+        if (isOk) {
+          PaymentOutboxManager.removeEntry(walId);
+          if (payload.approval_no) {
+            PaymentOutboxManager.removeByAuthCode(payload.approval_no, storeCd);
+          }
         }
-        const data = (await res.json()) as KioskShortgameIssueResponse;
         return {
-          success: data.success !== false,
+          success: isOk,
           replayed: Boolean(data.replayed),
           sale_log_id: data.sale_log_id ?? null,
           tickets: Array.isArray(data.tickets) ? data.tickets : [],
+          ...(isOk ? {} : { message: data.message || '숏게임 발권 처리 실패' }),
         };
       }
 

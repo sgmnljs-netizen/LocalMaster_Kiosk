@@ -189,7 +189,7 @@ export class NiceVanAdapter extends BaseVanAdapter {
     try {
       const vat = params.isTaxFree ? 0 : (params.vat ?? Math.round(params.amount / 11));
       const installment = params.installmentMonths ?? 0;
-      const payload = {
+      const payload: Record<string, unknown> = {
         TRAN_TYPE: 'CREDIT_CANCEL',
         TOTAL_AMOUNT: params.amount,
         TAX_AMOUNT: vat,
@@ -201,6 +201,11 @@ export class NiceVanAdapter extends BaseVanAdapter {
         TERMINAL_ID: params.terminalId || this.config.terminalId,
         REASON: params.reason || '고객 요청 취소',
       };
+      if (params.vanTrNo) {
+        payload.TR_NO = params.vanTrNo;
+        payload.van_tr_no = params.vanTrNo;
+        payload.trade_no = params.vanTrNo;
+      }
 
       const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort || 8088}/nice/request`, {
         method: 'POST',
@@ -220,7 +225,7 @@ export class NiceVanAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.RESPONSE_CODE === '0000' || data.res_cd === '0000') {
+      if (data.RESPONSE_CODE === '0000' || data.res_cd === '0000' || data.response_code === '0000') {
         return {
           success: true,
           cancel_auth_code: data.AUTH_NO || data.auth_no,
@@ -276,7 +281,7 @@ export class NiceVanAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.RESPONSE_CODE === '0000' || data.res_cd === '0000') {
+      if (data.RESPONSE_CODE === '0000' || data.res_cd === '0000' || data.response_code === '0000') {
         onStateChange?.('APPROVED');
         return {
           success: true,
@@ -298,7 +303,7 @@ export class NiceVanAdapter extends BaseVanAdapter {
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: this.config.terminalId,
-        error_message: data.RES_MSG || 'NICE 현금영수증 발행 실패',
+        error_message: data.RES_MSG || data.res_msg || 'NICE 현금영수증 발행 실패',
       };
     } catch (err: unknown) {
       if (signal.aborted) {
@@ -317,6 +322,8 @@ export class NiceVanAdapter extends BaseVanAdapter {
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 발행이 취소되었습니다.' : (err instanceof Error ? err.message : 'NICE 단말기 통신 오류'),
       };
+    } finally {
+      this.abortController = null;
     }
   }
 
@@ -325,14 +332,21 @@ export class NiceVanAdapter extends BaseVanAdapter {
   ): Promise<CashReceiptResult> {
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
+    const effectiveReceiptType = params.receiptType || 'PERSONAL';
     try {
-      const payload = {
+      const payload: Record<string, unknown> = {
         TRAN_TYPE: 'CASH_CANCEL',
+        RECEIPT_TYPE: effectiveReceiptType,
         TOTAL_AMOUNT: params.amount,
         ORG_AUTH_NO: params.orgAuthCode,
         ORG_AUTH_DATE: params.orgApprovedDate,
         TERMINAL_ID: params.terminalId || this.config.terminalId,
       };
+      if (params.vanTrNo) {
+        payload.TR_NO = params.vanTrNo;
+        payload.van_tr_no = params.vanTrNo;
+        payload.trade_no = params.vanTrNo;
+      }
 
       const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort || 8088}/nice/request`, {
         method: 'POST',
@@ -346,12 +360,12 @@ export class NiceVanAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.RESPONSE_CODE === '0000' || data.res_cd === '0000') {
+      if (data.RESPONSE_CODE === '0000' || data.res_cd === '0000' || data.response_code === '0000') {
         return {
           success: true,
           auth_code: data.AUTH_NO || data.auth_no,
           approved_at: data.AUTH_DATE || formatKstIsoTimestamp(),
-          receipt_type: 'PERSONAL',
+          receipt_type: effectiveReceiptType,
           identity_no_masked: '010-****-****',
           amount: params.amount,
           terminal_id: data.TERMINAL_ID || this.config.terminalId,
@@ -362,24 +376,26 @@ export class NiceVanAdapter extends BaseVanAdapter {
         success: false,
         auth_code: '',
         approved_at: formatKstIsoTimestamp(),
-        receipt_type: 'PERSONAL',
+        receipt_type: effectiveReceiptType,
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: this.config.terminalId,
-        error_message: data.RES_MSG || 'NICE 현금영수증 취소 실패',
+        error_message: data.RES_MSG || data.res_msg || 'NICE 현금영수증 취소 실패',
       };
     } catch (err: unknown) {
       return {
         success: false,
         auth_code: '',
         approved_at: formatKstIsoTimestamp(),
-        receipt_type: 'PERSONAL',
+        receipt_type: effectiveReceiptType,
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: this.config.terminalId,
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 취소가 중단되었습니다.' : (err instanceof Error ? err.message : 'NICE 단말기 통신 오류'),
       };
+    } finally {
+      this.abortController = null;
     }
   }
 }

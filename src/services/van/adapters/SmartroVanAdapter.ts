@@ -189,7 +189,7 @@ export class SmartroVanAdapter extends BaseVanAdapter {
     try {
       const vat = params.isTaxFree ? 0 : (params.vat ?? Math.round(params.amount / 11));
       const installment = params.installmentMonths ?? 0;
-      const payload = {
+      const payload: Record<string, unknown> = {
         service: 'CREDIT_CANCEL',
         total_amount: params.amount,
         tax: vat,
@@ -200,6 +200,11 @@ export class SmartroVanAdapter extends BaseVanAdapter {
         cat_id: params.terminalId || this.config.terminalId,
         cancel_reason: params.reason || '고객 요청 취소',
       };
+      if (params.vanTrNo) {
+        payload.TR_NO = params.vanTrNo;
+        payload.van_tr_no = params.vanTrNo;
+        payload.trade_no = params.vanTrNo;
+      }
 
       const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort || 8089}/smartro/request`, {
         method: 'POST',
@@ -219,7 +224,7 @@ export class SmartroVanAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.reply_code === '0000' || data.res_cd === '0000') {
+      if (data.reply_code === '0000' || data.res_cd === '0000' || data.response_code === '0000') {
         return {
           success: true,
           cancel_auth_code: data.auth_no || data.approval_no,
@@ -275,7 +280,7 @@ export class SmartroVanAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.reply_code === '0000' || data.res_cd === '0000') {
+      if (data.reply_code === '0000' || data.res_cd === '0000' || data.response_code === '0000') {
         onStateChange?.('APPROVED');
         return {
           success: true,
@@ -297,7 +302,7 @@ export class SmartroVanAdapter extends BaseVanAdapter {
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: this.config.terminalId,
-        error_message: data.reply_msg || 'SMARTRO 현금영수증 발행 실패',
+        error_message: data.reply_msg || data.res_msg || 'SMARTRO 현금영수증 발행 실패',
       };
     } catch (err: unknown) {
       if (signal.aborted) {
@@ -316,6 +321,8 @@ export class SmartroVanAdapter extends BaseVanAdapter {
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 발행이 취소되었습니다.' : (err instanceof Error ? err.message : 'SMARTRO 단말기 통신 오류'),
       };
+    } finally {
+      this.abortController = null;
     }
   }
 
@@ -324,14 +331,21 @@ export class SmartroVanAdapter extends BaseVanAdapter {
   ): Promise<CashReceiptResult> {
     this.abortController = new AbortController();
     const signal = this.abortController.signal;
+    const effectiveReceiptType = params.receiptType || 'PERSONAL';
     try {
-      const payload = {
+      const payload: Record<string, unknown> = {
         service: 'CASH_CANCEL',
+        receipt_type: effectiveReceiptType,
         total_amount: params.amount,
         org_auth_no: params.orgAuthCode,
         org_auth_date: params.orgApprovedDate,
         cat_id: params.terminalId || this.config.terminalId,
       };
+      if (params.vanTrNo) {
+        payload.TR_NO = params.vanTrNo;
+        payload.van_tr_no = params.vanTrNo;
+        payload.trade_no = params.vanTrNo;
+      }
 
       const res = await fetch(`${this.config.vcatHost}:${this.config.vcatPort || 8089}/smartro/request`, {
         method: 'POST',
@@ -345,12 +359,12 @@ export class SmartroVanAdapter extends BaseVanAdapter {
       }
 
       const data = await res.json();
-      if (data.reply_code === '0000' || data.res_cd === '0000') {
+      if (data.reply_code === '0000' || data.res_cd === '0000' || data.response_code === '0000') {
         return {
           success: true,
           auth_code: data.auth_no || data.approval_no,
           approved_at: data.auth_date || formatKstIsoTimestamp(),
-          receipt_type: 'PERSONAL',
+          receipt_type: effectiveReceiptType,
           identity_no_masked: '010-****-****',
           amount: params.amount,
           terminal_id: data.cat_id || this.config.terminalId,
@@ -361,24 +375,26 @@ export class SmartroVanAdapter extends BaseVanAdapter {
         success: false,
         auth_code: '',
         approved_at: formatKstIsoTimestamp(),
-        receipt_type: 'PERSONAL',
+        receipt_type: effectiveReceiptType,
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: this.config.terminalId,
-        error_message: data.reply_msg || 'SMARTRO 현금영수증 취소 실패',
+        error_message: data.reply_msg || data.res_msg || 'SMARTRO 현금영수증 취소 실패',
       };
     } catch (err: unknown) {
       return {
         success: false,
         auth_code: '',
         approved_at: formatKstIsoTimestamp(),
-        receipt_type: 'PERSONAL',
+        receipt_type: effectiveReceiptType,
         identity_no_masked: '',
         amount: params.amount,
         terminal_id: this.config.terminalId,
         error_code: signal.aborted ? 'E_USER_CANCEL' : 'E_TIMEOUT',
         error_message: signal.aborted ? '현금영수증 취소가 중단되었습니다.' : (err instanceof Error ? err.message : 'SMARTRO 단말기 통신 오류'),
       };
+    } finally {
+      this.abortController = null;
     }
   }
 }
