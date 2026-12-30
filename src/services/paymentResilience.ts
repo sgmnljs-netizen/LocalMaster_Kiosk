@@ -560,7 +560,7 @@ export class PaymentOutboxManager {
         // Why(NP09-R1-H1): 일시 장애(5xx/네트워크/타임아웃)에 대해 지수 백오프(15s->30s->60s->120s->300s->900s)를 적용해
         // 15초 무한 폭주를 막으면서도 인터넷 단절·서버 재기동 복구 후 Layer 4 영속 DLQ가 절대 소멸하지 않도록 7일간 보존한다.
         const DLQ_BACKOFF_SCHEDULE_MS = [15_000, 30_000, 60_000, 120_000, 300_000, 900_000];
-        const DLQ_MAX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+        const DLQ_MAX_TTL_MS = 604_800_000; // 7 days in ms
         if (respectBackoff && item.kind === 'PENDING_DLQ' && item.nextRetryAt) {
           const nextMs = Date.parse(item.nextRetryAt);
           if (!Number.isNaN(nextMs) && nowMs < nextMs) {

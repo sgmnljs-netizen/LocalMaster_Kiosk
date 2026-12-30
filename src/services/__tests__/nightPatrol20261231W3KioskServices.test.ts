@@ -80,8 +80,8 @@ describe('Night Patrol 2026-12-31 W3 Kiosk Services Hardening', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0].nextRetryAt).toBeTruthy();
 
-    // When entry exceeds 7-day TTL and nextRetryAt is due, it is finally expired
-    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    // When entry exceeds 7-day TTL (604,800,000ms) and nextRetryAt is due, it is finally expired
+    const eightDaysAgo = new Date(Date.now() - 691_200_000).toISOString();
     entries[0].createdAt = eightDaysAgo;
     entries[0].nextRetryAt = eightDaysAgo;
     for (const [k] of memStore.entries()) {
