@@ -52,20 +52,38 @@ describe('Night Patrol 2026-12-31 W3 Kiosk Services Hardening', () => {
     expect(PaymentOutboxManager.getEntries()).toHaveLength(0);
   });
 
-  it('PaymentOutboxManager drops exhausted DLQ entries after 20 failed retries', async () => {
+  it('PaymentOutboxManager applies exponential backoff for transient errors without premature deletion, and drops only after 7d TTL', async () => {
     PaymentOutboxManager.enqueuePendingDlq({
       storeCd: 'S_TEST',
       terminalId: 'KIOSK-01',
-      authCode: 'AUTH_EXHAUST',
+      authCode: 'AUTH_TRANSIENT',
       amount: 15000,
-      payload: { store_cd: 'S_TEST', auth_no: 'AUTH_EXHAUST', amount: 15000 },
+      payload: { store_cd: 'S_TEST', auth_no: 'AUTH_TRANSIENT', amount: 15000 },
     });
-    let lastRes = { flushed: 0, remaining: 1 };
-    for (let i = 0; i < 20; i++) {
-      lastRes = await PaymentOutboxManager.flushPendingDlq(async () => ({ ok: false }));
+    const sendFn = vi.fn(async () => ({ ok: false }));
+    const r1 = await PaymentOutboxManager.flushPendingDlq(sendFn);
+    expect(r1.remaining).toBe(1);
+    expect(sendFn).toHaveBeenCalledTimes(1);
+
+    // Immediate second call within backoff window MUST be skipped (no 15s spam, no deletion!)
+    const r2 = await PaymentOutboxManager.flushPendingDlq(sendFn);
+    expect(r2.remaining).toBe(1);
+    expect(sendFn).toHaveBeenCalledTimes(1);
+
+    // Entry persists after transient failures (never wiped in 5 minutes!)
+    const entries = PaymentOutboxManager.getEntries();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].nextRetryAt).toBeTruthy();
+
+    // When entry exceeds 7-day TTL and nextRetryAt is due, it is finally expired
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    entries[0].createdAt = eightDaysAgo;
+    entries[0].nextRetryAt = eightDaysAgo;
+    for (const [k] of memStore.entries()) {
+      if (k.includes('OUTBOX')) memStore.set(k, JSON.stringify(entries));
     }
-    expect(lastRes.remaining).toBe(0);
-    expect(PaymentOutboxManager.getEntries()).toHaveLength(0);
+    const r3 = await PaymentOutboxManager.flushPendingDlq(sendFn);
+    expect(r3.remaining).toBe(0);
   });
 
   it('NiceVanAdapter forwards vanTrNo, accepts response_code 0000, and preserves BUSINESS receiptType on cash receipt cancel', async () => {

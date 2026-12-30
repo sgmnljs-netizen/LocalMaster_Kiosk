@@ -23,6 +23,7 @@ export interface PaymentOutboxEntry {
   createdAt: string;
   updatedAt: string;
   retryCount: number;
+  nextRetryAt?: string;
   storeCd: string;
   terminalId: string;
   authCode: string;
@@ -554,6 +555,29 @@ export class PaymentOutboxManager {
           continue;
         }
 
+        // Why(NP09-R1-H1): 일시 장애(5xx/네트워크/타임아웃)에 대해 지수 백오프(15s->30s->60s->120s->300s->900s)를 적용해
+        // 15초 무한 폭주를 막으면서도 인터넷 단절·서버 재기동 복구 후 Layer 4 영속 DLQ가 절대 소멸하지 않도록 7일간 보존한다.
+        const DLQ_BACKOFF_SCHEDULE_MS = [15_000, 30_000, 60_000, 120_000, 300_000, 900_000];
+        const DLQ_MAX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+        if (item.kind === 'PENDING_DLQ' && item.nextRetryAt) {
+          const nextMs = Date.parse(item.nextRetryAt);
+          if (!Number.isNaN(nextMs) && nowMs < nextMs) {
+            continue;
+          }
+        }
+        if (
+          item.kind === 'PENDING_DLQ' &&
+          !Number.isNaN(createdMs) &&
+          nowMs - createdMs >= DLQ_MAX_TTL_MS
+        ) {
+          mutated = true;
+          console.warn(
+            `[PaymentOutbox] Dropping expired (>7d TTL) DLQ entry id=${item.id} (retries=${safeRetryCount})`
+          );
+          flushedIds.add(item.id);
+          continue;
+        }
+
         mutated = true;
         const dlqPayload =
           item.kind === 'PENDING_DLQ'
@@ -574,6 +598,14 @@ export class PaymentOutboxManager {
                 reversal_error_reason: '전원 차단 또는 프로세스 강제 종료로 현장 망취소 미수행',
               };
 
+        const computeNextRetryIso = (retryIdx: number): string => {
+          const delayMs =
+            DLQ_BACKOFF_SCHEDULE_MS[
+              Math.min(Math.max(0, retryIdx - 1), DLQ_BACKOFF_SCHEDULE_MS.length - 1)
+            ];
+          return new Date(Date.now() + delayMs).toISOString();
+        };
+
         try {
           const rawRes = await sendDlqFn(dlqPayload);
           const ok = typeof rawRes === 'boolean' ? rawRes : Boolean(rawRes?.ok);
@@ -582,11 +614,10 @@ export class PaymentOutboxManager {
           if (ok) {
             flushed++;
             flushedIds.add(item.id);
-          } else if (permanentReject || nextRetry >= 20) {
-            // Why(W3-KSK-DLQ): 400/422 영구 거절 또는 최대 재시도(20회) 초과 항목을 제거해
-            // 키오스크 가동 내내 15초마다 무한 재전송 루프가 도는 사고를 방지한다.
+          } else if (permanentReject) {
+            // Why(W3-KSK-DLQ): 400/422 영구 스키마 거절에 한해서만 즉시 폐기해 무한 재전송 루프를 차단한다.
             console.warn(
-              `[PaymentOutbox] Dropping non-retryable DLQ entry id=${item.id} (permanentReject=${permanentReject}, retries=${nextRetry})`
+              `[PaymentOutbox] Dropping permanently rejected (400/422) DLQ entry id=${item.id} (retries=${nextRetry})`
             );
             flushedIds.add(item.id);
           } else {
@@ -595,23 +626,20 @@ export class PaymentOutboxManager {
               kind: 'PENDING_DLQ',
               payload: dlqPayload,
               retryCount: nextRetry,
+              nextRetryAt: computeNextRetryIso(nextRetry),
               updatedAt: new Date().toISOString(),
             });
           }
         } catch {
           const nextRetry = safeRetryCount + 1;
-          if (nextRetry >= 20) {
-            console.warn(`[PaymentOutbox] Dropping exhausted DLQ entry id=${item.id} after ${nextRetry} failed attempts`);
-            flushedIds.add(item.id);
-          } else {
-            updatedById.set(item.id, {
-              ...item,
-              kind: 'PENDING_DLQ',
-              payload: dlqPayload,
-              retryCount: nextRetry,
-              updatedAt: new Date().toISOString(),
-            });
-          }
+          updatedById.set(item.id, {
+            ...item,
+            kind: 'PENDING_DLQ',
+            payload: dlqPayload,
+            retryCount: nextRetry,
+            nextRetryAt: computeNextRetryIso(nextRetry),
+            updatedAt: new Date().toISOString(),
+          });
         }
       }
 

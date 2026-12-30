@@ -4013,9 +4013,22 @@ class HybridAPIClient {
         );
 
         if (res.ok) {
-          // Why(W3-KSK-WAL): HTTP 200 백엔드 DB 커밋 직후 응답 바디 스트림 단절 시 res.json() 예외가
-          // 자동 망취소(무임 이용)를 유발하지 않도록 먼저 안전 파싱하고 success !== false 확정 후에만 WAL 제거.
-          const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+          // Why(W3-KSK-WAL + NP09-R1): HTTP 200 백엔드 DB 커밋 직후 응답 바디 스트림 단절 시 res.json() 예외가
+          // 자동 망취소(무임 이용)를 유발하지 않도록 먼저 안전 파싱하고 success !== false 확정 후에만 WAL 제거(Zero-Any 준수).
+          const data = (await res.json().catch(() => ({}))) as {
+            success?: boolean;
+            message?: string;
+            duration_min?: number;
+            is_chained?: boolean;
+            start_time?: string;
+            end_time?: string;
+            start_date?: string;
+            end_date?: string;
+            hardware_success?: boolean;
+            issued_shortgame_tickets?: unknown;
+            res_id?: string;
+            sale_id?: string;
+          };
           if (data?.success === false) {
             return {
               success: false,
@@ -4928,7 +4941,14 @@ class HybridAPIClient {
           }
         );
         if (res.ok) {
-          const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+          const data = (await res.json().catch(() => ({}))) as {
+            success?: boolean;
+            message?: string;
+            sale_id?: string;
+            item_id?: number;
+            start_date?: string;
+            end_date?: string;
+          };
           if (data?.success === false) {
             return {
               success: false,
@@ -5090,7 +5110,11 @@ class HybridAPIClient {
           }
         );
         if (res.ok) {
-          const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+          const data = (await res.json().catch(() => ({}))) as {
+            success?: boolean;
+            message?: string;
+            sale_id?: string;
+          };
           if (data?.success === false) {
             return {
               success: false,
@@ -8119,8 +8143,60 @@ class HybridAPIClient {
       );
 
       if (res.ok) {
-        const data = (await res.json().catch(() => ({}))) as Partial<KioskShortgameIssueResponse>;
-        const isOk = data.success !== false;
+        let parsed: Partial<KioskShortgameIssueResponse> | null = null;
+        try {
+          parsed = (await res.json()) as Partial<KioskShortgameIssueResponse>;
+        } catch {
+          parsed = null;
+        }
+        // Why(NP09-R1-B2): HTTP 200 커밋 직후 응답 바디가 잘렸을 때 tickets=[]로 반환하면 호출자가
+        // VAN 자동 망취소를 발동해 무임 이용이 발생한다. 동일 X-Idempotency-Key로 1회 멱등 재조회해
+        // tickets를 복구하고, 재조회까지 바디 파싱 실패 시 committedWithoutBody=true로 망취소를 차단한다.
+        if (parsed === null) {
+          try {
+            const replayRes = await fetchWithPaymentRetry(
+              `${this.getBaseUrl()}/v1/kiosk/shortgame/issue`,
+              {
+                method: 'POST',
+                headers: this.getSecureHeaders({
+                  'Content-Type': 'application/json',
+                  'X-Idempotency-Key': effIdemKey,
+                }),
+                body: JSON.stringify({
+                  ...payload,
+                  approval_dt: payload.approval_dt ? normalizeApprovalDtToIso(payload.approval_dt) : null,
+                  store_cd: storeCd,
+                  terminal_id: payload.terminal_id || this.getTerminalId(),
+                  van_terminal_id: payload.van_terminal_id || this.getTerminalId(),
+                }),
+              },
+              {
+                label: '숏게임 발권 결과 재확인',
+                idempotencyKey: effIdemKey,
+              }
+            );
+            if (replayRes.ok) {
+              parsed = (await replayRes.json().catch(() => null)) as Partial<KioskShortgameIssueResponse> | null;
+            }
+          } catch {
+            parsed = null;
+          }
+        }
+        if (parsed === null) {
+          PaymentOutboxManager.removeEntry(walId);
+          if (payload.approval_no) {
+            PaymentOutboxManager.removeByAuthCode(payload.approval_no, storeCd);
+          }
+          return {
+            success: true,
+            committedWithoutBody: true,
+            replayed: false,
+            sale_log_id: null,
+            tickets: [],
+            message: '결제 및 발권이 완료되었습니다. 입장권이 출력되지 않으면 카운터에서 재출력을 요청해 주세요.',
+          };
+        }
+        const isOk = parsed.success !== false;
         if (isOk) {
           PaymentOutboxManager.removeEntry(walId);
           if (payload.approval_no) {
@@ -8129,10 +8205,10 @@ class HybridAPIClient {
         }
         return {
           success: isOk,
-          replayed: Boolean(data.replayed),
-          sale_log_id: data.sale_log_id ?? null,
-          tickets: Array.isArray(data.tickets) ? data.tickets : [],
-          ...(isOk ? {} : { message: data.message || '숏게임 발권 처리 실패' }),
+          replayed: Boolean(parsed.replayed),
+          sale_log_id: parsed.sale_log_id ?? null,
+          tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
+          ...(isOk ? {} : { message: parsed.message || '숏게임 발권 처리 실패' }),
         };
       }
 
@@ -8291,6 +8367,7 @@ export interface KioskShortgameIssuePayload {
 
 export interface KioskShortgameIssueResponse {
   success: boolean;
+  committedWithoutBody?: boolean;
   replayed?: boolean;
   sale_log_id?: string | null;
   tickets: KioskShortgameTicket[];

@@ -469,6 +469,13 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         idemKey
       );
       if (!isMountedRef.current) return;
+      if (res.success && res.committedWithoutBody) {
+        setErrorMsg(
+          res.message ||
+            '이용권 발권이 완료되었습니다. 입장권이 출력되지 않으면 카운터에서 재출력을 요청해 주세요.'
+        );
+        return;
+      }
       if (!res.success || res.tickets.length === 0) {
         setErrorMsg(res.message || '이용권 발권에 실패했습니다.');
         return;
@@ -745,6 +752,21 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         },
         cardApproval?.van_tr_no || cardApproval?.auth_code || attemptKey
       );
+
+      // [NP09-R1-B2] HTTP 200 백엔드 DB 커밋이 확정되었으나 응답 바디 파싱만 실패한 경우
+      // 절대 VAN 자동 망취소를 발동하지 않고(무임 이용 차단) 카운터 재출력 안내로 분기한다.
+      if (res.success && res.committedWithoutBody) {
+        if (walAuthCode) {
+          PaymentOutboxManager.removeByAuthCode(walAuthCode, activeStoreCd);
+        }
+        if (isMountedRef.current) {
+          setErrorMsg(
+            res.message ||
+              '결제 및 발권이 완료되었습니다. 입장권이 출력되지 않으면 카운터에서 재출력을 요청해 주세요.'
+          );
+        }
+        return;
+      }
 
       // [DB-7] 언마운트(화면 이탈) 상태여도 VAN 기승인 후 서버 발권 실패 시 반드시 자동 망취소를 완료한 뒤 UI 갱신만 스킵한다.
       if (!res.success || res.tickets.length === 0) {
