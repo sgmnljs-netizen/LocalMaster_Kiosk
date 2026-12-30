@@ -59,6 +59,23 @@ import { TimeMaster } from '../utils/timeMaster';
 const AUTO_FACE_GLOBAL_SUPPRESS_MS = 15_000;
 const AUTO_FACE_SAME_MEMBER_SUPPRESS_MS = 30_000;
 
+/**
+ * 숏게임 워크인 카탈로그 로드 시 선택 상품을 결정한다.
+ * - Why(M-01): 비회원 상태에서 일반 상품이 자동 선택된 뒤 prefer_exclusive_products=false 단체 회원으로 인증 전환하면
+ *   목록이 [전용, 일반]으로 재정렬되므로, 회원 전환 시에만 최상단(dailyProducts[0]) 전용 상품을 자동 선택한다.
+ */
+export function resolveShortgameWalkinSelectedProdCd<T extends { prod_cd: string }>(
+  prevProdCd: string | null,
+  dailyProducts: ReadonlyArray<T> | null | undefined,
+  didMemberChange: boolean
+): string | null {
+  if (!dailyProducts || dailyProducts.length === 0) return null;
+  if (!didMemberChange && prevProdCd && dailyProducts.some((p) => p.prod_cd === prevProdCd)) {
+    return prevProdCd;
+  }
+  return dailyProducts[0].prod_cd;
+}
+
 export interface ShortgameWalkinKioskProps {
   initialConfig?: KioskShortgameConfig | null;
   authenticatedMember?: Member | null;
@@ -125,6 +142,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   const isSubmittingRef = useRef(false);
   const isMountedRef = useRef(true);
   const catalogSeqRef = useRef(0);
+  const prevLoadedMemberNoRef = useRef<string | null | undefined>(undefined);
   const mountedAtMsRef = useRef<number>(Date.now());
   const lastConsumedFaceSerialRef = useRef<number>(0);
   const lastHandledFaceSignalAtRef = useRef<number>(0);
@@ -208,13 +226,14 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         setErrorMsg('서버와 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
-      if (cat.daily_products?.length) {
-        setSelectedProdCd((prev) =>
-          prev && cat.daily_products.some((p) => p.prod_cd === prev) ? prev : cat.daily_products[0].prod_cd
-        );
-      } else {
-        setSelectedProdCd(null);
-      }
+      const normalizedMemberNo = (memberNo || '').trim() || null;
+      const didMemberChange =
+        prevLoadedMemberNoRef.current !== undefined &&
+        prevLoadedMemberNoRef.current !== normalizedMemberNo;
+      prevLoadedMemberNoRef.current = normalizedMemberNo;
+      setSelectedProdCd((prev) =>
+        resolveShortgameWalkinSelectedProdCd(prev, cat.daily_products, didMemberChange)
+      );
     } catch (loadErr) {
       console.warn('[ShortgameWalkinKiosk] loadCatalog failed:', loadErr);
       if (isMountedRef.current && reqSeq === catalogSeqRef.current) {

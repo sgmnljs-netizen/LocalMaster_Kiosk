@@ -4,6 +4,8 @@ import { api, Locker, Member, Product } from '../services/api';
 import { TimeMaster } from '../utils/timeMaster';
 import { maskDisplayName } from '../utils/masking';
 import {
+  applyKioskTargetGroupCatalogPolicy,
+  evaluateKioskGenderEligibility,
   evaluateKioskTargetGroupEligibility,
   evaluateLockerRenewalWindow,
   formatKioskTargetGroupBadge,
@@ -135,7 +137,7 @@ export function filterVisibleKioskLockerProducts(
 ): Product[] {
   const isAuthenticated = Boolean(member?.member_no || memberNo);
   const memberGroupId = member?.group_id ?? null;
-  return products.filter((prod) => {
+  const filtered = products.filter((prod) => {
     const rulesObj = parseProductJsonSafe(prod.access_rules);
     const allowedZones = rulesObj.allowed_zones;
     if (Array.isArray(allowedZones) && allowedZones.length > 0 && selectedLocker?.group_id) {
@@ -158,6 +160,23 @@ export function filterVisibleKioskLockerProducts(
       return false;
     }
     return true;
+  });
+  return applyKioskTargetGroupCatalogPolicy(filtered, {
+    preferExclusiveProducts: Boolean(member?.group_prefer_exclusive_products),
+    isItemEligibleForFallback: (prod) => {
+      if (
+        prod.is_stock_managed === true &&
+        prod.current_stock !== undefined &&
+        prod.current_stock !== null &&
+        Number(prod.current_stock) <= 0
+      ) {
+        return false;
+      }
+      return evaluateKioskGenderEligibility(prod, {
+        isAuthenticated,
+        memberGender: member?.gender,
+      }).allowed;
+    },
   });
 }
 

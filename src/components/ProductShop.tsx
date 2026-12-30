@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Clock, Coffee, Compass, Layers, Minus, Plus, ShieldAlert, ShoppingBag, ShoppingCart, Trash2, UserCheck, X } from 'lucide-react';
 import { api, Bay, MemberAsset, Product } from '../services/api';
@@ -20,6 +20,8 @@ import {
   isKioskShortgameDailyOnlyProduct,
 } from '../utils/kioskShortgameUtils';
 import {
+  applyKioskBucketedTargetGroupCatalogPolicy,
+  applyKioskTargetGroupCatalogPolicy,
   buildAutoFallbackKioskDisplayCategories,
   canAddProductToKioskCart,
   clampKioskProductOrderQty,
@@ -190,6 +192,7 @@ interface ProductShopProps {
   memberNo?: string;
   memberName?: string;
   memberGender?: string;
+  groupPreferExclusiveProducts?: boolean;
   discountRate?: number;
   gradeName?: string;
   purposeType?: 'ALLOCATE_DAILY' | 'PURCHASE_PRODUCT' | 'SELECT_DAILY_PASS';
@@ -245,28 +248,62 @@ export function resolveProductShopDisplayCatalog(params: {
   products: ReadonlyArray<Product>;
   isDailyMode: boolean;
   nonDailyFilter: (p: Product) => boolean;
+  groupPreferExclusiveProducts?: boolean;
+  memberGender?: string | null;
 }): {
   hasServerDisplayCategories: boolean;
   displayCategories: DisplayCategoryItem[];
 } {
-  const { categories, products, isDailyMode, nonDailyFilter } = params;
+  const {
+    categories,
+    products,
+    isDailyMode,
+    nonDailyFilter,
+    groupPreferExclusiveProducts = false,
+    memberGender = null,
+  } = params;
   const hasServerDisplayCategories = categories.length > 0;
-  const filteredCategories = isDailyMode
-    ? [...categories]
-    : categories.filter((cat) => {
-        const items = Array.isArray(cat.items) ? cat.items : [];
-        return items.some((item) => {
-          const resolved =
-            products.find((p) => p.prod_cd === item.prod_cd) ||
-            (item?.prod_nm ? (item as Product) : undefined);
-          return Boolean(resolved && nonDailyFilter(resolved));
-        });
-      });
+  if (isDailyMode) {
+    return { hasServerDisplayCategories, displayCategories: [...categories] };
+  }
 
-  const displayCategories: DisplayCategoryItem[] =
-    !isDailyMode && !hasServerDisplayCategories
-      ? buildAutoFallbackKioskDisplayCategories(products.filter(nonDailyFilter))
-      : filteredCategories;
+  if (!hasServerDisplayCategories) {
+    const filteredNonDaily = applyKioskBucketedTargetGroupCatalogPolicy(
+      products.filter(nonDailyFilter),
+      {
+        preferExclusiveProducts: groupPreferExclusiveProducts,
+        memberGender,
+      }
+    );
+    return {
+      hasServerDisplayCategories,
+      displayCategories: buildAutoFallbackKioskDisplayCategories(filteredNonDaily),
+    };
+  }
+
+  const resolvedCats = categories.map((cat) => {
+    const items = Array.isArray(cat.items) ? cat.items : [];
+    const resolvedItems = items
+      .map(
+        (item) =>
+          products.find((p) => p.prod_cd === item.prod_cd) ||
+          (item?.prod_nm ? (item as Product) : undefined)
+      )
+      .filter((p): p is Product => Boolean(p && nonDailyFilter(p)));
+    return { ...cat, items: resolvedItems };
+  });
+
+  const crossTabPool = resolvedCats.flatMap((cat) => cat.items);
+  const displayCategories = resolvedCats
+    .map((cat) => ({
+      ...cat,
+      items: applyKioskBucketedTargetGroupCatalogPolicy(cat.items, {
+        preferExclusiveProducts: groupPreferExclusiveProducts,
+        memberGender,
+        crossTabPool,
+      }),
+    }))
+    .filter((cat) => cat.items.length > 0);
 
   return { hasServerDisplayCategories, displayCategories };
 }
@@ -275,6 +312,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   memberNo,
   memberName,
   memberGender,
+  groupPreferExclusiveProducts = false,
   discountRate = 0,
   gradeName,
   purposeType,
@@ -450,18 +488,31 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         }
 
         const isDailyMode = purposeType === 'ALLOCATE_DAILY' || purposeType === 'SELECT_DAILY_PASS';
+        // Why(PreferExclusive): 서버(/kiosk/display-categories)는 시설·품절·즉시이용·성별 버킷 정책을 적용해 반환하며
+        // (Way A·PAR3 버킷 분리로 nonDailyFilter와 충돌 없음), state에는 추가 재억제 없이 보관하고
+        // effectiveDisplayCategories(useMemo)에서 prop 변경·오프라인/자동분류 폴백에 대해 동일 버킷 정책을 재적용한다.
         const {
           hasServerDisplayCategories: hasServerCats,
-          displayCategories: resolvedCategories,
+          displayCategories: baseCategories,
         } = resolveProductShopDisplayCatalog({
           categories,
           products,
           isDailyMode,
           nonDailyFilter,
+          groupPreferExclusiveProducts: false,
+          memberGender,
+        });
+        const { displayCategories: resolvedCategories } = resolveProductShopDisplayCatalog({
+          categories,
+          products,
+          isDailyMode,
+          nonDailyFilter,
+          groupPreferExclusiveProducts,
+          memberGender,
         });
 
         setHasServerDisplayCategories(hasServerCats);
-        setDisplayCategories(resolvedCategories);
+        setDisplayCategories(baseCategories);
 
         // 기본 활성 탭 설정 (결제창 이전 단계·회원 인증 복귀 시 직전 탭 또는 장바구니 상품 소속 탭 자동 복원)
         if (isDailyMode) {
@@ -507,25 +558,101 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   // 일일 타석 배정권 시간(분) 추출 헬퍼 (DB 물리 컬럼 ➔ time_min ➔ JSON access_rules/rules_detail 직접 참조)
   const getDurationMin = (prod: Product) => resolveKioskProductDurationMin(prod);
 
+  // 단체 전용 최상단 정렬 및 버킷별 스마트 폴백을 prop 변경 시에도 즉시 반영한다.
+  const effectiveDisplayCategories = useMemo<DisplayCategoryItem[]>(() => {
+    if (isDailyPurpose || displayCategories.length === 0) return displayCategories;
+    const resolvedCats = displayCategories.map((cat) => {
+      const items = Array.isArray(cat.items) ? cat.items : [];
+      const resolvedItems = items
+        .map(
+          (item) =>
+            allProducts.find((p) => p.prod_cd === item.prod_cd) ||
+            (item?.prod_nm ? (item as Product) : undefined)
+        )
+        .filter((p): p is Product => Boolean(p && nonDailyFilter(p)));
+      return { ...cat, items: resolvedItems };
+    });
+    const crossTabPool = resolvedCats.flatMap((cat) => cat.items);
+    return resolvedCats
+      .map((cat) => ({
+        ...cat,
+        items: applyKioskBucketedTargetGroupCatalogPolicy(cat.items, {
+          preferExclusiveProducts: Boolean(groupPreferExclusiveProducts),
+          memberGender,
+          crossTabPool,
+        }),
+      }))
+      .filter((cat) => cat.items.length > 0);
+  }, [
+    isDailyPurpose,
+    displayCategories,
+    hasServerDisplayCategories,
+    allProducts,
+    groupPreferExclusiveProducts,
+    memberGender,
+    memberNo,
+    nowOverride,
+    kstDateKey,
+  ]);
+
+  const resolvedActiveTab =
+    typeof activeTab === 'number' &&
+    effectiveDisplayCategories.some((c) => c.category_id === activeTab)
+      ? activeTab
+      : (effectiveDisplayCategories[0]?.category_id ?? activeTab);
+
   // 현재 탭 및 목적(purposeType)에 맞는 노출 상품 목록 필터링
   const getFilteredProducts = (): Product[] => {
     if (isDailyPurpose || activeTab === 'DAILY_PASS') {
-      // 일일 타석 배정권 전용 필터링 (DAILY 상품만 노출)
-      return allProducts.filter(checkIfDaily);
+      // 일일 타석 배정권 전용 필터링 (선택 타석·성별 컨텍스트 인지 스마트 폴백 + 전용 최상단 정렬)
+      const dailyList = allProducts.filter(checkIfDaily);
+      return applyKioskTargetGroupCatalogPolicy(dailyList, {
+        preferExclusiveProducts: Boolean(groupPreferExclusiveProducts),
+        isItemEligibleForFallback: (prod) => {
+          if (
+            prod.is_stock_managed === true &&
+            prod.current_stock !== undefined &&
+            prod.current_stock !== null &&
+            Number(prod.current_stock) <= 0
+          ) {
+            return false;
+          }
+          const genderCheck = evaluateKioskGenderEligibility(prod, {
+            isAuthenticated: Boolean(memberNo),
+            memberGender,
+          });
+          if (!genderCheck.allowed) return false;
+          if (isStoreClosed) return true;
+          return evaluateDailyPassEligibility(prod, {
+            maxAssignableMin,
+            nextLimitResStartTime,
+            selectedBay,
+            now: nowOverride,
+            allStoreFloors,
+            zoneLabelMap,
+            isStoreClosed,
+            storeClosedReason,
+            storeOpenTime,
+            storeCloseTime,
+            isStore24h,
+          }).eligible;
+        },
+      });
     } else {
-      // 동적 전시 카테고리 상품 매핑
-      const matchedCat = displayCategories.find(c => c.category_id === activeTab);
+      const matchedCat = effectiveDisplayCategories.find(c => c.category_id === resolvedActiveTab);
       if (!matchedCat) {
-        if (displayCategories.length === 0 && !hasServerDisplayCategories) {
-          return allProducts.filter(nonDailyFilter);
+        if (effectiveDisplayCategories.length === 0 && !hasServerDisplayCategories) {
+          return applyKioskBucketedTargetGroupCatalogPolicy(
+            allProducts.filter(nonDailyFilter),
+            {
+              preferExclusiveProducts: Boolean(groupPreferExclusiveProducts),
+              memberGender,
+            }
+          );
         }
         return [];
       }
-      
-      // 해당 카테고리에 매핑된 prod_cd 리스트에 대응되는 실제 Product 객체 빌드 (어드민 지정 정렬 순서 100% 보장 + DAILY 제외)
-      return matchedCat.items
-        .map(item => allProducts.find(p => p.prod_cd === item.prod_cd) || (item?.prod_nm ? item as Product : undefined))
-        .filter((p): p is Product => !!p && nonDailyFilter(p));
+      return matchedCat.items as Product[];
     }
   };
 
@@ -1043,7 +1170,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       )}
 
       {/* 동적 카테고리 탭 목록 (회원권 · 쿠폰 · 기타 상품 매대 — 27인치 원거리 시인성 대형 탭) */}
-      {!isDailyPurpose && displayCategories.length > 0 && (
+      {!isDailyPurpose && effectiveDisplayCategories.length > 0 && (
         <div
           data-testid="product-shop-category-tabs"
           style={{
@@ -1058,14 +1185,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           }}
         >
           {/* 어드민 POS 판매 탭(KIOSK 노출) 또는 데모/미설정 자동 유형별 탭 렌더링 */}
-          {displayCategories.map((cat) => {
-            const isActive = activeTab === cat.category_id;
-            const visibleCount = (Array.isArray(cat.items) ? cat.items : []).filter((item) => {
-              const resolved =
-                allProducts.find((p) => p.prod_cd === item.prod_cd) ||
-                (item?.prod_nm ? (item as Product) : undefined);
-              return Boolean(resolved && nonDailyFilter(resolved));
-            }).length;
+          {effectiveDisplayCategories.map((cat) => {
+            const isActive = resolvedActiveTab === cat.category_id;
+            const visibleCount = Array.isArray(cat.items) ? cat.items.length : 0;
 
             return (
               <button
@@ -1074,7 +1196,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 data-testid={`product-shop-tab-${cat.category_id}`}
                 onClick={() => handleTabClick(cat.category_id)}
                 style={{
-                  flex: displayCategories.length <= 4 ? '1' : '0 0 auto',
+                  flex: effectiveDisplayCategories.length <= 4 ? '1' : '0 0 auto',
                   minWidth: '172px',
                   minHeight: '68px',
                   padding: '16px 22px',

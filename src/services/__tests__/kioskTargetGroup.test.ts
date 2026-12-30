@@ -2,11 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Product } from '../api';
 import { filterDailyDispenserProducts } from '../../components/dispenser/dispenserFlowUtils';
 import { filterCompanionDefaultDailyProducts } from '../../components/CompanionSetupModal';
+import { filterVisibleKioskLockerProducts } from '../../components/LockerExtend';
+import { selectPreferredPar3CourseProduct } from '../../components/Par3Allocation';
+import { resolveProductShopDisplayCatalog } from '../../components/ProductShop';
+import { resolveShortgameWalkinSelectedProdCd } from '../../components/ShortgameWalkinKiosk';
 import {
+  applyKioskBucketedTargetGroupCatalogPolicy,
+  applyKioskTargetGroupCatalogPolicy,
   evaluateKioskTargetGroupEligibility,
   formatKioskTargetGroupBadge,
   isKioskGuestPurchasableProduct,
   isKioskTargetGroupExclusiveProduct,
+  prioritizeKioskTargetGroupProducts,
   requiresMemberAuthForKioskProduct,
   resolveEffectivePar3LeaderMemberNo,
   summarizeKioskCart,
@@ -328,5 +335,454 @@ describe('[TargetGroup] Kiosk 단체 전용 상품 캐시 격리·노출·등급
     };
     const filtered = filterCompanionDefaultDailyProducts([pubDaily, seniorDaily, sgDaily]);
     expect(filtered.map((p) => p.prod_cd)).toEqual(['BAY-D60']);
+  });
+
+  it('[PreferExclusive] prioritizeKioskTargetGroupProducts는 OFF/ON 무관하게 전용 상품을 최상단 안정 정렬한다', () => {
+    const items: Product[] = [
+      { prod_cd: 'PUB-1', prod_nm: '일반1', standard_price: 10000, sale_price: 10000, logic_type: 'PERIOD' },
+      { prod_cd: 'EX-1', prod_nm: '전용1', standard_price: 8000, sale_price: 8000, logic_type: 'PERIOD', is_target_group_exclusive: true },
+      { prod_cd: 'PUB-2', prod_nm: '일반2', standard_price: 12000, sale_price: 12000, logic_type: 'PERIOD' },
+      { prod_cd: 'EX-2', prod_nm: '전용2', standard_price: 9000, sale_price: 9000, logic_type: 'PERIOD', is_target_group_exclusive: true },
+    ];
+    expect(prioritizeKioskTargetGroupProducts(items).map((p) => p.prod_cd)).toEqual([
+      'EX-1',
+      'EX-2',
+      'PUB-1',
+      'PUB-2',
+    ]);
+  });
+
+  it('[PreferExclusive] applyKioskTargetGroupCatalogPolicy는 선택 타석/성별 적격 전용 상품 유무에 따라 단독 노출·폴백을 전환한다', () => {
+    const pub1F: Product = { prod_cd: 'DLY-1F-PUB', prod_nm: '1F 일반', standard_price: 15000, sale_price: 15000, logic_type: 'DAILY', duration_min: 60 };
+    const pub2F: Product = { prod_cd: 'DLY-2F-PUB', prod_nm: '2F 일반', standard_price: 18000, sale_price: 18000, logic_type: 'DAILY', duration_min: 60 };
+    const ex1F: Product = {
+      prod_cd: 'DLY-1F-EX',
+      prod_nm: '1F 전용',
+      standard_price: 10000,
+      sale_price: 10000,
+      logic_type: 'DAILY',
+      duration_min: 60,
+      is_target_group_exclusive: true,
+      access_rules: { allowed_zones: ['1F'] },
+    };
+
+    // 1) 1F 선택 시 적격 전용 존재 -> 일반 숨김
+    const res1F = applyKioskTargetGroupCatalogPolicy([pub1F, pub2F, ex1F], {
+      preferExclusiveProducts: true,
+      isItemEligibleForFallback: (p) => p.prod_cd !== 'DLY-1F-EX' || true,
+    });
+    expect(res1F.map((p) => p.prod_cd)).toEqual(['DLY-1F-EX']);
+
+    // 2) 2F 선택 시 1F 전용은 비적격 -> 스마트 폴백으로 일반 유지 (단 최상단 정렬 유지)
+    const res2F = applyKioskTargetGroupCatalogPolicy([pub1F, pub2F, ex1F], {
+      preferExclusiveProducts: true,
+      isItemEligibleForFallback: (p) => p.prod_cd !== 'DLY-1F-EX',
+    });
+    expect(res2F.map((p) => p.prod_cd)).toEqual(['DLY-1F-EX', 'DLY-1F-PUB', 'DLY-2F-PUB']);
+  });
+
+  it('[PreferExclusive] applyKioskBucketedTargetGroupCatalogPolicy & resolveProductShopDisplayCatalog는 프로/라카구역/성별 안전 폴백과 빈 탭 은닉을 보장한다', () => {
+    const perPub: Product = { prod_cd: 'PER-PUB', prod_nm: '일반정기', standard_price: 150000, sale_price: 150000, logic_type: 'PERIOD', meta_data: { sales_channels: ['KIOSK'] } };
+    const perExF: Product = { prod_cd: 'PER-EX-F', prod_nm: '여성전용정기', standard_price: 100000, sale_price: 100000, logic_type: 'PERIOD', target_gender: 'F', is_target_group_exclusive: true, meta_data: { sales_channels: ['KIOSK'] } };
+    const cntPub: Product = { prod_cd: 'CNT-PUB', prod_nm: '일반횟수', standard_price: 120000, sale_price: 120000, logic_type: 'COUNT', meta_data: { sales_channels: ['KIOSK'] } };
+    const lesAPub: Product = { prod_cd: 'LES-A-PUB', prod_nm: '프로A일반', standard_price: 300000, sale_price: 300000, logic_type: 'LESSON', pro_id: 'PRO_A', meta_data: { sales_channels: ['KIOSK'] } };
+    const lesBPub: Product = { prod_cd: 'LES-B-PUB', prod_nm: '프로B일반', standard_price: 300000, sale_price: 300000, logic_type: 'LESSON', pro_id: 'PRO_B', meta_data: { sales_channels: ['KIOSK'] } };
+    const lesAEx: Product = { prod_cd: 'LES-A-EX', prod_nm: '프로A전용', standard_price: 200000, sale_price: 200000, logic_type: 'LESSON', pro_id: 'PRO_A', is_target_group_exclusive: true, meta_data: { sales_channels: ['KIOSK'] } };
+
+    // 여성 회원: PER-PUB·LES-A-PUB 억제, CNT-PUB·LES-B-PUB 폴백 유지
+    const resF = applyKioskBucketedTargetGroupCatalogPolicy(
+      [perPub, cntPub, perExF, lesAPub, lesBPub, lesAEx],
+      { preferExclusiveProducts: true, memberGender: 'F' }
+    );
+    expect(resF.map((p) => p.prod_cd)).toEqual(['PER-EX-F', 'LES-A-EX', 'CNT-PUB', 'LES-B-PUB']);
+
+    // 남성 회원: 여성전용 정기권이 호환되지 않으므로 PER-PUB 폴백 유지!
+    const resM = applyKioskBucketedTargetGroupCatalogPolicy(
+      [perPub, cntPub, perExF, lesAPub, lesBPub, lesAEx],
+      { preferExclusiveProducts: true, memberGender: 'M' }
+    );
+    expect(resM.map((p) => p.prod_cd)).toContain('PER-PUB');
+    expect(resM.map((p) => p.prod_cd)).not.toContain('LES-A-PUB');
+
+    // resolveProductShopDisplayCatalog: 탭 횡단 억제 및 빈 탭 자동 숨김
+    const resolved = resolveProductShopDisplayCatalog({
+      categories: [
+        { category_id: 1, name: '일반정기', sort_order: 1, items: [{ prod_cd: 'PER-PUB' }] },
+        { category_id: 2, name: '단체전용', sort_order: 2, items: [{ prod_cd: 'PER-EX-F' }] },
+        { category_id: 3, name: '횟수', sort_order: 3, items: [{ prod_cd: 'CNT-PUB' }] },
+      ],
+      products: [perPub, perExF, cntPub],
+      isDailyMode: false,
+      nonDailyFilter: () => true,
+      groupPreferExclusiveProducts: true,
+      memberGender: 'F',
+    });
+    expect(resolved.displayCategories.map((c) => c.category_id)).toEqual([2, 3]);
+  });
+
+  it('[PreferExclusive] filterVisibleKioskLockerProducts는 선택 라카 구역별 전용 단독 노출 및 폴백을 수행한다', () => {
+    const lockerPubA: Product = {
+      prod_cd: 'L-A-PUB',
+      prod_nm: 'A구역 일반 라카',
+      standard_price: 50000,
+      sale_price: 50000,
+      logic_type: 'RENTAL',
+      access_rules: { allowed_zones: ['ZONE_A'] },
+    };
+    const lockerExA: Product = {
+      prod_cd: 'L-A-EX',
+      prod_nm: 'A구역 전용 라카',
+      standard_price: 30000,
+      sale_price: 30000,
+      logic_type: 'RENTAL',
+      access_rules: { allowed_zones: ['ZONE_A'] },
+      is_target_group_exclusive: true,
+      target_group_ids: [10],
+    };
+    const lockerPubB: Product = {
+      prod_cd: 'L-B-PUB',
+      prod_nm: 'B구역 일반 라카',
+      standard_price: 50000,
+      sale_price: 50000,
+      logic_type: 'RENTAL',
+      access_rules: { allowed_zones: ['ZONE_B'] },
+    };
+    const memberOn = {
+      member_no: 'M1',
+      member_name: '김회원',
+      hp: '010',
+      email: '',
+      member_grade: 'GENERAL',
+      group_id: '10',
+      group_prefer_exclusive_products: true,
+      status_cd: '10',
+    };
+    const resZoneA = filterVisibleKioskLockerProducts(
+      [lockerPubA, lockerExA, lockerPubB],
+      { locker_no: 1, status: 'OCCUPIED', group_id: 'ZONE_A' },
+      memberOn,
+      'M1'
+    );
+    expect(resZoneA.map((p) => p.prod_cd)).toEqual(['L-A-EX']);
+
+    const resZoneB = filterVisibleKioskLockerProducts(
+      [lockerPubA, lockerExA, lockerPubB],
+      { locker_no: 2, status: 'OCCUPIED', group_id: 'ZONE_B' },
+      memberOn,
+      'M1'
+    );
+    expect(resZoneB.map((p) => p.prod_cd)).toEqual(['L-B-PUB']);
+
+    const memberOff = { ...memberOn, group_prefer_exclusive_products: false };
+    const resOff = filterVisibleKioskLockerProducts(
+      [lockerPubA, lockerExA, lockerPubB],
+      { locker_no: 1, status: 'OCCUPIED', group_id: 'ZONE_A' },
+      memberOff,
+      'M1'
+    );
+    expect(resOff.map((p) => p.prod_cd)).toEqual(['L-A-EX', 'L-A-PUB']);
+  });
+
+  it('[H-01] filterVisibleKioskLockerProducts는 성별 미등록 회원이 성별 전용 단체 라카 때문에 일반 공용 라카를 잃지 않도록 폴백한다', () => {
+    const lockerPubUnisex: Product = {
+      prod_cd: 'L-UNI-PUB',
+      prod_nm: '공용 일반 라카',
+      standard_price: 50000,
+      sale_price: 50000,
+      logic_type: 'RENTAL',
+      target_gender: 'ALL',
+      access_rules: { allowed_zones: ['ZONE_A'] },
+    };
+    const lockerExFemale: Product = {
+      prod_cd: 'L-F-EX',
+      prod_nm: '여성 전용 단체 라카',
+      standard_price: 30000,
+      sale_price: 30000,
+      logic_type: 'RENTAL',
+      target_gender: 'F',
+      access_rules: { allowed_zones: ['ZONE_A'], restricted_gender: 'F' },
+      is_target_group_exclusive: true,
+      target_group_ids: [10],
+    };
+    const memberNoGender = {
+      member_no: 'M-NG',
+      member_name: '성별미등록',
+      hp: '010',
+      email: '',
+      member_grade: 'GENERAL',
+      group_id: '10',
+      group_prefer_exclusive_products: true,
+      status_cd: '10',
+    };
+    const res = filterVisibleKioskLockerProducts(
+      [lockerPubUnisex, lockerExFemale],
+      { locker_no: 1, status: 'OCCUPIED', group_id: 'ZONE_A' },
+      memberNoGender,
+      'M-NG'
+    );
+    expect(res.map((p) => p.prod_cd)).toEqual(['L-F-EX', 'L-UNI-PUB']);
+  });
+
+  it('[H-02 / H-03] 품절·즉시이용불가 억제 제외(정기권 야간 구매 유지) 및 COUNT/COMPLEX 시설 버킷 분리 검증', () => {
+    const retPub: Product = {
+      prod_cd: 'R-PUB',
+      prod_nm: '일반 음료',
+      standard_price: 3000,
+      sale_price: 3000,
+      logic_type: 'RETAIL',
+      is_stock_managed: true,
+      current_stock: 10,
+    };
+    const retExSoldOut: Product = {
+      prod_cd: 'R-EX-SO',
+      prod_nm: '전용 골프공',
+      standard_price: 20000,
+      sale_price: 15000,
+      logic_type: 'RETAIL',
+      is_stock_managed: true,
+      current_stock: 0,
+      is_target_group_exclusive: true,
+    };
+    expect(
+      applyKioskBucketedTargetGroupCatalogPolicy([retPub, retExSoldOut], {
+        preferExclusiveProducts: true,
+        memberGender: 'M',
+      }).map((p) => p.prod_cd)
+    ).toEqual(['R-EX-SO', 'R-PUB']);
+
+    const dailyPub: Product = {
+      prod_cd: 'D-PUB',
+      prod_nm: '일반 일일타석',
+      standard_price: 20000,
+      sale_price: 20000,
+      logic_type: 'DAILY',
+      is_usable_now: true,
+    };
+    const dailyExOff: Product = {
+      prod_cd: 'D-EX-OFF',
+      prod_nm: '전용 주간 일일타석',
+      standard_price: 15000,
+      sale_price: 15000,
+      logic_type: 'DAILY',
+      is_usable_now: false,
+      is_target_group_exclusive: true,
+    };
+    expect(
+      applyKioskBucketedTargetGroupCatalogPolicy([dailyPub, dailyExOff], {
+        preferExclusiveProducts: true,
+        memberGender: 'M',
+      }).map((p) => p.prod_cd)
+    ).toEqual(['D-EX-OFF', 'D-PUB']);
+
+    const perPub: Product = {
+      prod_cd: 'P-PUB',
+      prod_nm: '일반 주간 정기권',
+      standard_price: 200000,
+      sale_price: 200000,
+      logic_type: 'PERIOD',
+      is_usable_now: true,
+    };
+    const perExNight: Product = {
+      prod_cd: 'P-EX-NIGHT',
+      prod_nm: '전용 주간 정기권',
+      standard_price: 150000,
+      sale_price: 150000,
+      logic_type: 'PERIOD',
+      is_usable_now: false,
+      is_target_group_exclusive: true,
+    };
+    expect(
+      applyKioskBucketedTargetGroupCatalogPolicy([perPub, perExNight], {
+        preferExclusiveProducts: true,
+        memberGender: 'M',
+      }).map((p) => p.prod_cd)
+    ).toEqual(['P-EX-NIGHT']);
+
+    const cntPar3Pub: Product = {
+      prod_cd: 'CNT-PAR3-PUB',
+      prod_nm: '파3 10회권',
+      standard_price: 100000,
+      sale_price: 100000,
+      logic_type: 'COUNT',
+      access_rules: { allowed_zones: ['PAR3'] },
+    };
+    const cntBayEx: Product = {
+      prod_cd: 'CNT-BAY-EX',
+      prod_nm: '타석 전용 10회권',
+      standard_price: 90000,
+      sale_price: 90000,
+      logic_type: 'COUNT',
+      access_rules: { allowed_zones: ['BAY'] },
+      is_target_group_exclusive: true,
+    };
+    const cpxPub: Product = {
+      prod_cd: 'CPX-PUB',
+      prod_nm: '일반 복합회원권',
+      standard_price: 300000,
+      sale_price: 300000,
+      logic_type: 'COMPLEX',
+    };
+    const cpxWayAEx: Product = {
+      prod_cd: 'CPX-WAYA-EX',
+      prod_nm: '전용 워크인 패키지',
+      standard_price: 30000,
+      sale_price: 30000,
+      logic_type: 'COMPLEX',
+      allow_guest_package_walkin: true,
+      is_target_group_exclusive: true,
+    };
+    expect(
+      applyKioskBucketedTargetGroupCatalogPolicy([cntPar3Pub, cntBayEx, cpxPub, cpxWayAEx], {
+        preferExclusiveProducts: true,
+        memberGender: 'M',
+      }).map((p) => p.prod_cd)
+    ).toEqual(['CNT-BAY-EX', 'CPX-WAYA-EX', 'CNT-PAR3-PUB', 'CPX-PUB']);
+  });
+
+  it('[M-01] resolveShortgameWalkinSelectedProdCd는 회원 인증 전환 시 최상단 전용 상품을 자동 선택한다', () => {
+    const daily = [{ prod_cd: 'SG-EXCL' }, { prod_cd: 'SG-REG' }];
+    expect(resolveShortgameWalkinSelectedProdCd('SG-REG', daily, true)).toBe('SG-EXCL');
+    expect(resolveShortgameWalkinSelectedProdCd('SG-REG', daily, false)).toBe('SG-REG');
+    expect(resolveShortgameWalkinSelectedProdCd('MISSING', daily, false)).toBe('SG-EXCL');
+    expect(resolveShortgameWalkinSelectedProdCd('SG-REG', [], true)).toBeNull();
+  });
+
+  it('[M-02] selectPreferredPar3CourseProduct는 전원 이용권 공용 폴백·전용 최상단 우선·성별 호환을 보장한다', () => {
+    const zones = [{ zone_code: 'PAR3_A', zone_name: '파3A' }];
+    const exF: Product = {
+      prod_cd: 'P3-EX-F',
+      prod_nm: '파3A 여성전용',
+      standard_price: 10000,
+      sale_price: 10000,
+      logic_type: 'PAR3',
+      target_gender: 'F',
+      access_rules: { display_channel: ['KIOSK'], restricted_gender: 'F' },
+      is_target_group_exclusive: true,
+      target_group_ids: [10],
+    };
+    const ex1: Product = {
+      prod_cd: 'P3-EX-1',
+      prod_nm: '파3A 전용1',
+      standard_price: 11000,
+      sale_price: 11000,
+      logic_type: 'PAR3',
+      access_rules: { display_channel: ['KIOSK'] },
+      is_target_group_exclusive: true,
+      target_group_ids: [10],
+    };
+    const ex2: Product = {
+      prod_cd: 'P3-EX-2',
+      prod_nm: '파3A 전용2',
+      standard_price: 12000,
+      sale_price: 12000,
+      logic_type: 'PAR3',
+      access_rules: { display_channel: ['KIOSK'] },
+      is_target_group_exclusive: true,
+      target_group_ids: [10],
+    };
+    const pub: Product = {
+      prod_cd: 'P3-PUB',
+      prod_nm: '파3A 일반',
+      standard_price: 15000,
+      sale_price: 15000,
+      logic_type: 'PAR3',
+      access_rules: { display_channel: ['KIOSK'] },
+    };
+
+    // 전원 이용권 사용(unpaidPlayers=0) -> 공용 상품 반환(전용 배지 오노출 차단)
+    const allTicket = selectPreferredPar3CourseProduct({
+      products: [ex1, ex2, pub],
+      zones,
+      course: 'PAR3_A',
+      players: [{ is_member: true, group_id: 10, gender: 'M', use_ticket_id: 'T1' }],
+    });
+    expect(allTicket?.prod_cd).toBe('P3-PUB');
+
+    // 다중 전용 상품 -> 최상단 excl[0] 선택
+    const multiEx = selectPreferredPar3CourseProduct({
+      products: [ex1, ex2, pub],
+      zones,
+      course: 'PAR3_A',
+      players: [{ is_member: true, group_id: 10, gender: 'M' }],
+    });
+    expect(multiEx?.prod_cd).toBe('P3-EX-1');
+
+    // 남성 회원 -> 여성 전용 파3 비매칭 및 공용 폴백
+    const genderFallback = selectPreferredPar3CourseProduct({
+      products: [exF, pub],
+      zones,
+      course: 'PAR3_A',
+      players: [{ is_member: true, group_id: 10, gender: 'M' }],
+    });
+    expect(genderFallback?.prod_cd).toBe('P3-PUB');
+  });
+
+  it('[R2-M01] _extractPolicyFacilityScope는 합성 BAY 없이 4개 구역 소스를 독립 수집해 백엔드와 동일 버킷을 유지한다', () => {
+    const cntPar3Pub: Product = {
+      prod_cd: 'CNT-PAR3-PUB',
+      prod_nm: '파3 10회권',
+      standard_price: 100000,
+      sale_price: 100000,
+      logic_type: 'COUNT',
+      allowed_zones: ['PAR3'],
+    };
+    const cntBayPub: Product = {
+      prod_cd: 'CNT-BAY-PUB',
+      prod_nm: '타석 10회권',
+      standard_price: 120000,
+      sale_price: 120000,
+      logic_type: 'COUNT',
+      allowed_zones: ['BAY'],
+    };
+    // 1) 최상위 allowed_zones=['PAR3'] 단독 전용 상품 -> PAR3 일반만 억제하고 BAY 일반은 유지(BOTH 오분류 방지)
+    const cntPar3TopEx: Product = {
+      prod_cd: 'CNT-PAR3-EX',
+      prod_nm: '전용 파3 10회권',
+      standard_price: 80000,
+      sale_price: 80000,
+      logic_type: 'COUNT',
+      allowed_zones: ['PAR3'],
+      is_target_group_exclusive: true,
+    };
+    expect(
+      applyKioskBucketedTargetGroupCatalogPolicy([cntPar3Pub, cntBayPub, cntPar3TopEx], {
+        preferExclusiveProducts: true,
+        memberGender: 'M',
+      }).map((p) => p.prod_cd)
+    ).toEqual(['CNT-PAR3-EX', 'CNT-BAY-PUB']);
+
+    // 2) access_rules.allowed_scheduler_categories=[] 단락 + allowed_zones=['PAR3']
+    const cntPar3EmptyCatsEx: Product = {
+      prod_cd: 'CNT-PAR3-EX2',
+      prod_nm: '전용 파3 10회권2',
+      standard_price: 80000,
+      sale_price: 80000,
+      logic_type: 'COUNT',
+      access_rules: { allowed_scheduler_categories: [], allowed_zones: ['PAR3'] },
+      is_target_group_exclusive: true,
+    };
+    expect(
+      applyKioskBucketedTargetGroupCatalogPolicy([cntPar3Pub, cntBayPub, cntPar3EmptyCatsEx], {
+        preferExclusiveProducts: true,
+        memberGender: 'M',
+      }).map((p) => p.prod_cd)
+    ).toEqual(['CNT-PAR3-EX2', 'CNT-BAY-PUB']);
+
+    // 3) access_rules.allowed_zones='PAR3' 문자열
+    const cntPar3StrEx: Product = {
+      prod_cd: 'CNT-PAR3-EX3',
+      prod_nm: '전용 파3 10회권3',
+      standard_price: 80000,
+      sale_price: 80000,
+      logic_type: 'COUNT',
+      access_rules: { allowed_zones: 'PAR3' },
+      is_target_group_exclusive: true,
+    };
+    expect(
+      applyKioskBucketedTargetGroupCatalogPolicy([cntPar3Pub, cntBayPub, cntPar3StrEx], {
+        preferExclusiveProducts: true,
+        memberGender: 'M',
+      }).map((p) => p.prod_cd)
+    ).toEqual(['CNT-PAR3-EX3', 'CNT-BAY-PUB']);
   });
 });

@@ -5709,6 +5709,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
                       memberNo={authMember?.member_no}
                       memberName={authMember?.member_name}
                       memberGender={authMember?.gender}
+                      groupPreferExclusiveProducts={Boolean(authMember?.group_prefer_exclusive_products)}
                       discountRate={
                         authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
                           ? 0
@@ -5783,6 +5784,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
                   memberNo={authMember?.member_no}
                   memberName={authMember?.member_name}
                   memberGender={authMember?.gender}
+                  groupPreferExclusiveProducts={Boolean(authMember?.group_prefer_exclusive_products)}
                   discountRate={
                     authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
                       ? 0

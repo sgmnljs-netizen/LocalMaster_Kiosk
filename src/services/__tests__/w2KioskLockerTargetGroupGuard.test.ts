@@ -68,7 +68,7 @@ describe('[W2] LockerExtend 대상단체·삭제단체 Pre-VAN 차단 및 유예
     ];
 
     const visible = filterFn!(products, BASE_LOCKER, BASE_MEMBER);
-    expect(visible.map((p) => p.prod_cd)).toEqual(['LCK_PUBLIC', 'LCK_MY_GROUP']);
+    expect(visible.map((p) => p.prod_cd)).toEqual(['LCK_MY_GROUP', 'LCK_PUBLIC']);
   });
 
   it('resolveLockerDisabledBadgeLabel은 유예기간 초과(is_grace_exceeded) 시 "연장 대기"가 아닌 "카운터 문의"/"Front Desk Only"를 반환해야 한다', () => {

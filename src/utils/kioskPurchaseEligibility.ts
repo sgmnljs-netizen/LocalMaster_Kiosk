@@ -1181,4 +1181,263 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
   };
 }
 
+// -----------------------------------------------------------------------------
+// 단체 전용 상품 최상단 안정 정렬 및 버킷/컨텍스트별 스마트 폴백 정책 SSOT
+// -----------------------------------------------------------------------------
+
+export type KioskExclusivePolicyProductLike = KioskTargetGroupProductLike & {
+  logic_type?: string | null;
+  target_gender?: string | null;
+  pro_id?: string | number | null;
+  designated_pro_id?: string | number | null;
+  allowed_zones?: readonly string[] | string | null;
+  access_rules?: Record<string, unknown> | string | null;
+  rules_detail?: Record<string, unknown> | string | null;
+  is_sold_out?: boolean | null;
+  is_stock_managed?: boolean | null;
+  current_stock?: number | null;
+  is_usable_now?: boolean | null;
+  allow_guest_package_walkin?: boolean | null;
+};
+
+/**
+ * 단체 전용 상품을 기존 내부 순서를 보존(Stable Sort)한 채 최상단으로 정렬한다.
+ */
+export function prioritizeKioskTargetGroupProducts<T extends KioskTargetGroupProductLike>(
+  items: readonly T[]
+): T[] {
+  if (!items.length) return [];
+  const exclusive: T[] = [];
+  const regular: T[] = [];
+  for (const item of items) {
+    if (isKioskTargetGroupExclusiveProduct(item)) {
+      exclusive.push(item);
+    } else {
+      regular.push(item);
+    }
+  }
+  return [...exclusive, ...regular];
+}
+
+/**
+ * 단일 컨텍스트(일일타석 선택 타석 기준 / 라카 선택 구역 기준 등)에서
+ * - 항상(OFF 포함) 단체 전용 상품을 최상단 정렬하고,
+ * - preferExclusiveProducts === true 이며 적격 전용 상품이 1건 이상일 때만 일반 상품을 숨긴다.
+ * - 적격 전용 상품이 0건이면 스마트 폴백으로 일반 상품을 유지한다.
+ */
+export function applyKioskTargetGroupCatalogPolicy<T extends KioskTargetGroupProductLike>(
+  items: readonly T[],
+  opts: {
+    preferExclusiveProducts: boolean;
+    isItemEligibleForFallback?: (item: T) => boolean;
+  }
+): T[] {
+  const ordered = prioritizeKioskTargetGroupProducts(items);
+  if (!opts.preferExclusiveProducts) return ordered;
+
+  const isEligible = opts.isItemEligibleForFallback ?? (() => true);
+  const hasEligibleExclusive = ordered.some(
+    (item) => isKioskTargetGroupExclusiveProduct(item) && isEligible(item)
+  );
+  if (!hasEligibleExclusive) {
+    return ordered;
+  }
+  return ordered.filter((item) => isKioskTargetGroupExclusiveProduct(item));
+}
+
+function _extractBucketProId(prod: KioskExclusivePolicyProductLike): string {
+  const rules = parseJsonObjectSafe(prod.access_rules ?? prod.rules_detail);
+  const meta = parseJsonObjectSafe(prod.meta_data);
+  const candidates = [
+    prod.designated_pro_id,
+    prod.pro_id,
+    rules.designated_pro_id,
+    rules.pro_id,
+    meta.designated_pro_id,
+    meta.pro_id,
+  ];
+  for (const c of candidates) {
+    const clean = String(c ?? '').trim();
+    if (clean) return clean;
+  }
+  return '__ANY__';
+}
+
+function _extractBucketRentalZones(prod: KioskExclusivePolicyProductLike): Set<string> {
+  const rules = parseJsonObjectSafe(prod.access_rules ?? prod.rules_detail);
+  const raw = rules.allowed_zones ?? prod.allowed_zones;
+  const tokens: string[] = [];
+  if (typeof raw === 'string') {
+    tokens.push(...raw.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean));
+  } else if (Array.isArray(raw)) {
+    tokens.push(...raw.map((s) => String(s ?? '').trim().toUpperCase()).filter(Boolean));
+  }
+  if (tokens.length === 0 || tokens.includes('ALL')) {
+    return new Set();
+  }
+  return new Set(tokens);
+}
+
+const _FACILITY_BAY_ALIAS_TOKENS = new Set([
+  'BAY',
+  'BAT',
+  'TEEBOX',
+  'TEE_BOX',
+  'MAIN',
+  'ALL',
+  'GENERAL',
+  'PRACTICE',
+  'DRIVING',
+  '전체',
+  '타석',
+]);
+
+function _isBucketWayAWalkinPackage(prod: KioskExclusivePolicyProductLike): boolean {
+  const meta = parseJsonObjectSafe(prod.meta_data);
+  const candidates = [prod.allow_guest_package_walkin, meta.allow_guest_package_walkin];
+  for (const c of candidates) {
+    if (c === true) return true;
+    if (typeof c === 'string') {
+      const up = c.trim().toUpperCase();
+      if (up === 'TRUE' || up === '1' || up === 'Y' || up === 'YES') return true;
+    }
+  }
+  return false;
+}
+
+function _isProductSoldOutForSuppression(prod: KioskExclusivePolicyProductLike): boolean {
+  if (prod.is_sold_out === true) return true;
+  if (
+    prod.is_stock_managed === true &&
+    prod.current_stock !== undefined &&
+    prod.current_stock !== null &&
+    Number.isFinite(Number(prod.current_stock)) &&
+    Number(prod.current_stock) <= 0
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function _collectFacilityTokens(raw: unknown, out: string[]): void {
+  if (typeof raw === 'string') {
+    out.push(...raw.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean));
+  } else if (Array.isArray(raw)) {
+    out.push(...raw.map((s) => String(s ?? '').trim().toUpperCase()).filter(Boolean));
+  }
+}
+
+function _extractPolicyFacilityScope(prod: KioskExclusivePolicyProductLike): string {
+  if (_isBucketWayAWalkinPackage(prod)) return 'WAY_A_PKG';
+  const lt = String(prod.logic_type || '').trim().toUpperCase();
+  const rules = parseJsonObjectSafe(prod.access_rules ?? prod.rules_detail);
+  // Why(R2-M01): extractProductAllowedCategories는 || 단락 평가 및 합성 기본값 ['BAY'] 반환으로
+  // 최상위 allowed_zones=['PAR3'] 단독 상품이 'BOTH'로 오분류되므로 백엔드와 동일하게 4개 소스를 독립 순회한다.
+  const tokens: string[] = [];
+  _collectFacilityTokens(rules.allowed_scheduler_categories, tokens);
+  _collectFacilityTokens(rules.allowed_categories, tokens);
+  _collectFacilityTokens(rules.allowed_zones, tokens);
+  _collectFacilityTokens(prod.allowed_zones, tokens);
+
+  let hasPar3 = lt === 'PAR3';
+  let hasBay = false;
+  for (const tok of tokens) {
+    if (!tok) continue;
+    if (tok === 'PAR3' || tok === 'GOLF_PAR3' || tok.startsWith('PAR3-') || tok.startsWith('PAR3_')) {
+      hasPar3 = true;
+    } else if (
+      _FACILITY_BAY_ALIAS_TOKENS.has(tok) ||
+      tok.startsWith('BAY-') ||
+      tok.startsWith('BAY_') ||
+      tok.startsWith('BAT-') ||
+      tok.startsWith('BAT_') ||
+      /^(B?\d+F|\d+층|B\d+)$/.test(tok)
+    ) {
+      hasBay = true;
+    }
+  }
+  if (hasPar3 && hasBay) return 'BOTH';
+  if (hasPar3) return 'PAR3';
+  return 'BAY';
+}
+
+function _extractPolicyBucketKey(prod: KioskExclusivePolicyProductLike): string {
+  const lt = String(prod.logic_type || '').trim().toUpperCase();
+  if (lt === 'LESSON') return `LESSON:${_extractBucketProId(prod)}`;
+  if (lt === 'PAR3') return 'DAILY:PAR3';
+  if (lt === 'DAILY') return `DAILY:${_extractPolicyFacilityScope(prod)}`;
+  if (lt === 'PERIOD' || lt === 'COUNT' || lt === 'TIME' || lt === 'COMPLEX') {
+    return `${lt}:${_extractPolicyFacilityScope(prod)}`;
+  }
+  return lt || 'OTHER';
+}
+
+/**
+ * 비일일권(PURCHASE_PRODUCT) 탭/카탈로그용 버킷별(유형 · 시설 · 프로ID · 라카구역 · 성별 호환 · 품절/즉시이용) 정책 함수.
+ * - crossTabPool이 전달되면 여러 전시 탭 횡단 집계로 억제 버킷을 판정한다.
+ * - 품절(전 유형 공통) 및 즉시이용권(DAILY/PAR3/Way A)의 is_usable_now===false는 억제 트리거에서 제외한다.
+ */
+export function applyKioskBucketedTargetGroupCatalogPolicy<T extends KioskExclusivePolicyProductLike>(
+  items: readonly T[],
+  opts: {
+    preferExclusiveProducts: boolean;
+    memberGender?: string | null;
+    crossTabPool?: readonly KioskExclusivePolicyProductLike[];
+  }
+): T[] {
+  const ordered = prioritizeKioskTargetGroupProducts(items);
+  if (!opts.preferExclusiveProducts) return ordered;
+
+  const pool = opts.crossTabPool ?? ordered;
+  const suppressedBuckets = new Set<string>();
+  let coversAllRentalZones = false;
+  const exclusiveRentalZones = new Set<string>();
+
+  for (const cand of pool) {
+    if (!isKioskTargetGroupExclusiveProduct(cand)) continue;
+    const genderCheck = evaluateKioskGenderEligibility(cand, {
+      isAuthenticated: true,
+      memberGender: opts.memberGender,
+    });
+    if (!genderCheck.allowed) continue;
+    if (_isProductSoldOutForSuppression(cand)) continue;
+
+    const lt = String(cand.logic_type || '').trim().toUpperCase();
+    if ((lt === 'DAILY' || lt === 'PAR3' || _isBucketWayAWalkinPackage(cand)) && cand.is_usable_now === false) {
+      continue;
+    }
+    if (lt === 'RENTAL') {
+      const zSet = _extractBucketRentalZones(cand);
+      if (zSet.size === 0) {
+        coversAllRentalZones = true;
+      } else {
+        zSet.forEach((z) => exclusiveRentalZones.add(z));
+      }
+      continue;
+    }
+    suppressedBuckets.add(_extractPolicyBucketKey(cand));
+  }
+
+  if (suppressedBuckets.size === 0 && !coversAllRentalZones && exclusiveRentalZones.size === 0) {
+    return ordered;
+  }
+
+  return ordered.filter((item) => {
+    if (isKioskTargetGroupExclusiveProduct(item)) return true;
+    const lt = String(item.logic_type || '').trim().toUpperCase();
+    if (lt === 'RENTAL') {
+      if (coversAllRentalZones) return false;
+      if (exclusiveRentalZones.size === 0) return true;
+      const itemZones = _extractBucketRentalZones(item);
+      if (itemZones.size === 0) return true;
+      for (const z of itemZones) {
+        if (!exclusiveRentalZones.has(z)) return true;
+      }
+      return false;
+    }
+    return !suppressedBuckets.has(_extractPolicyBucketKey(item));
+  });
+}
+
+
 

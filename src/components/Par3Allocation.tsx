@@ -15,6 +15,7 @@ import { PaymentOutboxManager } from '../services/paymentResilience';
 import { useKioskSettings, resolveEnabledAuthModesForPurpose, resolveDefaultVanPort } from '../stores/kioskSettings';
 import { sanitizeVanPort } from '../hooks/useKioskVanPayment';
 import {
+  evaluateKioskGenderEligibility,
   evaluateKioskTargetGroupEligibility,
   formatKioskTargetGroupBadge,
   isKioskChannelProduct,
@@ -58,10 +59,91 @@ interface PlayerSlot {
   hp_no: string;
   is_member: boolean;
   group_id?: number | null;
+  gender?: string | null;
   discount_rate?: number;
   use_ticket_id?: string;
   use_ticket_name?: string;
   ticket_allowed_categories?: string[];
+}
+
+export function selectPreferredPar3CourseProduct(params: {
+  products: ReadonlyArray<Product>;
+  zones: ReadonlyArray<Pick<KioskZone, 'zone_code' | 'zone_name'>>;
+  course: string;
+  players: ReadonlyArray<Pick<PlayerSlot, 'is_member' | 'group_id' | 'gender' | 'use_ticket_id'>>;
+}): Product | null {
+  const { products, zones, course, players } = params;
+  const selectedZoneName = zones.find((z) => z.zone_code === course)?.zone_name || course;
+  const par3Products = products.filter(
+    (p) =>
+      isKioskChannelProduct(p) &&
+      (p.prod_nm.includes('Par3') ||
+        p.prod_nm.includes('파3') ||
+        p.prod_nm.includes('PAR3') ||
+        String(p.logic_type || '').toUpperCase() === 'PAR3')
+  );
+  if (par3Products.length === 0) return null;
+
+  const isSingleRoundPar3Product = (p: Product): boolean => {
+    const logicUpper = String(p.logic_type || '').toUpperCase();
+    if (['COUNT', 'PERIOD', 'MEMBERSHIP', 'RENTAL', 'LOCKER'].includes(logicUpper)) {
+      return false;
+    }
+    if ((p.total_count ?? 0) > 1 || (p.days ?? 0) > 1) {
+      return false;
+    }
+    return true;
+  };
+
+  // Why(H-2 / P1-11 / M-02): 결제 대상이 0명(전원 이용권 사용)이거나 비회원·타단체·성별 비호환 동반자가 포함된 파티는
+  // 단체 전용 상품 대신 공용 파3 상품을 우선 매칭해 전용 배지 오노출 및 403 거절 UX를 예방한다.
+  const unpaidPlayers = players.filter((p) => !p.use_ticket_id);
+  const eligibleForAllUnpaid = par3Products.filter((prod) => {
+    if (!isKioskTargetGroupExclusiveProduct(prod)) return true;
+    if (unpaidPlayers.length === 0) return false;
+    const reqIds = Array.isArray(prod.target_group_ids)
+      ? prod.target_group_ids.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)
+      : [];
+    if (reqIds.length === 0) return false;
+    return unpaidPlayers.every(
+      (p) =>
+        p.is_member &&
+        p.group_id != null &&
+        reqIds.includes(p.group_id) &&
+        evaluateKioskGenderEligibility(prod, {
+          isAuthenticated: true,
+          memberGender: p.gender,
+        }).allowed
+    );
+  });
+  const eligiblePar3Products =
+    eligibleForAllUnpaid.length > 0 ? eligibleForAllUnpaid : par3Products;
+
+  // Why(PreferExclusive / M-02): /kiosk/products가 단체 전용 상품을 최상단 정렬하므로
+  // 전용 상품 후보가 있으면 excl[0]을 우선 선택해 최상단 우선순위를 보존하고, 일반 상품은 기존 last-match 호환을 유지한다.
+  const pickPreferred = (list: Product[]): Product => {
+    const excl = list.filter(isKioskTargetGroupExclusiveProduct);
+    if (excl.length > 0) return excl[0];
+    return list[list.length - 1];
+  };
+
+  const matchedCourseProducts = eligiblePar3Products.filter(
+    (p) =>
+      (selectedZoneName && p.prod_nm.includes(selectedZoneName)) ||
+      (course && p.prod_nm.includes(course))
+  );
+  const singleMatched = matchedCourseProducts.filter(isSingleRoundPar3Product);
+  if (singleMatched.length > 0) {
+    return pickPreferred(singleMatched);
+  }
+  const singleAnyPar3 = eligiblePar3Products.filter(isSingleRoundPar3Product);
+  if (singleAnyPar3.length > 0) {
+    return pickPreferred(singleAnyPar3);
+  }
+  if (matchedCourseProducts.length > 0) {
+    return pickPreferred(matchedCourseProducts);
+  }
+  return pickPreferred(eligiblePar3Products);
 }
 
 /**
@@ -448,6 +530,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             hp_no: detail?.hp || '',
             is_member: true,
             group_id: Number(detail?.group_id ?? authenticatedMember?.group_id) || null,
+            gender: detail?.gender ?? authenticatedMember?.gender ?? null,
             discount_rate: isLeaderQrRestricted ? 0 : (detail?.discount_rate || 0),
             use_ticket_id: undefined,
             use_ticket_name: undefined
@@ -470,6 +553,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             hp_no: authenticatedMember?.hp || '',
             is_member: true,
             group_id: Number(authenticatedMember?.group_id) || null,
+            gender: authenticatedMember?.gender ?? null,
             discount_rate: 0
           };
           setPlayers(prev => (prev.length === 0 ? [fallbackSlot] : [fallbackSlot, ...prev.slice(1)]));
@@ -627,6 +711,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       hp_no: formatHp(member.hp),
       is_member: true,
       group_id: Number(member.group_id) || null,
+      gender: member.gender ?? null,
       discount_rate: isQrRestricted ? 0 : (member.discount_rate || 0),
       use_ticket_id: ticket?.member_item_id,
       use_ticket_name: ticket?.item_name,
@@ -655,58 +740,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
   // 선택된 코스에 매칭되는 파3 상품 엔티티 조회 (단가, prod_cd, vat_yn, 단말기 라우팅용)
   const getMatchedCourseProduct = useCallback((): Product | null => {
-    const selectedZoneName = zones.find(z => z.zone_code === course)?.zone_name || course;
-    const par3Products = products.filter(p =>
-      isKioskChannelProduct(p) && (
-        p.prod_nm.includes('Par3') ||
-        p.prod_nm.includes('파3') ||
-        p.prod_nm.includes('PAR3') ||
-        String(p.logic_type || '').toUpperCase() === 'PAR3'
-      )
-    );
-    if (par3Products.length === 0) return null;
-
-    const isSingleRoundPar3Product = (p: Product): boolean => {
-      const logicUpper = String(p.logic_type || '').toUpperCase();
-      if (['COUNT', 'PERIOD', 'MEMBERSHIP', 'RENTAL', 'LOCKER'].includes(logicUpper)) {
-        return false;
-      }
-      if ((p.total_count ?? 0) > 1 || (p.days ?? 0) > 1) {
-        return false;
-      }
-      return true;
-    };
-
-    // Why(H-2 / P1-11): 결제 대상 중 비회원 또는 해당 상품의 대상 단체에 미소속인 회원 동반자가 포함된 파티는
-    // 단체 전용 상품 대신 공용 파3 상품을 우선 매칭해 사전 선점(403) 거절 UX를 예방한다.
-    const unpaidPlayers = players.filter(p => !p.use_ticket_id);
-    const eligibleForAllUnpaid = par3Products.filter(prod => {
-      if (!isKioskTargetGroupExclusiveProduct(prod)) return true;
-      const reqIds = Array.isArray(prod.target_group_ids)
-        ? prod.target_group_ids.map(id => Number(id)).filter(id => Number.isInteger(id) && id > 0)
-        : [];
-      if (reqIds.length === 0) return false;
-      return unpaidPlayers.every(p => p.is_member && p.group_id != null && reqIds.includes(p.group_id));
-    });
-    const eligiblePar3Products =
-      eligibleForAllUnpaid.length > 0 ? eligibleForAllUnpaid : par3Products;
-
-    const matchedCourseProducts = eligiblePar3Products.filter(p =>
-      (selectedZoneName && p.prod_nm.includes(selectedZoneName)) ||
-      (course && p.prod_nm.includes(course))
-    );
-    const singleMatched = matchedCourseProducts.filter(isSingleRoundPar3Product);
-    if (singleMatched.length > 0) {
-      return singleMatched[singleMatched.length - 1];
-    }
-    const singleAnyPar3 = eligiblePar3Products.filter(isSingleRoundPar3Product);
-    if (singleAnyPar3.length > 0) {
-      return singleAnyPar3[singleAnyPar3.length - 1];
-    }
-    if (matchedCourseProducts.length > 0) {
-      return matchedCourseProducts[matchedCourseProducts.length - 1];
-    }
-    return eligiblePar3Products[eligiblePar3Products.length - 1];
+    return selectPreferredPar3CourseProduct({ products, zones, course, players });
   }, [zones, course, products, players]);
 
   const matchedCourseProduct = getMatchedCourseProduct();

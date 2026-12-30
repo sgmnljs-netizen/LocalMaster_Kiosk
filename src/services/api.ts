@@ -186,6 +186,7 @@ export interface Member {
   member_grade: string;
   group_id?: number | string | null;
   group_nm?: string | null;
+  group_prefer_exclusive_products?: boolean;
   status_cd: string;
   gender?: string;
   recent_product_nm?: string | null;
