@@ -164,6 +164,13 @@ export function filterVisibleKioskLockerProducts(
   return applyKioskTargetGroupCatalogPolicy(filtered, {
     preferExclusiveProducts: Boolean(member?.group_prefer_exclusive_products),
     isItemEligibleForFallback: (prod) => {
+      const ext = prod as Product & {
+        is_sold_out?: boolean | null;
+        repurchase_cooldown_active?: boolean | null;
+      };
+      if (ext.is_sold_out === true || ext.repurchase_cooldown_active === true) {
+        return false;
+      }
       if (
         prod.is_stock_managed === true &&
         prod.current_stock !== undefined &&

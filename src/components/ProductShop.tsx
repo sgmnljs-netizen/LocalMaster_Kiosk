@@ -21,7 +21,6 @@ import {
 } from '../utils/kioskShortgameUtils';
 import {
   applyKioskBucketedTargetGroupCatalogPolicy,
-  applyKioskTargetGroupCatalogPolicy,
   buildAutoFallbackKioskDisplayCategories,
   canAddProductToKioskCart,
   clampKioskProductOrderQty,
@@ -605,10 +604,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
   // 현재 탭 및 목적(purposeType)에 맞는 노출 상품 목록 필터링
   const getFilteredProducts = (): Product[] => {
     if (isDailyPurpose || activeTab === 'DAILY_PASS') {
-      // 일일 타석 배정권 전용 필터링 (선택 타석·성별 컨텍스트 인지 스마트 폴백 + 전용 최상단 정렬)
+      // 일일 타석 배정권 전용 필터링 (Way A 워크인 패키지와 일반 DAILY 버킷 분리 + 선택 타석·성별·쿨타임 스마트 폴백)
       const dailyList = allProducts.filter(checkIfDaily);
-      return applyKioskTargetGroupCatalogPolicy(dailyList, {
+      return applyKioskBucketedTargetGroupCatalogPolicy(dailyList, {
         preferExclusiveProducts: Boolean(groupPreferExclusiveProducts),
+        memberGender,
         isItemEligibleForFallback: (prod) => {
           if (
             prod.is_stock_managed === true &&

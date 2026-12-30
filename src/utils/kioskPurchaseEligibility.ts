@@ -1198,6 +1198,8 @@ export type KioskExclusivePolicyProductLike = KioskTargetGroupProductLike & {
   current_stock?: number | null;
   is_usable_now?: boolean | null;
   allow_guest_package_walkin?: boolean | null;
+  days?: number | null;
+  total_count?: number | null;
 };
 
 /**
@@ -1361,10 +1363,16 @@ function _extractPolicyFacilityScope(prod: KioskExclusivePolicyProductLike): str
   return 'BAY';
 }
 
+function _isPar3MultiUsePass(prod: KioskExclusivePolicyProductLike): boolean {
+  const days = Number(prod.days ?? 0);
+  const totalCnt = Number(prod.total_count ?? 0);
+  return (Number.isFinite(days) && days > 0) || (Number.isFinite(totalCnt) && totalCnt > 0);
+}
+
 function _extractPolicyBucketKey(prod: KioskExclusivePolicyProductLike): string {
   const lt = String(prod.logic_type || '').trim().toUpperCase();
   if (lt === 'LESSON') return `LESSON:${_extractBucketProId(prod)}`;
-  if (lt === 'PAR3') return 'DAILY:PAR3';
+  if (lt === 'PAR3') return _isPar3MultiUsePass(prod) ? 'PAR3_PASS:PAR3' : 'DAILY:PAR3';
   if (lt === 'DAILY') return `DAILY:${_extractPolicyFacilityScope(prod)}`;
   if (lt === 'PERIOD' || lt === 'COUNT' || lt === 'TIME' || lt === 'COMPLEX') {
     return `${lt}:${_extractPolicyFacilityScope(prod)}`;
@@ -1383,6 +1391,7 @@ export function applyKioskBucketedTargetGroupCatalogPolicy<T extends KioskExclus
     preferExclusiveProducts: boolean;
     memberGender?: string | null;
     crossTabPool?: readonly KioskExclusivePolicyProductLike[];
+    isItemEligibleForFallback?: (item: T) => boolean;
   }
 ): T[] {
   const ordered = prioritizeKioskTargetGroupProducts(items);
@@ -1403,6 +1412,10 @@ export function applyKioskBucketedTargetGroupCatalogPolicy<T extends KioskExclus
     if (_isProductSoldOutForSuppression(cand)) continue;
     // Why(Cooldown): 재구매 보류시간(쿨타임) 중인 전용 상품은 최상단 비활성 유지 + 일반 정가 상품 폴백 노출 보장
     if ((cand as { repurchase_cooldown_active?: boolean | null }).repurchase_cooldown_active === true) continue;
+
+    if (opts.isItemEligibleForFallback && !opts.isItemEligibleForFallback(cand as T)) {
+      continue;
+    }
 
     const lt = String(cand.logic_type || '').trim().toUpperCase();
     if ((lt === 'DAILY' || lt === 'PAR3' || _isBucketWayAWalkinPackage(cand)) && cand.is_usable_now === false) {
