@@ -7353,7 +7353,7 @@ class HybridAPIClient {
   /**
    * 🔄 네트워크 복구 시 로컬 Outbox에 적재된 미전송 DLQ 데이터를 백엔드로 자동 재전송합니다.
    */
-  async flushPendingPaymentOutbox(): Promise<{ flushed: number; remaining: number }> {
+  async flushPendingPaymentOutbox(options?: { respectBackoff?: boolean }): Promise<{ flushed: number; remaining: number }> {
     return PaymentOutboxManager.flushPendingDlq(async (dlqPayload) => {
       const rawStoreCd = typeof dlqPayload.store_cd === 'string' ? dlqPayload.store_cd : '';
       const storeCd = rawStoreCd || this.getStoreCd();
@@ -7383,7 +7383,7 @@ class HybridAPIClient {
       } finally {
         clearTimeout(timeoutId);
       }
-    });
+    }, options);
   }
 
   // ── [BALL_DISPENSER 플러그인] 볼 배급기 전용 키오스크 API ───────────────────

@@ -372,17 +372,22 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
     const unsubscribe = subscribePaymentRetryStatus((status) => {
       setPaymentRetryStatus(status);
     });
-    const flushOutbox = () => {
+    const flushOutboxImmediate = () => {
       if (typeof api.flushPendingPaymentOutbox === 'function') {
-        void api.flushPendingPaymentOutbox().catch(() => {});
+        void api.flushPendingPaymentOutbox({ respectBackoff: false }).catch(() => {});
       }
     };
-    flushOutbox();
-    window.addEventListener('online', flushOutbox);
-    const intervalId = window.setInterval(flushOutbox, 15000);
+    const flushOutboxScheduled = () => {
+      if (typeof api.flushPendingPaymentOutbox === 'function') {
+        void api.flushPendingPaymentOutbox({ respectBackoff: true }).catch(() => {});
+      }
+    };
+    flushOutboxImmediate();
+    window.addEventListener('online', flushOutboxImmediate);
+    const intervalId = window.setInterval(flushOutboxScheduled, 15000);
     return () => {
       unsubscribe();
-      window.removeEventListener('online', flushOutbox);
+      window.removeEventListener('online', flushOutboxImmediate);
       window.clearInterval(intervalId);
     };
   }, []);

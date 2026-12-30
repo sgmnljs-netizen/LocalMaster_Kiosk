@@ -61,14 +61,19 @@ describe('Night Patrol 2026-12-31 W3 Kiosk Services Hardening', () => {
       payload: { store_cd: 'S_TEST', auth_no: 'AUTH_TRANSIENT', amount: 15000 },
     });
     const sendFn = vi.fn(async () => ({ ok: false }));
-    const r1 = await PaymentOutboxManager.flushPendingDlq(sendFn);
+    const r1 = await PaymentOutboxManager.flushPendingDlq(sendFn, { respectBackoff: true });
     expect(r1.remaining).toBe(1);
     expect(sendFn).toHaveBeenCalledTimes(1);
 
-    // Immediate second call within backoff window MUST be skipped (no 15s spam, no deletion!)
-    const r2 = await PaymentOutboxManager.flushPendingDlq(sendFn);
+    // Scheduled 15s poll within backoff window MUST be skipped (no 15s spam, no deletion!)
+    const r2 = await PaymentOutboxManager.flushPendingDlq(sendFn, { respectBackoff: true });
     expect(r2.remaining).toBe(1);
     expect(sendFn).toHaveBeenCalledTimes(1);
+
+    // Online recovery / explicit immediate flush (default respectBackoff=false) bypasses backoff immediately!
+    const rOnline = await PaymentOutboxManager.flushPendingDlq(sendFn);
+    expect(rOnline.remaining).toBe(1);
+    expect(sendFn).toHaveBeenCalledTimes(2);
 
     // Entry persists after transient failures (never wiped in 5 minutes!)
     const entries = PaymentOutboxManager.getEntries();
