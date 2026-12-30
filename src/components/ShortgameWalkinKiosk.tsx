@@ -49,7 +49,9 @@ import {
 } from '../utils/kioskShortgameUtils';
 import {
   evaluateKioskGenderEligibility,
+  evaluateKioskRepurchaseCooldown,
   evaluateKioskTargetGroupEligibility,
+  extractKioskProductCooldownMin,
   formatKioskTargetGroupBadge,
 } from '../utils/kioskPurchaseEligibility';
 import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
@@ -506,10 +508,49 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
       setErrorMsg(tgCheck.message || '선택하신 상품은 지정 단체 소속 회원 전용입니다. 다른 상품을 선택해 주세요.');
       return;
     }
+    const cdMin = extractKioskProductCooldownMin(selectedProduct);
+    if (cdMin > 0) {
+      const cdLocal = evaluateKioskRepurchaseCooldown(selectedProduct, {
+        isAuthenticated: Boolean(member),
+        now: TimeMaster.getSyncedDate(),
+      });
+      if (!cdLocal.allowed) {
+        setErrorMsg(cdLocal.message || '재구매 보류시간 중이거나 회원 인증이 필요합니다.');
+        return;
+      }
+      if (qty > 1) {
+        setErrorMsg('재구매 보류시간이 설정된 상품은 1회 1명(1개)만 결제할 수 있습니다.');
+        return;
+      }
+    }
     autoFaceGenRef.current += 1;
     isSubmittingRef.current = true;
     setIsIssuing(true);
     setErrorMsg(null);
+    if (cdMin > 0 && typeof api.checkRepurchaseCooldown === 'function') {
+      try {
+        const liveCd = await api.checkRepurchaseCooldown(member?.member_no, [
+          { prod_cd: selectedProduct.prod_cd, qty },
+        ]);
+        if (!isMountedRef.current) {
+          isSubmittingRef.current = false;
+          return;
+        }
+        if (liveCd.blocked) {
+          isSubmittingRef.current = false;
+          setIsIssuing(false);
+          setErrorMsg(liveCd.message || '재구매 보류시간 중입니다. 잠시 후 다시 시도해 주세요.');
+          return;
+        }
+      } catch (err) {
+        isSubmittingRef.current = false;
+        if (isMountedRef.current) {
+          setIsIssuing(false);
+          setErrorMsg(err instanceof Error ? err.message : '재구매 보류시간 확인에 실패했습니다.');
+        }
+        return;
+      }
+    }
 
     const payAmt = pricing.finalPayAmount;
     const isTaxFree = String(selectedProduct.vat_yn || 'Y').toUpperCase() === 'N';
@@ -1340,13 +1381,18 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                       prod.linked_member_price !== null &&
                       prod.linked_member_price !== undefined;
                     const tgBadge = formatKioskTargetGroupBadge(prod);
+                    const cdEval = evaluateKioskRepurchaseCooldown(prod, {
+                      isAuthenticated: Boolean(member),
+                    });
+                    const isProdCdDisabled =
+                      Boolean(member) && cdEval.reason === 'COOLDOWN_ACTIVE';
                     return (
                       <button
                         key={prod.prod_cd}
                         type="button"
-                        disabled={isBusy}
+                        disabled={isBusy || isProdCdDisabled}
                         onClick={() => {
-                          if (isBusy) return;
+                          if (isBusy || isProdCdDisabled) return;
                           setSelectedProdCd(prod.prod_cd);
                           setQty(1);
                         }}
@@ -1355,9 +1401,13 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                           borderRadius: '22px',
                           padding: '20px 22px',
                           border: isSelected ? '3px solid var(--kiosk-primary, #143B2E)' : '2px solid var(--kiosk-border, #DDD8CA)',
-                          background: isSelected ? 'var(--kiosk-sage-bg, #E3F2EA)' : '#ffffff',
-                          cursor: isBusy ? 'not-allowed' : 'pointer',
-                          opacity: isBusy ? 0.65 : 1,
+                          background: isProdCdDisabled
+                            ? '#f1f5f9'
+                            : isSelected
+                              ? 'var(--kiosk-sage-bg, #E3F2EA)'
+                              : '#ffffff',
+                          cursor: isBusy || isProdCdDisabled ? 'not-allowed' : 'pointer',
+                          opacity: isBusy || isProdCdDisabled ? 0.65 : 1,
                           display: 'flex',
                           flexDirection: 'column',
                           gap: '8px',
@@ -1386,6 +1436,21 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                               }}
                             >
                               {tgBadge}
+                            </span>
+                          )}
+                          {isProdCdDisabled && cdEval.badgeLabel && (
+                            <span
+                              style={{
+                                fontSize: '12px',
+                                fontWeight: 800,
+                                color: '#9a5412',
+                                background: '#faf0e4',
+                                border: '1px solid #d9b477',
+                                padding: '2px 8px',
+                                borderRadius: '8px',
+                              }}
+                            >
+                              {cdEval.badgeLabel}
                             </span>
                           )}
                         </div>
@@ -1465,8 +1530,15 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         </span>
                         <button
                           type="button"
-                          onClick={() => setQty((q) => Math.min(10, q + 1))}
-                          disabled={qty >= 10 || isBusy}
+                          onClick={() => {
+                            const maxQty =
+                              extractKioskProductCooldownMin(selectedProduct) > 0 ? 1 : 10;
+                            setQty((q) => Math.min(maxQty, q + 1));
+                          }}
+                          disabled={
+                            qty >= (extractKioskProductCooldownMin(selectedProduct) > 0 ? 1 : 10) ||
+                            isBusy
+                          }
                           style={{
                             width: '40px',
                             height: '40px',

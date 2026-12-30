@@ -16,7 +16,9 @@ import { useKioskSettings, resolveEnabledAuthModesForPurpose, resolveDefaultVanP
 import { sanitizeVanPort } from '../hooks/useKioskVanPayment';
 import {
   evaluateKioskGenderEligibility,
+  evaluateKioskRepurchaseCooldown,
   evaluateKioskTargetGroupEligibility,
+  extractKioskProductCooldownMin,
   formatKioskTargetGroupBadge,
   isKioskChannelProduct,
   isKioskTargetGroupExclusiveProduct,
@@ -157,7 +159,7 @@ export function evaluatePar3BookingProductEligibility(
   nowDate: Date = TimeMaster.getSyncedDate()
 ): {
   allowed: boolean;
-  reason?: 'SALE_WINDOW_BLOCKED' | 'AUTH_REQUIRED' | 'DELETED_GROUP_LOCKED' | 'GROUP_MISMATCH';
+  reason?: 'SALE_WINDOW_BLOCKED' | 'AUTH_REQUIRED' | 'DELETED_GROUP_LOCKED' | 'GROUP_MISMATCH' | 'COOLDOWN_ACTIVE';
   message?: string;
 } {
   if (!matchedProd) return { allowed: true };
@@ -193,6 +195,28 @@ export function evaluatePar3BookingProductEligibility(
             '선택하신 파3 상품은 지정 단체 소속 회원 전용입니다. 비회원/타단체 동반자가 포함된 경우 카운터에 문의해 주세요.',
         };
       }
+    }
+  }
+
+  if (extractKioskProductCooldownMin(matchedProd) > 0) {
+    if (unpaidPlayers.length > 1) {
+      return {
+        allowed: false,
+        reason: 'COOLDOWN_ACTIVE',
+        message: '재구매 보류시간이 설정된 파3 상품은 1회 1명(1개)만 결제할 수 있습니다.',
+      };
+    }
+    const p0 = unpaidPlayers[0];
+    const cd = evaluateKioskRepurchaseCooldown(matchedProd, {
+      isAuthenticated: Boolean(p0.is_member),
+      now: nowDate,
+    });
+    if (!cd.allowed) {
+      return {
+        allowed: false,
+        reason: cd.reason === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : 'COOLDOWN_ACTIVE',
+        message: cd.message || '재구매 보류시간 중입니다. 잠시 후 다시 이용해 주세요.',
+      };
     }
   }
 
@@ -860,6 +884,23 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     }));
 
     try {
+      const unpaidForCd = players.filter((p) => !p.use_ticket_id);
+      if (
+        matchedProd &&
+        extractKioskProductCooldownMin(matchedProd) > 0 &&
+        unpaidForCd.length === 1 &&
+        typeof api.checkRepurchaseCooldown === 'function'
+      ) {
+        const liveCd = await api.checkRepurchaseCooldown(unpaidForCd[0].member_no, [
+          { prod_cd: matchedProd.prod_cd, qty: 1 },
+        ]);
+        if (!isMountedRef.current) return;
+        if (liveCd.blocked) {
+          setErrorMsg(liveCd.message || '재구매 보류시간 중입니다. 잠시 후 다시 시도해 주세요.');
+          setLoading(false);
+          return;
+        }
+      }
       const targetZone = course || categoryUuid;
       const res = await api.bookPar3Course(
         targetZone,
@@ -888,9 +929,13 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         setErrorMsg(res.message);
         setLoading(false);
       }
-    } catch {
+    } catch (err) {
       if (!isMountedRef.current) return;
-      setErrorMsg('예약 처리 중 오류가 발생했습니다.');
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : '예약 처리 중 오류가 발생했습니다.'
+      );
       setLoading(false);
     } finally {
       isSubmittingRef.current = false;

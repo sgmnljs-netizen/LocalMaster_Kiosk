@@ -31,6 +31,7 @@ import {
 import { TimeMaster } from '../utils/timeMaster';
 import {
   evaluateKioskGenderEligibility,
+  evaluateKioskRepurchaseCooldown,
   requiresMemberAuthForKioskProduct,
 } from '../utils/kioskPurchaseEligibility';
 
@@ -197,11 +198,19 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
   const seasonChainingEval = memberNo
     ? evaluateKioskSeasonChainingEligibility(product, memberAssets, effectiveNow)
     : { allowed: true };
+  const cooldownEval = evaluateKioskRepurchaseCooldown(product, {
+    isAuthenticated: Boolean(memberNo),
+    now: effectiveNow,
+  });
+  const isBlockedByCooldown =
+    Boolean(memberNo) && cooldownEval.reason === 'COOLDOWN_ACTIVE';
   const seasonOrSaleBlockReason = !saleWindowEval.sellable
     ? saleWindowEval.reason || '현재 판매 기간이 아닌 상품입니다.'
     : !seasonChainingEval.allowed
       ? seasonChainingEval.reason || '이미 시즌 만료일 이후까지 이용권을 보유 중입니다.'
-      : null;
+      : isBlockedByCooldown
+        ? cooldownEval.message || '재구매 보류시간 중입니다. 잠시 후 다시 이용해 주세요.'
+        : null;
   const isCheckoutBlocked = isBlockedByGender || Boolean(seasonOrSaleBlockReason);
 
   // 동기 연타(Double-Tap) 중복 결제 진입 방지 락
@@ -1194,6 +1203,21 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
                 {needsAuthOnProceed && (
                   <span style={{ fontSize: '14px', fontWeight: 700, color: '#475569' }}>
                     결제 진행 시 1회 회원 인증 후 쿠폰·포인트·등급 할인이 적용됩니다.
+                  </span>
+                )}
+                {cooldownEval.cooldownMin > 0 && !isBlockedByCooldown && (
+                  <span
+                    style={{
+                      padding: '3px 10px',
+                      borderRadius: '999px',
+                      background: '#faf0e4',
+                      border: '1px solid #d9b477',
+                      color: '#9a5412',
+                      fontSize: '13px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    ⏳ 구매 후 {cooldownEval.cooldownMin}분간 동일 상품 재구매 보류
                   </span>
                 )}
               </div>

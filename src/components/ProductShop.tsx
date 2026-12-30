@@ -26,6 +26,7 @@ import {
   canAddProductToKioskCart,
   clampKioskProductOrderQty,
   evaluateKioskGenderEligibility,
+  evaluateKioskRepurchaseCooldown,
   formatKioskTargetGroupBadge,
   isKioskChannelProduct,
   isKioskGuestPurchasableProduct,
@@ -617,6 +618,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
           ) {
             return false;
           }
+          if (prod.repurchase_cooldown_active === true) {
+            return false;
+          }
           const genderCheck = evaluateKioskGenderEligibility(prod, {
             isAuthenticated: Boolean(memberNo),
             memberGender,
@@ -819,6 +823,17 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         setWarningTitle('시즌권 중복 보유 안내');
         setWarningMessage(
           seasonCheck.reason || '이미 시즌 만료일 이후까지 이용 가능한 회원권을 보유 중입니다.'
+        );
+        return;
+      }
+      const cooldownCheck = evaluateKioskRepurchaseCooldown(prod, {
+        isAuthenticated: true,
+        now: effectiveNowForCheckout,
+      });
+      if (!cooldownCheck.allowed && cooldownCheck.reason === 'COOLDOWN_ACTIVE') {
+        setWarningTitle('재구매 보류시간 안내');
+        setWarningMessage(
+          cooldownCheck.message || '재구매 보류시간 중입니다. 잠시 후 다시 이용해 주세요.'
         );
         return;
       }
@@ -1314,7 +1329,15 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             prod.is_stock_managed === true &&
             maxOrderQty > 0 &&
             maxOrderQty <= 5;
-          const isCardDisabled = Boolean(dailyEligibility && !dailyEligibility.eligible);
+          const cooldownCheck = evaluateKioskRepurchaseCooldown(prod, {
+            isAuthenticated: Boolean(memberNo),
+            now: nowOverride,
+          });
+          const isCooldownBlocked =
+            Boolean(memberNo) && cooldownCheck.reason === 'COOLDOWN_ACTIVE';
+          const isCardDisabled =
+            Boolean(dailyEligibility && !dailyEligibility.eligible) ||
+            isCooldownBlocked;
           const cardPreview =
             isDailyPurpose && selectedBay && durationMin > 0
               ? TimeMaster.buildBayAllocationPreview({
@@ -1343,6 +1366,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             targetGenderNorm,
             genderBadge,
             dailyEligibility,
+            cooldownCheck,
+            isCooldownBlocked,
             isCardDisabled,
             isRetailStoreItem,
             maxOrderQty,
@@ -1367,10 +1392,15 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         );
 
         const handleProductItemClick = (item: (typeof preparedItems)[number]) => {
-          const { prod, isCardDisabled, isSoldOut, isRetailStoreItem, dailyEligibility } = item;
+          const { prod, isCardDisabled, isSoldOut, isRetailStoreItem, dailyEligibility, isCooldownBlocked, cooldownCheck } = item;
           if (isSoldOut) {
             setWarningTitle('품절 안내');
             setWarningMessage('현재 품절(재고 소진)된 상품입니다.\n다른 상품을 선택해 주세요.');
+            return;
+          }
+          if (isCooldownBlocked) {
+            setWarningTitle('재구매 보류시간 안내');
+            setWarningMessage(cooldownCheck.message || '재구매 보류시간 중입니다. 잠시 후 다시 이용해 주세요.');
             return;
           }
           if (isCardDisabled && dailyEligibility) {
@@ -2541,7 +2571,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
             {disabledItems.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
                 {disabledItems.map((item) => {
-                  const { prod, durationMin, specSummary, priceFormatted, dailyEligibility, displayName } = item;
+                  const { prod, durationMin, specSummary, priceFormatted, dailyEligibility, cooldownCheck, isCooldownBlocked, displayName } = item;
+                  const disabledBadgeText = isCooldownBlocked
+                    ? cooldownCheck.badgeLabel
+                    : dailyEligibility?.badgeLabel;
                   return (
                     <div
                       key={prod.prod_cd}
@@ -2572,7 +2605,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                           <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--kiosk-ink-sub, #5A6862)', fontVariantNumeric: 'tabular-nums' }}>
                             {priceFormatted}원
                           </span>
-                          {dailyEligibility?.badgeLabel && (
+                          {disabledBadgeText && (
                             <span
                               style={{
                                 fontSize: '13px',
@@ -2585,7 +2618,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {dailyEligibility.badgeLabel}
+                              {disabledBadgeText}
                             </span>
                           )}
                         </div>

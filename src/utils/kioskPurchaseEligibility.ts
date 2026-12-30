@@ -1401,6 +1401,8 @@ export function applyKioskBucketedTargetGroupCatalogPolicy<T extends KioskExclus
     });
     if (!genderCheck.allowed) continue;
     if (_isProductSoldOutForSuppression(cand)) continue;
+    // Why(Cooldown): 재구매 보류시간(쿨타임) 중인 전용 상품은 최상단 비활성 유지 + 일반 정가 상품 폴백 노출 보장
+    if ((cand as { repurchase_cooldown_active?: boolean | null }).repurchase_cooldown_active === true) continue;
 
     const lt = String(cand.logic_type || '').trim().toUpperCase();
     if ((lt === 'DAILY' || lt === 'PAR3' || _isBucketWayAWalkinPackage(cand)) && cand.is_usable_now === false) {
@@ -1438,6 +1440,90 @@ export function applyKioskBucketedTargetGroupCatalogPolicy<T extends KioskExclus
     return !suppressedBuckets.has(_extractPolicyBucketKey(item));
   });
 }
+
+export interface KioskRepurchaseCooldownProductLike {
+  prod_cd?: string | null;
+  prod_nm?: string | null;
+  repurchase_cooldown_min?: number | null;
+  repurchase_cooldown_active?: boolean | null;
+  repurchase_cooldown_until?: string | null;
+  repurchase_cooldown_until_label?: string | null;
+  repurchase_cooldown_remaining_min?: number | null;
+  repurchase_cooldown_reason?: string | null;
+  meta_data?: Record<string, unknown> | null;
+}
+
+export function extractKioskProductCooldownMin(
+  prod: KioskRepurchaseCooldownProductLike | null | undefined
+): number {
+  if (!prod) return 0;
+  const direct = Number(prod.repurchase_cooldown_min);
+  if (Number.isInteger(direct) && direct > 0) return direct;
+  const rawMeta = prod.meta_data && typeof prod.meta_data === 'object' ? prod.meta_data : {};
+  const metaVal = Number(rawMeta.repurchase_cooldown_min);
+  if (Number.isInteger(metaVal) && metaVal > 0) return metaVal;
+  return 0;
+}
+
+export function formatKioskCooldownDurationLabel(minutes: number): string {
+  if (minutes >= 60 && minutes % 60 === 0) {
+    return `${minutes / 60}시간`;
+  }
+  return `${minutes}분`;
+}
+
+export function evaluateKioskRepurchaseCooldown(
+  prod: KioskRepurchaseCooldownProductLike | null | undefined,
+  opts: { isAuthenticated: boolean; now?: Date }
+): {
+  allowed: boolean;
+  cooldownMin: number;
+  reason?: 'AUTH_REQUIRED' | 'COOLDOWN_ACTIVE';
+  badgeLabel?: string;
+  message?: string;
+} {
+  const cooldownMin = extractKioskProductCooldownMin(prod);
+  if (cooldownMin <= 0) {
+    return { allowed: true, cooldownMin: 0 };
+  }
+  if (!opts.isAuthenticated) {
+    return {
+      allowed: false,
+      cooldownMin,
+      reason: 'AUTH_REQUIRED',
+      badgeLabel: `⏳ 재구매 ${formatKioskCooldownDurationLabel(cooldownMin)} 제한 · 회원 전용`,
+      message: '재구매 보류시간이 설정된 상품은 회원 인증 후 구매할 수 있습니다.',
+    };
+  }
+  if (prod?.repurchase_cooldown_active === true) {
+    // 클라이언트 시계 기준 해제 시각이 이미 경과했다면 서버 실시간 재검증으로 위임
+    if (prod.repurchase_cooldown_until) {
+      const untilMs = Date.parse(prod.repurchase_cooldown_until);
+      const nowMs = (opts.now ?? new Date()).getTime();
+      if (Number.isFinite(untilMs) && nowMs >= untilMs) {
+        return { allowed: true, cooldownMin };
+      }
+    }
+    const label = prod.repurchase_cooldown_until_label || '';
+    const remMin = Number(prod.repurchase_cooldown_remaining_min || 0);
+    const badgeLabel = label
+      ? remMin > 0
+        ? `⏳ ${label} 이후 재구매 가능 (${remMin}분 남음)`
+        : `⏳ ${label} 이후 재구매 가능`
+      : `⏳ 재구매 보류 중`;
+    return {
+      allowed: false,
+      cooldownMin,
+      reason: 'COOLDOWN_ACTIVE',
+      badgeLabel,
+      message:
+        prod.repurchase_cooldown_reason ||
+        `재구매 보류시간(${formatKioskCooldownDurationLabel(cooldownMin)}) 중입니다. 잠시 후 다시 시도해 주세요.`,
+    };
+  }
+  return { allowed: true, cooldownMin };
+}
+
 
 
 

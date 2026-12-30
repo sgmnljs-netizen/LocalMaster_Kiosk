@@ -475,6 +475,12 @@ export interface Product {
   is_target_group_exclusive?: boolean;
   target_group_ids?: number[];
   target_group_names?: string[];
+  repurchase_cooldown_min?: number | null;
+  repurchase_cooldown_active?: boolean;
+  repurchase_cooldown_until?: string | null;
+  repurchase_cooldown_until_label?: string | null;
+  repurchase_cooldown_remaining_min?: number | null;
+  repurchase_cooldown_reason?: string | null;
   access_rules?: ProductRulesSpec | null;
   rules_detail?: ProductRulesSpec | null;
   badge?: string | null;
@@ -4721,9 +4727,83 @@ class HybridAPIClient {
       }
     }
     const cachedRaw = safeReadLocalJsonArray<Product>('LM_PRODUCTS');
-    return cachedRaw.filter(
-      (p) => isKioskChannelProduct(p) && !isKioskTargetGroupExclusiveProduct(p)
-    );
+    // 오프라인 공용 캐시에서 회원 종속 런타임 쿨타임 상태를 제거해 직전 회원 오염을 차단한다.
+    return cachedRaw
+      .filter((p) => isKioskChannelProduct(p) && !isKioskTargetGroupExclusiveProduct(p))
+      .map((p) => ({
+        ...p,
+        repurchase_cooldown_active: false,
+        repurchase_cooldown_until: null,
+        repurchase_cooldown_until_label: null,
+        repurchase_cooldown_remaining_min: null,
+        repurchase_cooldown_reason: null,
+      }));
+  }
+
+  // 7-1. Pre-VAN 재구매 보류시간(쿨타임) 실시간 서버 점검 (네트워크 단절 시 Fail-Closed)
+  async checkRepurchaseCooldown(
+    memberNo: string | null | undefined,
+    items: Array<{ prod_cd: string; qty: number }>
+  ): Promise<{
+    blocked: boolean;
+    requires_member: boolean;
+    message?: string | null;
+    violations: Array<{
+      prod_cd: string;
+      prod_nm: string;
+      cooldown_min: number;
+      violation_type: string;
+      qty: number;
+      cooldown_until_label?: string | null;
+      remaining_min?: number | null;
+      message: string;
+    }>;
+  }> {
+    const storeCd = this.getStoreCd();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    let res: Response;
+    try {
+      res = await fetch(
+        `${this.getBaseUrl()}/v1/kiosk/products/cooldown-check?store_cd=${encodeURIComponent(storeCd)}`,
+        {
+          method: 'POST',
+          headers: {
+            ...this.getSecureHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            store_cd: storeCd,
+            member_no: memberNo && memberNo.trim() ? memberNo.trim() : null,
+            items,
+          }),
+          signal: controller.signal,
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(
+        extractFastApiErrorMessage(errData, '재구매 보류시간 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.')
+      );
+    }
+    return (await res.json()) as {
+      blocked: boolean;
+      requires_member: boolean;
+      message?: string | null;
+      violations: Array<{
+        prod_cd: string;
+        prod_nm: string;
+        cooldown_min: number;
+        violation_type: string;
+        qty: number;
+        cooldown_until_label?: string | null;
+        remaining_min?: number | null;
+        message: string;
+      }>;
+    };
   }
 
   // 8. 신규 회원권/일일권 구매 처리
@@ -8098,6 +8178,12 @@ export interface KioskShortgameCatalogProduct {
   has_deleted_target_group?: boolean;
   target_group_ids?: number[];
   target_group_names?: string[];
+  repurchase_cooldown_min?: number | null;
+  repurchase_cooldown_active?: boolean;
+  repurchase_cooldown_until?: string | null;
+  repurchase_cooldown_until_label?: string | null;
+  repurchase_cooldown_remaining_min?: number | null;
+  repurchase_cooldown_reason?: string | null;
   target_gender?: string | null;
   access_rules?: Record<string, unknown> | null;
 }

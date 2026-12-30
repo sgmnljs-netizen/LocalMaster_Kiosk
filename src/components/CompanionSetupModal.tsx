@@ -7,6 +7,7 @@ import { maskDisplayName, maskHp } from '../utils/masking';
 import { formatKioskCoupleBadge } from '../utils/couplePassBadge';
 import { parseNullableFloorNumber } from '../utils/floorUtils';
 import {
+  extractKioskProductCooldownMin,
   isKioskChannelProduct,
   isKioskTargetGroupExclusiveProduct,
   normalizeYmdDigits,
@@ -26,7 +27,8 @@ export function filterCompanionDefaultDailyProducts(prods: Product[]): Product[]
       isKioskChannelProduct(p) &&
       checkIfKioskDailyProduct(p) &&
       !isKioskTargetGroupExclusiveProduct(p) &&
-      !isKioskShortgameDailyOnlyProduct(p)
+      !isKioskShortgameDailyOnlyProduct(p) &&
+      extractKioskProductCooldownMin(p) <= 0
   );
 }
 

@@ -110,7 +110,9 @@ import {
   canAllocatePracticeBayImmediately,
   clampKioskProductOrderQty,
   evaluateKioskGenderEligibility,
+  evaluateKioskRepurchaseCooldown,
   evaluateKioskTargetGroupEligibility,
+  extractKioskProductCooldownMin,
   extractProductAllowedCategories,
   isKioskGuestPurchasableProduct,
   isKioskRetailStoreProduct,
@@ -2606,6 +2608,32 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           );
           return;
         }
+        if (extractKioskProductCooldownMin(selectedProduct) > 0 && typeof api.checkRepurchaseCooldown === 'function') {
+          try {
+            const liveCd = await api.checkRepurchaseCooldown(member.member_no, [
+              { prod_cd: selectedProduct.prod_cd, qty: 1 },
+            ]);
+            if (authSessionGenRef.current !== myAuthGen) return;
+            if (liveCd.blocked) {
+              setSelectedProduct(null);
+              setStep('PRODUCT_SHOP');
+              showErrorModal(
+                liveCd.message || `'${selectedProduct.prod_nm}'은(는) 재구매 보류시간 중입니다.`,
+                '재구매 보류시간 안내'
+              );
+              return;
+            }
+          } catch (cdErr) {
+            if (authSessionGenRef.current !== myAuthGen) return;
+            setSelectedProduct(null);
+            setStep('PRODUCT_SHOP');
+            showErrorModal(
+              cdErr instanceof Error ? cdErr.message : '재구매 보류시간 확인에 실패했습니다.',
+              '재구매 보류시간 안내'
+            );
+            return;
+          }
+        }
         setStep('PAYMENT');
       } else {
         authReturnStepRef.current = null;
@@ -2614,6 +2642,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
     } else if (purpose === 'PURCHASE_PRODUCT') {
       if (authReturnStepRef.current === 'PAYMENT' && (selectedProduct || selectedCartItems.length > 0)) {
         authReturnStepRef.current = null;
+        const myAuthGenForPurchase = authSessionGenRef.current;
         const singleQtyForCheck = Math.max(
           1,
           Math.min(99, Math.floor(Number(selectedProductQty) || 1))
@@ -2625,6 +2654,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
               ? [{ product: selectedProduct, qty: singleQtyForCheck }]
               : [];
         const memberAssetsForCheck = Array.isArray(member.assets) ? member.assets : [];
+        const cooldownQtyByCd = new Map<string, { product: Product; qty: number }>();
         for (const { product: pCheck, qty: pQty } of linesToCheck) {
           const genderCheck = evaluateKioskGenderEligibility(pCheck, {
             isAuthenticated: true,
@@ -2678,6 +2708,60 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
               '시즌권 구매 불가 안내'
             );
             return;
+          }
+          if (extractKioskProductCooldownMin(pCheck) > 0) {
+            const prev = cooldownQtyByCd.get(pCheck.prod_cd);
+            cooldownQtyByCd.set(pCheck.prod_cd, {
+              product: pCheck,
+              qty: (prev?.qty || 0) + pQty,
+            });
+          }
+        }
+        if (cooldownQtyByCd.size > 0) {
+          for (const entry of cooldownQtyByCd.values()) {
+            if (entry.qty > 1) {
+              setSelectedProduct(null);
+              setSelectedCartItems([]);
+              setStep('PRODUCT_SHOP');
+              showErrorModal(
+                '재구매 보류시간이 설정된 상품은 1회 1개만 구매할 수 있습니다.',
+                '재구매 보류시간 안내'
+              );
+              return;
+            }
+          }
+          if (typeof api.checkRepurchaseCooldown === 'function') {
+            try {
+              const liveCd = await api.checkRepurchaseCooldown(
+                member.member_no,
+                Array.from(cooldownQtyByCd.values()).map((e) => ({
+                  prod_cd: e.product.prod_cd,
+                  qty: e.qty,
+                }))
+              );
+              if (authSessionGenRef.current !== myAuthGenForPurchase) return;
+              if (liveCd.blocked) {
+                const firstProdNm = cooldownQtyByCd.values().next().value?.product.prod_nm || '상품';
+                setSelectedProduct(null);
+                setSelectedCartItems([]);
+                setStep('PRODUCT_SHOP');
+                showErrorModal(
+                  liveCd.message || `'${firstProdNm}'은(는) 재구매 보류시간 중입니다.`,
+                  '재구매 보류시간 안내'
+                );
+                return;
+              }
+            } catch (cdErr) {
+              if (authSessionGenRef.current !== myAuthGenForPurchase) return;
+              setSelectedProduct(null);
+              setSelectedCartItems([]);
+              setStep('PRODUCT_SHOP');
+              showErrorModal(
+                cdErr instanceof Error ? cdErr.message : '재구매 보류시간 확인에 실패했습니다.',
+                '재구매 보류시간 안내'
+              );
+              return;
+            }
           }
         }
         setStep('PAYMENT');
@@ -2790,6 +2874,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
       );
       if (authReturnStepRef.current === 'PAYMENT' && (selectedProduct || selectedCartItems.length > 0)) {
         authReturnStepRef.current = null;
+        const myAuthGenForPurchase = authSessionGenRef.current;
         const singleQtyForCheck = Math.max(
           1,
           Math.min(99, Math.floor(Number(selectedProductQty) || 1))
@@ -2801,6 +2886,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
               ? [{ product: selectedProduct, qty: singleQtyForCheck }]
               : [];
         const memberAssetsForCheck = Array.isArray(member.assets) ? member.assets : [];
+        const cooldownQtyByCd = new Map<string, { product: Product; qty: number }>();
         for (const { product: pCheck, qty: pQty } of linesToCheck) {
           const genderCheck = evaluateKioskGenderEligibility(pCheck, {
             isAuthenticated: true,
@@ -2854,6 +2940,60 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
               '시즌권 구매 불가 안내'
             );
             return;
+          }
+          if (extractKioskProductCooldownMin(pCheck) > 0) {
+            const prev = cooldownQtyByCd.get(pCheck.prod_cd);
+            cooldownQtyByCd.set(pCheck.prod_cd, {
+              product: pCheck,
+              qty: (prev?.qty || 0) + pQty,
+            });
+          }
+        }
+        if (cooldownQtyByCd.size > 0) {
+          for (const entry of cooldownQtyByCd.values()) {
+            if (entry.qty > 1) {
+              setSelectedProduct(null);
+              setSelectedCartItems([]);
+              setStep('PRODUCT_SHOP');
+              showErrorModal(
+                '재구매 보류시간이 설정된 상품은 1회 1개만 구매할 수 있습니다.',
+                '재구매 보류시간 안내'
+              );
+              return;
+            }
+          }
+          if (typeof api.checkRepurchaseCooldown === 'function') {
+            try {
+              const liveCd = await api.checkRepurchaseCooldown(
+                member.member_no,
+                Array.from(cooldownQtyByCd.values()).map((e) => ({
+                  prod_cd: e.product.prod_cd,
+                  qty: e.qty,
+                }))
+              );
+              if (authSessionGenRef.current !== myAuthGenForPurchase) return;
+              if (liveCd.blocked) {
+                const firstProdNm = cooldownQtyByCd.values().next().value?.product.prod_nm || '상품';
+                setSelectedProduct(null);
+                setSelectedCartItems([]);
+                setStep('PRODUCT_SHOP');
+                showErrorModal(
+                  liveCd.message || `'${firstProdNm}'은(는) 재구매 보류시간 중입니다.`,
+                  '재구매 보류시간 안내'
+                );
+                return;
+              }
+            } catch (cdErr) {
+              if (authSessionGenRef.current !== myAuthGenForPurchase) return;
+              setSelectedProduct(null);
+              setSelectedCartItems([]);
+              setStep('PRODUCT_SHOP');
+              showErrorModal(
+                cdErr instanceof Error ? cdErr.message : '재구매 보류시간 확인에 실패했습니다.',
+                '재구매 보류시간 안내'
+              );
+              return;
+            }
           }
         }
         setStep('PAYMENT');
@@ -3601,6 +3741,65 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
         '단체 전용 상품 안내'
       );
       return;
+    }
+    // [Repurchase Cooldown Guard] VAN 결제창 진입 전 동일 상품 쿨타임·수량 1개 제한·회원 인증 선검증
+    const prodCooldownMin = extractKioskProductCooldownMin(prod);
+    if (prodCooldownMin > 0) {
+      const localCdCheck = evaluateKioskRepurchaseCooldown(prod, {
+        isAuthenticated: Boolean(authMember),
+        now: TimeMaster.getSyncedDate(),
+      });
+      if (!localCdCheck.allowed) {
+        if (localCdCheck.reason === 'AUTH_REQUIRED') {
+          setSelectedCartItems([]);
+          setSelectedProduct(prod);
+          setSelectedProductQty(1);
+          authReturnStepRef.current = 'PAYMENT';
+          setInitialAuthMode(purpose === 'PURCHASE_PRODUCT' ? 'FACE' : 'SMART_TAG');
+          setForceInitialAuthMode(false);
+          setStep('MEMBER_AUTH');
+          return;
+        }
+        showErrorModal(
+          localCdCheck.message || '재구매 보류시간 중입니다. 잠시 후 다시 이용해 주세요.',
+          '재구매 보류시간 안내'
+        );
+        return;
+      }
+      if (resolvedQty > 1) {
+        showErrorModal(
+          '재구매 보류시간이 설정된 상품은 1회 1개만 구매할 수 있습니다.',
+          '재구매 보류시간 안내'
+        );
+        return;
+      }
+      if (typeof api.checkRepurchaseCooldown === 'function') {
+        const cdAuthGen = authSessionGenRef.current;
+        try {
+          const liveCd = await api.checkRepurchaseCooldown(authMember?.member_no, [
+            { prod_cd: prod.prod_cd, qty: resolvedQty },
+          ]);
+          if (productSelectSeqRef.current !== selectSeq || authSessionGenRef.current !== cdAuthGen) {
+            return;
+          }
+          if (liveCd.blocked) {
+            showErrorModal(
+              liveCd.message || `'${prod.prod_nm}'은(는) 재구매 보류시간 중입니다.`,
+              '재구매 보류시간 안내'
+            );
+            return;
+          }
+        } catch (cdErr) {
+          if (productSelectSeqRef.current !== selectSeq || authSessionGenRef.current !== cdAuthGen) {
+            return;
+          }
+          showErrorModal(
+            cdErr instanceof Error ? cdErr.message : '재구매 보류시간 확인에 실패했습니다.',
+            '재구매 보류시간 안내'
+          );
+          return;
+        }
+      }
     }
 
     if (purpose === 'ALLOCATE_DAILY' && selectedBayNo) {
