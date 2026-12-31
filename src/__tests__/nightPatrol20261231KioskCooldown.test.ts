@@ -114,4 +114,118 @@ describe('Night Patrol 2026-12-31 Kiosk 쿨타임 우회 차단 · Par3 동반�
     expect(resolveShortgameWalkinSelectedProdCd('SG_NORMAL', list, true)).toBe('SG_NORMAL');
     expect(resolveShortgameWalkinSelectedProdCd('SG_EXCL_CD', list, false)).toBe('SG_NORMAL');
   });
+
+  it('다인 유료 결제(unpaid > 1) · 비회원 · 동반자 쿨타임 시 쿨타임 설정 파3 전용 상품을 공용 정가 파3 상품으로 일괄 폴백한다', () => {
+    const exclCooldown = makePar3Prod({
+      prod_cd: 'PAR3_EXCL_CD',
+      prod_nm: '파3 9홀 단체전용',
+      target_group_ids: [10],
+      repurchase_cooldown_min: 120,
+      repurchase_cooldown_active: false,
+    });
+    const exclNoCooldown = makePar3Prod({
+      prod_cd: 'PAR3_EXCL_NO_CD',
+      prod_nm: '파3 9홀 단체전용 무제한',
+      target_group_ids: [10],
+      repurchase_cooldown_min: 0,
+    });
+    const normalAvailable = makePar3Prod({
+      prod_cd: 'PAR3_NORMAL',
+      prod_nm: '파3 9홀 일반권',
+      sale_price: 25000,
+    });
+    const zones = [{ zone_code: 'PAR3', zone_name: '파3' }];
+
+    // 1) 다인 유료 결제(2명) + 쿨타임 전용 -> 공용 정가 PAR3_NORMAL 자동 폴백
+    const multiFallback = selectPreferredPar3CourseProduct({
+      products: [exclCooldown, normalAvailable],
+      zones,
+      course: 'PAR3',
+      players: [
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M001' },
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M002' },
+      ],
+      catalogLeaderMemberNo: 'M001',
+    });
+    expect(multiFallback?.prod_cd).toBe('PAR3_NORMAL');
+
+    // 2) 다인 유료 결제(2명) + 쿨타임 미설정 전용 -> 기존대로 전용 상품 유지
+    const multiNoCd = selectPreferredPar3CourseProduct({
+      products: [exclNoCooldown, normalAvailable],
+      zones,
+      course: 'PAR3',
+      players: [
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M001' },
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M002' },
+      ],
+      catalogLeaderMemberNo: 'M001',
+    });
+    expect(multiNoCd?.prod_cd).toBe('PAR3_EXCL_NO_CD');
+
+    // 3) 동반자 1명 단독 결제 + cooldownBlockedProdCds 포함 -> 공용 정가 PAR3_NORMAL 자동 폴백
+    const companionFallback = selectPreferredPar3CourseProduct({
+      products: [exclCooldown, normalAvailable],
+      zones,
+      course: 'PAR3',
+      players: [
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M001', use_ticket_id: 'TKT-1' },
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M002' },
+      ],
+      catalogLeaderMemberNo: 'M001',
+      cooldownBlockedProdCds: ['PAR3_EXCL_CD'],
+    });
+    expect(companionFallback?.prod_cd).toBe('PAR3_NORMAL');
+
+    // 4) 비회원 1명 결제 + 쿨타임 설정 파3 -> 공용 정가 PAR3_NORMAL 자동 폴백
+    const guestCooldown = makePar3Prod({
+      prod_cd: 'PAR3_GEN_CD',
+      prod_nm: '파3 9홀 쿨타임 일반',
+      repurchase_cooldown_min: 120,
+    });
+    const guestFallback = selectPreferredPar3CourseProduct({
+      products: [guestCooldown, normalAvailable],
+      zones,
+      course: 'PAR3',
+      players: [{ is_member: false, group_id: null, gender: null }],
+    });
+    expect(guestFallback?.prod_cd).toBe('PAR3_NORMAL');
+
+    // 5) 공용 일반 대체 상품이 없는 매장 + 다인 유료 결제 -> Pre-VAN COOLDOWN_ACTIVE 차단
+    const onlyCdSelected = selectPreferredPar3CourseProduct({
+      products: [exclCooldown],
+      zones,
+      course: 'PAR3',
+      players: [
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M001' },
+        { is_member: true, group_id: 10, gender: 'M', member_no: 'M002' },
+      ],
+      catalogLeaderMemberNo: 'M001',
+    });
+    expect(onlyCdSelected?.prod_cd).toBe('PAR3_EXCL_CD');
+    const blocked = evaluatePar3BookingProductEligibility(
+      onlyCdSelected,
+      [
+        { is_member: true, group_id: 10, member_no: 'M001' },
+        { is_member: true, group_id: 10, member_no: 'M002' },
+      ],
+      new Date('2026-12-31T01:00:00+09:00'),
+      'M001'
+    );
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.reason).toBe('COOLDOWN_ACTIVE');
+
+    // 6) 동반자 단독 결제 시 cooldownBlockedProdCds에 포함되면 evaluatePar3BookingProductEligibility 차단
+    const compBlocked = evaluatePar3BookingProductEligibility(
+      exclCooldown,
+      [
+        { is_member: true, group_id: 10, use_ticket_id: 'TKT-1', member_no: 'M001' },
+        { is_member: true, group_id: 10, member_no: 'M002' },
+      ],
+      new Date('2026-12-31T01:00:00+09:00'),
+      'M001',
+      ['PAR3_EXCL_CD']
+    );
+    expect(compBlocked.allowed).toBe(false);
+    expect(compBlocked.reason).toBe('COOLDOWN_ACTIVE');
+  });
 });
