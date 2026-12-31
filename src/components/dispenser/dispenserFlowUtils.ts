@@ -1,9 +1,13 @@
 import type { Product } from '../../services/api';
 import type { CardApprovalResult } from '../../services/van/van_types';
+import { TimeMaster } from '../../utils/timeMaster';
 import {
+  evaluateKioskGenderEligibility,
+  extractKioskProductCooldownMin,
   isKioskChannelProduct,
   isKioskTargetGroupExclusiveProduct,
 } from '../../utils/kioskPurchaseEligibility';
+import { evaluateKioskProductSaleWindow } from '../../utils/kioskProductSpecSummary';
 
 export const DEFAULT_DISPENSER_LOCATION_LABEL = '볼 배급기';
 export const MAX_DISPENSER_LOCATION_LABEL_LEN = 40;
@@ -478,17 +482,37 @@ export function playDispenserVoiceGuide(opts: {
 }
 
 /**
- * 키오스크 볼 배급 일일권(DAILY) 상품 필터링 (Zero-Hardcoding: logic_type/category + KIOSK 채널·활성·수기단가·양수 단가 가드).
+ * 키오스크 볼 배급 일일권(DAILY) 상품 필터링 (Zero-Hardcoding: logic_type/category + KIOSK 채널·활성·수기단가·양수 단가·비회원 자격 가드).
  */
-export function filterDailyDispenserProducts(allProducts: Product[]): Product[] {
+export function filterDailyDispenserProducts(
+  allProducts: Product[],
+  nowDate: Date = TimeMaster.getSyncedDate()
+): Product[] {
   return allProducts.filter((p) => {
     const lt = String(p.logic_type || '').trim().toUpperCase();
     const cat = String(p.category || '').trim().toUpperCase();
     const isDaily = lt === 'DAILY' || cat.includes('DAILY') || cat.includes('일일');
     if (!isDaily) return false;
     if (!isKioskChannelProduct(p)) return false;
-    // Why(P1-1 / NEW-5): 비회원 일일 볼배급기 결제 경로에 대상 단체 전용 상품이 노출되지 않도록 제외한다.
+    // Why(P1-1 / NEW-5 / H-12): 비회원 일일 볼배급기 결제 경로에 단체 전용·성별 전용·재구매 쿨타임·판매기간 이탈·품절 상품이
+    // 노출되어 얼굴 촬영 및 실물 VAN 승인 후 백엔드 400/403 거절·망취소로 이어지는 사고를 원천 차단한다.
     if (isKioskTargetGroupExclusiveProduct(p)) return false;
+    const ext = p as Product & {
+      is_sold_out?: boolean | null;
+      repurchase_cooldown_active?: boolean | null;
+    };
+    if (ext.is_sold_out === true || ext.repurchase_cooldown_active === true) return false;
+    if (
+      p.is_stock_managed === true &&
+      p.current_stock !== undefined &&
+      p.current_stock !== null &&
+      Number(p.current_stock) <= 0
+    ) {
+      return false;
+    }
+    if (extractKioskProductCooldownMin(p) > 0) return false;
+    if (!evaluateKioskGenderEligibility(p, { isAuthenticated: false }).allowed) return false;
+    if (!evaluateKioskProductSaleWindow(p, nowDate).sellable) return false;
     return resolveDailyProductPrice(p) > 0;
   });
 }

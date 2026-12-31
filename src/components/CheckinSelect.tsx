@@ -68,6 +68,7 @@ interface CheckinSelectProps {
   ) => void;
   onCancel: () => void;
   onReauthenticate?: () => void;
+  onSubmittingChange?: (submitting: boolean) => void;
 }
 
 export const CheckinSelect: React.FC<CheckinSelectProps> = ({
@@ -78,6 +79,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   onCheckinSuccess,
   onCancel,
   onReauthenticate,
+  onSubmittingChange,
 }) => {
   const [reservations, setReservations] = useState<CheckinReservationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -88,6 +90,8 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
   const loadSeqRef = useRef<number>(0);
   const memberEpochRef = useRef<number>(0);
   const mountedRef = useRef<boolean>(true);
+  const onSubmittingChangeRef = useRef(onSubmittingChange);
+  onSubmittingChangeRef.current = onSubmittingChange;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -95,6 +99,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
       mountedRef.current = false;
       loadSeqRef.current += 1;
       memberEpochRef.current += 1;
+      onSubmittingChangeRef.current?.(false);
     };
   }, []);
 
@@ -126,6 +131,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
     memberEpochRef.current += 1;
     verifyingRef.current = null;
     setProcessingResId(null);
+    onSubmittingChangeRef.current?.(false);
     loadReservations();
   }, [memberNo, authChannel]);
 
@@ -164,6 +170,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
     const verifyEpoch = memberEpochRef.current;
     verifyingRef.current = resId;
     setProcessingResId(resId);
+    onSubmittingChangeRef.current?.(true);
     setErrorMsg('');
     const targetRes = reservations.find((r) => r.res_id === resId);
     recordKioskBlackBox('CHECKIN', 'CHECKIN_CONFIRM', {
@@ -211,6 +218,7 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
         console.warn('[CheckinSelect] Network error log write failed:', logErr);
       });
     } finally {
+      onSubmittingChangeRef.current?.(false);
       if (!didSucceed && shouldCommitCheckinAsyncResult(verifyEpoch, memberEpochRef.current, mountedRef.current)) {
         verifyingRef.current = null;
         setProcessingResId(null);
@@ -357,7 +365,11 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
               <button
                 type="button"
                 data-testid="checkin-reauthenticate-btn"
-                onClick={onReauthenticate}
+                disabled={Boolean(processingResId)}
+                onClick={() => {
+                  if (verifyingRef.current) return;
+                  onReauthenticate();
+                }}
                 style={{
                   height: '48px',
                   padding: '0 20px',
@@ -365,7 +377,8 @@ export const CheckinSelect: React.FC<CheckinSelectProps> = ({
                   background: '#FFFFFF',
                   border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
                   color: 'var(--kiosk-ink, #0F241D)',
-                  cursor: 'pointer',
+                  cursor: processingResId ? 'not-allowed' : 'pointer',
+                  opacity: processingResId ? 0.55 : 1,
                   fontSize: '15px',
                   fontWeight: 800,
                   whiteSpace: 'nowrap',

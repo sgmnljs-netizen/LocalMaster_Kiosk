@@ -869,32 +869,36 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                     background: 'var(--kiosk-canvas, #F5F3EC)',
                     border: '1px solid var(--kiosk-border, #DDD8CA)',
                     borderRadius: '24px',
-                    padding: '24px 28px',
+                    padding: '20px 24px',
                     display: 'flex',
+                    flexWrap: 'wrap',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: '12px 20px',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.04)',
-                    flexShrink: 0
+                    flexShrink: 0,
+                    overflow: 'hidden'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: '1 1 520px', minWidth: 0 }}>
                     <div
                       style={{
                         background: '#ffffff',
-                        width: '64px',
-                        height: '64px',
+                        width: '60px',
+                        height: '60px',
                         borderRadius: '20px',
                         border: '1px solid var(--kiosk-border, #DDD8CA)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.05)'
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
+                        flexShrink: 0
                       }}
                     >
-                      <ArrowLeftRight size={32} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
+                      <ArrowLeftRight size={30} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
                     </div>
-                    <div style={{ minWidth: 0, flexShrink: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span
                           style={{
                             fontSize: '14px',
@@ -909,12 +913,12 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                         >
                           {isReservedNotStarted ? '사전체크인/예약 대기 중' : '현재 이용 중'}
                         </span>
-                        <h3 style={{ fontSize: '28px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        <h3 style={{ fontSize: '26px', fontWeight: 900, color: 'var(--kiosk-ink, #0F241D)', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                           {currentBay?.bay_no}번 타석
                         </h3>
                         {selectedBayNo !== null && (
                           <>
-                            <span style={{ fontSize: '22px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 900, flexShrink: 0 }}>➔</span>
+                            <span style={{ fontSize: '20px', color: 'var(--kiosk-ink-muted, #6A7570)', fontWeight: 900, flexShrink: 0 }}>➔</span>
                             <span
                               style={{
                                 fontSize: '14px',
@@ -929,21 +933,21 @@ export const TeeboxMap: React.FC<TeeboxMapProps> = ({
                             >
                               이동 대상
                             </span>
-                            <h3 style={{ fontSize: '28px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                            <h3 style={{ fontSize: '26px', fontWeight: 900, color: 'var(--kiosk-primary, #143B2E)', margin: 0, letterSpacing: '-0.5px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                               {selectedBayNo}번 타석
                             </h3>
                           </>
                         )}
                       </div>
-                      <p style={{ fontSize: '17px', color: '#374151', margin: '6px 0 0 0', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      <p style={{ fontSize: '16px', color: '#374151', margin: '6px 0 0 0', fontWeight: 600, wordBreak: 'keep-all' }}>
                         회원명: <strong style={{ color: '#111827', fontWeight: 800 }}>{maskDisplayName(memberName)}</strong> | {isReservedNotStarted ? '예정 이용 시간: ' : '이용 잔여 시간: '}
                         <strong style={{ color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800 }}>{currentRemMin}분</strong> {currentBay?.end_time ? `(${formatEndTime(currentBay.end_time)} 종료)` : ''}
                       </p>
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontSize: '17px', color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800 }}>잔여시간 100% 보전 (상품 호환)</div>
-                    <div style={{ fontSize: '16px', color: (preoccupyLoading && lockingBayNo !== null) ? 'var(--kiosk-primary, #143B2E)' : (selectedBayNo !== null ? 'var(--kiosk-ink, #0F241D)' : '#6b7280'), marginTop: '6px', fontWeight: ((preoccupyLoading && lockingBayNo !== null) || selectedBayNo !== null) ? 700 : 600 }}>
+                  <div style={{ textAlign: 'right', flex: '0 1 auto', minWidth: 0, marginLeft: 'auto' }}>
+                    <div style={{ fontSize: '16px', color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800 }}>잔여시간 100% 보전 (상품 호환)</div>
+                    <div style={{ fontSize: '15px', color: (preoccupyLoading && lockingBayNo !== null) ? 'var(--kiosk-primary, #143B2E)' : (selectedBayNo !== null ? 'var(--kiosk-ink, #0F241D)' : '#6b7280'), marginTop: '4px', fontWeight: ((preoccupyLoading && lockingBayNo !== null) || selectedBayNo !== null) ? 700 : 600, wordBreak: 'keep-all' }}>
                       {preoccupyLoading && lockingBayNo !== null
                         ? (lang === 'KO'
                           ? `${lockingBayNo}번 타석 선점 상태를 확인하고 있습니다...`

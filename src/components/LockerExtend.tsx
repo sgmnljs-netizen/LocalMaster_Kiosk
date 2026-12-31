@@ -13,6 +13,7 @@ import {
   isKioskTargetGroupExclusiveProduct,
   resolveLockerExtendDays,
 } from '../utils/kioskPurchaseEligibility';
+import { evaluateKioskProductSaleWindow } from '../utils/kioskProductSpecSummary';
 
 interface LockerExtendProps {
   member?: Member | null;
@@ -137,6 +138,32 @@ export function filterVisibleKioskLockerProducts(
 ): Product[] {
   const isAuthenticated = Boolean(member?.member_no || memberNo);
   const memberGroupId = member?.group_id ?? null;
+  const nowDate = TimeMaster.getSyncedDate();
+  const isLockerProductPurchasable = (prod: Product): boolean => {
+    const ext = prod as Product & {
+      is_sold_out?: boolean | null;
+      repurchase_cooldown_active?: boolean | null;
+    };
+    if (ext.is_sold_out === true || ext.repurchase_cooldown_active === true) {
+      return false;
+    }
+    if (
+      prod.is_stock_managed === true &&
+      prod.current_stock !== undefined &&
+      prod.current_stock !== null &&
+      Number(prod.current_stock) <= 0
+    ) {
+      return false;
+    }
+    if (!evaluateKioskProductSaleWindow(prod, nowDate).sellable) {
+      return false;
+    }
+    return evaluateKioskGenderEligibility(prod, {
+      isAuthenticated,
+      memberGender: member?.gender,
+    }).allowed;
+  };
+
   const filtered = products.filter((prod) => {
     const rulesObj = parseProductJsonSafe(prod.access_rules);
     const allowedZones = rulesObj.allowed_zones;
@@ -148,8 +175,15 @@ export function filterVisibleKioskLockerProducts(
       }
     }
     const memberGender = normalizeGenderCode(member?.gender);
-    const prodGender = normalizeGenderCode(rulesObj.restricted_gender || prod.target_gender);
+    // Why(H-10): restricted_gender='ALL'(DB 기본값) 단락 평가로 prod.target_gender('F'/'M') 제한이 우회되는 것을 차단하고,
+    // 판매기간 만료/미개시 상품은 ProductShop과 동일하게 목록에서 제외한다.
+    // 성별 미등록·품절·재구매 쿨타임 상품은 단체 전용 폴백(isItemEligibleForFallback) 및 비활성 카드/Pre-VAN 안내를 위해 목록은 유지한다.
+    const prodGender =
+      normalizeGenderCode(rulesObj.restricted_gender) || normalizeGenderCode(prod.target_gender);
     if (memberGender && prodGender && memberGender !== prodGender) {
+      return false;
+    }
+    if (!evaluateKioskProductSaleWindow(prod, nowDate).sellable) {
       return false;
     }
     const groupCheck = evaluateKioskTargetGroupEligibility(prod, {
@@ -163,27 +197,7 @@ export function filterVisibleKioskLockerProducts(
   });
   return applyKioskTargetGroupCatalogPolicy(filtered, {
     preferExclusiveProducts: Boolean(member?.group_prefer_exclusive_products),
-    isItemEligibleForFallback: (prod) => {
-      const ext = prod as Product & {
-        is_sold_out?: boolean | null;
-        repurchase_cooldown_active?: boolean | null;
-      };
-      if (ext.is_sold_out === true || ext.repurchase_cooldown_active === true) {
-        return false;
-      }
-      if (
-        prod.is_stock_managed === true &&
-        prod.current_stock !== undefined &&
-        prod.current_stock !== null &&
-        Number(prod.current_stock) <= 0
-      ) {
-        return false;
-      }
-      return evaluateKioskGenderEligibility(prod, {
-        isAuthenticated,
-        memberGender: member?.gender,
-      }).allowed;
-    },
+    isItemEligibleForFallback: isLockerProductPurchasable,
   });
 }
 
@@ -352,7 +366,57 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
       return;
     }
 
-    // 🛡️ [W2] 대상단체 전용 · 삭제된 대상단체 잠금 Pre-VAN 선차단 가드
+    // 🛡️ [W2 & H-10] 판매기간·성별·품절·쿨타임·대상단체 Pre-VAN 선차단 가드
+    const extProd = prod as Product & {
+      is_sold_out?: boolean | null;
+      repurchase_cooldown_active?: boolean | null;
+    };
+    if (
+      extProd.is_sold_out === true ||
+      (prod.is_stock_managed === true &&
+        prod.current_stock !== undefined &&
+        prod.current_stock !== null &&
+        Number(prod.current_stock) <= 0)
+    ) {
+      setErrorMsg(
+        isEn
+          ? 'This locker extension plan is currently sold out.'
+          : '현재 품절된 라카 연장 상품입니다. 다른 상품을 선택해 주세요.'
+      );
+      return;
+    }
+    if (extProd.repurchase_cooldown_active === true) {
+      setErrorMsg(
+        isEn
+          ? 'This plan is currently in repurchase cooldown.'
+          : '재구매 보류시간 중인 상품입니다. 잠시 후 다시 이용해 주세요.'
+      );
+      return;
+    }
+    const saleWindowCheck = evaluateKioskProductSaleWindow(prod, TimeMaster.getSyncedDate());
+    if (!saleWindowCheck.sellable) {
+      setErrorMsg(
+        saleWindowCheck.reason ||
+          (isEn
+            ? 'This locker extension plan is outside its sale period.'
+            : '현재 판매 기간이 아니거나 만료된 라카 연장 상품입니다.')
+      );
+      return;
+    }
+    const genderEligibility = evaluateKioskGenderEligibility(prod, {
+      isAuthenticated: Boolean(member?.member_no || memberNo),
+      memberGender: member?.gender,
+    });
+    if (!genderEligibility.allowed) {
+      setErrorMsg(
+        genderEligibility.message ||
+          (isEn
+            ? 'This locker extension plan has gender restrictions.'
+            : '성별 제한 조건에 맞지 않아 결제할 수 없는 라카 연장 상품입니다.')
+      );
+      return;
+    }
+
     const groupEligibility = evaluateKioskTargetGroupEligibility(prod, {
       isAuthenticated: Boolean(member?.member_no || memberNo),
       memberGroupId: member?.group_id ?? null,
@@ -770,7 +834,41 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
               {visibleLockerProducts.length > 0 ? visibleLockerProducts.map(prod => {
                 const renewalWindow = evaluateLockerRenewalWindow(prod, selectedLockerDiffDays, lang);
-                const canExtend = myLockers.length > 0 && renewalWindow.canRenewNow && !selectedLockerObj?.is_grace_exceeded;
+                const extProd = prod as Product & {
+                  is_sold_out?: boolean | null;
+                  repurchase_cooldown_active?: boolean | null;
+                };
+                const isSoldOut =
+                  extProd.is_sold_out === true ||
+                  (prod.is_stock_managed === true &&
+                    prod.current_stock !== undefined &&
+                    prod.current_stock !== null &&
+                    Number(prod.current_stock) <= 0);
+                const isCooldownActive = extProd.repurchase_cooldown_active === true;
+                const genderEligibility = evaluateKioskGenderEligibility(prod, {
+                  isAuthenticated: Boolean(member?.member_no || memberNo),
+                  memberGender: member?.gender,
+                });
+                const saleWindow = evaluateKioskProductSaleWindow(prod, TimeMaster.getSyncedDate());
+                const canExtend =
+                  myLockers.length > 0 &&
+                  renewalWindow.canRenewNow &&
+                  !selectedLockerObj?.is_grace_exceeded &&
+                  !isSoldOut &&
+                  !isCooldownActive &&
+                  genderEligibility.allowed &&
+                  saleWindow.sellable;
+                const disabledBadgeLabel = selectedLockerObj?.is_grace_exceeded
+                  ? resolveLockerDisabledBadgeLabel(true, isEn)
+                  : isSoldOut
+                    ? (isEn ? 'Sold Out' : '품절')
+                    : isCooldownActive
+                      ? (isEn ? 'Cooldown' : '재구매 대기')
+                      : !genderEligibility.allowed
+                        ? (isEn ? 'Gender Restricted' : '성별 제한')
+                        : !saleWindow.sellable
+                          ? (isEn ? 'Sale Closed' : '판매 종료')
+                          : resolveLockerDisabledBadgeLabel(false, isEn);
                 const extendDays = resolveLockerExtendDays(prod);
                 const stdPrice = Number(prod.standard_price ?? 0);
                 const safeStdPrice = Number.isFinite(stdPrice) ? stdPrice : 0;
@@ -924,7 +1022,7 @@ export const LockerExtend: React.FC<LockerExtendProps> = ({
                             justifyContent: 'center',
                           }}
                         >
-                          {resolveLockerDisabledBadgeLabel(Boolean(selectedLockerObj?.is_grace_exceeded), isEn)}
+                          {disabledBadgeLabel}
                         </span>
                       )}
                     </div>

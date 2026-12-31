@@ -40,24 +40,26 @@ export async function executeKioskAutoReversal(
   const isCorruptedPayAmt = !Number.isFinite(payAmount) || payAmount < 0;
   const safePayAmt = isCorruptedPayAmt ? 0 : Math.floor(payAmount);
   const hasExplicitCardAmt = cardApproval?.amount !== undefined && cardApproval?.amount !== null;
-  const safeCardAmt = hasExplicitCardAmt && Number.isFinite(Number(cardApproval?.amount))
-    ? Math.floor(Number(cardApproval?.amount))
-    : 0;
+  const rawCardAmt = hasExplicitCardAmt ? Number(cardApproval?.amount) : NaN;
+  const isCorruptedCardAmt = hasExplicitCardAmt && (!Number.isFinite(rawCardAmt) || rawCardAmt < 0);
+  const safeCardAmt =
+    hasExplicitCardAmt && Number.isFinite(rawCardAmt) && rawCardAmt > 0
+      ? Math.floor(rawCardAmt)
+      : 0;
   const effectiveAmt = safePayAmt > 0 ? safePayAmt : safeCardAmt;
 
   // 1. 0원 결제, 무료 쿠폰(FREE-), 전액 포인트(POINT-), 회원권(MEMBERSHIP), 비정상(NaN/음수) 금액은 망취소 대상 아님
-  // Why([H-07] + W3-KSK): payAmount가 NaN/음수로 손상된 입력은 안전하게 VCAT 호출을 생략하되 WAL은 보존하고,
-  // 정상 0원 전달(payAmount===0)이라도 실물 카드 승인 금액(cardApproval.amount > 0)이 존재하면 effectiveAmt 폴백으로 자동 망취소를 수행한다.
+  // Why(H-03): payAmount > 0인 실물 카드 결제에서 어댑터/브릿지 응답 이상으로 cardApproval.amount가 0 또는 NaN이어도
+  // safePayAmt > 0 기반 effectiveAmt로 자동 망취소를 정상 수행하고, NaN/음수 손상 입력 시에는 WAL을 절대 삭제하지 않고 보존한다.
   const isNonReversibleZeroOrFree =
     !cardApproval ||
     !apprStr ||
     apprStr.startsWith('FREE-') ||
     apprStr.startsWith('POINT-') ||
     apprStr === 'MEMBERSHIP' ||
-    (hasExplicitCardAmt && safeCardAmt <= 0) ||
     effectiveAmt <= 0;
   if (isCorruptedPayAmt || isNonReversibleZeroOrFree) {
-    if (apprStr && isNonReversibleZeroOrFree) {
+    if (apprStr && isNonReversibleZeroOrFree && !isCorruptedPayAmt && !isCorruptedCardAmt) {
       if (storeCd) {
         PaymentOutboxManager.removeByAuthCode(apprStr, storeCd);
       } else {

@@ -73,7 +73,7 @@ export function computeKioskDiscountBreakdown(params: {
           Math.max(0, Math.round(safeAmount * (Math.min(100, safeBenefitVal) / 100))),
           maxCap
         )
-      : Math.min(safeBenefitVal, remainingAfterGrade)
+      : Math.min(Math.floor(safeBenefitVal), remainingAfterGrade)
     : 0;
 
   const targetPayAmt = Math.max(0, safeAmount - gradeDiscountAmt - couponDiscountAmt);
@@ -135,6 +135,8 @@ interface PaymentTerminalProps {
   onCancel: () => void;
   /** 완료 후 미언마운트 시 파괴적 취소(releaseBay/cancelHold) 없이 메인으로 복귀하는 안전 탈출 콜백 */
   onCompleteExit?: () => void;
+  /** 부모 2PC(resId=null)에서 자동 망취소 실패(DLQ 접수) 발생 시 동일 주문 재과금 차단 플래그 */
+  unreversedChargeLocked?: boolean;
 }
 
 type PaymentSuccessPayload = Parameters<PaymentTerminalProps['onPaymentSuccess']>[0];
@@ -177,7 +179,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   onReauthenticate,
   onPaymentSuccess,
   onCancel,
-  onCompleteExit
+  onCompleteExit,
+  unreversedChargeLocked = false
 }) => {
   const { settings } = useKioskSettings();
   const { state: vanState, isProcessing, remainingSeconds, error: vanError, startPayment, cancelPayment } = useKioskVanPayment();
@@ -191,6 +194,10 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const [cardIssuer, setCardIssuer] = useState('');
   const [maskedCard, setMaskedCard] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  // Why(B-01 & P1-3): 자동 망취소 실패(고아 결제 DLQ 접수) 직후 [다시 시도]/[옵션 변경] 재터치로 동일 주문이 2차 과금되는 사고를
+  // resId 웹훅 경로(hasUnreversedChargeLock)와 부모 2PC 경로(unreversedChargeLocked) 모두에서 원천 봉쇄한다.
+  const [hasUnreversedChargeLock, setHasUnreversedChargeLock] = useState(false);
+  const effectiveUnreversedChargeLock = hasUnreversedChargeLock || Boolean(unreversedChargeLocked);
   const [isPreflightPending, setIsPreflightPending] = useState(false);
   // 🛡️ 2단계 결제 확인: 진입 즉시 단말기를 깨우지 않고 할인·포인트·할부(5만원 이상) 확인 후 [카드 결제 시작] 터치 시 단말기 활성화
   const [isReadyToPay, setIsReadyToPay] = useState<boolean>(false);
@@ -279,14 +286,22 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   const [isLoadingMemberCoupons, setIsLoadingMemberCoupons] = useState(false);
 
   const prevMemberNoRef = useRef<string | undefined>(memberNo);
+  const latestMemberNoRef = useRef<string | undefined>(memberNo);
+  latestMemberNoRef.current = memberNo;
+  const couponVerifyGenRef = useRef(0);
 
   // 회원 인증 시 보유 할인쿠폰 목록 실시간 로드
-  // Why(M-04): 동일 PaymentTerminal 인스턴스에서 memberNo가 변경되면 이전 회원의 쿠폰·포인트 선택 상태를
-  // 즉시 초기화하여 타인 귀속 쿠폰이 카드 승인 후 백엔드 400 거절·망취소로 이어지는 사고를 차단한다.
+  // Why(M-04 / M-07): 동일 PaymentTerminal 인스턴스에서 memberNo가 변경되면 진행 중인 쿠폰 검증 세대를 즉시 무효화하고
+  // 이전 회원의 쿠폰·포인트 선택 상태를 초기화하여 타인 귀속 쿠폰 교차 적용을 원천 차단한다.
   useEffect(() => {
     let cancelled = false;
     if (prevMemberNoRef.current !== memberNo) {
       prevMemberNoRef.current = memberNo;
+      couponVerifyGenRef.current += 1;
+      // Why(P1-2): 이전 회원의 쿠폰 검증 도중 memberNo가 전환되면 세대 불일치로 기존 finally가 스킵되므로
+      // 진행 중 락과 로딩 상태를 즉시 초기화해 신규 회원의 쿠폰 조회·바코드 인식이 영구 교착되지 않게 한다.
+      isVerifyingCouponRef.current = false;
+      setIsVerifyingCoupon(false);
       setAppliedCoupon(null);
       setUsedPoints(0);
       setCouponCode('');
@@ -425,10 +440,11 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       return;
     }
     isVerifyingCouponRef.current = true;
+    const myCouponVerifyGen = ++couponVerifyGenRef.current;
+    const effectiveMemberNo = String(memberNo || '').trim();
     setCouponError('');
     setIsVerifyingCoupon(true);
     try {
-      const effectiveMemberNo = String(memberNo || '').trim();
       const isAuthenticatedMember = Boolean(effectiveMemberNo) && effectiveMemberNo.toUpperCase() !== 'GUEST';
       let coupon: KioskCouponItem | undefined;
       try {
@@ -468,6 +484,14 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           }
           throw verifyErr;
         }
+      }
+
+      if (
+        !isMountedRef.current ||
+        couponVerifyGenRef.current !== myCouponVerifyGen ||
+        String(latestMemberNoRef.current || '').trim() !== effectiveMemberNo
+      ) {
+        return;
       }
 
       if (!coupon) {
@@ -523,6 +547,13 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           throw new Error(`해당 쿠폰은 [${targetLabels}] 전용 쿠폰입니다.`);
         }
       }
+      if (
+        !isMountedRef.current ||
+        couponVerifyGenRef.current !== myCouponVerifyGen ||
+        String(latestMemberNoRef.current || '').trim() !== effectiveMemberNo
+      ) {
+        return;
+      }
       setAppliedCoupon(coupon);
       setCouponCode('');
       setCouponError('');
@@ -537,11 +568,22 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       setErrorMsg('');
       setIsReadyToPay(false);
     } catch (err: unknown) {
+      if (
+        !isMountedRef.current ||
+        couponVerifyGenRef.current !== myCouponVerifyGen ||
+        String(latestMemberNoRef.current || '').trim() !== effectiveMemberNo
+      ) {
+        return;
+      }
       setAppliedCoupon(null);
       setCouponError(err instanceof Error && err.message ? err.message : '유효하지 않거나 이미 사용된 쿠폰입니다.');
     } finally {
-      isVerifyingCouponRef.current = false;
-      setIsVerifyingCoupon(false);
+      if (couponVerifyGenRef.current === myCouponVerifyGen) {
+        isVerifyingCouponRef.current = false;
+        if (isMountedRef.current) {
+          setIsVerifyingCoupon(false);
+        }
+      }
     }
   };
 
@@ -583,7 +625,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
   // 결제 실행 핸들러
   const handleExecutePayment = useCallback(async (actualPayAmt: number, ptsUsed: number, instMonths: number = 0) => {
-    if (isPayRequested.current) return;
+    if (isPayRequested.current || effectiveUnreversedChargeLock) return;
     isPayRequested.current = true;
     // Why(M-05): 직전 프리플라이트 취소/옵션 변경 시 소비되지 않고 잔류한 무음 취소 플래그를 새 결제 진입 시 반드시 초기화한다.
     isSilentCancelRef.current = false;
@@ -822,6 +864,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       setMaskedCard(res.card_no_masked || '9410-****-****-****');
       setPayStep('PROCESSING');
 
+      let isWebhookCommitted = false;
       try {
         if (resId) {
           const webhookRes = await api.processPaymentWebhook(resId, actualPayAmt, 'CARD', {
@@ -834,6 +877,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           if (!webhookRes.success) {
             throw new Error(webhookRes.message);
           }
+          isWebhookCommitted = true;
           PaymentOutboxManager.removeByAuthCode(normalizedAuthCode || res.auth_code, api.getStoreCd());
         } else {
           await new Promise((resolve) => setTimeout(resolve, 800));
@@ -855,21 +899,52 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             return;
           }
         }
-        // Why(M-03, AUD-H01 & B-01): 부모 2PC 콜백 완료를 await하되, 백엔드 이행 실패·자동 망취소(false 반환) 시에는
-        // PRINT_RECEIPT(완료 영수증·게이트 바코드)로 절대 전환하지 않고 INSERT_CARD 상태로 안전 복귀한다.
-        const fulfilled = await completePaymentOnce({ 
-          apprNo: normalizedAuthCode || res.auth_code, 
-          tradeDate: res.approved_at, 
-          amount: actualPayAmt, 
-          usedPoints: ptsUsed,
-          discountAmount: totalDiscount,
-          couponNo: appliedCoupon?.coupon_no,
-          couponDiscount: couponDiscountAmt,
-          installmentMonths: res.installment_months ?? effectiveInst,
-          cardApproval: committedApproval,
-        });
+        // Why(M-03, AUD-H01, B-01 & H-01): 부모 2PC 콜백 완료를 await하되,
+        // resId 웹훅이 이미 DB 커밋된 이후(isWebhookCommitted)의 UI/후처리 예외는 절대 망취소 catch로 전파하지 않는다.
+        let fulfilled = true;
+        if (isWebhookCommitted) {
+          try {
+            fulfilled = await completePaymentOnce({
+              apprNo: normalizedAuthCode || res.auth_code,
+              tradeDate: res.approved_at,
+              amount: actualPayAmt,
+              usedPoints: ptsUsed,
+              discountAmount: totalDiscount,
+              couponNo: appliedCoupon?.coupon_no,
+              couponDiscount: couponDiscountAmt,
+              installmentMonths: res.installment_months ?? effectiveInst,
+              cardApproval: committedApproval,
+            });
+          } catch (postCommitErr: unknown) {
+            const msg = postCommitErr instanceof Error ? postCommitErr.message : String(postCommitErr);
+            console.error('[PaymentTerminal] Post-webhook callback error (reversal skipped — already committed):', postCommitErr);
+            recordKioskBlackBox('API_ERROR', '[POST_WEBHOOK_CALLBACK_ERR] 웹훅 확정 후 후처리 예외(망취소 차단)', msg);
+            fulfilled = true;
+          }
+        } else {
+          fulfilled = await completePaymentOnce({ 
+            apprNo: normalizedAuthCode || res.auth_code, 
+            tradeDate: res.approved_at, 
+            amount: actualPayAmt, 
+            usedPoints: ptsUsed,
+            discountAmount: totalDiscount,
+            couponNo: appliedCoupon?.coupon_no,
+            couponDiscount: couponDiscountAmt,
+            installmentMonths: res.installment_months ?? effectiveInst,
+            cardApproval: committedApproval,
+          });
+        }
         if (isMountedRef.current) {
-          if (shouldTransitionToReceiptAfterFulfillment(fulfilled)) {
+          // Why(P1-3): resId 웹훅이 이미 DB 커밋(isWebhookCommitted===true)된 뒤 부모 콜백이 false를 반환해도
+          // INSERT_CARD로 복귀해 카드 2차 결제가 열리지 않도록 PRINT_RECEIPT로 강제 종결하고 블랙박스에 기록한다.
+          if (isWebhookCommitted && !shouldTransitionToReceiptAfterFulfillment(fulfilled)) {
+            recordKioskBlackBox(
+              'API_ERROR',
+              '[POST_WEBHOOK_FALSE_RETURN] 웹훅 커밋 이후 부모 콜백 false 반환(재결제 차단·완료 화면 전환)',
+              `resId=${String(resId)}, apprNo=${normalizedAuthCode || res.auth_code}`
+            );
+            setPayStep('PRINT_RECEIPT');
+          } else if (shouldTransitionToReceiptAfterFulfillment(fulfilled)) {
             setPayStep('PRINT_RECEIPT');
           } else {
             isPayRequested.current = false;
@@ -892,6 +967,10 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           prodCd: productCode || productName,
         });
         if (!isMountedRef.current) return;
+        if (!reversalRes.success && reversalRes.reversalAttempted) {
+          // Why(B-01): 자동 망취소 실패(DLQ 긴급 환불 접수) 시 동일 주문 재결제(이중 과금)를 원천 봉쇄한다.
+          setHasUnreversedChargeLock(true);
+        }
         setErrorMsg(
           reversalRes.success
             ? '타석 배정 처리 실패로 카드 결제가 자동 취소(망취소)되었습니다. 카드를 회수해 주세요.'
@@ -913,18 +992,27 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           'VAN_ERROR',
           `카드 단말기 승인 실패 (${errCode || 'ERR'}): ${vanErrMsg}`,
           memberNo || undefined
-        ).catch(() => {});
+        ).catch((logErr: unknown) => {
+          console.warn('[PaymentTerminal] VAN_ERROR log write failed:', logErr);
+          recordKioskBlackBox(
+            'PAYMENT',
+            `[VAN_LOG_FALLBACK] ${errCode || 'ERR'}: ${vanErrMsg}`,
+            logErr instanceof Error ? logErr.message : String(logErr)
+          );
+        });
       }
       isPayRequested.current = false;
     }
-  }, [productName, productCode, memberName, memberNo, resId, gradeDiscountAmt, couponDiscountAmt, appliedCoupon, vatYn, businessUnitType, businessMerchantId, proId, settings, activeTerminalId, startPayment, completePaymentOnce]);
+  }, [productName, productCode, memberName, memberNo, resId, gradeDiscountAmt, couponDiscountAmt, appliedCoupon, vatYn, businessUnitType, businessMerchantId, proId, settings, activeTerminalId, startPayment, completePaymentOnce, effectiveUnreversedChargeLock]);
 
   const handleStartPayment = () => {
+    if (effectiveUnreversedChargeLock) return;
     setIsReadyToPay(true);
     handleExecutePayment(finalCardAmt, clampedUsedPoints, effectiveInstallmentMonths);
   };
 
   const handleBackToOptions = () => {
+    if (effectiveUnreversedChargeLock) return;
     execGenRef.current += 1;
     setIsPreflightPending(false);
     if (isPayRequested.current) {
@@ -2197,27 +2285,29 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
             {!isProcessing && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={handleBackToOptions}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    height: '50px',
-                    padding: '0 22px',
-                    borderRadius: '999px',
-                    border: '1px solid var(--kiosk-border, #DDD8CA)',
-                    background: 'var(--kiosk-canvas, #F5F3EC)',
-                    color: 'var(--kiosk-ink, #0F241D)',
-                    fontSize: '16px',
-                    fontWeight: 800,
-                    cursor: 'pointer'
-                  }}
-                >
-                  <ArrowLeft size={17} />
-                  옵션 변경
-                </button>
+                {!effectiveUnreversedChargeLock && (
+                  <button
+                    type="button"
+                    onClick={handleBackToOptions}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      height: '50px',
+                      padding: '0 22px',
+                      borderRadius: '999px',
+                      border: '1px solid var(--kiosk-border, #DDD8CA)',
+                      background: 'var(--kiosk-canvas, #F5F3EC)',
+                      color: 'var(--kiosk-ink, #0F241D)',
+                      fontSize: '16px',
+                      fontWeight: 800,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <ArrowLeft size={17} />
+                    옵션 변경
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleUserCancel}
@@ -2402,43 +2492,69 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               >
                 <div>⚠️ {errorMsg}</div>
                 <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsReadyToPay(true);
-                      handleExecutePayment(finalCardAmt, clampedUsedPoints, effectiveInstallmentMonths);
-                    }}
-                    style={{
-                      height: '46px',
-                      padding: '0 24px',
-                      borderRadius: '999px',
-                      background: '#ffffff',
-                      color: 'var(--kiosk-ink, #0F241D)',
-                      fontSize: '15px',
-                      fontWeight: 800,
-                      border: 'none',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    다시 시도
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleBackToOptions}
-                    style={{
-                      height: '46px',
-                      padding: '0 24px',
-                      borderRadius: '999px',
-                      background: 'rgba(255,255,255,0.15)',
-                      color: '#ffffff',
-                      fontSize: '15px',
-                      fontWeight: 800,
-                      border: '1px solid rgba(255,255,255,0.25)',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    옵션 변경
-                  </button>
+                  {effectiveUnreversedChargeLock ? (
+                    <button
+                      type="button"
+                      data-testid="payment-unreversed-exit-btn"
+                      onClick={() => {
+                        onCancel();
+                      }}
+                      style={{
+                        height: '46px',
+                        padding: '0 28px',
+                        borderRadius: '999px',
+                        background: '#ffffff',
+                        color: 'var(--kiosk-ink, #0F241D)',
+                        fontSize: '15px',
+                        fontWeight: 800,
+                        border: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      확인 (카운터 문의 후 처음 화면으로)
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="payment-retry-btn"
+                        onClick={() => {
+                          setIsReadyToPay(true);
+                          handleExecutePayment(finalCardAmt, clampedUsedPoints, effectiveInstallmentMonths);
+                        }}
+                        style={{
+                          height: '46px',
+                          padding: '0 24px',
+                          borderRadius: '999px',
+                          background: '#ffffff',
+                          color: 'var(--kiosk-ink, #0F241D)',
+                          fontSize: '15px',
+                          fontWeight: 800,
+                          border: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        다시 시도
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleBackToOptions}
+                        style={{
+                          height: '46px',
+                          padding: '0 24px',
+                          borderRadius: '999px',
+                          background: 'rgba(255,255,255,0.15)',
+                          color: '#ffffff',
+                          fontSize: '15px',
+                          fontWeight: 800,
+                          border: '1px solid rgba(255,255,255,0.25)',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        옵션 변경
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -2547,7 +2663,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                   ) : (assignedBayNo !== undefined && assignedBayNo !== null && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', border: '1px solid #000', padding: '6px', margin: '6px 0', background: 'var(--kiosk-canvas, #F5F3EC)' }}>
                       <span>배정 타석:</span>
-                      <strong style={{ fontSize: '16px' }}>{assignedBayNo}번 타석 (즉시입실)</strong>
+                      <strong style={{ fontSize: '16px' }}>
+                        {assignedBayNo}번 타석 ({paymentBayPreview?.isWaitlist ? '대기예약' : '즉시입실'})
+                      </strong>
                     </div>
                   ))}
 
@@ -2622,7 +2740,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               <>
                 <div style={{ textAlign: 'center', borderBottom: '2px solid #000', paddingBottom: '14px', marginBottom: '14px' }}>
                   <h3 style={{ fontSize: '24px', fontWeight: 900, letterSpacing: '1px', color: '#111' }}>
-                    {assignedBayNo !== undefined && assignedBayNo !== null
+                    {(assignedBayNos && assignedBayNos.length > 0) || (assignedBayNo !== undefined && assignedBayNo !== null)
                       ? '🎫 타석 배정표'
                       : assignedLockerNo !== undefined && assignedLockerNo !== null
                         ? '🔐 라카 확인증'
@@ -2647,16 +2765,38 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       gap: '4px'
                     }}
                   >
-                    {assignedBayNo !== undefined && assignedBayNo !== null ? (
+                    {assignedBayNos && assignedBayNos.length > 0 ? (
+                      <>
+                        <span style={{ fontSize: '14px', color: '#555', fontWeight: 600 }}>
+                          배정 타석 목록 ({assignedBayNos.length}석)
+                        </span>
+                        <strong style={{ fontSize: '28px', color: '#000', fontWeight: 900 }}>
+                          {assignedBayNos.join(', ')}번 타석
+                        </strong>
+                        <span style={{ fontSize: '13px', color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800, background: '#e6f4ea', padding: '2px 8px', borderRadius: '12px', alignSelf: 'center', marginTop: '4px' }}>
+                          {paymentBayPreview?.isWaitlist
+                            ? (selectedDurationMin && selectedDurationMin > 0
+                                ? `대기 예약 (${selectedDurationMin}분 이용)`
+                                : '대기 예약')
+                            : (selectedDurationMin && selectedDurationMin > 0
+                                ? `즉시 입실 (${selectedDurationMin}분 이용)`
+                                : '즉시 입실')}
+                        </span>
+                      </>
+                    ) : assignedBayNo !== undefined && assignedBayNo !== null ? (
                       <>
                         <span style={{ fontSize: '14px', color: '#555', fontWeight: 600 }}>배정 타석</span>
                         <strong style={{ fontSize: '32px', color: '#000', fontWeight: 900 }}>
                           {assignedBayNo}번 타석
                         </strong>
                         <span style={{ fontSize: '13px', color: 'var(--kiosk-primary, #143B2E)', fontWeight: 800, background: '#e6f4ea', padding: '2px 8px', borderRadius: '12px', alignSelf: 'center', marginTop: '4px' }}>
-                          {selectedDurationMin && selectedDurationMin > 0
-                            ? `즉시 입실 (${selectedDurationMin}분 이용)`
-                            : '즉시 입실'}
+                          {paymentBayPreview?.isWaitlist
+                            ? (selectedDurationMin && selectedDurationMin > 0
+                                ? `대기 예약 (${selectedDurationMin}분 이용)`
+                                : '대기 예약')
+                            : (selectedDurationMin && selectedDurationMin > 0
+                                ? `즉시 입실 (${selectedDurationMin}분 이용)`
+                                : '즉시 입실')}
                         </span>
                       </>
                     ) : assignedLockerNo !== undefined && assignedLockerNo !== null ? (

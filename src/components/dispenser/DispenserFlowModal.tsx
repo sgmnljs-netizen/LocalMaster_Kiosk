@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { maskDisplayName } from '../../utils/masking';
+import { TimeMaster } from '../../utils/timeMaster';
 import { formatKioskCoupleBadge } from '../../utils/couplePassBadge';
 import {
   AlertCircle,
@@ -104,6 +105,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
 
   const preloadDailyPromiseRef = useRef<Promise<Product[]> | null>(null);
   const preloadedDailyProductsRef = useRef<Product[] | null>(null);
+  const preloadedDailyYmdRef = useRef<string>('');
   const mountedRef = useRef<boolean>(true);
   const stageRef = useRef<FlowStage>('CHOICE');
   const issuingItemRef = useRef<boolean>(false);
@@ -160,6 +162,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       .then((list) => {
         if (active) {
           preloadedDailyProductsRef.current = list;
+          preloadedDailyYmdRef.current = TimeMaster.getKstYmd(TimeMaster.getSyncedDate());
         }
         return list;
       })
@@ -176,11 +179,19 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   const loadDailyProducts = useCallback(async () => {
     if (loadingDailyRef.current) return;
     clearDailyBiometricState();
+    const nowSynced = TimeMaster.getSyncedDate();
+    const todayYmd = TimeMaster.getKstYmd(nowSynced);
     const cached = preloadedDailyProductsRef.current;
-    if (cached && cached.length > 0) {
-      setDailyProducts(cached);
-      transitionStage('DAILY_PRODUCT_SELECT');
-      return;
+    // Why(H-12): 자정 경과 또는 판매기간 만료 시 프리로드 캐시를 그대로 재사용하지 않고 당일 기준 재평가·재조회한다.
+    if (cached && cached.length > 0 && preloadedDailyYmdRef.current === todayYmd) {
+      const stillValid = filterDailyDispenserProducts(cached, nowSynced);
+      if (stillValid.length > 0) {
+        preloadedDailyProductsRef.current = stillValid;
+        setDailyProducts(stillValid);
+        transitionStage('DAILY_PRODUCT_SELECT');
+        return;
+      }
+      preloadedDailyProductsRef.current = null;
     }
 
     loadingDailyRef.current = true;
@@ -201,6 +212,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         return;
       }
       preloadedDailyProductsRef.current = filtered;
+      preloadedDailyYmdRef.current = TimeMaster.getKstYmd(TimeMaster.getSyncedDate());
       setDailyProducts(filtered);
       transitionStage('DAILY_PRODUCT_SELECT');
     } catch (err) {
@@ -660,6 +672,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
         zIndex: 9000,
       }}
       onClick={(e) => {
+        if (isForegroundBlocked) return;
         if (e.target === e.currentTarget && stage === 'CHOICE') {
           onClose();
         }

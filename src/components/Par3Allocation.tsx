@@ -6,6 +6,7 @@ import { ReceiptPrinter, ReceiptData } from './ReceiptPrinter';
 import { MemberAuth } from './MemberAuth';
 import { maskDisplayName, maskHp } from '../utils/masking';
 import { TimeMaster } from '../utils/timeMaster';
+import { recordKioskBlackBox } from '../utils/kioskBlackBox';
 import { KioskTimeDisplay } from './common/KioskTimeDisplay';
 import { kioskVanClient } from '../services/van/van_client';
 import { executeKioskAutoReversal } from '../services/van/kioskPaymentReversal';
@@ -81,19 +82,58 @@ export function selectPreferredPar3CourseProduct(params: {
   const { products, zones, course, players, catalogLeaderMemberNo, cooldownBlockedProdCds } = params;
   const blockedCooldownSet = cooldownBlockedProdCds ? new Set(cooldownBlockedProdCds) : null;
   const selectedZoneName = zones.find((z) => z.zone_code === course)?.zone_name || course;
+  // Why(H-11 & P4-1): 명확한 비-그린피 권종(정기·횟수·라카·현물·F&B·레슨·복합) 및 재고/매점 카테고리는
+  // 파3 그린피 매칭에서 배제하되, 레거시 매장이 파3 라운드 그린피를 GENERAL/SERVICE 등으로 등록한 케이스는 과차단하지 않는다.
+  const NON_PAR3_ROUND_LOGIC_TYPES = new Set([
+    'COUNT',
+    'PERIOD',
+    'MEMBERSHIP',
+    'RENTAL',
+    'LOCKER',
+    'GOODS',
+    'RETAIL',
+    'FNB',
+    'F&B',
+    'LESSON',
+    'COMPLEX',
+  ]);
+  const NON_PAR3_RETAIL_CATEGORIES = new Set([
+    'GOODS',
+    'RETAIL',
+    'FNB',
+    'F&B',
+    'STORE',
+    'SHOP',
+    'DRINK',
+    'FOOD',
+    'LESSON',
+  ]);
+  const isExcludedNonPar3Product = (p: Product): boolean => {
+    const logicUpper = String(p.logic_type || '').trim().toUpperCase();
+    if (logicUpper === 'PAR3') return false;
+    if (logicUpper && NON_PAR3_ROUND_LOGIC_TYPES.has(logicUpper)) return true;
+    if (p.is_stock_managed === true) return true;
+    const catUpper = String(p.category || '').trim().toUpperCase();
+    if (catUpper && NON_PAR3_RETAIL_CATEGORIES.has(catUpper)) return true;
+    return false;
+  };
   const par3Products = products.filter(
-    (p) =>
-      isKioskChannelProduct(p) &&
-      (p.prod_nm.includes('Par3') ||
+    (p) => {
+      if (!isKioskChannelProduct(p)) return false;
+      if (isExcludedNonPar3Product(p)) return false;
+      const logicUpper = String(p.logic_type || '').trim().toUpperCase();
+      return (
+        logicUpper === 'PAR3' ||
+        p.prod_nm.includes('Par3') ||
         p.prod_nm.includes('파3') ||
-        p.prod_nm.includes('PAR3') ||
-        String(p.logic_type || '').toUpperCase() === 'PAR3')
+        p.prod_nm.includes('PAR3')
+      );
+    }
   );
   if (par3Products.length === 0) return null;
 
   const isSingleRoundPar3Product = (p: Product): boolean => {
-    const logicUpper = String(p.logic_type || '').toUpperCase();
-    if (['COUNT', 'PERIOD', 'MEMBERSHIP', 'RENTAL', 'LOCKER'].includes(logicUpper)) {
+    if (isExcludedNonPar3Product(p)) {
       return false;
     }
     if ((p.total_count ?? 0) > 1 || (p.days ?? 0) > 1) {
@@ -340,6 +380,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  // Why(M-05): 결제 대기 취소 직후 지연 도착한 VAN 승인을 자동 망취소(최대 50초)하는 동안
+  // 단말기·화면 이탈 잠금(onVanBusyChange)과 재예약 차단을 유지한다.
+  const [isLateReversalInFlight, setIsLateReversalInFlight] = useState(false);
+  const isLateReversalInFlightRef = useRef(false);
 
   // 동기식 중복 터치(Double-Tap) 방어, 시퀀스 격리 및 마운트 생존 추적 Ref
   const isSubmittingRef = useRef(false);
@@ -347,6 +391,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   const isMountedRef = useRef(true);
   const paymentAttemptSeqRef = useRef(0);
   const fetchSlotsSeqRef = useRef(0);
+  const fetchedSlotsYmdRef = useRef<string>('');
 
   // 스크롤 컨테이너 참조용 Ref
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -354,10 +399,11 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
   // 0. 활성화된 구역(Zone) 목록 및 상품, 상점 정보 로드
   const [categoryUuid, setCategoryUuid] = useState<string>(''); // 실제 백엔드 카테고리 UUID 저장
 
-  // [BUG-P3-04 & B-02 FIX] 예약 선점(loading) 및 자체 VAN 카드 결제 진행 중·완료 영수증 표출 중 KioskApp 전역 Idle Timer 동작 차단
+  // [BUG-P3-04 & B-02 & M-05 FIX] 예약 선점(loading)·자체 VAN 결제·지연승인 자동 망취소·완료 영수증 표출 중 KioskApp 전역 Idle Timer 동작 차단
   useEffect(() => {
     const isBusy =
       loading ||
+      isLateReversalInFlight ||
       paymentState === 'INSERT_WAIT' ||
       paymentState === 'READING' ||
       paymentState === 'DISPATCHING' ||
@@ -367,7 +413,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     return () => {
       onVanBusyChange?.(false);
     };
-  }, [loading, paymentState, createdReceipt, onVanBusyChange]);
+  }, [loading, isLateReversalInFlight, paymentState, createdReceipt, onVanBusyChange]);
 
   const effectiveLeaderMemberNo = useMemo(
     () => resolveEffectivePar3LeaderMemberNo(memberNo, players),
@@ -517,14 +563,16 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
     return TimeMaster.getKstYmd(TimeMaster.getSyncedDate()).replace(/-/g, '');
   };
 
-  // 1. 슬롯 데이터 불러오기 (SF-M01: 코스 전환 시 지연 응답 역전 차단)
+  // 1. 슬롯 데이터 불러오기 (SF-M01 & M-03: 코스 전환 시 지연 응답 역전 차단 + 조회 기준일 KST 스냅샷 보존)
   const fetchSlots = useCallback(async () => {
     const targetZone = course || categoryUuid;
     if (!targetZone) return;
     const reqSeq = ++fetchSlotsSeqRef.current;
+    const reqYmd = getTodayStr();
     try {
-      const res = await api.getPar3Slots(targetZone, getTodayStr());
+      const res = await api.getPar3Slots(targetZone, reqYmd);
       if (!isMountedRef.current || fetchSlotsSeqRef.current !== reqSeq) return;
+      fetchedSlotsYmdRef.current = reqYmd;
       setSlots(res);
       setSelectedSlot(null); // 코스 전환 시 이전 선택 초기화
     } catch {
@@ -930,7 +978,8 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
       const rawRate = Number(p.discount_rate);
       const ratePct = rawRate > 0 && rawRate < 1 ? rawRate * 100 : rawRate;
       const clampedPct = Math.min(100, Math.max(0, ratePct));
-      const discAmt = Math.floor((baseUnitPrice * clampedPct) / 100);
+      // Why(L-04): PaymentTerminal·LockerExtend·summarizeKioskCart와 동일하게 Math.round로 1원 반올림 기준을 통일한다.
+      const discAmt = Math.round((baseUnitPrice * clampedPct) / 100);
       return Math.max(0, baseUnitPrice - discAmt);
     }
     return baseUnitPrice;
@@ -967,9 +1016,31 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
   // 파3 예약 최종 확정 및 결제창 전환
   const handleConfirmBooking = async () => {
-    if (isSubmittingRef.current || loading) return;
+    if (isSubmittingRef.current || loading || isLateReversalInFlightRef.current) return;
     if (!selectedSlot) {
       setErrorMsg('원하시는 티오프 시간대를 선택해 주세요.');
+      return;
+    }
+    // Why(M-03): 슬롯 선택 후 지체되어 자정이 경과했거나 이동 준비시간(10분) 컷오프를 지난 경우
+    // 익일 동시각 오예약·임박 선점 실패를 막기 위해 최신 KST 시각 기준으로 즉시 재검증한다.
+    const PAR3_PREP_CUTOFF_MS = 600_000;
+    const nowConfirmDate = TimeMaster.getSyncedDate();
+    const curYmdCompact = TimeMaster.getKstYmd(nowConfirmDate).replace(/-/g, '');
+    if (fetchedSlotsYmdRef.current && fetchedSlotsYmdRef.current !== curYmdCompact) {
+      setErrorMsg('날짜가 변경되어 예약 시간표를 새로고침했습니다. 원하시는 시간대를 다시 선택해 주세요.');
+      void fetchSlots();
+      return;
+    }
+    const todayYmdHyphen = TimeMaster.getKstYmd(nowConfirmDate);
+    const cutoffNowDate = new Date(nowConfirmDate.getTime() + PAR3_PREP_CUTOFF_MS);
+    const cutoffYmdHyphen = TimeMaster.getKstYmd(cutoffNowDate);
+    const cutoffHourMin =
+      cutoffYmdHyphen > todayYmdHyphen ? '2400' : TimeMaster.getKstHhMm(cutoffNowDate);
+    const selectedSlotClean = String(selectedSlot.time || '').replace(':', '');
+    if (selectedSlotClean && selectedSlotClean < cutoffHourMin) {
+      setSelectedSlot(null);
+      setErrorMsg('선택하신 티오프 시간은 이동 준비시간(10분) 마감으로 예약할 수 없습니다. 다음 시간대를 선택해 주세요.');
+      void fetchSlots();
       return;
     }
     if (players.length === 0) {
@@ -1268,9 +1339,15 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         const isUnmounted = !isMountedRef.current;
         let rollbackSucceeded: boolean | null = null;
         if (lateAuthCode && amount > 0) {
+          const lateTid = approval.terminal_id || routedTerminalId || settings.terminalId || '';
+          isLateReversalInFlightRef.current = true;
+          if (isMountedRef.current) {
+            setIsLateReversalInFlight(true);
+            onVanBusyChange?.(true);
+          }
           PaymentOutboxManager.recordWalInFlight({
             storeCd: api.getStoreCd(),
-            terminalId: approval.terminal_id || routedTerminalId || settings.terminalId || '',
+            terminalId: lateTid,
             authCode: lateAuthCode,
             vanTrNo: approval.van_tr_no,
             amount,
@@ -1290,7 +1367,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
                 ...approval,
                 auth_code: lateAuthCode,
                 apprNo: lateAuthCode,
-                terminal_id: approval.terminal_id || routedTerminalId || settings.terminalId || '',
+                terminal_id: lateTid,
                 van_provider: approval.van_provider ?? routedProvider,
                 vcat_port: approval.vcat_port ?? routedPort,
                 prodCd,
@@ -1300,6 +1377,10 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
           } catch (rollbackErr) {
             console.error('[Par3] Late approval rollback threw:', rollbackErr);
             rollbackSucceeded = false;
+          } finally {
+            isLateReversalInFlightRef.current = false;
+            if (isMountedRef.current) setIsLateReversalInFlight(false);
+            else onVanBusyChange?.(false);
           }
         }
         await api.cancelHoldReservation(resId).catch((cancelErr) => {
@@ -1491,23 +1572,54 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
 
         setPaymentState('DONE');
       } else {
-        const confirmErrMessage = parsedConfirm.message || 'Par3 webhook returned false';
+        const apiWebhookDetail =
+          typeof api.getLastWebhookError === 'function' ? api.getLastWebhookError() : null;
+        const confirmErrMessage = parsedConfirm.message || apiWebhookDetail || 'Par3 webhook returned false';
         const rollbackSucceeded = await rollbackVanApprovalIfNeeded(resId, amount, vanResult, confirmErrMessage);
-        await api.cancelHoldReservation(resId).catch(() => {});
+        try {
+          const holdCancelRes = await api.cancelHoldReservation(resId);
+          if (holdCancelRes && holdCancelRes.success === false) {
+            console.warn('[Par3] Post-webhook failure hold cancel returned false:', holdCancelRes.message);
+            recordKioskBlackBox('API_ERROR', `[PAR3_HOLD_RELEASE_FAIL] res_id=${resId}`, holdCancelRes.message);
+          }
+        } catch (cancelErr: unknown) {
+          console.warn('[Par3] Post-webhook failure hold cancel threw:', cancelErr);
+          recordKioskBlackBox(
+            'API_ERROR',
+            `[PAR3_HOLD_RELEASE_ERR] res_id=${resId}`,
+            cancelErr instanceof Error ? cancelErr.message : String(cancelErr)
+          );
+        }
         currentHoldResIdRef.current = null;
+        if (!isMountedRef.current) return;
         fetchSlots();
+        const detailSuffix = apiWebhookDetail ? ` (${apiWebhookDetail})` : '';
         setErrorMsg(
           rollbackSucceeded === false
             ? '카드 승인은 완료되었으나 단말기 자동 취소에 실패하여 긴급 환불 접수되었습니다. 승인 영수증 지참 후 프런트에 문의해 주세요.'
-            : '결제 웹훅 승인 처리에 실패하여 카드 승인이 자동 취소되었습니다.'
+            : `결제 웹훅 승인 처리에 실패하여 카드 승인이 자동 취소되었습니다.${detailSuffix}`
         );
         resetPaymentState();
       }
     } catch (err: unknown) {
       const errMessage = err instanceof Error && err.message ? err.message : 'Par3 webhook exception';
       const rollbackSucceeded = await rollbackVanApprovalIfNeeded(resId, amount, vanResult, errMessage);
-      await api.cancelHoldReservation(resId).catch(() => {});
+      try {
+        const holdCancelRes = await api.cancelHoldReservation(resId);
+        if (holdCancelRes && holdCancelRes.success === false) {
+          console.warn('[Par3] Webhook exception hold cancel returned false:', holdCancelRes.message);
+          recordKioskBlackBox('API_ERROR', `[PAR3_HOLD_RELEASE_FAIL] res_id=${resId}`, holdCancelRes.message);
+        }
+      } catch (cancelErr: unknown) {
+        console.warn('[Par3] Webhook exception hold cancel threw:', cancelErr);
+        recordKioskBlackBox(
+          'API_ERROR',
+          `[PAR3_HOLD_RELEASE_ERR] res_id=${resId}`,
+          cancelErr instanceof Error ? cancelErr.message : String(cancelErr)
+        );
+      }
       currentHoldResIdRef.current = null;
+      if (!isMountedRef.current) return;
       fetchSlots();
       setErrorMsg(
         rollbackSucceeded === false
@@ -1664,12 +1776,12 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
         </div>
       )}
 
-      {/* 2단 수직 레이아웃 */}
+      {/* 2단 수직 레이아웃 (Why M-06: 1080x1920 우측 인원/버튼 영역 협소·밀림 방지를 위해 1.08fr:1fr 및 내부 minHeight:0 적용) */}
       <div 
         style={{ 
           display: 'grid', 
-          gridTemplateColumns: '1.2fr 1fr', 
-          gap: '30px', 
+          gridTemplateColumns: '1.08fr 1fr', 
+          gap: '22px', 
           flex: 1, 
           minHeight: '0',
           overflow: 'hidden',
@@ -1845,6 +1957,7 @@ export const Par3Allocation: React.FC<Par3AllocationProps> = ({
             <div 
               style={{
                 flex: 1,
+                minHeight: 0,
                 border: '1px solid var(--kiosk-border, #DDD8CA)',
                 borderRadius: '20px',
                 background: '#ffffff',

@@ -3321,9 +3321,19 @@ class HybridAPIClient {
 
   // 3. 타석 선점 (Pre-emption) - 단일 및 다중 타석 지원
   private lastPreoccupyError: string | null = null;
+  private lastPreoccupyStatus: number | null = null;
+  private lastWebhookError: string | null = null;
 
   getLastPreoccupyError(): string | null {
     return this.lastPreoccupyError;
+  }
+
+  getLastPreoccupyStatus(): number | null {
+    return this.lastPreoccupyStatus;
+  }
+
+  getLastWebhookError(): string | null {
+    return this.lastWebhookError;
   }
 
   consumeLastPreoccupyError(): string | null {
@@ -3399,6 +3409,7 @@ class HybridAPIClient {
 
   async preoccupyBays(bayNos: number[]): Promise<boolean> {
     this.lastPreoccupyError = null;
+    this.lastPreoccupyStatus = null;
     if (!bayNos || bayNos.length === 0) return false;
     // Why(A2-H01): 결제 취소 직후 동일 타석을 즉시 재선택할 때 선행 releaseBays 요청이
     //              후행 preoccupyBays 뒤에 도착해 신규 선점 락을 해제하는 레이스를 차단한다.
@@ -3438,6 +3449,7 @@ class HybridAPIClient {
         );
         if (res.ok) {
           this.lastPreoccupyError = null;
+          this.lastPreoccupyStatus = null;
           try {
             const cachedBays = JSON.parse(localStorage.getItem('LM_BAYS') || '[]') as Bay[];
             if (Array.isArray(cachedBays) && cachedBays.length > 0) {
@@ -3457,6 +3469,7 @@ class HybridAPIClient {
           }
           return true;
         }
+        this.lastPreoccupyStatus = res.status;
         try {
           const errPayload: unknown = await res.json();
           this.lastPreoccupyError = this.extractPreoccupyErrorDetail(errPayload);
@@ -3913,9 +3926,8 @@ class HybridAPIClient {
     startTime?: string;
     end_time?: string; 
     endTime?: string;
-    start_date?: string;
-    end_date?: string;
     is_chained?: boolean;
+    committedWithoutBody?: boolean;
     issued_shortgame_tickets?: KioskShortgameTicket[];
     closingPrompt?: {
       code: string;
@@ -3969,42 +3981,44 @@ class HybridAPIClient {
           paymentApproval?.van_tr_no ||
           effectiveBayAuthCode ||
           buildAttemptIdempotencyKey(`ALLOC_${storeCd}_${bayNo}_${memberNo || 'GUEST'}_${parsedItemId ?? 'DAILY'}_${amount ?? 0}`);
+        const allocUrl = `${this.getBaseUrl()}/v1/kiosk/allocate-bay?store_cd=${encodeURIComponent(storeCd)}`;
+        const allocBody = JSON.stringify({
+          bay_no: bayNo,
+          duration_min: durationMin,
+          member_no: memberNo || null,
+          guest_name: guestName || null,
+          hp_no: hpNo || null,
+          member_item_id: isNaN(parsedItemId as number) ? null : parsedItemId,
+          payment_method: paymentMethod,
+          terminal_id: this.getTerminalId(),
+          van_terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
+          amount: amount,
+          prod_cd: extraOptions?.prodCd || null,
+          coupon_no: couponNo || null,
+          discount_amount: discountAmount || 0,
+          used_points: extraOptions?.usedPoints ?? 0,
+          grade_discount_amount: extraOptions?.gradeDiscountAmount ?? 0,
+          ...(extraOptions?.acceptClosingTruncate !== undefined ? { accept_closing_truncate: extraOptions.acceptClosingTruncate } : {}),
+          ...(extraOptions?.authChannel
+            ? {
+                auth_channel: extraOptions.authChannel,
+                ...(getKioskSettings().deviceId ? { device_id: getKioskSettings().deviceId } : {}),
+              }
+            : {}),
+          approval_no: effectiveBayAuthCode,
+          issuer_name: paymentApproval?.issuer_name || null,
+          acquirer_name: paymentApproval?.acquirer_name || null,
+          card_no_masked: paymentApproval?.card_no_masked || null,
+          installment_months: paymentApproval?.installment_months ?? 0,
+          van_tr_no: paymentApproval?.van_tr_no || effectiveBayAuthCode,
+          raw_data: paymentApproval?.raw_response || null,
+        });
         const res = await fetchWithPaymentRetry(
-          `${this.getBaseUrl()}/v1/kiosk/allocate-bay?store_cd=${encodeURIComponent(storeCd)}`,
+          allocUrl,
           {
             method: 'POST',
             headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({
-              bay_no: bayNo,
-              duration_min: durationMin,
-              member_no: memberNo || null,
-              guest_name: guestName || null,
-              hp_no: hpNo || null,
-              member_item_id: isNaN(parsedItemId as number) ? null : parsedItemId,
-              payment_method: paymentMethod,
-              terminal_id: this.getTerminalId(),
-              van_terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
-              amount: amount,
-              prod_cd: extraOptions?.prodCd || null,
-              coupon_no: couponNo || null,
-              discount_amount: discountAmount || 0,
-              used_points: extraOptions?.usedPoints ?? 0,
-              grade_discount_amount: extraOptions?.gradeDiscountAmount ?? 0,
-              ...(extraOptions?.acceptClosingTruncate !== undefined ? { accept_closing_truncate: extraOptions.acceptClosingTruncate } : {}),
-              ...(extraOptions?.authChannel
-                ? {
-                    auth_channel: extraOptions.authChannel,
-                    ...(getKioskSettings().deviceId ? { device_id: getKioskSettings().deviceId } : {}),
-                  }
-                : {}),
-              approval_no: effectiveBayAuthCode,
-              issuer_name: paymentApproval?.issuer_name || null,
-              acquirer_name: paymentApproval?.acquirer_name || null,
-              card_no_masked: paymentApproval?.card_no_masked || null,
-              installment_months: paymentApproval?.installment_months ?? 0,
-              van_tr_no: paymentApproval?.van_tr_no || effectiveBayAuthCode,
-              raw_data: paymentApproval?.raw_response || null,
-            }),
+            body: allocBody,
           },
           {
             label: '타석 배정 및 매출 등록',
@@ -4013,23 +4027,46 @@ class HybridAPIClient {
         );
 
         if (res.ok) {
-          // Why(W3-KSK-WAL + NP09-R1): HTTP 200 백엔드 DB 커밋 직후 응답 바디 스트림 단절 시 res.json() 예외가
-          // 자동 망취소(무임 이용)를 유발하지 않도록 먼저 안전 파싱하고 success !== false 확정 후에만 WAL 제거(Zero-Any 준수).
-          const data = (await res.json().catch(() => ({}))) as {
+          // Why(W3-KSK-WAL + NP09-R1 + M-11): HTTP 200 백엔드 DB 커밋 직후 응답 바디 스트림 단절 시
+          // res.json() 예외로 자동 망취소가 발동되지 않도록 보호하되, Way A 숏게임 입장권·res_id 유실을 막기 위해
+          // 동일 idempotencyKey로 1회 멱등 재조회를 수행하고 여전히 바디 파손 시 committedWithoutBody를 표기한다.
+          type AllocResponseShape = {
             success?: boolean;
             message?: string;
             duration_min?: number;
             is_chained?: boolean;
             start_time?: string;
             end_time?: string;
-            start_date?: string;
-            end_date?: string;
             hardware_success?: boolean;
             issued_shortgame_tickets?: unknown;
             res_id?: string;
             sale_id?: string;
           };
-          if (data?.success === false) {
+          let parsedData = (await res.json().catch(() => null)) as AllocResponseShape | null;
+          let committedWithoutBody = false;
+          if (parsedData === null) {
+            try {
+              const replayRes = await fetch(allocUrl, {
+                method: 'POST',
+                headers: this.getSecureHeaders({
+                  'Content-Type': 'application/json',
+                  'x-idempotency-key': idempotencyKey,
+                }),
+                body: allocBody,
+                signal: AbortSignal.timeout(5000),
+              });
+              if (replayRes.ok) {
+                parsedData = (await replayRes.json().catch(() => null)) as AllocResponseShape | null;
+              }
+            } catch (replayErr) {
+              console.warn('[allocateBay] Post-commit idempotent body replay failed:', replayErr);
+            }
+            if (parsedData === null) {
+              committedWithoutBody = true;
+            }
+          }
+          const data: AllocResponseShape = parsedData ?? {};
+          if (data.success === false) {
             return {
               success: false,
               message: data.message || '타석 배정 처리 실패',
@@ -4075,13 +4112,16 @@ class HybridAPIClient {
             success: true, 
             res_id: data.res_id, 
             duration_min: effDuration,
-            message: data.message || '타석 배정이 완료되었습니다.',
+            message:
+              data.message ||
+              (committedWithoutBody
+                ? '타석 배정이 완료되었습니다. 패키지 입장권이 출력되지 않은 경우 카운터에서 재출력해 주세요.'
+                : '타석 배정이 완료되었습니다.'),
             hardware_success: data.hardware_success,
             start_time: data.start_time,
             end_time: data.end_time,
-            start_date: data.start_date,
-            end_date: data.end_date,
             is_chained: data.is_chained,
+            ...(committedWithoutBody ? { committedWithoutBody: true } : {}),
             issued_shortgame_tickets: Array.isArray(data.issued_shortgame_tickets)
               ? (data.issued_shortgame_tickets as KioskShortgameTicket[])
               : [],
@@ -4235,6 +4275,7 @@ class HybridAPIClient {
     message: string;
     results?: GroupAllocationItemResult[];
     allocatedBayNos?: number[];
+    committedWithoutBody?: boolean;
     closingPrompt?: {
       code: string;
       reason?: string;
@@ -4282,6 +4323,7 @@ class HybridAPIClient {
         remGradeDisc -= take;
       }
 
+      let firstCardItemAssigned = false;
       const items = targets.map((t, idx) => {
         const origSlotAmt = t.amount ?? 0;
         const pMethod = t.paymentMethod || (origSlotAmt > 0 ? 'CARD' : 'TICKET');
@@ -4307,6 +4349,12 @@ class HybridAPIClient {
         }
 
         const hasCardApproval = isPaidSlot && netSlotCardAmt > 0;
+        // Why(M-12): 첫 유료 슬롯이 할인/포인트로 0원(hasCardApproval=false)이 되고 2번 이후 슬롯에 실카드액이 실릴 때
+        // VAN 원문(raw_data)이 전 슬롯에서 누락되지 않도록 최초 실카드 슬롯에 부착한다.
+        const isFirstCardApprovalSlot = !firstCardItemAssigned && hasCardApproval;
+        if (isFirstCardApprovalSlot) {
+          firstCardItemAssigned = true;
+        }
 
         return {
           bay_no: t.bayNo,
@@ -4328,7 +4376,7 @@ class HybridAPIClient {
           acquirer_name: hasCardApproval ? (paymentApproval?.acquirer_name || null) : null,
           card_no_masked: hasCardApproval ? (paymentApproval?.card_no_masked || null) : null,
           installment_months: hasCardApproval ? (paymentApproval?.installment_months ?? 0) : 0,
-          raw_data: isFirstPaid && hasCardApproval ? (paymentApproval?.raw_response || null) : null,
+          raw_data: isFirstCardApprovalSlot ? (paymentApproval?.raw_response || null) : null,
           terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
           van_terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
           accept_closing_truncate: Boolean(options?.acceptClosingTruncate),
@@ -4356,57 +4404,102 @@ class HybridAPIClient {
           })
         : null;
 
+      const groupIdemKey =
+        paymentApproval?.van_tr_no ||
+        effectiveGroupAuthCode ||
+        buildAttemptIdempotencyKey(`GRP_${storeCd}_${leaderMemberNo || 'GUEST'}_${targets.map((t) => t.bayNo).join('-')}`);
+      const groupUrl = `${this.getBaseUrl()}/v1/kiosk/allocate-group?store_cd=${encodeURIComponent(storeCd)}`;
+      const groupBody = JSON.stringify({
+        store_cd: storeCd,
+        leader_member_no: leaderMemberNo,
+        master_member_no: leaderMemberNo,
+        member_no: leaderMemberNo,
+        total_card_amount: totalCardAmount,
+        approval_no: effectiveGroupAuthCode,
+        van_tr_no: paymentApproval?.van_tr_no || effectiveGroupAuthCode,
+        terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
+        van_terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
+        used_points: options?.usedPoints ?? 0,
+        coupon_no: options?.couponNo || null,
+        discount_amount: options?.discountAmount ?? 0,
+        grade_discount_amount: options?.gradeDiscountAmount ?? 0,
+        accept_closing_truncate: Boolean(options?.acceptClosingTruncate),
+        ...(options?.authChannel
+          ? {
+              auth_channel: options.authChannel,
+              ...(getKioskSettings().deviceId ? { device_id: getKioskSettings().deviceId } : {}),
+            }
+          : {}),
+        items,
+        slots: items,
+        targets: items,
+      });
+
       try {
         const res = await fetchWithPaymentRetry(
-          `${this.getBaseUrl()}/v1/kiosk/allocate-group?store_cd=${encodeURIComponent(storeCd)}`,
+          groupUrl,
           {
             method: 'POST',
             headers: this.getSecureHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({
-              store_cd: storeCd,
-              leader_member_no: leaderMemberNo,
-              master_member_no: leaderMemberNo,
-              member_no: leaderMemberNo,
-              total_card_amount: totalCardAmount,
-              approval_no: effectiveGroupAuthCode,
-              van_tr_no: paymentApproval?.van_tr_no || effectiveGroupAuthCode,
-              terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
-              van_terminal_id: paymentApproval?.terminal_id || this.getTerminalId(),
-              used_points: options?.usedPoints ?? 0,
-              coupon_no: options?.couponNo || null,
-              discount_amount: options?.discountAmount ?? 0,
-              grade_discount_amount: options?.gradeDiscountAmount ?? 0,
-              accept_closing_truncate: Boolean(options?.acceptClosingTruncate),
-              ...(options?.authChannel
-                ? {
-                    auth_channel: options.authChannel,
-                    ...(getKioskSettings().deviceId ? { device_id: getKioskSettings().deviceId } : {}),
-                  }
-                : {}),
-              items,
-              slots: items,
-              targets: items,
-            }),
+            body: groupBody,
           },
           {
             label: '동반자 그룹 타석 배정',
-            idempotencyKey:
-              paymentApproval?.van_tr_no ||
-              effectiveGroupAuthCode ||
-              buildAttemptIdempotencyKey(`GRP_${storeCd}_${leaderMemberNo || 'GUEST'}_${targets.map((t) => t.bayNo).join('-')}`),
+            idempotencyKey: groupIdemKey,
           }
         );
 
         if (res.ok) {
-          const data = await res.json();
+          // Why(H-02): HTTP 200 DB 커밋 직후 응답 바디 스트림 절단/손상 시 res.json() 예외로
+          // 거짓 실패·2PC 오망취소가 발동되지 않도록 안전 파싱 + 1회 멱등 재조회로 보호한다.
+          type GroupAllocResponseShape = {
+            success?: boolean;
+            message?: string;
+            results?: Array<{
+              bay_no?: number;
+              res_id?: string;
+              duration_min?: number;
+              start_time?: string;
+              end_time?: string;
+              startTime?: string;
+              endTime?: string;
+              hardware_success?: boolean;
+            }>;
+          };
+          let parsedGroup = (await res.json().catch(() => null)) as GroupAllocResponseShape | null;
+          if (parsedGroup === null) {
+            try {
+              const replayRes = await fetch(groupUrl, {
+                method: 'POST',
+                headers: this.getSecureHeaders({
+                  'Content-Type': 'application/json',
+                  'x-idempotency-key': groupIdemKey,
+                }),
+                body: groupBody,
+                signal: AbortSignal.timeout(5000),
+              });
+              if (replayRes.ok) {
+                parsedGroup = (await replayRes.json().catch(() => null)) as GroupAllocResponseShape | null;
+              }
+            } catch (replayErr) {
+              console.warn('[allocateGroupBays] Post-commit idempotent body replay failed:', replayErr);
+            }
+          }
+          const data: GroupAllocResponseShape = parsedGroup ?? {};
+          const isCommittedWithoutBody = parsedGroup === null;
           if (data.success !== false) {
             PaymentOutboxManager.removeEntry(groupWalId);
             PaymentOutboxManager.removeByAuthCode(effectiveGroupAuthCode, storeCd);
             return {
               success: true,
-              message: data.message || '동반자 타석 배정이 완료되었습니다.',
-              results: data.results || [],
+              message:
+                data.message ||
+                (isCommittedWithoutBody
+                  ? '동반자 결제 및 타석 배정은 정상 완료되었으나 영수증 상세 정보 조회가 지연되었습니다. 영수증이 필요하시면 카운터에서 재출력해 주세요.'
+                  : '동반자 타석 배정이 완료되었습니다.'),
+              results: Array.isArray(data.results) ? data.results : [],
               allocatedBayNos: targets.map((t) => t.bayNo),
+              committedWithoutBody: isCommittedWithoutBody,
             };
           }
           return {
@@ -4937,7 +5030,10 @@ class HybridAPIClient {
           },
           {
             label: '회원권 및 상품 구매 전산 등록',
-            idempotencyKey: effectiveVanTrNo || effectiveApprNo,
+            idempotencyKey:
+              effectiveVanTrNo ||
+              effectiveApprNo ||
+              buildAttemptIdempotencyKey(`PURCHASE_${storeCd}_${memberNo || 'GUEST'}_${prodCd}_${payAmt}`),
           }
         );
         if (res.ok) {
@@ -5106,7 +5202,12 @@ class HybridAPIClient {
           },
           {
             label: '장바구니 상품 구매 전산 등록',
-            idempotencyKey: effectiveVanTrNo || effectiveApprNo,
+            idempotencyKey:
+              effectiveVanTrNo ||
+              effectiveApprNo ||
+              buildAttemptIdempotencyKey(
+                `CART_${storeCd}_${memberNo || 'GUEST'}_${normalizedItems.map((i) => `${i.prod_cd}x${i.quantity}`).join('_')}_${payAmt}`
+              ),
           }
         );
         if (res.ok) {
@@ -6665,9 +6766,26 @@ class HybridAPIClient {
       }
     }
 
-    // Edge DB 모드
-    const allSlots = JSON.parse(localStorage.getItem('LM_PAR3_SLOTS') || '[]') as Par3Slot[];
-    return allSlots.filter(s => s.course_nm === zoneCode || (zoneCode === 'EAST' && s.course_nm === 'EAST') || (zoneCode === 'WEST' && s.course_nm === 'WEST') || (zoneCode === 'COMPLEX' && s.course_nm === 'COMPLEX'));
+    // Why(M-14): 운영 환경 통신 실패 시 손상/과거 날짜 LM_PAR3_SLOTS 폴백 진입 및 미보호 JSON.parse 크래시를 원천 차단한다.
+    if (!isDemoEnvironment()) {
+      return [];
+    }
+
+    // Edge DB 모드 (데모 환경 전용 — 안전 파싱 및 날짜 필터 적용)
+    const normalizedReqDate = String(date || '').replace(/[^0-9]/g, '');
+    const allSlots = safeReadLocalJsonArray<Par3Slot & { res_date?: string; date?: string }>('LM_PAR3_SLOTS');
+    return allSlots.filter((s) => {
+      const slotDate = String(s.res_date || s.date || '').replace(/[^0-9]/g, '');
+      if (normalizedReqDate && slotDate && slotDate !== normalizedReqDate) {
+        return false;
+      }
+      return (
+        s.course_nm === zoneCode ||
+        (zoneCode === 'EAST' && s.course_nm === 'EAST') ||
+        (zoneCode === 'WEST' && s.course_nm === 'WEST') ||
+        (zoneCode === 'COMPLEX' && s.course_nm === 'COMPLEX')
+      );
+    });
   }
 
   // 16. 파3 코스 예약 처리 API
@@ -6799,6 +6917,7 @@ class HybridAPIClient {
       terminalId?: string;
     }
   ): Promise<boolean> {
+    this.lastWebhookError = null;
     const isConnected = !isDemoEnvironment() ? true : await this.checkConnection();
     const storeCd = this.getStoreCd();
     const resolvedAuthCode = vanApproval?.auth_code || vanApproval?.apprNo || vanApproval?.authCode || null;
@@ -6863,15 +6982,33 @@ class HybridAPIClient {
           }
         );
         if (res.ok) {
+          // Why(M-15): HTTP 200 응답에서도 data.success === false인 경우 WAL을 삭제하지 않고 거절 사유를 보존한다.
+          const data = (await res.json().catch(() => null)) as {
+            success?: boolean;
+            message?: string;
+            detail?: unknown;
+          } | null;
+          if (data && data.success === false) {
+            this.lastWebhookError = extractFastApiErrorMessage(data, '결제 웹훅 승인 처리에 실패했습니다.');
+            return false;
+          }
+          this.lastWebhookError = null;
           PaymentOutboxManager.removeEntry(walId);
           PaymentOutboxManager.removeByAuthCode(resolvedAuthCode ? String(resolvedAuthCode) : null, storeCd);
           return true;
         }
+        const errData = await res.json().catch(() => null);
+        this.lastWebhookError = extractFastApiErrorMessage(
+          errData,
+          `결제 웹훅 처리에 실패했습니다 (HTTP ${res.status}).`
+        );
         if (!isDemoEnvironment()) {
           return false;
         }
       } catch (err) {
         console.warn('Backend payment webhook failed:', err);
+        this.lastWebhookError =
+          err instanceof Error && err.message ? err.message : '결제 웹훅 통신 오류가 발생했습니다.';
         if (!isDemoEnvironment()) {
           return false;
         }

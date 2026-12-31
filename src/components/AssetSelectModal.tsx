@@ -354,7 +354,9 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
     finalPreview.isTruncated &&
     finalPreview.effectiveDurationMin !== null &&
     finalPreview.effectiveDurationMin <= 0;
-  const isConfirmDisabled = selectedAssetId === null || hasZeroAssignableDuration;
+  // Why(H-08): 선택 타석 변경·재조회로 selectedAssetId가 validAssets에서 탈락해 selectedAssetObj가 null이 된 경우
+  // 스테일 member_item_id가 그대로 제출되지 않도록 selectedAssetObj 존재를 확정 버튼 활성화 필수 조건으로 강제한다.
+  const isConfirmDisabled = selectedAssetObj === null || hasZeroAssignableDuration;
   const showInlineDailySwitchBar =
     validAssets.length > 0 &&
     selectedBayNo !== null &&
@@ -1232,7 +1234,7 @@ export const AssetSelectModal: React.FC<AssetSelectModalProps> = ({
             type="button"
             data-testid="asset-confirm-cta-btn"
             disabled={isConfirmDisabled}
-            onClick={() => !isConfirmDisabled && selectedAssetId !== null && onConfirm(selectedAssetId)}
+            onClick={() => !isConfirmDisabled && selectedAssetObj !== null && selectedAssetId !== null && onConfirm(selectedAssetId)}
             className={
               !isConfirmDisabled
                 ? `asset-cta-btn ${finalPreview.isWaitlist ? 'asset-cta-ready-amber' : 'asset-cta-ready'}`

@@ -41,6 +41,108 @@ const PLACEHOLDER_TERMINAL_IDS = new Set([
  * Why(W3-Review): vcat_bridge.py(resolve_effective_vcat_tid)가 키오스크 기본 플레이스홀더 TID('88010003' 등)를
  * 실매장 DEFAULT_TID로 치환해 원장에 기록하므로, 복구 응답 2차 대조 시 플레이스홀더 불일치로 정상 복구를 오거절하지 않도록 판별한다.
  */
+export function isAlreadyCancelledVanMessage(msg?: string | null): boolean {
+  const clean = String(msg || '').trim();
+  if (!clean) return false;
+  return /기취소|이미\s*취소|취소\s*완료|중복\s*취소|already\s*cancel/i.test(clean);
+}
+
+/**
+ * Why(M-16): KCP/NICE/SMARTRO 취소 원장(/last-cancel) 복구 응답이 현재 망취소 대상 원거래와
+ * 일치하는지 클라이언트에서 Fail-Closed 2차 대조하는 공용 검증기.
+ */
+export function isMatchingRecoveredCancelRecord(
+  recData: Record<string, unknown> | null | undefined,
+  expected: { orgAuthCode: string; amount: number; terminalId?: string }
+): boolean {
+  if (!recData || typeof recData !== 'object') return false;
+  const okCode =
+    recData.res_cd === '0000' ||
+    recData.RES_CD === '0000' ||
+    recData.response_code === '0000' ||
+    recData.RESPONSE_CODE === '0000' ||
+    recData.reply_code === '0000';
+  if (!okCode) return false;
+
+  const recCmdRaw = recData.cmd ?? recData.CMD ?? recData.service ?? recData.SERVICE;
+  const recCmd = recCmdRaw !== undefined && recCmdRaw !== null ? String(recCmdRaw).trim().toUpperCase() : '';
+  if (
+    recCmd === 'APPROVE' ||
+    recCmd === 'CREDIT_APPROVE' ||
+    recCmd === 'CREDIT_APPROVAL' ||
+    recCmd === 'CASH_APPROVE' ||
+    recCmd === 'CASH_APPROVAL' ||
+    recCmd === 'CASH_CANCEL'
+  ) {
+    return false;
+  }
+
+  const recTranRaw = recData.tran_type ?? recData.TRAN_TYPE;
+  const recTran = recTranRaw !== undefined && recTranRaw !== null ? String(recTranRaw).trim().toUpperCase() : '';
+  if (
+    recTran === 'D1' ||
+    recTran === 'D3' ||
+    recTran === 'D4' ||
+    recTran === 'D5' ||
+    recTran === 'D6' ||
+    recTran === 'CREDIT_APPROVE' ||
+    recTran === 'CASH_APPROVE' ||
+    recTran === 'CASH_CANCEL'
+  ) {
+    return false;
+  }
+
+  const recOrgAuthRaw = recData.org_auth_no ?? recData.ORG_AUTH_NO;
+  const recOrgAuth = recOrgAuthRaw !== undefined && recOrgAuthRaw !== null ? String(recOrgAuthRaw).trim() : '';
+  const recAuthRaw = recData.auth_no ?? recData.auth_code ?? recData.AUTH_NO ?? recData.approval_no;
+  const recAuth = recAuthRaw !== undefined && recAuthRaw !== null ? String(recAuthRaw).trim() : '';
+  // Why(P1-4): 서드파티 브릿지가 /last-cancel에서 cmd/tran_type/org_auth_no 없는 원승인 레코드를 오반환하는 Fail-Open을 차단하기 위해
+  // 명시적 취소 마커(org_auth_no 또는 취소 cmd/tran_type) 중 최소 1개 이상이 존재할 때만 취소 완료 원장으로 인정한다.
+  const hasExplicitCancelMarker =
+    Boolean(recOrgAuth) ||
+    recCmd === 'D2' ||
+    recCmd === 'CANCEL' ||
+    recCmd === 'CREDIT_CANCEL' ||
+    recTran === 'D2' ||
+    recTran === 'CANCEL' ||
+    recTran === 'CREDIT_CANCEL';
+  if (!hasExplicitCancelMarker) {
+    return false;
+  }
+  if (recOrgAuth) {
+    if (recOrgAuth !== expected.orgAuthCode) {
+      return false;
+    }
+  } else if (!recAuth || recAuth !== expected.orgAuthCode) {
+    return false;
+  }
+
+  const recAmtRaw = recData.amount ?? recData.AMOUNT ?? recData.total_amount ?? recData.TOTAL_AMOUNT;
+  const recAmtCleaned =
+    recAmtRaw !== undefined && recAmtRaw !== null ? String(recAmtRaw).replace(/,/g, '').trim() : '';
+  if (recAmtCleaned !== '' && expected.amount > 0) {
+    const parsedAmt = Number(recAmtCleaned);
+    if (!Number.isFinite(parsedAmt) || Math.round(parsedAmt) !== Math.round(expected.amount)) {
+      return false;
+    }
+  }
+
+  const expectedTid = String(expected.terminalId || '').trim();
+  const recTidRaw = recData.terminal_id ?? recData.TERMINAL_ID ?? recData.cat_id ?? recData.CAT_ID;
+  const recTid = recTidRaw !== undefined && recTidRaw !== null ? String(recTidRaw).trim() : '';
+  if (
+    expectedTid &&
+    recTid &&
+    !isPlaceholderTerminalId(expectedTid) &&
+    !isPlaceholderTerminalId(recTid) &&
+    recTid !== expectedTid
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 export function isPlaceholderTerminalId(tid?: string | null): boolean {
   const clean = String(tid || '').trim().toUpperCase();
   return !clean || PLACEHOLDER_TERMINAL_IDS.has(clean);
@@ -294,6 +396,34 @@ export abstract class BaseVanAdapter implements IVanTerminalAdapter {
     }
   ): boolean {
     if (!recData || typeof recData !== 'object') return false;
+    // Why(L-07): 복구 응답에 cmd/tran_type/service가 명시된 경우 취소(D2)·현금영수증(D3~D6) 전문이
+    // 카드 승인으로 오복구되지 않도록 차단한다(필드 미포함 레거시 브릿지 호환성 유지).
+    const recCmdRaw = recData.cmd ?? recData.CMD ?? recData.service ?? recData.SERVICE;
+    const recCmd = recCmdRaw !== undefined && recCmdRaw !== null ? String(recCmdRaw).trim().toUpperCase() : '';
+    if (
+      recCmd === 'CANCEL' ||
+      recCmd === 'CREDIT_CANCEL' ||
+      recCmd === 'CASH_APPROVE' ||
+      recCmd === 'CASH_APPROVAL' ||
+      recCmd === 'CASH_CANCEL'
+    ) {
+      return false;
+    }
+    const recTranRaw = recData.tran_type ?? recData.TRAN_TYPE;
+    const recTran = recTranRaw !== undefined && recTranRaw !== null ? String(recTranRaw).trim().toUpperCase() : '';
+    if (
+      recTran === 'D2' ||
+      recTran === 'D3' ||
+      recTran === 'D4' ||
+      recTran === 'D5' ||
+      recTran === 'D6' ||
+      recTran === 'CREDIT_CANCEL' ||
+      recTran === 'CASH_APPROVE' ||
+      recTran === 'CASH_CANCEL'
+    ) {
+      return false;
+    }
+
     const recOrderRaw = recData.order_no ?? recData.ORDER_NO ?? recData.order_id ?? recData.ORDER_ID;
     const recOrder = recOrderRaw !== undefined && recOrderRaw !== null ? String(recOrderRaw).trim() : '';
     if (recOrder) {
@@ -373,7 +503,8 @@ export abstract class BaseVanAdapter implements IVanTerminalAdapter {
     code: VanErrorCode,
     message: string,
     amount: number,
-    raw?: Record<string, unknown>
+    raw?: Record<string, unknown>,
+    terminalIdOverride?: string
   ): CardApprovalResult {
     return {
       success: false,
@@ -382,7 +513,7 @@ export abstract class BaseVanAdapter implements IVanTerminalAdapter {
       card_no_masked: '',
       issuer_name: '',
       acquirer_name: '',
-      terminal_id: this.config.terminalId,
+      terminal_id: terminalIdOverride || this.config.terminalId,
       amount,
       installment_months: 0,
       error_code: code,

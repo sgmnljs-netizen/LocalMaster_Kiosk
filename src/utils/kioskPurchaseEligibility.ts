@@ -1153,10 +1153,8 @@ export function summarizeKioskCart<T extends KioskCartProductLike>(
     parts.push(`${nm} ×${qty}`);
   }
 
-  const safeRate =
-    typeof discountRate === 'number' && Number.isFinite(discountRate)
-      ? Math.min(100, Math.max(0, discountRate))
-      : 0;
+  // Why(L-01): 소수형(0.1)과 백분율(10) 할인율 입력을 공용 SSOT 정규화기로 통일한다.
+  const safeRate = normalizeKioskDiscountRatePercent(discountRate);
   // Why(TargetGroup SSOT): 단체 전용 상품은 백엔드 purchase_kiosk_cart와 동일하게 등급할인 대상 합산에서 제외한다.
   const gradeDisc = safeRate > 0 && eligibleGradeBase > 0 ? Math.round(eligibleGradeBase * (safeRate / 100)) : 0;
   const totalDiscountedAmount = Math.max(0, totalBaseAmount - gradeDisc);

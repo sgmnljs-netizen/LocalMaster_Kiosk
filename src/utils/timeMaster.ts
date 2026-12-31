@@ -609,11 +609,17 @@ export class TimeMaster {
     }
     const digitsOnly = String(storeCloseTime || '24:00').replace(/[^0-9]/g, '');
     const rawClean = digitsOnly.length === 4 ? digitsOnly : '2400';
-    if (options?.is24h !== false && options?.storeOpenTime) {
-      const openDigits = String(options.storeOpenTime).replace(/[^0-9]/g, '');
-      if (openDigits === '0000' && rawClean === '2359') {
-        return FULL_DAY_AVAILABLE_MINUTES;
-      }
+    const openDigits = options?.storeOpenTime
+      ? String(options.storeOpenTime).replace(/[^0-9]/g, '')
+      : '';
+    // Why(M-17 & P4-3): evaluateStoreOperatingWindow와 1:1 정합 — is24h===false여도
+    // 00:00~23:59/24:00/00:00 및 개점===마감 동일시각(예: 09:00~09:00)은 24시간 영업으로 판정한다.
+    if (
+      (openDigits === '0000' &&
+        (rawClean === '2359' || rawClean === '2400' || rawClean === '0000')) ||
+      (openDigits.length === 4 && openDigits === rawClean)
+    ) {
+      return FULL_DAY_AVAILABLE_MINUTES;
     }
     const cleanClose = rawClean === '0000' ? '2400' : rawClean;
     const parsedH = parseInt(cleanClose.slice(0, 2), 10);
@@ -629,13 +635,34 @@ export class TimeMaster {
     const closeH = isValidClose ? parsedH : 24;
     const closeM = isValidClose ? parsedM : 0;
 
-    const { year, month, day, hours } = TimeMaster.getKstParts(now);
+    const MINUTES_PER_HOUR = 60;
+    let openTotalMin: number | null = null;
+    if (openDigits.length === 4) {
+      const oh = parseInt(openDigits.slice(0, 2), 10);
+      const om = parseInt(openDigits.slice(2, 4), 10);
+      if (!isNaN(oh) && !isNaN(om) && oh >= 0 && oh <= 24 && om >= 0 && om <= 59 && !(oh === 24 && om > 0)) {
+        openTotalMin = oh === 24 ? 0 : oh * MINUTES_PER_HOUR + om;
+      }
+    }
+    const closeTotalMin = closeH * MINUTES_PER_HOUR + closeM;
+
+    const { year, month, day, hours, minutes } = TimeMaster.getKstParts(now);
     const nowKstHour = parseInt(hours, 10);
-    const isOvernightClose = closeH === 24 || closeH < 6 || (closeH === 6 && closeM === 0);
+    const nowKstTotalMin = nowKstHour * MINUTES_PER_HOUR + parseInt(minutes, 10);
+    // Why(M-17): openTime이 주어진 심야 익일 마감 매장(예: 10:00 ~ 익일 07:00)은 closeH < 6 하드코딩 대신
+    // openTotalMin > closeTotalMin 비교로 익일 마감을 정확히 판별한다.
+    const isOvernightClose =
+      closeH === 24 ||
+      (openTotalMin !== null && closeTotalMin < openTotalMin) ||
+      (openTotalMin === null && (closeH < 6 || (closeH === 6 && closeM === 0)));
+    const isAfterOpenAnchor =
+      openTotalMin !== null && closeTotalMin < openTotalMin
+        ? nowKstTotalMin >= openTotalMin
+        : nowKstHour >= 6;
     const hh = String(closeH === 24 ? 0 : closeH).padStart(2, '0');
     const mm = String(closeM).padStart(2, '0');
     let closeEpochMs = Date.parse(`${year}-${month}-${day}T${hh}:${mm}:00+09:00`);
-    if (closeH === 24 || (isOvernightClose && nowKstHour >= 6 && closeEpochMs <= now.getTime())) {
+    if (closeH === 24 || (isOvernightClose && isAfterOpenAnchor && closeEpochMs <= now.getTime())) {
       closeEpochMs += 24 * 3600 * 1000;
     }
     return Math.floor((closeEpochMs - now.getTime()) / 60000);
@@ -1207,16 +1234,33 @@ export const buildBayAllocationPreview = (
   let isTruncated = false;
   let truncateReason: 'NEXT_RESERVATION' | 'STORE_CLOSE' | null = null;
 
-  // Why: max_assignable_min === 0 또는 마감 임박(closeAvailMin === 0)도 null(무제한)로 누락하지 않고 0분 단축(isTruncated: true)으로 정확히 반영
-  const bayMaxMin =
-    typeof resolvedBay?.max_assignable_min === 'number' &&
-    Number.isFinite(resolvedBay.max_assignable_min) &&
-    resolvedBay.max_assignable_min >= 0
-      ? Math.floor(resolvedBay.max_assignable_min)
-      : null;
-  const nextLimitResStartTime = resolvedBay?.next_limit_res_start_time
-    ? String(resolvedBay.next_limit_res_start_time)
-    : null;
+  // Why(M-17): max_assignable_min === 0 또는 마감 임박도 0분 단축으로 반영하며,
+  // 동반자 그룹 다중타석(isGroupMode)에서는 1번 타석만이 아니라 선택된 전 타석 중 가장 짧은 가용시간(min)을 적용한다.
+  let bayMaxMin: number | null = null;
+  let nextLimitResStartTime: string | null = null;
+  const candidateBaysForLimit: BayAllocationPreviewProbe[] =
+    isGroupMode && options.bays && options.bays.length > 0
+      ? groupBayNos
+          .map((bNo) => options.bays!.find((b) => Number(b.bay_no) === Number(bNo)))
+          .filter((b): b is BayAllocationPreviewProbe => Boolean(b))
+      : resolvedBay
+        ? [resolvedBay]
+        : [];
+  for (const candBay of candidateBaysForLimit) {
+    if (
+      typeof candBay.max_assignable_min === 'number' &&
+      Number.isFinite(candBay.max_assignable_min) &&
+      candBay.max_assignable_min >= 0
+    ) {
+      const candMin = Math.floor(candBay.max_assignable_min);
+      if (bayMaxMin === null || candMin < bayMaxMin) {
+        bayMaxMin = candMin;
+        nextLimitResStartTime = candBay.next_limit_res_start_time
+          ? String(candBay.next_limit_res_start_time)
+          : null;
+      }
+    }
+  }
 
   const isTargetTimeSlotOrNonBay = Boolean(
     resolvedBay && (

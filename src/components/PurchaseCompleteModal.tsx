@@ -84,6 +84,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
   const [isPrinting, setIsPrinting] = useState(hasInitialAutoPrintJob);
   const [isPrintingReceipt, setIsPrintingReceipt] = useState(false);
   const [receiptPrinted, setReceiptPrinted] = useState(false);
+  const [lockerSlipDone, setLockerSlipDone] = useState(false);
   const [printStatus, setPrintStatus] = useState<string | null>(null);
   const [hasPrintError, setHasPrintError] = useState(false);
   const [storeInfo, setStoreInfo] = useState<KioskStoreInfo | null>(null);
@@ -273,6 +274,7 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         });
         lockerSlipOk = Boolean(lockerRes?.success);
         lockerSlipDoneRef.current = lockerSlipOk;
+        setLockerSlipDone(lockerSlipOk);
         if (!lockerSlipOk && lockerRes?.message && !errDetail) {
           errDetail = lockerRes.message;
         }
@@ -358,6 +360,10 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '680px',
+          maxHeight: 'calc(var(--kiosk-vh, 100vh) - 160px)',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          boxSizing: 'border-box',
           background: '#FFFFFF',
           borderRadius: '32px',
           border: '1px solid var(--kiosk-border, #DDD8CA)',
@@ -369,7 +375,6 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
           textAlign: 'center',
           color: 'var(--kiosk-ink, #0F241D)',
           position: 'relative',
-          overflow: 'hidden'
         }}
       >
         {/* 상단 체크 및 프린팅 성공 아이콘 */}
@@ -606,69 +611,21 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
         )}
 
         {/* 버튼 영역: 선택 출력(ASK) 미출력 시 [영수증 출력]을 에메랄드 두근두근 메인 버튼(1.45:1)으로 강조 */}
+        {/* Why(H-14): 라카 구매 + ASK 영수증 + 프린터 장애 3버튼 동시 노출 시 680px 가로 1행 오버플로우를 막기 위해 보조 재출력 버튼을 상단 풀폭 행으로 분리한다. */}
         {(() => {
           const isAskReceiptPending =
             autoPrintReceipt && receiptPrintMode === 'ASK' && !receiptPrinted;
+          const showReceiptActionBtn = autoPrintReceipt && receiptPrintMode !== 'OFF';
+          const showLockerRetryBtn =
+            autoPrintReceipt &&
+            isLockerPurchase &&
+            isPrinterOffline &&
+            (receiptPrintMode === 'OFF' ||
+              ((receiptPrintMode === 'ASK' && !lockerSlipDoneRef.current) && !lockerSlipDone));
+          const stackLockerRetryAbove = showReceiptActionBtn && showLockerRetryBtn;
           return (
-            <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
-              {autoPrintReceipt && receiptPrintMode !== 'OFF' && (
-                <button
-                  type="button"
-                  data-testid="purchase-print-receipt-btn"
-                  className={isAskReceiptPending && !isPrinting ? 'kiosk-receipt-ask-pulse-btn' : undefined}
-                  onClick={() =>
-                    void handlePrint({
-                      includeReceipt: true,
-                      includeLockerSlip: isLockerPurchase && !lockerSlipDoneRef.current,
-                    })
-                  }
-                  disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
-                  style={{
-                    flex: isAskReceiptPending ? '1.45' : '1',
-                    height: '76px',
-                    borderRadius: '999px',
-                    background: receiptPrintMode === 'ASK' && receiptPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-canvas, #F5F3EC)',
-                    color: receiptPrintMode === 'ASK' && receiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
-                    border:
-                      receiptPrintMode === 'ASK' && receiptPrinted
-                        ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
-                        : '2px solid var(--kiosk-border-strong, #CCC6B6)',
-                    fontSize: isAskReceiptPending ? '22px' : '18px',
-                    fontWeight: 900,
-                    letterSpacing: '-0.4px',
-                    cursor: isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted) ? 'default' : 'pointer',
-                    opacity: isPrinting ? 0.55 : 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '10px',
-                    transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {receiptPrintMode === 'ASK' && receiptPrinted ? (
-                    <Check size={22} strokeWidth={2.8} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
-                  ) : (
-                    <Printer
-                      size={isAskReceiptPending ? 24 : 20}
-                      strokeWidth={isAskReceiptPending ? 2.6 : 2.2}
-                      style={{ color: isAskReceiptPending ? '#ffffff' : 'var(--kiosk-ink, #0F241D)' }}
-                    />
-                  )}
-                  <span>
-                    {receiptPrintMode === 'ASK'
-                      ? receiptPrinted
-                        ? (lang === 'KO' ? '영수증 출력 완료' : 'Printed')
-                        : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')
-                      : (lang === 'KO' ? '영수증 재출력' : 'Reprint')}
-                  </span>
-                </button>
-              )}
-              {autoPrintReceipt &&
-                isLockerPurchase &&
-                isPrinterOffline &&
-                (receiptPrintMode === 'OFF' ||
-                  (receiptPrintMode === 'ASK' && !lockerSlipDoneRef.current)) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
+              {stackLockerRetryAbove && (
                 <button
                   type="button"
                   data-testid="purchase-retry-locker-slip-btn"
@@ -680,8 +637,9 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                   }
                   disabled={isPrinting}
                   style={{
-                    flex: '1',
-                    height: '76px',
+                    width: '100%',
+                    height: '64px',
+                    padding: '0 20px',
                     borderRadius: '999px',
                     background: 'var(--kiosk-canvas, #F5F3EC)',
                     color: 'var(--kiosk-ink, #0F241D)',
@@ -702,38 +660,139 @@ export const PurchaseCompleteModal: React.FC<PurchaseCompleteModalProps> = ({
                   <span>{lang === 'KO' ? '라카 확인증 재출력' : 'Reprint Locker Slip'}</span>
                 </button>
               )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', width: '100%' }}>
+                {showReceiptActionBtn && (
+                  <button
+                    type="button"
+                    data-testid="purchase-print-receipt-btn"
+                    className={isAskReceiptPending && !isPrinting ? 'kiosk-receipt-ask-pulse-btn' : undefined}
+                    onClick={() =>
+                      void handlePrint({
+                        includeReceipt: true,
+                        includeLockerSlip: isLockerPurchase && !lockerSlipDoneRef.current,
+                      })
+                    }
+                    disabled={isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted)}
+                    style={{
+                      flex: isAskReceiptPending ? '1.45 1 220px' : '1 1 200px',
+                      minWidth: 0,
+                      height: '76px',
+                      padding: '0 20px',
+                      borderRadius: '999px',
+                      background: receiptPrintMode === 'ASK' && receiptPrinted ? 'var(--kiosk-sage-bg, #E3F2EA)' : 'var(--kiosk-canvas, #F5F3EC)',
+                      color: receiptPrintMode === 'ASK' && receiptPrinted ? 'var(--kiosk-primary, #143B2E)' : 'var(--kiosk-ink, #0F241D)',
+                      border:
+                        receiptPrintMode === 'ASK' && receiptPrinted
+                          ? '2px solid var(--kiosk-sage-border, #8FC4AA)'
+                          : '2px solid var(--kiosk-border-strong, #CCC6B6)',
+                      fontSize: isAskReceiptPending ? '22px' : '18px',
+                      fontWeight: 900,
+                      letterSpacing: '-0.4px',
+                      cursor: isPrinting || (receiptPrintMode === 'ASK' && receiptPrinted) ? 'default' : 'pointer',
+                      opacity: isPrinting ? 0.55 : 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '10px',
+                      transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {receiptPrintMode === 'ASK' && receiptPrinted ? (
+                      <Check size={22} strokeWidth={2.8} style={{ color: 'var(--kiosk-primary, #143B2E)' }} />
+                    ) : (
+                      <Printer
+                        size={isAskReceiptPending ? 24 : 20}
+                        strokeWidth={isAskReceiptPending ? 2.6 : 2.2}
+                        style={{ color: isAskReceiptPending ? '#ffffff' : 'var(--kiosk-ink, #0F241D)' }}
+                      />
+                    )}
+                    <span>
+                      {receiptPrintMode === 'ASK'
+                        ? receiptPrinted
+                          ? (lang === 'KO' ? '영수증 출력 완료' : 'Printed')
+                          : (lang === 'KO' ? '영수증 출력' : 'Print Receipt')
+                        : (lang === 'KO' ? '영수증 재출력' : 'Reprint')}
+                    </span>
+                  </button>
+                )}
+                {showLockerRetryBtn && !stackLockerRetryAbove && (
+                  <button
+                    type="button"
+                    data-testid="purchase-retry-locker-slip-btn"
+                    onClick={() =>
+                      void handlePrint({
+                        includeReceipt: false,
+                        includeLockerSlip: true,
+                      })
+                    }
+                    disabled={isPrinting}
+                    style={{
+                      flex: '1 1 200px',
+                      minWidth: 0,
+                      height: '76px',
+                      padding: '0 20px',
+                      borderRadius: '999px',
+                      background: 'var(--kiosk-canvas, #F5F3EC)',
+                      color: 'var(--kiosk-ink, #0F241D)',
+                      border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
+                      fontSize: '18px',
+                      fontWeight: 800,
+                      cursor: isPrinting ? 'default' : 'pointer',
+                      opacity: isPrinting ? 0.55 : 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Printer size={20} style={{ color: 'var(--kiosk-ink, #0F241D)' }} />
+                    <span>{lang === 'KO' ? '라카 확인증 재출력' : 'Reprint Locker Slip'}</span>
+                  </button>
+                )}
 
-              <button
-                onClick={triggerCloseOnce}
-                style={{
-                  flex: isAskReceiptPending ? '1' : '2',
-                  height: '76px',
-                  borderRadius: '999px',
-                  background: isAskReceiptPending ? 'var(--kiosk-recessed, #EAE6DA)' : 'var(--kiosk-ink, #0F241D)',
-                  color: isAskReceiptPending ? '#1e293b' : '#ffffff',
-                  border: isAskReceiptPending ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
-                  fontSize: '20px',
-                  fontWeight: 800,
-                  letterSpacing: '-0.5px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                  boxShadow: isAskReceiptPending ? 'none' : '0 10px 25px rgba(0, 0, 0, 0.18)',
-                  transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
-                  whiteSpace: 'nowrap',
-                }}
-                onMouseDown={(e) => {
-                  e.currentTarget.style.transform = 'scale(0.97)';
-                }}
-                onMouseUp={(e) => {
-                  e.currentTarget.style.transform = 'scale(1)';
-                }}
-              >
-                <span>{lang === 'KO' ? `확인 (${countdown}s)` : `Confirm (${countdown}s)`}</span>
-                <ArrowRight size={22} style={{ color: isAskReceiptPending ? '#1e293b' : '#ffffff' }} />
-              </button>
+                <button
+                  onClick={triggerCloseOnce}
+                  style={{
+                    flex: isAskReceiptPending ? '1 1 180px' : '2 1 200px',
+                    minWidth: 0,
+                    height: '76px',
+                    padding: '0 20px',
+                    borderRadius: '999px',
+                    background: isAskReceiptPending ? 'var(--kiosk-recessed, #EAE6DA)' : 'var(--kiosk-ink, #0F241D)',
+                    color: isAskReceiptPending ? '#1e293b' : '#ffffff',
+                    border: isAskReceiptPending ? '2px solid var(--kiosk-border-strong, #CCC6B6)' : 'none',
+                    fontSize: '20px',
+                    fontWeight: 800,
+                    letterSpacing: '-0.5px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '10px',
+                    boxShadow: isAskReceiptPending ? 'none' : '0 10px 25px rgba(0, 0, 0, 0.18)',
+                    transition: 'all 0.2s cubic-bezier(0.25, 1, 0.5, 1)',
+                    whiteSpace: 'nowrap',
+                  }}
+                  onMouseDown={(e) => {
+                    e.currentTarget.style.transform = 'scale(0.97)';
+                  }}
+                  onMouseUp={(e) => {
+                    e.currentTarget.style.transform = 'scale(1)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'scale(1)';
+                  }}
+                  onTouchCancel={(e) => {
+                    e.currentTarget.style.transform = 'scale(1)';
+                  }}
+                >
+                  <span>{lang === 'KO' ? `확인 (${countdown}s)` : `Confirm (${countdown}s)`}</span>
+                  <ArrowRight size={22} style={{ color: isAskReceiptPending ? '#1e293b' : '#ffffff' }} />
+                </button>
+              </div>
             </div>
           );
         })()}

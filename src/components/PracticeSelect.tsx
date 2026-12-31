@@ -113,6 +113,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
   // 정상적인 단계 이동(Confirm) 또는 상위 직행 시 언마운트/60초 타이머가 선점 락을 해제하지 않도록 보호
   const isConfirmedRef = useRef<boolean>(Boolean(isParentFlowConfirmed));
   const isLockingRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
     if (isParentFlowConfirmed) {
@@ -192,14 +193,21 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
   useEffect(() => {
     const activeList = allocMode === 'SINGLE' ? (selectedBayNo !== null ? [selectedBayNo] : []) : selectedBayNos;
     if (countdown > 0 || activeList.length === 0 || isConfirmedRef.current) return;
-    void handleReleaseAll();
-    setErrorMsg(lang === 'KO' ? '선점 유효 시간이 초과되어 타석 선택이 자동 취소되었습니다.' : 'Selection timeout. Teebox released.');
-    setCountdown(60);
+    // Why(M-09): 선점 만료 시 분기 모달(showDecisionModal)을 즉시 닫아 좀비 모달 잔존을 막고,
+    // 락 해제 진행 경합(isLockingRef)으로 실제 해제가 수행되지 않았을 때는 만료 취소 오경고를 억제한다.
+    setShowDecisionModal(false);
+    void handleReleaseAll().then((released) => {
+      if (!isMountedRef.current || !released) return;
+      setErrorMsg(lang === 'KO' ? '선점 유효 시간이 초과되어 타석 선택이 자동 취소되었습니다.' : 'Selection timeout. Teebox released.');
+      setCountdown(60);
+    });
   }, [countdown, allocMode, selectedBayNo, selectedBayNos, lang]);
 
   // 컴포넌트 실제 언마운트 시에만 비정상 이탈(예: 광고 복귀, 홈 이동 등) 선점 락을 자동으로 즉시 해제하는 Cleanup Guard
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       const activeList = allocModeRef.current === 'SINGLE'
         ? (selectedBayNoRef.current !== null ? [selectedBayNoRef.current] : [])
         : selectedBayNosRef.current;
@@ -360,10 +368,13 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         setPreoccupyLoading(true);
         try {
           await api.releaseBay(selectedBayNo).catch(console.error);
+          if (!isMountedRef.current) return;
         } finally {
           isLockingRef.current = false;
-          setPreoccupyLoading(false);
-          onRefreshBays();
+          if (isMountedRef.current) {
+            setPreoccupyLoading(false);
+            onRefreshBays();
+          }
         }
       }
       // 🛡️ [SSOT 시간 동기화] 배정 분기 모달 입장 시각은 차기 대기 시작 시각(+1분 구분 텀·브레이크 이월 포함)으로 전 퍼널 통일
@@ -403,9 +414,19 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           setSelectedBayNo(null);
           setSelectedBayNos([]);
         }
+        if (!isMountedRef.current) return;
         setChainedInfo(null);
 
         const success = await api.preoccupyBay(bayNo);
+        // Why(H-05): preoccupyBay 응답 대기 중 홈/이탈 언마운트된 경우 즉시 보상 releaseBay를 호출해 3분 유령 선점을 차단한다.
+        if (!isMountedRef.current) {
+          if (success) {
+            void api.releaseBay(bayNo).catch((relErr) => {
+              console.warn('[PracticeSelect] Unmounted single preoccupy compensating release failed:', relErr);
+            });
+          }
+          return;
+        }
         if (success) {
           setSelectedBayNo(bayNo);
           setSelectedBayNos([bayNo]);
@@ -423,6 +444,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           );
         }
       } catch {
+        if (!isMountedRef.current) return;
         setErrorMsg(
           api.resolvePreoccupyFailureMessage(
             '이미 다른 고객님이 선택 중인 타석입니다. 다른 타석을 선택해 주세요.',
@@ -432,8 +454,10 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         );
       } finally {
         isLockingRef.current = false;
-        setPreoccupyLoading(false);
-        onRefreshBays();
+        if (isMountedRef.current) {
+          setPreoccupyLoading(false);
+          onRefreshBays();
+        }
       }
     } else {
       // --- 👥 동반자 다중 타석 배정 모드 ---
@@ -484,6 +508,15 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
       const nextList = [...selectedBayNos, bayNo];
       try {
         const success = await api.preoccupyBays(nextList);
+        // Why(H-05): GROUP 다중 선점 대기 중 화면 이탈 시 완료된 락 전체를 즉시 보상 해제한다.
+        if (!isMountedRef.current) {
+          if (success) {
+            void api.releaseBays(nextList).catch((relErr) => {
+              console.warn('[PracticeSelect] Unmounted group preoccupy compensating release failed:', relErr);
+            });
+          }
+          return;
+        }
         if (success) {
           setSelectedBayNos(nextList);
           const bayFloor = resolveBayFloorKey(bay);
@@ -498,6 +531,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           );
         }
       } catch {
+        if (!isMountedRef.current) return;
         setErrorMsg(
           api.resolvePreoccupyFailureMessage(
             '선택하신 타석 중 이미 다른 고객님이 선택 중인 타석이 있습니다. 다시 선택해 주세요.',
@@ -507,16 +541,19 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         );
       } finally {
         isLockingRef.current = false;
-        setPreoccupyLoading(false);
-        onRefreshBays();
+        if (isMountedRef.current) {
+          setPreoccupyLoading(false);
+          onRefreshBays();
+        }
       }
     }
   };
 
-  // 선점 전체 수동 해제 (Why MEDIUM-3: 해제 비동기 대기 중 50ms 연타 동시 선점/해제 경합 차단)
-  const handleReleaseAll = async () => {
-    if (isLockingRef.current) return;
+  // 선점 전체 수동 해제 (Why MEDIUM-3 & M-09: 해제 비동기 대기 중 연타 차단 + 분기 모달 동시 종료 + 실제 해제 여부 반환)
+  const handleReleaseAll = async (): Promise<boolean> => {
+    if (isLockingRef.current) return false;
     const activeList = allocMode === 'SINGLE' ? (selectedBayNo !== null ? [selectedBayNo] : []) : selectedBayNos;
+    setShowDecisionModal(false);
     if (activeList.length > 0) {
       isLockingRef.current = true;
       setPreoccupyLoading(true);
@@ -524,15 +561,21 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         if (!chainedInfo) {
           await api.releaseBays(activeList).catch(console.error);
         }
-        setSelectedBayNo(null);
-        setSelectedBayNos([]);
-        setChainedInfo(null);
+        if (isMountedRef.current) {
+          setSelectedBayNo(null);
+          setSelectedBayNos([]);
+          setChainedInfo(null);
+        }
+        return true;
       } finally {
         isLockingRef.current = false;
-        setPreoccupyLoading(false);
-        onRefreshBays();
+        if (isMountedRef.current) {
+          setPreoccupyLoading(false);
+          onRefreshBays();
+        }
       }
     }
+    return false;
   };
 
   // 선택 완료 버튼 클릭 -> 배정 방식(회원권/일일권) 분기 의사결정 모달 노출 / 동반자 설정
@@ -633,11 +676,14 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
       style={{
         display: 'flex',
         flexDirection: 'column',
+        flex: 1,
         height: '100%',
+        minHeight: 0,
         width: '100%',
         gap: '14px',
         boxSizing: 'border-box',
         position: 'relative',
+        overflow: 'hidden',
         paddingBottom: '0px'
       }}
     >
@@ -796,9 +842,12 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         </div>
       )}
 
-      {/* 2. 하단 조작 영역 컨테이너 (Apple Minimalist Bento Box) */}
+      {/* 2. 하단 조작 영역 컨테이너 (Apple Minimalist Bento Box — Why H-13: 1080x1920 고정 높이에 flex:1·minHeight:0·내부 스크롤 적용) */}
       <div 
         style={{
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
           background: '#ffffff',
           borderRadius: '24px',
           border: '1px solid rgba(229, 229, 234, 0.8)',
@@ -1048,9 +1097,13 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
           </div>
         )}
 
-        {/* 실시간 상세 타석 카드 그리드 (Concept A Warm Stone Grid) */}
+        {/* 실시간 상세 타석 카드 그리드 (Concept A Warm Stone Grid — 25타석+ 매장 내부 스크롤 보장) */}
         <div 
           style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            alignContent: 'start',
             display: 'grid',
             gridTemplateColumns: 'repeat(5, 1fr)',
             gap: '10px',
@@ -1058,7 +1111,6 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
             background: 'var(--kiosk-recessed, #EDEAE1)',
             borderRadius: '20px',
             border: '1px solid var(--kiosk-border, #DDD8CA)',
-            minHeight: '340px'
           }}
         >
           {filteredBays.length === 0 ? (
@@ -1091,6 +1143,7 @@ export const PracticeSelect: React.FC<PracticeSelectProps> = ({
         {/* 3. 하단 액션 컨트롤러 바 */}
         <div 
           style={{ 
+            flexShrink: 0,
             display: 'flex', 
             justifyContent: 'space-between', 
             alignItems: 'center', 
