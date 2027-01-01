@@ -55,20 +55,62 @@ export function parseAdminPinLockoutSeconds(
   return Number.isFinite(parsed) && parsed > 0 ? Math.min(3600, Math.floor(parsed)) : safeFallback;
 }
 
-// Why(H-04): 모달 닫기/재오픈으로 5회 실패 잠금이 초기화되는 브루트포스 우회를 차단하기 위해
-//            런타임 모듈 스코프에 실패 횟수·잠금 만료 시각을 영속 유지한다.
+// Why(H-04): 모달 닫기/재오픈 및 새로고침(Ctrl+Shift+R)으로 5회 실패 잠금이 초기화되는 브루트포스 우회를 차단하기 위해
+//            런타임 모듈 스코프와 sessionStorage에 실패 횟수·잠금 만료 시각을 이중 영속 유지한다.
+const ADMIN_PIN_LOCKOUT_STORAGE_KEY = 'lm_kiosk_admin_pin_lockout_v1';
 const persistedAdminPinLockout: { failCount: number; lockoutUntil: number | null } = {
   failCount: 0,
   lockoutUntil: null,
 };
 
+function readPersistedLockoutFromSession(): { failCount: number; lockoutUntil: number | null } | null {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(ADMIN_PIN_LOCKOUT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { failCount?: unknown; lockoutUntil?: unknown };
+    const failCount =
+      typeof parsed.failCount === 'number' && Number.isFinite(parsed.failCount) && parsed.failCount >= 0
+        ? Math.floor(parsed.failCount)
+        : 0;
+    const lockoutUntil =
+      typeof parsed.lockoutUntil === 'number' && Number.isFinite(parsed.lockoutUntil) && parsed.lockoutUntil > 0
+        ? parsed.lockoutUntil
+        : null;
+    return { failCount, lockoutUntil };
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedLockoutToSession(state: { failCount: number; lockoutUntil: number | null }): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (state.failCount === 0 && state.lockoutUntil === null) {
+      sessionStorage.removeItem(ADMIN_PIN_LOCKOUT_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(ADMIN_PIN_LOCKOUT_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+    // ignore storage sandbox errors
+  }
+}
+
 export function getPersistedAdminPinLockoutState(nowMs: number = Date.now()): {
   failCount: number;
   lockoutUntil: number | null;
 } {
+  if (persistedAdminPinLockout.failCount === 0 && persistedAdminPinLockout.lockoutUntil === null) {
+    const stored = readPersistedLockoutFromSession();
+    if (stored) {
+      persistedAdminPinLockout.failCount = stored.failCount;
+      persistedAdminPinLockout.lockoutUntil = stored.lockoutUntil;
+    }
+  }
   if (persistedAdminPinLockout.lockoutUntil !== null && nowMs >= persistedAdminPinLockout.lockoutUntil) {
     persistedAdminPinLockout.failCount = 0;
     persistedAdminPinLockout.lockoutUntil = null;
+    writePersistedLockoutToSession(persistedAdminPinLockout);
   }
   return { ...persistedAdminPinLockout };
 }
@@ -83,12 +125,29 @@ export function recordAdminPinFailure(nowMs: number = Date.now()): {
   if (nextFail >= 5) {
     persistedAdminPinLockout.lockoutUntil = nowMs + 30000;
   }
+  writePersistedLockoutToSession(persistedAdminPinLockout);
   return { ...persistedAdminPinLockout };
 }
 
-export function resetAdminPinLockoutStateForTest(): void {
+export function clearPersistedAdminPinLockout(): void {
   persistedAdminPinLockout.failCount = 0;
   persistedAdminPinLockout.lockoutUntil = null;
+  writePersistedLockoutToSession(persistedAdminPinLockout);
+}
+
+export function setPersistedAdminPinLockout(failCount: number, lockoutUntil: number | null): void {
+  persistedAdminPinLockout.failCount = Math.max(0, Math.floor(failCount));
+  persistedAdminPinLockout.lockoutUntil = lockoutUntil;
+  writePersistedLockoutToSession(persistedAdminPinLockout);
+}
+
+export function clearAdminPinMemoryCacheForTest(): void {
+  persistedAdminPinLockout.failCount = 0;
+  persistedAdminPinLockout.lockoutUntil = null;
+}
+
+export function resetAdminPinLockoutStateForTest(): void {
+  clearPersistedAdminPinLockout();
 }
 
 export const AdminPinModal: React.FC<AdminPinModalProps> = ({
@@ -174,8 +233,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
       if (rem <= 0) {
         // Why(LOW-1): 잠금 만료 직후(<500ms) 이미 신규 실패가 기록된 경우 해당 failCount를 덮어쓰지 않는다.
         if (persistedAdminPinLockout.lockoutUntil === lockoutUntil) {
-          persistedAdminPinLockout.failCount = 0;
-          persistedAdminPinLockout.lockoutUntil = null;
+          clearPersistedAdminPinLockout();
           setFailCount(0);
           setErrorMsg('');
         }
@@ -300,8 +358,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             pinRef.current = '';
             setPin('');
             setErrorMsg('');
-            persistedAdminPinLockout.failCount = 0;
-            persistedAdminPinLockout.lockoutUntil = null;
+            clearPersistedAdminPinLockout();
             setFailCount(0);
             setLockoutUntil(null);
             onSuccess();
@@ -312,8 +369,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
             if (res.locked) {
               const remSec = parseAdminPinLockoutSeconds(res.message);
               const until = Date.now() + remSec * 1000;
-              persistedAdminPinLockout.failCount = 5;
-              persistedAdminPinLockout.lockoutUntil = until;
+              setPersistedAdminPinLockout(5, until);
               setFailCount(5);
               setLockoutUntil(until);
               setErrorMsg(res.message || `PIN 5회 오류로 잠금되었습니다. (${remSec}초 후 재시도)`);
@@ -338,8 +394,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
           pinRef.current = '';
           setPin('');
           setErrorMsg('');
-          persistedAdminPinLockout.failCount = 0;
-          persistedAdminPinLockout.lockoutUntil = null;
+          clearPersistedAdminPinLockout();
           setFailCount(0);
           setLockoutUntil(null);
           onSuccess();

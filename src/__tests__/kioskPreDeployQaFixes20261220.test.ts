@@ -134,10 +134,14 @@ describe('Kiosk Pre-Deploy QA Fixes (2026-12-20: H-01~H-04, M-01~M-04)', () => {
 
   it('[M-01] KioskBottomBar는 completedAllocationInfo·errorMasterCard 시 숨겨지고, 오버레이 3종 zIndex는 99995로 통일된다', () => {
     const appSrc = readSrc('KioskApp.tsx');
+    const hiddenIdx = appSrc.lastIndexOf('const isBottomBarHidden =');
     const barIdx = appSrc.lastIndexOf('<KioskBottomBar');
-    const barBlock = appSrc.slice(barIdx, barIdx + 600);
-    expect(barBlock).toContain('Boolean(completedAllocationInfo)');
-    expect(barBlock).toContain('Boolean(errorMasterCard)');
+    expect(hiddenIdx).toBeGreaterThan(-1);
+    expect(barIdx).toBeGreaterThan(hiddenIdx);
+    const hiddenBlock = appSrc.slice(hiddenIdx, hiddenIdx + 450);
+    expect(hiddenBlock).toContain('Boolean(completedAllocationInfo)');
+    expect(hiddenBlock).toContain('Boolean(errorMasterCard)');
+    expect(appSrc.slice(barIdx, barIdx + 200)).toContain('hidden={isBottomBarHidden}');
 
     const errCardIdx = appSrc.indexOf('data-testid="error-master-card-overlay"');
     expect(appSrc.slice(errCardIdx, errCardIdx + 300)).toContain('zIndex: 99995');

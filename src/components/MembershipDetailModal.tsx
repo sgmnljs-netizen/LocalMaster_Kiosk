@@ -231,11 +231,13 @@ export const MembershipDetailModal: React.FC<MembershipDetailModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [onClose, isForegroundBlocked]);
 
   // Why(MEDIUM-03): 관리자 설정창에서 zoomScale 변경 또는 창 리사이즈 시 Portal 모달 배율을 실시간 동기화한다.

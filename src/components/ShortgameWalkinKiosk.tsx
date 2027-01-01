@@ -143,6 +143,9 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   const [selectedProdCd, setSelectedProdCd] = useState<string | null>(null);
   const [qty, setQty] = useState<number>(1);
   const [isIssuing, setIsIssuing] = useState(false);
+  // Why: 카드 승인 후 백엔드 발권 및 자동 망취소가 모두 실패(고아 결제 DLQ 접수)했을 때
+  //      재결제 버튼 재터치로 동일 주문 2차 과금이 발생하는 사고를 원천 봉쇄한다.
+  const [unreversedChargeLock, setUnreversedChargeLock] = useState(false);
   const [issuedTickets, setIssuedTickets] = useState<KioskShortgameTicket[] | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
   const [completeCountdown, setCompleteCountdown] = useState<number>(10);
@@ -277,10 +280,15 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     if (kioskFaceDetectedSignal.receivedAtMs === lastHandledFaceSignalAtRef.current) return;
     if (autoFaceInFlightRef.current) return;
 
-    const boundFaceIp =
-      typeof localStorage !== 'undefined'
-        ? (localStorage.getItem('face_terminal_ip') || '').trim()
-        : '';
+    let boundFaceIp = '';
+    try {
+      boundFaceIp =
+        typeof localStorage !== 'undefined'
+          ? (localStorage.getItem('face_terminal_ip') || '').trim()
+          : '';
+    } catch {
+      boundFaceIp = '';
+    }
 
     const accepted = shouldAcceptKioskWalkinAutoFace(kioskFaceDetectedSignal, {
       enabled: isAutoFaceReady,
@@ -492,7 +500,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
   };
 
   const handlePaidCheckout = async () => {
-    if (!selectedProduct || !pricing || isSubmittingRef.current) return;
+    if (!selectedProduct || !pricing || isSubmittingRef.current || unreversedChargeLock) return;
     // Why(HIGH-03): 숏게임 구역 운영시간 외(예: 05:30~21:00 외) 또는 비활성 구역은 물리 VAN 결제 진입 전에 선차단한다.
     const sgOpenCheck = evaluateKioskShortgameOperatingHours(activeConfig, TimeMaster.getSyncedDate());
     if (!sgOpenCheck.open) {
@@ -771,21 +779,35 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
       // [DB-7] 언마운트(화면 이탈) 상태여도 VAN 기승인 후 서버 발권 실패 시 반드시 자동 망취소를 완료한 뒤 UI 갱신만 스킵한다.
       if (!res.success || res.tickets.length === 0) {
         let cancelNote = '';
+        let reversalFailed = false;
         if (cardApproval && payAmt > 0) {
-          const rev = await executeKioskAutoReversal({
-            cardApproval,
-            payAmount: payAmt,
-            reason: res.message || '숏게임 발권 실패',
-            isTaxFree,
-            vat: vatAmt,
-            terminalId: resolvedTerminalId || undefined,
-            storeCd: activeStoreCd,
-            memberNo: member?.member_no || null,
-            prodCd: selectedProduct.prod_cd,
-          });
-          cancelNote = `\n[자동 망취소] ${rev.message}`;
+          try {
+            const rev = await executeKioskAutoReversal({
+              cardApproval,
+              payAmount: payAmt,
+              reason: res.message || '숏게임 발권 실패',
+              isTaxFree,
+              vat: vatAmt,
+              terminalId: resolvedTerminalId || undefined,
+              storeCd: activeStoreCd,
+              memberNo: member?.member_no || null,
+              prodCd: selectedProduct.prod_cd,
+            });
+            cancelNote = `\n[자동 망취소] ${rev.message}`;
+            if (rev.reversalAttempted && !rev.success) {
+              reversalFailed = true;
+            }
+          } catch (revErr) {
+            // Why: 내부 try/catch로 격리하지 않으면 외부 catch 블록으로 전파되어 executeKioskAutoReversal이 2회 중복 실행된다.
+            console.error('[ShortgameWalkinKiosk] executeKioskAutoReversal failed:', revErr);
+            reversalFailed = true;
+            cancelNote = '\n[자동 망취소 실패] 카운터에 승인번호 확인 및 취소를 요청해 주세요.';
+          }
         }
         if (isMountedRef.current) {
+          if (reversalFailed) {
+            setUnreversedChargeLock(true);
+          }
           setErrorMsg((res.message || '입장권 발권에 실패했습니다.') + cancelNote);
         }
         return;
@@ -801,6 +823,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     } catch (err) {
       console.error('[ShortgameWalkinKiosk] handlePaidCheckout error:', err);
       let cancelNote = '';
+      let reversalFailed = false;
       if (cardApproval && payAmt > 0) {
         try {
           const rev = await executeKioskAutoReversal({
@@ -815,12 +838,19 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
             prodCd: selectedProduct.prod_cd,
           });
           cancelNote = `\n[자동 망취소] ${rev.message}`;
+          if (rev.reversalAttempted && !rev.success) {
+            reversalFailed = true;
+          }
         } catch (revErr) {
           console.error('[ShortgameWalkinKiosk] executeKioskAutoReversal failed:', revErr);
+          reversalFailed = true;
           cancelNote = '\n[자동 망취소 실패] 카운터에 승인번호 확인 및 취소를 요청해 주세요.';
         }
       }
       if (isMountedRef.current) {
+        if (reversalFailed) {
+          setUnreversedChargeLock(true);
+        }
         setErrorMsg(
           '결제 또는 발권 처리 중 오류가 발생했습니다. 카운터에 문의해 주세요.' + cancelNote
         );
@@ -957,7 +987,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
     );
   }
 
-  const isBusy = isIssuing || vanPayment.isProcessing;
+  const isBusy = isIssuing || vanPayment.isProcessing || unreversedChargeLock;
 
   return (
     <div
@@ -1328,6 +1358,46 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
         </div>
       )}
 
+      {unreversedChargeLock && (
+        <div
+          style={{
+            borderRadius: '18px',
+            padding: '16px 20px',
+            background: '#fef2f2',
+            border: '2px solid #ef4444',
+            color: '#991b1b',
+            fontSize: '17px',
+            fontWeight: 800,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+          }}
+        >
+          <span>자동 결제 취소가 완료되지 않아 중복 결제가 잠금되었습니다. 카운터에 문의해 주세요.</span>
+          <button
+            type="button"
+            data-testid="shortgame-unreversed-exit-btn"
+            onClick={() => onCancel()}
+            style={{
+              height: '48px',
+              padding: '0 24px',
+              borderRadius: '999px',
+              border: '1px solid #b91c1c',
+              background: '#ffffff',
+              color: '#b91c1c',
+              fontSize: '16px',
+              fontWeight: 800,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
+            확인 (카운터 문의 후 처음 화면으로)
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div style={{ padding: '60px 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', color: 'var(--kiosk-ink-sub, #5A6862)', fontSize: '20px', fontWeight: 700 }}>
           <Loader2 size={28} className="animate-spin" />
@@ -1606,7 +1676,7 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
 
                     <button
                       type="button"
-                      disabled={isIssuing || vanPayment.isProcessing}
+                      disabled={isIssuing || vanPayment.isProcessing || unreversedChargeLock}
                       onClick={() => void handlePaidCheckout()}
                       style={{
                         height: '66px',
@@ -1614,16 +1684,16 @@ export const ShortgameWalkinKiosk: React.FC<ShortgameWalkinKioskProps> = ({
                         borderRadius: '999px',
                         border: '2px solid rgba(223, 192, 134, 0.65)',
                         background:
-                          isIssuing || vanPayment.isProcessing
+                          isIssuing || vanPayment.isProcessing || unreversedChargeLock
                             ? '#94a3b8'
                             : 'linear-gradient(180deg, var(--kiosk-surface-soft, #FAF8F2) 0%, var(--kiosk-surface-warm, #ECE8DE) 100%)',
-                        color: isIssuing || vanPayment.isProcessing ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
+                        color: isIssuing || vanPayment.isProcessing || unreversedChargeLock ? '#ffffff' : 'var(--kiosk-ink, #0F241D)',
                         fontSize: '22px',
                         fontWeight: 900,
                         display: 'flex',
                         alignItems: 'center',
                         gap: '10px',
-                        cursor: isIssuing || vanPayment.isProcessing ? 'not-allowed' : 'pointer',
+                        cursor: isIssuing || vanPayment.isProcessing || unreversedChargeLock ? 'not-allowed' : 'pointer',
                       }}
                     >
                       {isIssuing || vanPayment.isProcessing ? (

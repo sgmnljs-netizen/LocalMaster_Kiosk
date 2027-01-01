@@ -43,7 +43,7 @@ function resetDatabaseForTests() {
       INSERT OR REPLACE INTO members (id, member_no, store_cd, member_name, hp, grade_id, status_cd, total_point, unpaid_amt, is_group_leader, privacy_agree_yn, marketing_agree_yn, face_auth_yn, finger_auth_yn, use_yn) VALUES ('MEM-M260501', 'M260501', 'H01-SE-001', '김골프', '010-1234-5678', 'MANAGER', '10', 0, 0, 0, 'Y', 'Y', 'N', 'N', 'Y');
       INSERT OR REPLACE INTO member_items (item_id, member_id, store_cd, product_id, product_nm, sub_type, start_dt, end_dt, total_count, rem_count, purchase_dt, status, deleted_at) VALUES (99901, 'MEM-M260501', 'H01-SE-001', 'M002', '프리미엄 6개월', 'PERIOD', '2026-01-01', '2029-12-31', 0, 0, '20260101', 'ACTIVE', 0);
       UPDATE products SET access_rules = json_set(COALESCE(access_rules, '{}'), '$.display_channel', json_array('POS', 'KIOSK', 'MOBILE')), meta_data = json_set(COALESCE(meta_data, '{}'), '$.sales_channels', json_array('POS', 'KIOSK', 'MOBILE')) WHERE store_cd = 'H01-SE-001' AND logic_type = 'DAILY' AND duration_min >= 30 AND deleted_at = 0;
-      UPDATE lockers SET member_no = 'M260501', status = 'OCCUPIED', start_dt = '2026-01-01', end_dt = '2026-12-31' WHERE locker_no = 3;
+      UPDATE lockers SET member_no = 'M260501', status = 'OCCUPIED', start_dt = '2026-01-01', end_dt = '2029-12-31' WHERE locker_no = 3;
       UPDATE store_info SET close_time = '05:00', meta_data = json_set(meta_data, '$.break_start', '', '$.break_end', '', '$.operation.break_start', '', '$.operation.break_end', '') WHERE store_cd = 'H01-SE-001';
       DELETE FROM sale_payments WHERE sale_log_id IN (SELECT id FROM sale_logs WHERE payment_details_json LIKE '%MOCK_TR_%');
       DELETE FROM sale_items WHERE sale_log_id IN (SELECT id FROM sale_logs WHERE payment_details_json LIKE '%MOCK_TR_%');

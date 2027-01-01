@@ -101,6 +101,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
   const [completedReceipt, setCompletedReceipt] = useState<DispenserReceiptContext | null>(null);
   const [isReusedPass, setIsReusedPass] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  // Why: 백엔드 커밋 완료(success:true, pass 누락) 또는 자동 망취소 실패 후 ERROR 화면에서
+  //      [다시 선택]/[←] 재결제로 2차 과금이 발생하는 사고를 원천 차단한다.
+  const [blockRetryAfterError, setBlockRetryAfterError] = useState<boolean>(false);
   const [loadingText, setLoadingText] = useState<string>('처리 중입니다...');
 
   const preloadDailyPromiseRef = useRef<Promise<Product[]> | null>(null);
@@ -371,7 +374,15 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
       const productSnapshot = selectedDailyProduct;
       const faceSnapshot = capturedFaceB64;
       const price = resolveDailyProductPrice(productSnapshot);
-      const actualPaid = payResult?.amount ?? price;
+      const rawCardAmt = payResult?.cardApproval?.amount;
+      const rawPayAmt = payResult?.amount;
+      const actualPaid = payResult?.cardApproval
+        ? (typeof rawCardAmt === 'number' && Number.isFinite(rawCardAmt) && rawCardAmt > 0
+            ? rawCardAmt
+            : typeof rawPayAmt === 'number' && Number.isFinite(rawPayAmt) && rawPayAmt > 0
+              ? rawPayAmt
+              : price)
+        : (typeof rawPayAmt === 'number' && Number.isFinite(rawPayAmt) ? Math.max(0, rawPayAmt) : price);
 
       onVanBusyChange?.(true);
       setLoadingText(`결제 확인 및 ${locationPhrase} 임시 안면 등록 중입니다...`);
@@ -421,6 +432,28 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           transitionStage('COMPLETE');
           return true;
         }
+        if (res.success) {
+          // Why: 백엔드가 이미 결제를 커밋(success:true)하고 WAL을 정리했으나 응답에서 pass 상세가 누락된 경우,
+          //      자동 망취소를 역발동하면 백엔드 커밋과 VAN 취소 불일치가 발생하므로 망취소 없이 카운터 안내로 전환한다.
+          const settledApprNo = String(
+            payResult?.apprNo ||
+              payResult?.cardApproval?.auth_code ||
+              payResult?.cardApproval?.apprNo ||
+              ''
+          ).trim();
+          if (settledApprNo) {
+            PaymentOutboxManager.removeByAuthCode(settledApprNo, api.getStoreCd());
+          }
+          if (!mountedRef.current) return true;
+          setCapturedFaceB64('');
+          setBlockRetryAfterError(true);
+          setErrorMessage(
+            res.message ||
+              '결제는 정상 완료되었으나 배급권 상세 조회가 지연되었습니다. 카운터에서 이용권 확인을 요청해 주세요.'
+          );
+          transitionStage('ERROR');
+          return false;
+        }
         throw new Error(res.message || '일일권 배급권 생성 응답이 올바르지 않습니다.');
       } catch (err) {
         const baseErr =
@@ -436,6 +469,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           'DAILY_GUEST'
         );
         let reversalSuffix = '';
+        let reversalFailed = false;
         if (payResult?.cardApproval) {
           // Why([M-01]): 모달 언마운트 여부와 무관하게 카드 승인 자동 망취소는 끝까지 완료하되,
           // 예외가 발생해도 catch로 격리해 PROCESSING 영구 고착·onVanBusyChange(true) 잠금 및 생체 버퍼 잔류를 차단한다.
@@ -456,6 +490,9 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               'DAILY_GUEST'
             );
             reversalSuffix = `\n\n[자동 결제 취소] ${rev.message}`;
+            if (!rev.success) {
+              reversalFailed = true;
+            }
           } catch (revErr) {
             const revErrMsg =
               revErr instanceof Error ? revErr.message : '자동 결제 취소 처리 중 오류가 발생했습니다.';
@@ -464,11 +501,15 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               `자동 망취소 예외 (appr=${apprCode}, amt=${actualPaid}): ${revErrMsg} | 원인=${baseErr}`,
               'DAILY_GUEST'
             );
+            reversalFailed = true;
             reversalSuffix = `\n\n[자동 결제 취소 실패] ${revErrMsg}`;
           }
         }
         if (!mountedRef.current) return false;
         setCapturedFaceB64('');
+        if (reversalFailed) {
+          setBlockRetryAfterError(true);
+        }
         setErrorMessage(`${baseErr}${reversalSuffix}`);
         transitionStage('ERROR');
         return false;
@@ -496,11 +537,14 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (isForegroundBlocked) return;
       if (e.key === 'Escape' && stage === 'CHOICE') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [onClose, stage, isForegroundBlocked]);
 
   if (stage === 'MEMBER_AUTH') {
@@ -604,6 +648,7 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
             setCapturedFaceB64('');
             transitionStage('DAILY_PRODUCT_SELECT');
           }}
+          onUnreversedExit={onClose}
           onCompleteExit={onClose}
         />
       </div>
@@ -696,8 +741,8 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
           animation: 'fadeUp 0.24s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
-        {/* 좌측 상단 뒤로가기 버튼 (하위 단계 진입 시) */}
-        {stage !== 'CHOICE' && stage !== 'PROCESSING' && (
+        {/* 좌측 상단 뒤로가기 버튼 (하위 단계 진입 시 — 결제 커밋/미취소 잠금 오류 시 숨김) */}
+        {stage !== 'CHOICE' && stage !== 'PROCESSING' && !(stage === 'ERROR' && blockRetryAfterError) && (
           <button
             type="button"
             onClick={resetToChoice}
@@ -1424,23 +1469,25 @@ export const DispenserFlowModal: React.FC<DispenserFlowModalProps> = ({
               {errorMessage}
             </p>
             <div style={{ display: 'flex', gap: '16px', width: '100%', maxWidth: '520px', marginTop: '8px' }}>
-              <button
-                type="button"
-                onClick={resetToChoice}
-                style={{
-                  flex: 1,
-                  borderRadius: '20px',
-                  border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
-                  background: '#ffffff',
-                  padding: '20px 24px',
-                  fontSize: '21px',
-                  fontWeight: 900,
-                  color: 'var(--kiosk-ink-mid, #2E3A35)',
-                  cursor: 'pointer',
-                }}
-              >
-                다시 선택
-              </button>
+              {!blockRetryAfterError && (
+                <button
+                  type="button"
+                  onClick={resetToChoice}
+                  style={{
+                    flex: 1,
+                    borderRadius: '20px',
+                    border: '2px solid var(--kiosk-border-strong, #CCC6B6)',
+                    background: '#ffffff',
+                    padding: '20px 24px',
+                    fontSize: '21px',
+                    fontWeight: 900,
+                    color: 'var(--kiosk-ink-mid, #2E3A35)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  다시 선택
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}

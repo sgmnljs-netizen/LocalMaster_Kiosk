@@ -140,6 +140,28 @@ import {
 import { formatKioskHhMm } from './utils/kioskSlipPrinter';
 import { maskDisplayName, maskHp } from './utils/masking';
 
+/**
+ * Why: VAN 브릿지 이상 응답으로 cardApproval.amount가 NaN 또는 0으로 내려올 때
+ *      `??` 연산자는 폴백하지 못해 executeAutoReversal(NaN -> 망취소/DLQ 생략) 또는
+ *      0원/NaN원 영수증·전산 등록 사고를 유발한다. 유한 양수(> 0)만 채택해 순차 폴백한다.
+ */
+export function resolvePositiveCardAmount(...candidates: Array<number | null | undefined>): number {
+  for (const raw of candidates) {
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+      return raw;
+    }
+  }
+  return 0;
+}
+
+function safeReadKioskStorage(key: string): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
 type KioskStep = 
   | 'INTRO' 
   | 'MAIN_DASHBOARD' 
@@ -906,13 +928,15 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
       const keyLower = (e.key || '').toLowerCase();
       const ctrlOrCmd = e.ctrlKey || e.metaKey;
       // 엔지니어 비상 하드 리로드(Ctrl+Shift+R)만 예외 허용
+      // Why: F11/F12는 배리어프리 물리 키패드(HKP-200D) 음량 제어 키로 예약되어 차단 목록에서 의도적 제외한다.
       if (ctrlOrCmd && e.shiftKey && keyLower === 'r') return;
       if (
         keyLower === 'f5' ||
         keyLower === 'browserback' ||
         keyLower === 'browserforward' ||
         (e.altKey && (keyLower === 'arrowleft' || keyLower === 'arrowright' || keyLower === 'home')) ||
-        (ctrlOrCmd && ['r', 'n', 't', 'w', 'p', 's', 'u'].includes(keyLower))
+        (ctrlOrCmd && e.shiftKey && ['i', 'j', 'c'].includes(keyLower)) ||
+        (ctrlOrCmd && ['r', 'n', 't', 'w', 'p', 's', 'u', 'l', 'h', 'j', 'f'].includes(keyLower))
       ) {
         e.preventDefault();
       }
@@ -1251,10 +1275,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
       (msg) => {
         const data = msg as Record<string, unknown>;
         if (data.type === 'kiosk_approach_wake' || data.event_type === 'KIOSK_APPROACH_WAKE') {
-          const boundFaceIp =
-            typeof localStorage !== 'undefined'
-              ? (localStorage.getItem('face_terminal_ip') || '').trim()
-              : '';
+          const boundFaceIp = (safeReadKioskStorage('face_terminal_ip') || '').trim();
           if (
             shouldTriggerKioskApproachWake(data, {
               ...autoWakeGateRef.current,
@@ -1952,11 +1973,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
     const policy =
       storeInfoSyncedRef.current && syncedStorePolicyRef.current
         ? syncedStorePolicyRef.current
-        : TimeMaster.resolveCachedStoreOperatingPolicy(
-            typeof localStorage !== 'undefined'
-              ? localStorage.getItem('LM_STORE_INFO')
-              : null
-          );
+        : TimeMaster.resolveCachedStoreOperatingPolicy(safeReadKioskStorage('LM_STORE_INFO'));
     if (!policy) {
       return true;
     }
@@ -2072,6 +2089,12 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
     let bayToRelease: number | null = null;
     let baysToRelease: number[] = [];
     try {
+      // Why: 미취소 고아 결제(hasUnreversedChargeLock) 상태에서 복귀 시 장바구니·회원인증 세션이 잔류한 채
+      //      매대/라카 화면으로 돌아가 동일 주문 2차 과금이 발생하는 사고를 차단하기 위해 무조건 홈으로 완전 초기화한다.
+      if (hasUnreversedChargeLock) {
+        handleLogoutToHome();
+        return;
+      }
       holdId = currentHoldResId || currentHoldResIdRef.current;
       bayToRelease = selectedBayNo ?? selectedBayNoRef.current;
       baysToRelease = selectedBayNos.length > 0 ? [...selectedBayNos] : [...selectedBayNosRef.current];
@@ -2404,10 +2427,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
     if (kioskProductShopFaceSignal.receivedAtMs === productShopLastHandledFaceAtRef.current) return;
     if (productShopAutoFaceInFlightRef.current) return;
 
-    const boundFaceIp =
-      typeof localStorage !== 'undefined'
-        ? (localStorage.getItem('face_terminal_ip') || '').trim()
-        : '';
+    const boundFaceIp = (safeReadKioskStorage('face_terminal_ip') || '').trim();
 
     const accepted = shouldAcceptKioskProductShopAutoFace(kioskProductShopFaceSignal, {
       step,
@@ -4411,11 +4431,13 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
             ? selectedProduct.sale_price
             : selectedProduct.standard_price;
         const normDailyDiscRate = normalizeKioskDiscountRatePercent(authMember?.discount_rate);
-        const actualPaidAmount = payResult?.amount ?? (
+        const fallbackDailyPaid =
           normDailyDiscRate > 0
             ? Math.max(0, effectiveDailyBasePrice - Math.round(effectiveDailyBasePrice * (normDailyDiscRate / 100)))
-            : effectiveDailyBasePrice
-        );
+            : effectiveDailyBasePrice;
+        const actualPaidAmount = payResult?.cardApproval
+          ? resolvePositiveCardAmount(payResult.cardApproval.amount, payResult.amount, fallbackDailyPaid)
+          : (typeof payResult?.amount === 'number' && Number.isFinite(payResult.amount) ? Math.max(0, payResult.amount) : fallbackDailyPaid);
         try {
           const finalDuration = resolveKioskWalkinPackageBayDurationMin(selectedProduct, DEFAULT_SESSION_MIN);
           const couponDiscount = payResult?.couponDiscount || 0;
@@ -4566,7 +4588,9 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           const leaderName = authMember?.member_name || companionTargets[0]?.memberName || '회원';
           const leaderNo = authMember?.member_no || companionTargets[0]?.memberNo;
           const groupOrigAmt = companionTargets.reduce((sum, c) => sum + (c.price || 0), 0);
-          const groupPaidAmt = payResult?.cardApproval?.amount ?? payResult?.amount ?? groupOrigAmt;
+          const groupPaidAmt = payResult?.cardApproval
+            ? resolvePositiveCardAmount(payResult.cardApproval.amount, payResult.amount, groupOrigAmt)
+            : (typeof payResult?.amount === 'number' && Number.isFinite(payResult.amount) ? Math.max(0, payResult.amount) : groupOrigAmt);
           const allocatedSummary = `${leaderName} 외 ${companionTargets.length - 1}명 (${companionTargets.map(t => t.bayNo).join(', ')}번)`;
           const firstBayNo = companionTargets.length > 1 ? companionTargets.map(t => t.bayNo).join(', ') : companionTargets[0].bayNo;
           const firstDuration = firstRes.duration_min ?? companionTargets[0].durationMin ?? DEFAULT_SESSION_MIN;
@@ -4618,7 +4642,11 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           // 🚨 [P1-13] 통합 카드 결제 자동 망취소: 실제 카드 승인 금액 최우선 사용
           let cancelInfo = '';
           if (payResult?.cardApproval) {
-            const actualPaidAmt = payResult?.cardApproval?.amount ?? payResult?.amount ?? companionTargets.reduce((sum, c) => sum + (c.price || 0), 0);
+            const actualPaidAmt = resolvePositiveCardAmount(
+              payResult.cardApproval.amount,
+              payResult.amount,
+              companionTargets.reduce((sum, c) => sum + (c.price || 0), 0)
+            );
             const cancelRes = await executeAutoReversal(payResult.cardApproval, actualPaidAmt, errMessage || '동반자 배정 오류');
             cancelInfo = `\n\n[결제 취소 결과] ${cancelRes.message}`;
           }
@@ -4644,7 +4672,11 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
         );
         const buyerMemberNo = authMember?.member_no || 'GUEST';
         const buyerMemberName = authMember?.member_name || '비회원 고객';
-        const actualCartPaid = payResult?.amount ?? cartSummary.totalDiscountedAmount;
+        const actualCartPaid = payResult?.cardApproval
+          ? resolvePositiveCardAmount(payResult.cardApproval.amount, payResult.amount, cartSummary.totalDiscountedAmount)
+          : (typeof payResult?.amount === 'number' && Number.isFinite(payResult.amount)
+              ? Math.max(0, payResult.amount)
+              : cartSummary.totalDiscountedAmount);
         try {
           const gradeOnlyDisc = authMember
             ? Math.max(0, (payResult?.discountAmount || 0) - (payResult?.couponDiscount || 0))
@@ -4752,11 +4784,13 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           authMember?.auth_channel === 'QR' && settings.qrCouponOnlyMode !== false
             ? 0
             : normalizeKioskDiscountRatePercent(authMember?.discount_rate);
-        const actualProductPaid = payResult?.amount ?? (
+        const fallbackProductPaid =
           normProductDiscRate > 0
             ? Math.max(0, effectiveProductBasePrice - Math.round(effectiveProductBasePrice * (normProductDiscRate / 100)))
-            : effectiveProductBasePrice
-        );
+            : effectiveProductBasePrice;
+        const actualProductPaid = payResult?.cardApproval
+          ? resolvePositiveCardAmount(payResult.cardApproval.amount, payResult.amount, fallbackProductPaid)
+          : (typeof payResult?.amount === 'number' && Number.isFinite(payResult.amount) ? Math.max(0, payResult.amount) : fallbackProductPaid);
         try {
           const gradeOnlyDisc = authMember
             ? Math.max(0, (payResult?.discountAmount || 0) - (payResult?.couponDiscount || 0))
@@ -4862,10 +4896,10 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
           normLockerDiscRate > 0
             ? Math.round(effectiveLockerBasePrice * (normLockerDiscRate / 100))
             : 0;
-        const actualLockerPaid =
-          payResult?.cardApproval?.amount ??
-          payResult?.amount ??
-          Math.max(0, effectiveLockerBasePrice - defaultGradeDisc - (payResult?.couponDiscount || 0) - (payResult?.usedPoints || 0));
+        const fallbackLockerPaid = Math.max(0, effectiveLockerBasePrice - defaultGradeDisc - (payResult?.couponDiscount || 0) - (payResult?.usedPoints || 0));
+        const actualLockerPaid = payResult?.cardApproval
+          ? resolvePositiveCardAmount(payResult.cardApproval.amount, payResult.amount, fallbackLockerPaid)
+          : (typeof payResult?.amount === 'number' && Number.isFinite(payResult.amount) ? Math.max(0, payResult.amount) : fallbackLockerPaid);
         try {
           const resolvedLockerDays = resolveLockerExtendDays(selectedProduct);
           const lockerGradeOnlyDisc = Math.max(0, (payResult?.discountAmount ?? defaultGradeDisc) - (payResult?.couponDiscount || 0));
@@ -4939,15 +4973,22 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
       }
 
       // 🛡️ [DEFECT-01 Layer 4] 어떤 배정·구매·연장 분기도 실행되지 않은 비정상 승인 건은 유령 과금을 원천 차단(자동 망취소)
+      const orphanFallbackAmt =
+        selectedCartItems.length >= 2
+          ? summarizeKioskCart(selectedCartItems, normalizeKioskDiscountRatePercent(authMember?.discount_rate)).totalDiscountedAmount
+          : selectedProduct
+            ? resolveKioskProductUnitPrice(selectedProduct) * (isKioskRetailStoreProduct(selectedProduct) ? Math.max(1, Math.min(99, Math.floor(Number(selectedProductQty) || 1))) : 1)
+            : undefined;
       if (!hasCustomModal) {
         let cancelInfo = '';
         if (payResult?.cardApproval) {
-          const reversalAmount =
-            payResult.cardApproval.amount ??
-            payResult.amount ??
-            selectedProduct?.sale_price ??
-            selectedProduct?.standard_price ??
-            0;
+          const reversalAmount = resolvePositiveCardAmount(
+            payResult.cardApproval.amount,
+            payResult.amount,
+            orphanFallbackAmt,
+            selectedProduct?.sale_price,
+            selectedProduct?.standard_price
+          );
           const cancelRes = await executeAutoReversal(
             payResult.cardApproval,
             reversalAmount,
@@ -6485,6 +6526,8 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
                 }
                 onPaymentSuccess={handlePaymentCompleted}
                 onCancel={handlePaymentCancel}
+                onUnreversedExit={handleLogoutToHome}
+                onUnreversedChargeLockChange={setHasUnreversedChargeLock}
                 unreversedChargeLocked={hasUnreversedChargeLock}
                 onCompleteExit={() => {
                   // Why(AUD-H01, B-01 & L-03): 백엔드 2PC 완료 전(isAllocatingRef.current) 조기 이탈을 차단하고,
@@ -7242,6 +7285,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
             onVanBusyChange={setVanBusyState}
             onExecuteAutoReversal={executeAutoReversal}
             onClose={() => {
+              setHasUnreversedChargeLock(false);
               setVanBusyState(false);
               setShowDispenserFlow(false);
             }}
@@ -7297,17 +7341,7 @@ export default function KioskApp({ isBarrierFreeActive = false }: KioskAppProps 
             <KioskBottomBar
               lang={lang}
               step={step}
-              hidden={
-                isVanBusy ||
-                isMemberRegisterLoading ||
-                isSelfServiceSubmitting ||
-                paymentRetryStatus.active ||
-                Boolean(closingPromptModal?.isVisible) ||
-                Boolean(hwFailAlert) ||
-                Boolean(completedAllocationInfo) ||
-                Boolean(errorMasterCard) ||
-                (isMiddlewareOffline && storeOperationMode !== 'BALL_DISPENSER')
-              }
+              hidden={isBottomBarHidden}
               onGoHome={handleGoHome}
               onGoBack={handleGoBack}
             />

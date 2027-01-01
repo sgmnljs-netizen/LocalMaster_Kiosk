@@ -620,9 +620,12 @@ describe('🎯 [프론트헌터 --mode deep] LocalMaster_Kiosk BALL_DISPENSER 28
       expect(zVal).toBeLessThan(99997);
 
       const appSrc = readSrc('KioskApp.tsx');
+      const hiddenIdx = appSrc.indexOf('const isBottomBarHidden =');
       const barIdx = appSrc.indexOf('<KioskBottomBar');
-      const barSnippet = appSrc.slice(barIdx, barIdx + 400);
-      expect(barSnippet).toContain('Boolean(hwFailAlert)');
+      expect(hiddenIdx).toBeGreaterThan(-1);
+      expect(barIdx).toBeGreaterThan(hiddenIdx);
+      expect(appSrc.slice(hiddenIdx, hiddenIdx + 450)).toContain('Boolean(hwFailAlert)');
+      expect(appSrc.slice(barIdx, barIdx + 200)).toContain('hidden={isBottomBarHidden}');
     });
 
     it('[M-14] api.ts createHoldReservation/cancelHoldReservation/getProducts/getKioskLogs/registerFace는 손상 JSON 캐시에서도 크래시하지 않는다', async () => {

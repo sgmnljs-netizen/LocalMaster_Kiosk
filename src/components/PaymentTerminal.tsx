@@ -84,6 +84,50 @@ export function shouldTransitionToReceiptAfterFulfillment(result: void | boolean
   return result !== false;
 }
 
+/**
+ * Why: verifyCoupon 실패가 만료·기사용·소유자 불일치·최소금액 미달·5xx/네트워크 장애 등
+ *      확정 거부/서버 오류일 때 시리얼 쿠폰 등록(POST)으로 무분별 폴백하면 불필요한 변경 요청이 발생하고
+ *      원래의 정확한 안내 사유가 시리얼 조회 실패 문구로 덮어씌워진다.
+ *      오직 '존재하지 않는 / 찾을 수 없는' 쿠폰 미발견 응답에 한해 시리얼 자동 등록 폴백을 허용한다.
+ */
+export function shouldFallbackToSerialCouponRegistration(errorMessage: string): boolean {
+  const msg = String(errorMessage || '').trim();
+  if (!msg) return false;
+  const hardRejectPatterns = [
+    '본인에게 발급된 쿠폰',
+    '이미 사용',
+    '사용 완료',
+    '사용된 쿠폰',
+    '만료',
+    '기간이 지난',
+    '최소',
+    '대상 상품',
+    '사용 불가',
+    '중복 사용',
+    '권한',
+    '네트워크',
+    '통신',
+    '시간 초과',
+    '시간이 초과',
+    'timeout',
+    'abort',
+    'failed to fetch',
+    '500',
+    '502',
+    '503',
+    '504',
+    'service unavailable',
+    '서버 오류',
+    '일시적',
+  ];
+  const lower = msg.toLowerCase();
+  if (hardRejectPatterns.some((p) => lower.includes(p.toLowerCase()))) {
+    return false;
+  }
+  const notFoundPatterns = ['존재하지 않', '찾을 수 없', '등록되지 않', '유효하지 않은 쿠폰', 'not found', '404'];
+  return notFoundPatterns.some((p) => lower.includes(p));
+}
+
 interface PaymentTerminalProps {
   productName: string;
   productCode?: string | null;
@@ -133,6 +177,10 @@ interface PaymentTerminalProps {
     cardApproval?: CardApprovalResult 
   }) => void | boolean | Promise<void | boolean>;
   onCancel: () => void;
+  /** 미취소 고아 결제 경고 버튼 전용: 전체 세션·장바구니를 즉시 초기화하고 홈으로 복귀 */
+  onUnreversedExit?: () => void;
+  /** PaymentTerminal 내부(웹훅/지연승인) 망취소 실패 락 상태를 부모로 동기화해 하단바/취소 우회를 차단 */
+  onUnreversedChargeLockChange?: (locked: boolean) => void;
   /** 완료 후 미언마운트 시 파괴적 취소(releaseBay/cancelHold) 없이 메인으로 복귀하는 안전 탈출 콜백 */
   onCompleteExit?: () => void;
   /** 부모 2PC(resId=null)에서 자동 망취소 실패(DLQ 접수) 발생 시 동일 주문 재과금 차단 플래그 */
@@ -179,6 +227,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   onReauthenticate,
   onPaymentSuccess,
   onCancel,
+  onUnreversedExit,
+  onUnreversedChargeLockChange,
   onCompleteExit,
   unreversedChargeLocked = false
 }) => {
@@ -197,7 +247,75 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   // Why(B-01 & P1-3): 자동 망취소 실패(고아 결제 DLQ 접수) 직후 [다시 시도]/[옵션 변경] 재터치로 동일 주문이 2차 과금되는 사고를
   // resId 웹훅 경로(hasUnreversedChargeLock)와 부모 2PC 경로(unreversedChargeLocked) 모두에서 원천 봉쇄한다.
   const [hasUnreversedChargeLock, setHasUnreversedChargeLock] = useState(false);
+  const [isLateReversalPending, setIsLateReversalPending] = useState(false);
   const effectiveUnreversedChargeLock = hasUnreversedChargeLock || Boolean(unreversedChargeLocked);
+  const engageUnreversedChargeLock = useCallback(() => {
+    setHasUnreversedChargeLock(true);
+    onUnreversedChargeLockChange?.(true);
+  }, [onUnreversedChargeLockChange]);
+
+  const executeKioskAutoReversalStaleGuarded = useCallback(
+    async (params: {
+      cardApproval: CardApprovalResult;
+      payAmount: number;
+      reason: string;
+      isTaxFree: boolean;
+      vat: number;
+      terminalId: string;
+      authCode: string;
+      failNoticePrefix: string;
+    }) => {
+      isLateReversalInFlightRef.current = true;
+      if (isMountedRef.current) setIsLateReversalPending(true);
+      try {
+        const rev = await executeKioskAutoReversal({
+          cardApproval: params.cardApproval,
+          payAmount: params.payAmount,
+          reason: params.reason,
+          isTaxFree: params.isTaxFree,
+          vat: params.vat,
+          terminalId: params.terminalId,
+          storeCd: api.getStoreCd(),
+          memberNo: memberNo || null,
+          prodCd: productCode || productName,
+        });
+        if (isMountedRef.current && rev.reversalAttempted && !rev.success) {
+          if (isPayRequested.current) {
+            execGenRef.current += 1;
+            isSilentCancelRef.current = true;
+            cancelPayment();
+            isPayRequested.current = false;
+          }
+          engageUnreversedChargeLock();
+          setHasUnreversedChargeLock(true);
+          setIsReadyToPay(true);
+          setErrorMsg(
+            `${params.failNoticePrefix} 자동 망취소에 실패하여 카운터 긴급 환불로 접수되었습니다. (승인번호: ${params.authCode}) 재결제하지 마시고 카운터에 문의해 주세요.`
+          );
+        }
+      } catch (revErr) {
+        console.error('[PaymentTerminal] Stale VAN approval auto-reversal error:', revErr);
+        if (isMountedRef.current) {
+          if (isPayRequested.current) {
+            execGenRef.current += 1;
+            isSilentCancelRef.current = true;
+            cancelPayment();
+            isPayRequested.current = false;
+          }
+          engageUnreversedChargeLock();
+          setHasUnreversedChargeLock(true);
+          setIsReadyToPay(true);
+          setErrorMsg(
+            `${params.failNoticePrefix} 자동 망취소 중 오류가 발생했습니다. (승인번호: ${params.authCode}) 재결제하지 마시고 카운터에 문의해 주세요.`
+          );
+        }
+      } finally {
+        isLateReversalInFlightRef.current = false;
+        if (isMountedRef.current) setIsLateReversalPending(false);
+      }
+    },
+    [memberNo, productCode, productName, cancelPayment, engageUnreversedChargeLock]
+  );
   const [isPreflightPending, setIsPreflightPending] = useState(false);
   // 🛡️ 2단계 결제 확인: 진입 즉시 단말기를 깨우지 않고 할인·포인트·할부(5만원 이상) 확인 후 [카드 결제 시작] 터치 시 단말기 활성화
   const [isReadyToPay, setIsReadyToPay] = useState<boolean>(false);
@@ -208,6 +326,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     label: '',
   });
   const isPayRequested = useRef(false);
+  const isLateReversalInFlightRef = useRef(false);
   const isSilentCancelRef = useRef(false);
   const hasCompletedRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -240,7 +359,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   }, [settings.terminalId, settings.vcatPort, settings.providerType]);
 
   useEffect(() => {
-    const busy = vanState === 'WAITING_CARD' || vanState === 'REQUESTING' || payStep === 'PROCESSING' || isPreflightPending;
+    const busy = vanState === 'WAITING_CARD' || vanState === 'REQUESTING' || payStep === 'PROCESSING' || isPreflightPending || isLateReversalPending;
     onVanBusyChange?.(busy);
     if (!busy) {
       return () => {
@@ -256,7 +375,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
       window.removeEventListener('beforeunload', handleBeforeUnload);
       onVanBusyChange?.(false);
     };
-  }, [vanState, payStep, isPreflightPending, onVanBusyChange]);
+  }, [vanState, payStep, isPreflightPending, isLateReversalPending, onVanBusyChange]);
 
   const completePaymentOnce = useCallback(async (payload: PaymentSuccessPayload): Promise<boolean> => {
     lastPayResultRef.current = payload;
@@ -451,12 +570,12 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         coupon = await api.verifyCoupon(targetCode, isAuthenticatedMember ? effectiveMemberNo : 'GUEST');
       } catch (verifyErr: unknown) {
         const verifyMsg = verifyErr instanceof Error ? verifyErr.message : '유효하지 않은 쿠폰입니다.';
-        // Why(H3): 서버 verify_coupon이 소유자 불일치(비회원/타인 회원귀속 쿠폰)로 명시 차단한 경우,
-        // 시리얼 쿠폰 등록(registerSerialCoupon) 폴백으로 덮어쓰지 않고 원 에러를 그대로 표출한다.
-        if (verifyMsg.includes('본인에게 발급된 쿠폰')) {
+        // Why: 소유자 불일치·이미 사용·만료·최소금액 미달·5xx/네트워크 장애 등 확정 거부/서버 오류는
+        //      시리얼 쿠폰 등록(registerSerialCoupon) POST로 폴백하지 않고 원 에러를 그대로 표출한다.
+        if (!shouldFallbackToSerialCouponRegistration(verifyMsg)) {
           throw verifyErr;
         }
-        // 🎯 일반 쿠폰 조회가 실패한 경우, 시리얼 쿠폰 자동 등록 시도
+        // 🎯 일반 쿠폰 미발견 시에만 시리얼 쿠폰 자동 등록 시도
         if (isAuthenticatedMember) {
           try {
             const serialRes = await api.registerSerialCoupon(targetCode, effectiveMemberNo);
@@ -626,6 +745,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
   // 결제 실행 핸들러
   const handleExecutePayment = useCallback(async (actualPayAmt: number, ptsUsed: number, instMonths: number = 0) => {
     if (isPayRequested.current || effectiveUnreversedChargeLock) return;
+    if (isLateReversalInFlightRef.current) return;
     isPayRequested.current = true;
     // Why(M-05): 직전 프리플라이트 취소/옵션 변경 시 소비되지 않고 잔류한 무음 취소 플래그를 새 결제 진입 시 반드시 초기화한다.
     isSilentCancelRef.current = false;
@@ -809,16 +929,15 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
             approved_at: res.approved_at || '',
           },
         });
-        void executeKioskAutoReversal({
+        await executeKioskAutoReversalStaleGuarded({
           cardApproval: staleApproval,
           payAmount: actualPayAmt,
           reason: '결제 취소·옵션 변경 또는 화면 이탈 이후 지연 승인 감지 자동 망취소',
           isTaxFree,
           vat: vatAmt,
           terminalId: staleTid,
-          storeCd: api.getStoreCd(),
-          memberNo: memberNo || null,
-          prodCd: productCode || productName,
+          authCode: normalizedAuthCode,
+          failNoticePrefix: '지연 승인된 카드 결제의',
         });
       }
       return;
@@ -881,19 +1000,18 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
           PaymentOutboxManager.removeByAuthCode(normalizedAuthCode || res.auth_code, api.getStoreCd());
         } else {
           await new Promise((resolve) => setTimeout(resolve, 800));
-          // 🛡️ [AUD-H01 FIX] 800ms 연출 대기 중 언마운트·세대 전환 시 완료 콜백 대신 즉시 자동 망취소
+          // 🛡️ [AUD-H01 FIX] 800ms 연출 대기 중 언마운트·세대 전환 시 완료 콜백 대신 즉시 자동 망취소 (in-flight 가드 + 실패 잠금 통일)
           if (!isMountedRef.current || execGenRef.current !== currentExecGen) {
             if (normalizedAuthCode && actualPayAmt > 0) {
-              void executeKioskAutoReversal({
+              await executeKioskAutoReversalStaleGuarded({
                 cardApproval: committedApproval,
                 payAmount: actualPayAmt,
                 reason: '결제 완료 직전 화면 이탈 감지 자동 망취소',
                 isTaxFree,
                 vat: vatAmt,
                 terminalId: committedTerminalId,
-                storeCd: api.getStoreCd(),
-                memberNo: memberNo || null,
-                prodCd: productCode || productName,
+                authCode: normalizedAuthCode,
+                failNoticePrefix: '결제 이탈 직전 승인 건의',
               });
             }
             return;
@@ -968,7 +1086,8 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         });
         if (!isMountedRef.current) return;
         if (!reversalRes.success && reversalRes.reversalAttempted) {
-          // Why(B-01): 자동 망취소 실패(DLQ 긴급 환불 접수) 시 동일 주문 재결제(이중 과금)를 원천 봉쇄한다.
+          // Why(B-01): 자동 망취소 실패(DLQ 긴급 환불 접수) 시 동일 주문 재결제(이중 과금)를 원천 봉쇄하고 부모와 동기화한다.
+          engageUnreversedChargeLock();
           setHasUnreversedChargeLock(true);
         }
         setErrorMsg(
@@ -1007,6 +1126,7 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
 
   const handleStartPayment = () => {
     if (effectiveUnreversedChargeLock) return;
+    if (isLateReversalInFlightRef.current) return;
     setIsReadyToPay(true);
     handleExecutePayment(finalCardAmt, clampedUsedPoints, effectiveInstallmentMonths);
   };
@@ -1024,12 +1144,19 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     setIsReadyToPay(false);
   };
 
+  // Why: 지연 승인 망취소 진행 중에는 언마운트 이탈을 차단하고,
+  //      미취소 고아 결제 잠금 상태에서는 장바구니·회원인증 유지 복귀(onCancel) 대신 무조건 홈 초기화(onUnreversedExit)로 라우팅한다.
   const handleUserCancel = () => {
+    if (isLateReversalInFlightRef.current) return;
     execGenRef.current += 1;
     setIsPreflightPending(false);
     isPayRequested.current = false;
     isSilentCancelRef.current = true;
     cancelPayment();
+    if (effectiveUnreversedChargeLock && onUnreversedExit) {
+      onUnreversedExit();
+      return;
+    }
     onCancel();
   };
 
@@ -2497,7 +2624,11 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
                       type="button"
                       data-testid="payment-unreversed-exit-btn"
                       onClick={() => {
-                        onCancel();
+                        if (onUnreversedExit) {
+                          onUnreversedExit();
+                        } else {
+                          onCancel();
+                        }
                       }}
                       style={{
                         height: '46px',

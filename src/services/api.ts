@@ -123,11 +123,39 @@ export interface KioskStaffCallTriggerResponse {
   message: string;
 }
 
+const _safeReadStorage = (key: string): string | null => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+};
+
+const _safeWriteStorage = (key: string, value: string): boolean => {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const _safeRemoveStorage = (key: string): void => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage sandbox errors
+  }
+};
+
 // 기본 백엔드 주소 및 가맹점 코드 (동적 헬퍼 폴백용)
 const BASE_URL = normalizeApiUrl(import.meta.env.VITE_BASE_URL);
 export const STORE_CODE =
   getKioskSettings().storeCode ||
-  (typeof window !== 'undefined' ? localStorage.getItem('LM_STORE_CD') : null) ||
+  (typeof window !== 'undefined' ? _safeReadStorage('LM_STORE_CD') : null) ||
   import.meta.env.VITE_STORE_CODE ||
   'H01-SE-001';
 
@@ -988,8 +1016,7 @@ export const isJungwonDemoPreset = (): boolean => {
 };
 
 export const isStrictOnlineStoreRuntime = (forceProdCheck?: boolean): boolean => {
-  const isForcedStrict =
-    typeof localStorage !== 'undefined' && localStorage.getItem('LM_FORCE_STRICT_ONLINE') === 'true';
+  const isForcedStrict = _safeReadStorage('LM_FORCE_STRICT_ONLINE') === 'true';
   return Boolean(((forceProdCheck ?? import.meta.env.PROD) || isForcedStrict) && !isDemoEnvironment());
 };
 
@@ -1362,14 +1389,15 @@ export function applyGlobalPauseToBaySnapshot(bay: Bay, pausedFlag: boolean, now
 
 const initializeEdgeDB = () => {
   if (typeof localStorage === 'undefined') return;
+  try {
   // [P0-02] 구버전 스키마 감지 시 설정값(lm-kiosk-settings, LM_KIOSK_TERMINAL_ID, kiosk_zoom_scale, LM_KIOSK_AUDIT_LOGS)은 보존하고 캐시 키만 제거
-  const currentVersion = localStorage.getItem('LM_SCHEMA_VERSION');
+  const currentVersion = _safeReadStorage('LM_SCHEMA_VERSION');
   const existingBays = safeParseStorageArray<Bay>('LM_BAYS');
   
   if (currentVersion !== LM_SCHEMA_VERSION) {
     console.warn(`[Auto-Heal] 구버전 캐시 감지 (${currentVersion} -> ${LM_SCHEMA_VERSION}). 캐시 데이터 키 선택 초기화를 실행합니다.`);
-    ['LM_BAYS', 'LM_PRODUCTS', 'LM_LOCKERS', 'LM_TERMS', 'LM_MEMBERS', 'LM_ZONES'].forEach(key => localStorage.removeItem(key));
-    localStorage.setItem('LM_SCHEMA_VERSION', LM_SCHEMA_VERSION);
+    ['LM_BAYS', 'LM_PRODUCTS', 'LM_LOCKERS', 'LM_TERMS', 'LM_MEMBERS', 'LM_ZONES'].forEach(key => _safeRemoveStorage(key));
+    _safeWriteStorage('LM_SCHEMA_VERSION', LM_SCHEMA_VERSION);
   }
 
   if (isDemoEnvironment()) {
@@ -1636,11 +1664,14 @@ const initializeEdgeDB = () => {
     if (!localStorage.getItem('LM_MEMBERS')) localStorage.setItem('LM_MEMBERS', JSON.stringify([]));
   }
 
-  if (!localStorage.getItem('LM_LOCKERS')) localStorage.setItem('LM_LOCKERS', JSON.stringify([]));
-  if (!localStorage.getItem('LM_SALES')) localStorage.setItem('LM_SALES', JSON.stringify([]));
-  if (!localStorage.getItem('LM_PAR3_SLOTS')) localStorage.setItem('LM_PAR3_SLOTS', JSON.stringify([]));
-  localStorage.setItem('LM_KIOSK_EDGEDB_INIT', 'true');
+  if (!_safeReadStorage('LM_LOCKERS')) _safeWriteStorage('LM_LOCKERS', JSON.stringify([]));
+  if (!_safeReadStorage('LM_SALES')) _safeWriteStorage('LM_SALES', JSON.stringify([]));
+  if (!_safeReadStorage('LM_PAR3_SLOTS')) _safeWriteStorage('LM_PAR3_SLOTS', JSON.stringify([]));
+  _safeWriteStorage('LM_KIOSK_EDGEDB_INIT', 'true');
   console.log('⛳ LocalMaster Kiosk: Edge DB Ready.');
+  } catch (err) {
+    console.warn('[EdgeDB] initializeEdgeDB skipped due to storage restriction:', err);
+  }
 };
 
 // 즉시 초기화 실행
@@ -1649,14 +1680,6 @@ initializeEdgeDB();
 // --------------------------------------------------------------------------
 // 🔗 Hybrid API Client Implementation
 // --------------------------------------------------------------------------
-
-const _safeReadStorage = (key: string): string | null => {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-  } catch {
-    return null;
-  }
-};
 
 /**
  * 콘솔 로그 PII·인증토큰 평문 유출 차단 마스킹 유틸 (H-06)
@@ -1719,9 +1742,7 @@ class HybridAPIClient {
     let tid = settings?.terminalId || _safeReadStorage('LM_KIOSK_TERMINAL_ID');
     if (!tid) {
       tid = `T-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('LM_KIOSK_TERMINAL_ID', tid);
-      }
+      _safeWriteStorage('LM_KIOSK_TERMINAL_ID', tid);
     }
     this.terminalId = tid;
   }
@@ -1745,7 +1766,7 @@ class HybridAPIClient {
     const settings = getKioskSettings();
     return (
       settings?.storeCode ||
-      (typeof window !== 'undefined' ? localStorage.getItem('LM_STORE_CD') : null) ||
+      (typeof window !== 'undefined' ? _safeReadStorage('LM_STORE_CD') : null) ||
       import.meta.env.VITE_STORE_CODE ||
       STORE_CODE
     );
@@ -1755,7 +1776,7 @@ class HybridAPIClient {
     const settings = getKioskSettings();
     return (
       settings?.terminalId ||
-      (typeof window !== 'undefined' ? localStorage.getItem('LM_KIOSK_TERMINAL_ID') : null) ||
+      (typeof window !== 'undefined' ? _safeReadStorage('LM_KIOSK_TERMINAL_ID') : null) ||
       this.terminalId
     );
   }
@@ -3841,7 +3862,11 @@ class HybridAPIClient {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(extractFastApiErrorMessage(err, '존재하지 않거나 유효하지 않은 쿠폰입니다.'));
+      const fallbackMsg =
+        res.status >= 500
+          ? `쿠폰 조회 서버 오류 (HTTP ${res.status}). 잠시 후 다시 시도해 주세요.`
+          : '존재하지 않거나 유효하지 않은 쿠폰입니다.';
+      throw new Error(extractFastApiErrorMessage(err, fallbackMsg));
     }
     return res.json();
   }
