@@ -84,6 +84,97 @@ export function shouldTransitionToReceiptAfterFulfillment(result: void | boolean
   return result !== false;
 }
 
+export function shouldBlockKioskWalletCouponSelection(state: {
+  isProcessing: boolean;
+  isReadyToPay: boolean;
+  isVerifyingCoupon: boolean;
+}): boolean {
+  return state.isProcessing || state.isReadyToPay || state.isVerifyingCoupon;
+}
+
+/**
+ * 키오스크 쿠폰 적격성(상태·유효기간·최소주문금액·적용 카테고리) 단일 순수 판별기.
+ * Why: 지갑 선택과 바코드/시리얼 입력 양 경로가 동일 기준을 공유해 만료·미도래·기사용 쿠폰이
+ *      VAN 카드 승인 후 백엔드 400 망취소로 이어지는 사고를 사전 차단한다.
+ */
+export function evaluateKioskCouponEligibility(
+  coupon: KioskCouponItem | null | undefined,
+  ctx: {
+    amount: number;
+    assignedBayNo?: number | null;
+    assignedBayNos?: number[] | null;
+    assignedLockerNo?: string | number | null;
+    productCategory?: string | null;
+    todayYmd?: string;
+  }
+): { eligible: boolean; reason: string } {
+  if (!coupon) return { eligible: false, reason: '유효하지 않은 쿠폰입니다.' };
+
+  const statusUpper = String(coupon.status_cd || 'UNUSED').trim().toUpperCase();
+  if (statusUpper && statusUpper !== 'UNUSED' && statusUpper !== 'AVAILABLE') {
+    return { eligible: false, reason: '이미 사용되었거나 사용할 수 없는 쿠폰입니다.' };
+  }
+
+  const todayYmd = (ctx.todayYmd || TimeMaster.getKstYmd()).replace(/[^0-9]/g, '').slice(0, 8);
+  const normValidTo = String(coupon.valid_to || '').replace(/[^0-9]/g, '').slice(0, 8);
+  if (normValidTo.length === 8 && todayYmd.length === 8 && normValidTo < todayYmd) {
+    return { eligible: false, reason: '유효기간이 만료된 쿠폰입니다.' };
+  }
+  const normValidFrom = String(coupon.valid_from || '').replace(/[^0-9]/g, '').slice(0, 8);
+  if (normValidFrom.length === 8 && todayYmd.length === 8 && normValidFrom > todayYmd) {
+    return {
+      eligible: false,
+      reason: `아직 사용 시작일(${coupon.valid_from}) 이전인 쿠폰입니다.`,
+    };
+  }
+
+  if (coupon.min_order_amt && ctx.amount < coupon.min_order_amt) {
+    return {
+      eligible: false,
+      reason: `최소 주문 금액(${Number(coupon.min_order_amt).toLocaleString()}원) 이상일 때만 사용 가능합니다.`,
+    };
+  }
+
+  if (coupon.target_categories && Array.isArray(coupon.target_categories) && coupon.target_categories.length > 0) {
+    const isBayAllocation = Boolean(ctx.assignedBayNo) || Boolean(ctx.assignedBayNos && ctx.assignedBayNos.length > 0);
+    const normProdCat = String(ctx.productCategory || '').toUpperCase();
+    const allowedCategories = ctx.assignedLockerNo
+      ? ['LOCKER', 'RENTAL', 'ALL']
+      : (isBayAllocation || normProdCat === 'DAILY' || normProdCat === 'DAY'
+          ? ['DAILY', 'BAY', 'PASS', 'ALL']
+          : (normProdCat === 'PERIOD' || normProdCat === 'MEMBERSHIP')
+            ? ['PERIOD', 'MEMBERSHIP', 'PASS', 'BAY', 'ALL']
+            : (normProdCat === 'COUNT' || normProdCat === 'COUPON')
+              ? ['COUNT', 'COUPON', 'TICKET', 'PASS', 'BAY', 'ALL']
+              : normProdCat === 'LESSON'
+                ? ['LESSON', 'ALL']
+                : ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL'].includes(normProdCat)
+                  ? ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL', 'ALL']
+                  : ['PERIOD', 'COUNT', 'PASS', 'BAY', 'LESSON', 'GOODS', 'ALL']);
+
+    const isMatched = coupon.target_categories.some((cat: string) =>
+      allowedCategories.includes(String(cat).toUpperCase())
+    );
+    if (!isMatched) {
+      const catLabels: Record<string, string> = {
+        PERIOD: '정액(회원)권',
+        COUNT: '쿠폰(횟수)권',
+        DAILY: '일일권',
+        LESSON: '레슨',
+        LOCKER: '라카',
+        GOODS: '매장상품',
+        BAY: '타석전체',
+      };
+      const targetLabels = coupon.target_categories.map((c: string) => catLabels[c] || c).join(', ');
+      return {
+        eligible: false,
+        reason: `해당 쿠폰은 [${targetLabels}] 전용 쿠폰입니다.`,
+      };
+    }
+  }
+  return { eligible: true, reason: '' };
+}
+
 /**
  * Why: verifyCoupon 실패가 만료·기사용·소유자 불일치·최소금액 미달·5xx/네트워크 장애 등
  *      확정 거부/서버 오류일 때 시리얼 쿠폰 등록(POST)으로 무분별 폴백하면 불필요한 변경 요청이 발생하고
@@ -451,55 +542,32 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
     };
   }, [memberNo]);
 
-  // 쿠폰 사용 가능 여부(최소 주문 금액 & 대상 카테고리) 판별 헬퍼
-  const checkCouponEligibility = useCallback((coupon: KioskCouponItem | null | undefined): { eligible: boolean; reason: string } => {
-    if (!coupon) return { eligible: false, reason: '유효하지 않은 쿠폰입니다.' };
-    if (coupon.min_order_amt && amount < coupon.min_order_amt) {
-      return {
-        eligible: false,
-        reason: `최소 주문 금액(${Number(coupon.min_order_amt).toLocaleString()}원) 이상일 때만 사용 가능합니다.`
-      };
-    }
-    if (coupon.target_categories && Array.isArray(coupon.target_categories) && coupon.target_categories.length > 0) {
-      const isBayAllocation = Boolean(assignedBayNo) || Boolean(assignedBayNos && assignedBayNos.length > 0);
-      const normProdCat = String(productCategory || '').toUpperCase();
-      const allowedCategories = assignedLockerNo 
-        ? ['LOCKER', 'RENTAL', 'ALL'] 
-        : (isBayAllocation || normProdCat === 'DAILY' || normProdCat === 'DAY'
-            ? ['DAILY', 'BAY', 'PASS', 'ALL'] 
-            : (normProdCat === 'PERIOD' || normProdCat === 'MEMBERSHIP')
-              ? ['PERIOD', 'MEMBERSHIP', 'PASS', 'BAY', 'ALL']
-              : (normProdCat === 'COUNT' || normProdCat === 'COUPON')
-                ? ['COUNT', 'COUPON', 'TICKET', 'PASS', 'BAY', 'ALL']
-                : normProdCat === 'LESSON'
-                  ? ['LESSON', 'ALL']
-                  : ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL'].includes(normProdCat)
-                    ? ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL', 'ALL']
-                    : ['PERIOD', 'COUNT', 'PASS', 'BAY', 'LESSON', 'GOODS', 'ALL']);
-      
-      const isMatched = coupon.target_categories.some((cat: string) => allowedCategories.includes(String(cat).toUpperCase()));
-      if (!isMatched) {
-        const catLabels: Record<string, string> = {
-          PERIOD: '정액(회원)권',
-          COUNT: '쿠폰(횟수)권',
-          DAILY: '일일권',
-          LESSON: '레슨',
-          LOCKER: '라카',
-          GOODS: '매장상품',
-          BAY: '타석전체',
-        };
-        const targetLabels = coupon.target_categories.map((c: string) => catLabels[c] || c).join(', ');
-        return {
-          eligible: false,
-          reason: `해당 쿠폰은 [${targetLabels}] 전용 쿠폰입니다.`
-        };
-      }
-    }
-    return { eligible: true, reason: '' };
-  }, [amount, assignedBayNo, assignedBayNos, assignedLockerNo, productCategory]);
+  // 쿠폰 사용 가능 여부(상태·유효기간·최소 주문 금액·대상 카테고리) 판별 헬퍼
+  const checkCouponEligibility = useCallback(
+    (coupon: KioskCouponItem | null | undefined): { eligible: boolean; reason: string } =>
+      evaluateKioskCouponEligibility(coupon, {
+        amount,
+        assignedBayNo,
+        assignedBayNos,
+        assignedLockerNo,
+        productCategory,
+      }),
+    [amount, assignedBayNo, assignedBayNos, assignedLockerNo, productCategory]
+  );
 
   // 보유 쿠폰 목록에서 원터치 선택 핸들러
   const handleSelectMemberCoupon = (coupon: KioskCouponItem) => {
+    // Why(Step4): VAN 승인 진행(isProcessing)·카드 대기(isReadyToPay)·쿠폰 검증 중 지갑 쿠폰 터치 시
+    // 진행 중 카드 승인 금액과 적용 쿠폰이 엇갈리는 레이스 및 무단 취소 호출을 원천 차단한다.
+    if (
+      shouldBlockKioskWalletCouponSelection({
+        isProcessing,
+        isReadyToPay,
+        isVerifyingCoupon: isVerifyingCouponRef.current,
+      })
+    ) {
+      return;
+    }
     const check = checkCouponEligibility(coupon);
     if (!check.eligible) {
       setCouponError(check.reason);
@@ -583,6 +651,13 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
               coupon = serialRes;
               if (typeof api.getMemberCoupons === 'function') {
                 api.getMemberCoupons(effectiveMemberNo).then((list) => {
+                  if (
+                    !isMountedRef.current ||
+                    couponVerifyGenRef.current !== myCouponVerifyGen ||
+                    String(latestMemberNoRef.current || '').trim() !== effectiveMemberNo
+                  ) {
+                    return;
+                  }
                   if (Array.isArray(list)) setMemberCoupons(list);
                 }).catch((refreshErr: unknown) => {
                   recordKioskBlackBox(
@@ -631,40 +706,9 @@ export const PaymentTerminal: React.FC<PaymentTerminalProps> = ({
         }
       }
 
-      if (coupon.min_order_amt && amount < coupon.min_order_amt) {
-        throw new Error(`최소 주문 금액(${coupon.min_order_amt.toLocaleString()}원) 이상일 때만 사용 가능합니다.`);
-      }
-      if (coupon.target_categories && Array.isArray(coupon.target_categories) && coupon.target_categories.length > 0) {
-        const isBayAllocation = Boolean(assignedBayNo) || Boolean(assignedBayNos && assignedBayNos.length > 0);
-        const normProdCat = String(productCategory || '').toUpperCase();
-        const allowedCategories = assignedLockerNo 
-          ? ['LOCKER', 'RENTAL', 'ALL'] 
-          : (isBayAllocation || normProdCat === 'DAILY' || normProdCat === 'DAY'
-              ? ['DAILY', 'BAY', 'PASS', 'ALL'] 
-              : (normProdCat === 'PERIOD' || normProdCat === 'MEMBERSHIP')
-                ? ['PERIOD', 'MEMBERSHIP', 'PASS', 'BAY', 'ALL']
-                : (normProdCat === 'COUNT' || normProdCat === 'COUPON')
-                  ? ['COUNT', 'COUPON', 'TICKET', 'PASS', 'BAY', 'ALL']
-                  : normProdCat === 'LESSON'
-                    ? ['LESSON', 'ALL']
-                    : ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL'].includes(normProdCat)
-                      ? ['GOODS', 'FNB', 'F&B', 'RETAIL', 'PRODUCT', 'ITEM', 'GENERAL', 'ALL']
-                      : ['PERIOD', 'COUNT', 'PASS', 'BAY', 'LESSON', 'GOODS', 'ALL']);
-        
-        const isMatched = coupon.target_categories.some((cat: string) => allowedCategories.includes(String(cat).toUpperCase()));
-        if (!isMatched) {
-          const catLabels: Record<string, string> = {
-            PERIOD: '정액(회원)권',
-            COUNT: '쿠폰(횟수)권',
-            DAILY: '일일권',
-            LESSON: '레슨',
-            LOCKER: '라카',
-            GOODS: '매장상품',
-            BAY: '타석전체',
-          };
-          const targetLabels = coupon.target_categories.map((c: string) => catLabels[c] || c).join(', ');
-          throw new Error(`해당 쿠폰은 [${targetLabels}] 전용 쿠폰입니다.`);
-        }
+      const eligibility = checkCouponEligibility(coupon);
+      if (!eligibility.eligible) {
+        throw new Error(eligibility.reason);
       }
       if (
         !isMountedRef.current ||
