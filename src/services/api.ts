@@ -1727,6 +1727,7 @@ class HybridAPIClient {
   private ws1008RetryCount: number = 0;
   private wsOnlineListener: (() => void) | null = null;
   private bayUpdateListeners: Array<(data: Bay) => void> = [];
+  private wsMessageListeners: Array<(msg: unknown) => void> = [];
   private mwConsecutiveFailureCount: number = 0;
   private pendingBayReleasePromises: Map<number, Promise<void>> = new Map();
 
@@ -2200,11 +2201,17 @@ class HybridAPIClient {
   // =========================================================================
   connectBayWebSocket(onBayUpdate: (data: Bay) => void, onMessage?: (msg: unknown) => void): () => void {
     this.bayUpdateListeners.push(onBayUpdate);
+    if (onMessage) {
+      this.wsMessageListeners.push(onMessage);
+    }
     
     // 데모 쇼룸 환경에서는 원격 소켓 연결을 스킵하여 CORS 및 불필요한 재연결 에러 차단
     if (isDemoEnvironment()) {
       return () => {
         this.bayUpdateListeners = this.bayUpdateListeners.filter(l => l !== onBayUpdate);
+        if (onMessage) {
+          this.wsMessageListeners = this.wsMessageListeners.filter(l => l !== onMessage);
+        }
       };
     }
     
@@ -2218,11 +2225,13 @@ class HybridAPIClient {
       const wsUrl = buildWsUrl();
       if (this.ws) {
         if (this.ws.readyState <= WebSocket.OPEN && this.ws.url === wsUrl) return;
-        // Why(NP-09): CLOSING(2) 상태 소켓도 onclose를 반드시 분리해야 신규 소켓 수립 직후
-        // 구 소켓의 지연 onclose가 신규 소켓의 wsPingTimer·ws1008RetryCount를 파괴하지 않는다.
+        // Why(NP-09 & Step3-Kiosk-WS): CLOSING(2)/CONNECTING(0) 구 소켓의 onopen·onmessage·onclose·onerror를
+        // 모두 분리해야 신규 소켓 수립 직후 구 소켓의 지연 콜백이 wsPingTimer·리스너를 파괴/오염하지 않는다.
         const staleWs = this.ws;
         this.ws = null;
         this.clearWsPingTimer();
+        staleWs.onopen = null;
+        staleWs.onmessage = null;
         staleWs.onclose = null;
         staleWs.onerror = null;
         if (staleWs.readyState <= WebSocket.OPEN) {
@@ -2235,6 +2244,7 @@ class HybridAPIClient {
         this.ws = socket;
 
         socket.onopen = () => {
+          if (this.ws !== socket) return;
           console.log('[WS-Kiosk] 연결 수립:', wsUrl);
           this.ws1008RetryCount = 0;
           if (this.wsReconnectTimer) {
@@ -2243,6 +2253,7 @@ class HybridAPIClient {
           }
           // [Reconnection Refresh Guard] 소켓 재연결 수립 즉시 최신 타석 상태 강제 재동기화
           this.getBays().then(bays => {
+            if (this.ws !== socket) return;
             bays.forEach(bay => {
               this.bayUpdateListeners.forEach(listener => listener(bay));
             });
@@ -2261,6 +2272,7 @@ class HybridAPIClient {
         };
 
         socket.onmessage = (evt) => {
+          if (this.ws !== socket) return;
           try {
             const data = JSON.parse(evt.data) as Record<string, unknown>;
             const bayObjCandidate =
@@ -2270,7 +2282,7 @@ class HybridAPIClient {
             if (incomingStoreCd && activeStoreCd && incomingStoreCd !== activeStoreCd) {
               return;
             }
-            onMessage?.(data);
+            this.wsMessageListeners.forEach(listener => listener(data));
 
             const eventType = String(data.type || data.event || '');
             const bayObj = bayObjCandidate || data;
@@ -2480,6 +2492,9 @@ class HybridAPIClient {
     // Cleanup 함수 반환 (전역 소켓 보존 및 구독 리스너만 해제)
     return () => {
       this.bayUpdateListeners = this.bayUpdateListeners.filter(l => l !== onBayUpdate);
+      if (onMessage) {
+        this.wsMessageListeners = this.wsMessageListeners.filter(l => l !== onMessage);
+      }
       if (this.bayUpdateListeners.length === 0) {
         this.clearWsPingTimer();
         this.ws1008RetryCount = 0;
@@ -2496,7 +2511,10 @@ class HybridAPIClient {
           this.wsReconnectTimer = null;
         }
         if (this.ws) {
+          this.ws.onopen = null;
+          this.ws.onmessage = null;
           this.ws.onclose = null;
+          this.ws.onerror = null;
           this.ws.close();
           this.ws = null;
         }
