@@ -16,6 +16,7 @@ import { api, isDemoEnvironment } from '../services/api';
 import { sanitizeVanPort } from './useKioskVanPayment';
 
 export const HEARTBEAT_INTERVAL_MS = 30000;
+export const NEAR_END_HEARTBEAT_INTERVAL_MS = 10000;
 // Why: vcat_bridge.py가 KCP SecureVCAT(:29000)에 timeout=5s로 질의하므로,
 // 1.5s 클라이언트 타임아웃은 저사양 키오스크 PC의 순간 OS/CPU 스파이크 시 정상 응답(200 OK) 직전에 Abort 오탐을 유발함.
 export const PING_TIMEOUT_MS = 3500;
@@ -289,6 +290,7 @@ export function useKioskHardwareHeartbeat() {
     const initialHealth = getKioskHardwareHealth();
 
     const lastVcatRef = useRef(initialHealth.vcatStatus);
+    const lastVcatReasonRef = useRef<string | null>(initialHealth.vcatErrorMessage);
     const lastPrinterRef = useRef(initialHealth.printerStatus);
     const lastPrinterCodeRef = useRef<KioskPrinterCode>(initialHealth.printerCode);
     const lastPrinterReasonRef = useRef<string | null>(initialHealth.printerErrorMessage);
@@ -299,6 +301,73 @@ export function useKioskHardwareHeartbeat() {
     const pendingRecheckRef = useRef(false);
     const isMountedRef = useRef(true);
     const activeAbortControllerRef = useRef<AbortController | null>(null);
+    const hasSentBootPrinterSyncRef = useRef(false);
+    const hasSentBootVcatSyncRef = useRef(false);
+    const hasCompletedInitialProbeRef = useRef(false);
+    const pendingWsSyncRef = useRef(false);
+
+    const flushWsConnectedSync = useCallback((emittedPrinter = false, emittedVcat = false) => {
+        if (!isMountedRef.current) return;
+        const curCode = lastPrinterCodeRef.current;
+        const curHex = lastPrinterStatusHexRef.current;
+        const curReason = lastPrinterReasonRef.current;
+        const hwExtra = {
+            hw_code: curCode,
+            ...(curHex ? { status_hex: curHex } : {}),
+        };
+        if (!emittedPrinter) {
+            if (curCode === 'PAPER_NEAR_END') {
+                hasSentBootPrinterSyncRef.current = true;
+                api.writeKioskLog(
+                    'HW_HEARTBEAT_PRINTER_NEAR_END',
+                    curReason || '프린터 용지가 거의 소진되었습니다 — 예비 롤 교체를 준비해 주세요.',
+                    undefined,
+                    hwExtra
+                ).catch((logErr) => {
+                    console.warn('[KioskHeartbeat] ws-reconnect near-end replay failed:', logErr);
+                });
+            } else if (curCode === 'PAPER_OUT' || curCode === 'COVER_OPEN' || curCode === 'OFFLINE') {
+                hasSentBootPrinterSyncRef.current = true;
+                api.writeKioskLog(
+                    'HW_HEARTBEAT_PRINTER',
+                    `프린터 브릿지 상태 유지 재보고: ${curCode}${curReason ? ` (${curReason})` : ''}`,
+                    undefined,
+                    hwExtra
+                ).catch((logErr) => {
+                    console.warn('[KioskHeartbeat] ws-reconnect printer replay failed:', logErr);
+                });
+            } else if (curCode === 'ONLINE' && !hasSentBootPrinterSyncRef.current && printerTransientFailCountRef.current === 0) {
+                // Why([Round 3 HIGH #5] + SSD 보호): 최초 프로브 완료 후 정상 ONLINE 확인 시에만
+                // localStorage writeKioskLog 없이 서버로 boot_sync: true 1회 송신해 재부팅 전 고착 경보를 정리한다.
+                hasSentBootPrinterSyncRef.current = true;
+                api.reportKioskErrorToServer({
+                    action: 'HW_HEARTBEAT_PRINTER_RECOVERED',
+                    detail: '프린터 브릿지 부팅 초기 정상 확인: ONLINE',
+                    errorType: 'KIOSK_HW_RECOVERED',
+                    extraContext: { ...hwExtra, hw_code: 'ONLINE', boot_sync: true },
+                });
+            }
+        }
+        if (!emittedVcat) {
+            if (lastVcatRef.current === 'OFFLINE') {
+                hasSentBootVcatSyncRef.current = true;
+                api.writeKioskLog(
+                    'HW_HEARTBEAT_VCAT',
+                    `VCAT 단말기 상태 유지 재보고: OFFLINE${lastVcatReasonRef.current ? ` (${lastVcatReasonRef.current})` : ''}`
+                ).catch((logErr) => {
+                    console.warn('[KioskHeartbeat] ws-reconnect vcat replay failed:', logErr);
+                });
+            } else if (lastVcatRef.current === 'ONLINE' && !hasSentBootVcatSyncRef.current && vcatTransientFailCountRef.current === 0) {
+                hasSentBootVcatSyncRef.current = true;
+                api.reportKioskErrorToServer({
+                    action: 'HW_HEARTBEAT_VCAT_RECOVERED',
+                    detail: 'VCAT 단말기 부팅 초기 정상 확인: ONLINE',
+                    errorType: 'KIOSK_HW_RECOVERED',
+                    extraContext: { hw_code: 'ONLINE', boot_sync: true },
+                });
+            }
+        }
+    }, []);
 
     const checkHealth = useCallback((): Promise<void> => {
         if (inFlightPromiseRef.current) {
@@ -352,7 +421,10 @@ export function useKioskHardwareHeartbeat() {
                         vcatTransientFailCountRef.current = TRANSIENT_OFFLINE_THRESHOLD;
                     }
 
+                    let emittedVcatReport = false;
                     if (lastVcatRef.current !== effectiveVcat) {
+                        hasSentBootVcatSyncRef.current = true;
+                        emittedVcatReport = true;
                         api.writeKioskLog(
                             'HW_HEARTBEAT_VCAT',
                             `VCAT 단말기 상태 전환: ${lastVcatRef.current} -> ${effectiveVcat}${effectiveVcatReason ? ` (${effectiveVcatReason})` : ''}`
@@ -361,6 +433,7 @@ export function useKioskHardwareHeartbeat() {
                         });
                         lastVcatRef.current = effectiveVcat;
                     }
+                    lastVcatReasonRef.current = effectiveVcatReason;
                     setVcatStatus(effectiveVcat, effectiveVcatReason);
 
                     let effectivePrinter: 'ONLINE' | 'OFFLINE' = nextPrinter;
@@ -397,7 +470,10 @@ export function useKioskHardwareHeartbeat() {
                         ...(effectivePrinterStatusHex ? { status_hex: effectivePrinterStatusHex } : {}),
                     };
 
+                    let emittedPrinterReport = false;
                     if (lastPrinterRef.current !== effectivePrinter) {
+                        hasSentBootPrinterSyncRef.current = true;
+                        emittedPrinterReport = true;
                         const prevPrinter = lastPrinterRef.current;
                         lastPrinterRef.current = effectivePrinter;
                         lastPrinterCodeRef.current = effectivePrinterCode;
@@ -423,6 +499,8 @@ export function useKioskHardwareHeartbeat() {
                             });
                         }
                     } else if (lastPrinterCodeRef.current !== effectivePrinterCode) {
+                        hasSentBootPrinterSyncRef.current = true;
+                        emittedPrinterReport = true;
                         const prevCode = lastPrinterCodeRef.current;
                         lastPrinterCodeRef.current = effectivePrinterCode;
                         if (effectivePrinterCode === 'PAPER_NEAR_END') {
@@ -459,6 +537,11 @@ export function useKioskHardwareHeartbeat() {
                         statusHex: effectivePrinterStatusHex,
                         paperNearEnd: effectivePaperNearEnd,
                     });
+                    hasCompletedInitialProbeRef.current = true;
+                    if (pendingWsSyncRef.current) {
+                        pendingWsSyncRef.current = false;
+                        flushWsConnectedSync(emittedPrinterReport, emittedVcatReport);
+                    }
                 } while (pendingRecheckRef.current && isMountedRef.current);
             } finally {
                 inFlightPromiseRef.current = null;
@@ -468,13 +551,37 @@ export function useKioskHardwareHeartbeat() {
 
         inFlightPromiseRef.current = runProbeLoop();
         return inFlightPromiseRef.current;
-    }, []);
+    }, [flushWsConnectedSync]);
 
     useEffect(() => {
         isMountedRef.current = true;
-        void checkHealth();
+        let cancelled = false;
+        let nearEndTimerId: ReturnType<typeof setTimeout> | null = null;
+        const scheduleNearEndBoost = () => {
+            if (cancelled || !isMountedRef.current) return;
+            if (nearEndTimerId) {
+                clearTimeout(nearEndTimerId);
+                nearEndTimerId = null;
+            }
+            if (lastPrinterCodeRef.current === 'PAPER_NEAR_END') {
+                nearEndTimerId = setTimeout(() => {
+                    if (cancelled || !isMountedRef.current) return;
+                    void checkHealth().finally(() => {
+                        scheduleNearEndBoost();
+                    });
+                }, NEAR_END_HEARTBEAT_INTERVAL_MS);
+            }
+        };
+
+        void checkHealth().finally(() => {
+            scheduleNearEndBoost();
+        });
         const intervalId = setInterval(() => {
-            void checkHealth();
+            void checkHealth().finally(() => {
+                if (lastPrinterCodeRef.current === 'PAPER_NEAR_END' && !nearEndTimerId) {
+                    scheduleNearEndBoost();
+                }
+            });
         }, HEARTBEAT_INTERVAL_MS);
         const handleFocus = () => {
             void checkHealth();
@@ -482,19 +589,36 @@ export function useKioskHardwareHeartbeat() {
         const handleSettingsChanged = () => {
             void checkHealth();
         };
+        const handleWsConnected = () => {
+            if (!isMountedRef.current) return;
+            // Why(Round 3 HIGH): LAN /ws/kiosk 연결(5~20ms)이 최초 checkHealth() 프로브보다 먼저 끝나면
+            // 미프로브 기본값 'ONLINE'으로 허위 RECOVERED(boot_sync: true)를 송신해 스누즈/복구 배너 오작동을 유발한다.
+            if (!hasCompletedInitialProbeRef.current) {
+                pendingWsSyncRef.current = true;
+                return;
+            }
+            flushWsConnectedSync(false, false);
+        };
         window.addEventListener('focus', handleFocus);
         window.addEventListener('kiosk-settings-changed', handleSettingsChanged);
+        window.addEventListener('kiosk-ws-connected', handleWsConnected);
 
         return () => {
+            cancelled = true;
             isMountedRef.current = false;
             pendingRecheckRef.current = false;
             activeAbortControllerRef.current?.abort();
             activeAbortControllerRef.current = null;
             clearInterval(intervalId);
+            if (nearEndTimerId) {
+                clearTimeout(nearEndTimerId);
+                nearEndTimerId = null;
+            }
             window.removeEventListener('focus', handleFocus);
             window.removeEventListener('kiosk-settings-changed', handleSettingsChanged);
+            window.removeEventListener('kiosk-ws-connected', handleWsConnected);
         };
-    }, [checkHealth]);
+    }, [checkHealth, flushWsConnectedSync]);
 
     return { checkHealth };
 }

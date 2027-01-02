@@ -2247,6 +2247,9 @@ class HybridAPIClient {
           if (this.ws !== socket) return;
           console.log('[WS-Kiosk] 연결 수립:', wsUrl);
           this.ws1008RetryCount = 0;
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('kiosk-ws-connected'));
+          }
           if (this.wsReconnectTimer) {
             clearTimeout(this.wsReconnectTimer);
             this.wsReconnectTimer = null;
@@ -5804,6 +5807,7 @@ class HybridAPIClient {
         headers: this.getSecureHeaders({
           'Content-Type': 'application/json',
           'x-store-cd': storeCd,
+          'x-kiosk-ws-key': KIOSK_WS_KEY,
         }),
         body: JSON.stringify({
           store_cd: storeCd.slice(0, 20),
@@ -5865,7 +5869,14 @@ class HybridAPIClient {
     console.log(`[LM_KIOSK_AUDIT_LOG] [${action}] ${detail} (Trace ID: ${logId})`);
 
     const category = this._resolveBlackBoxCategory(action);
-    const isHwOffline = action.startsWith('HW_HEARTBEAT_') && detail.includes('-> OFFLINE');
+    const extraHwCode = typeof extraContext?.hw_code === 'string' ? extraContext.hw_code.toUpperCase() : '';
+    const isHwOffline =
+      action.startsWith('HW_HEARTBEAT_') &&
+      (detail.includes('-> OFFLINE') ||
+        detail.includes('상태 유지 재보고') ||
+        extraHwCode === 'PAPER_OUT' ||
+        extraHwCode === 'COVER_OPEN' ||
+        extraHwCode === 'OFFLINE');
     const isHwWarn = action === 'HW_HEARTBEAT_PRINTER_NEAR_END' || action === 'KIOSK_HW_WARN';
     const isHwRecovered =
       (action.startsWith('HW_HEARTBEAT_') && detail.includes('-> ONLINE')) ||

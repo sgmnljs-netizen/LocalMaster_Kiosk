@@ -480,4 +480,204 @@ describe('[W3-KSK-hooks] useKioskVanPayment 언마운트·타이머 순수성 �
     expect(vcatFetchCount).toBe(2);
     mounted.unmount();
   });
+
+  it('useKioskHardwareHeartbeat는 kiosk-ws-connected 수신 시 현재 PAPER_NEAR_END 상태를 1회 재보고하고 reportKioskErrorToServer는 x-kiosk-ws-key 헤더를 전송한다', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/vcat/status')) {
+        return new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 });
+      }
+      if (url.includes('/system-logs/client-error')) {
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          status: 'ONLINE',
+          printer_status: 'PAPER_NEAR_END',
+          paper_near_end: true,
+          status_hex: '161C',
+          message: '프린터 용지 부족 임박 (COM5, 0x161C)',
+        }),
+        { status: 200 }
+      );
+    });
+    const logSpy = vi.spyOn(api, 'writeKioskLog').mockResolvedValue(undefined);
+
+    const mounted = mountHook(() => useKioskHardwareHeartbeat());
+    await new Promise((r) => setTimeout(r, 25));
+    logSpy.mockClear();
+
+    window.dispatchEvent(new CustomEvent('kiosk-ws-connected'));
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    expect(logSpy).toHaveBeenCalledWith(
+      'HW_HEARTBEAT_PRINTER_NEAR_END',
+      expect.stringContaining('161C'),
+      undefined,
+      expect.objectContaining({ hw_code: 'PAPER_NEAR_END', status_hex: '161C' })
+    );
+    mounted.unmount();
+
+    // reportKioskErrorToServer x-kiosk-ws-key 헤더 포함 확인
+    fetchSpy.mockClear();
+    api.reportKioskErrorToServer({
+      action: 'HW_HEARTBEAT_PRINTER_NEAR_END',
+      detail: '용지 부족 테스트',
+      errorType: 'KIOSK_HW_WARN',
+      extraContext: { hw_code: 'PAPER_NEAR_END', status_hex: '161C' },
+    });
+    const clientErrCall = fetchSpy.mock.calls.find(([u]) => String(u).includes('/system-logs/client-error'));
+    expect(clientErrCall).toBeTruthy();
+    const sentHeaders = (clientErrCall?.[1]?.headers || {}) as Record<string, string>;
+    expect(sentHeaders['x-kiosk-ws-key']).toBeTruthy();
+  });
+
+  it('api.writeKioskLog는 PAPER_OUT 상태 유지 재보고를 드롭하지 않고, kiosk-ws-connected 시 PRINTER+VCAT boot_sync를 1회씩만 전송한다', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/vcat/status')) {
+        return new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 });
+      }
+      if (url.includes('/system-logs/client-error')) {
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ONLINE', printer_status: 'ONLINE' }), { status: 200 });
+    });
+    const reportSpy = vi.spyOn(api, 'reportKioskErrorToServer').mockImplementation(() => {});
+
+    const mounted = mountHook(() => useKioskHardwareHeartbeat());
+    await new Promise((r) => setTimeout(r, 25));
+    // 부팅 프로브 직후에는 SSD 보호를 위해 writeKioskLog 미호출, WS 연결 시 1회 boot_sync 전송
+    expect(reportSpy).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new CustomEvent('kiosk-ws-connected'));
+    expect(reportSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'HW_HEARTBEAT_PRINTER_RECOVERED',
+        errorType: 'KIOSK_HW_RECOVERED',
+        extraContext: expect.objectContaining({ hw_code: 'ONLINE', boot_sync: true }),
+      })
+    );
+    expect(reportSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'HW_HEARTBEAT_VCAT_RECOVERED',
+        errorType: 'KIOSK_HW_RECOVERED',
+        extraContext: expect.objectContaining({ hw_code: 'ONLINE', boot_sync: true }),
+      })
+    );
+    const afterFirstCount = reportSpy.mock.calls.length;
+    // 2차 재연결 시 중복 boot_sync 금지
+    window.dispatchEvent(new CustomEvent('kiosk-ws-connected'));
+    expect(reportSpy.mock.calls.length).toBe(afterFirstCount);
+    mounted.unmount();
+
+    // 실제 api.writeKioskLog 구현으로 "상태 유지 재보고: PAPER_OUT" 드롭 버그 수정 검증
+    reportSpy.mockClear();
+    const realWriteKioskLog = Object.getPrototypeOf(api).writeKioskLog as typeof api.writeKioskLog;
+    await realWriteKioskLog.call(
+      api,
+      'HW_HEARTBEAT_PRINTER',
+      '프린터 브릿지 상태 유지 재보고: PAPER_OUT',
+      undefined,
+      { hw_code: 'PAPER_OUT', status_hex: '1E70' }
+    );
+    expect(reportSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        errorType: 'KIOSK_HW_ERROR',
+        action: 'HW_HEARTBEAT_PRINTER',
+      })
+    );
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  it('kiosk-ws-connected가 최초 프로브 완료 전에 선도착해도 허위 boot_sync RECOVERED를 보내지 않고, 실제 장애(PAPER_OUT) 확인 시 장애만 보고한다', async () => {
+    let resolvePrinterProbe!: (res: Response) => void;
+    const printerProbePromise = new Promise<Response>((resolve) => {
+      resolvePrinterProbe = resolve;
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/vcat/status')) {
+        return Promise.resolve(new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 }));
+      }
+      return printerProbePromise;
+    });
+    const reportSpy = vi.spyOn(api, 'reportKioskErrorToServer').mockImplementation(() => {});
+    const logSpy = vi.spyOn(api, 'writeKioskLog').mockResolvedValue(undefined);
+
+    const mounted = mountHook(() => useKioskHardwareHeartbeat());
+    // 최초 프로브(:18080)가 아직 완료되기 전 LAN WS 선연결 시뮬레이션
+    window.dispatchEvent(new CustomEvent('kiosk-ws-connected'));
+    expect(reportSpy).not.toHaveBeenCalled();
+    expect(logSpy).not.toHaveBeenCalled();
+
+    // 프로브 결과 실제 PAPER_OUT 장애 응답 도착
+    resolvePrinterProbe(
+      new Response(
+        JSON.stringify({
+          status: 'DEGRADED',
+          printer_status: 'PAPER_OUT',
+          status_hex: '1E70',
+          message: '용지가 완전히 소진되었습니다.',
+        }),
+        { status: 200 }
+      )
+    );
+    await new Promise((r) => setTimeout(r, 25));
+
+    // 프린터 허위 RECOVERED boot_sync는 절대 송신되지 않아야 하며, 실제 PAPER_OUT 1회 + VCAT boot_sync 1회만 송신
+    const printerBootSyncCalls = reportSpy.mock.calls.filter(
+      ([arg]) => arg.action === 'HW_HEARTBEAT_PRINTER_RECOVERED'
+    );
+    const vcatBootSyncCalls = reportSpy.mock.calls.filter(
+      ([arg]) => arg.action === 'HW_HEARTBEAT_VCAT_RECOVERED'
+    );
+    expect(printerBootSyncCalls).toHaveLength(0);
+    expect(vcatBootSyncCalls).toHaveLength(1);
+    expect(logSpy).toHaveBeenCalledWith(
+      'HW_HEARTBEAT_PRINTER',
+      expect.stringContaining('OFFLINE'),
+      undefined,
+      expect.objectContaining({ hw_code: 'PAPER_OUT', status_hex: '1E70' })
+    );
+    mounted.unmount();
+  });
+
+  it('최초 프로브 전 WS 선도착 후 양쪽 모두 정상 ONLINE 확인 시에만 1회씩 boot_sync를 지연 송신한다', async () => {
+    let resolvePrinterProbe!: (res: Response) => void;
+    const printerProbePromise = new Promise<Response>((resolve) => {
+      resolvePrinterProbe = resolve;
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/vcat/status')) {
+        return Promise.resolve(new Response(JSON.stringify({ isOnline: true, status: 'ONLINE' }), { status: 200 }));
+      }
+      return printerProbePromise;
+    });
+    const reportSpy = vi.spyOn(api, 'reportKioskErrorToServer').mockImplementation(() => {});
+
+    const mounted = mountHook(() => useKioskHardwareHeartbeat());
+    window.dispatchEvent(new CustomEvent('kiosk-ws-connected'));
+    expect(reportSpy).not.toHaveBeenCalled();
+
+    resolvePrinterProbe(
+      new Response(JSON.stringify({ status: 'ONLINE', printer_status: 'ONLINE' }), { status: 200 })
+    );
+    await new Promise((r) => setTimeout(r, 25));
+
+    expect(reportSpy).toHaveBeenCalledTimes(2);
+    expect(reportSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'HW_HEARTBEAT_PRINTER_RECOVERED',
+        extraContext: expect.objectContaining({ hw_code: 'ONLINE', boot_sync: true }),
+      })
+    );
+    expect(reportSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'HW_HEARTBEAT_VCAT_RECOVERED',
+        extraContext: expect.objectContaining({ hw_code: 'ONLINE', boot_sync: true }),
+      })
+    );
+    mounted.unmount();
+  });
 });
